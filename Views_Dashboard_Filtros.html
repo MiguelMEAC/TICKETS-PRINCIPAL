@@ -1,0 +1,502 @@
+<script>
+/**
+ * Views_Dashboard_Filtros.html — Motor de filtrado reactivo en RAM a 0ms, ordenamiento, tabs y switch de vista.
+ * Módulo desacoplado de Views_Dashboard (SRP).
+ */
+  /**
+   * MODO DE VISTA UNIFICADO (TARJETAS)
+   */
+  function cambiarModoVistaTickets_(modo) {
+    dashboardTicketsState.vistaModo = 'tarjetas';
+    try { localStorage.setItem('teleops_dashboard_view_mode', 'tarjetas'); } catch (_) {}
+    const esAdmin = !!(estado.sesion && estado.sesion.permisos && estado.sesion.permisos.admin);
+    renderizarVistaTickets_(esAdmin);
+  }
+  window.cambiarModoVistaTickets_ = cambiarModoVistaTickets_;
+
+  /**
+   * ACTUALIZAR ESTADO VISUAL DE FILTROS DASHBOARD (BOUTIQUE STITCH: BADGES, CHIPS & LABELS)
+   */
+  function actualizarEstadoVisualFiltrosDashboard_() {
+    const sBuscar = $('#filtroBuscarTicket');
+    const sEst = $('#filtroEstadoTicket');
+    const sZona = $('#filtroZonaTicket');
+    const sPrio = $('#filtroPrioridadTicket');
+    const sTipo = $('#filtroTipoTicket');
+    const btnClearSearch = $('#btnClearSearchDashboard');
+    const btnResetAll = $('#btnResetFiltrosDashboard');
+
+    if (btnClearSearch && sBuscar) {
+      btnClearSearch.classList.toggle('hidden', !sBuscar.value);
+    }
+
+    if (sEst) sEst.classList.toggle('active-filter', !!sEst.value);
+    if (sZona) sZona.classList.toggle('active-filter', !!sZona.value);
+    if (sPrio) sPrio.classList.toggle('active-filter', !!sPrio.value);
+    if (sTipo) sTipo.classList.toggle('active-filter', !!sTipo.value);
+
+    // Contabilizar filtros específicos aplicados
+    let cantFiltros = 0;
+    if (dashboardTicketsState.estado) cantFiltros++;
+    if (dashboardTicketsState.zona) cantFiltros++;
+    if (dashboardTicketsState.prioridad) cantFiltros++;
+    if (dashboardTicketsState.tipo) cantFiltros++;
+
+    const badgeFiltros = $('#badgeFiltrosActivosDashboard');
+    if (badgeFiltros) {
+      badgeFiltros.textContent = cantFiltros;
+      badgeFiltros.classList.toggle('hidden', cantFiltros === 0);
+    }
+
+    // Actualizar labels en Drawer
+    const lblEst = $('#lblDrawerEstadoSeleccionado');
+    if (lblEst) {
+      const eActual = dashboardTicketsState.estado;
+      lblEst.textContent = (!eActual || eActual === 'activas') ? 'Todos' : eActual;
+    }
+    const lblPrio = $('#lblDrawerPrioridadSeleccionada');
+    if (lblPrio) lblPrio.textContent = dashboardTicketsState.prioridad || 'Todas';
+    const lblZona = $('#lblDrawerZonaSeleccionada');
+    if (lblZona) lblZona.textContent = dashboardTicketsState.zona || 'Todas';
+    const lblTipo = $('#lblDrawerTipoSeleccionado');
+    if (lblTipo) lblTipo.textContent = dashboardTicketsState.tipo || 'Todos';
+
+    // Sincronizar estado visual de los chips en el Drawer
+    document.querySelectorAll('.chip-drawer-estado').forEach(btn => {
+      const val = btn.dataset.estado || '';
+      const match = val === (dashboardTicketsState.estado || '') ||
+        (val === '' && (!dashboardTicketsState.estado || dashboardTicketsState.estado === 'activas'));
+      btn.classList.toggle('active', match);
+    });
+    document.querySelectorAll('.chip-drawer-prio').forEach(btn => {
+      btn.classList.toggle('active', (btn.dataset.prio || '') === (dashboardTicketsState.prioridad || ''));
+    });
+    document.querySelectorAll('.chip-drawer-zona').forEach(btn => {
+      btn.classList.toggle('active', (btn.dataset.zona || '') === (dashboardTicketsState.zona || ''));
+    });
+    document.querySelectorAll('.chip-drawer-tipo').forEach(btn => {
+      btn.classList.toggle('active', (btn.dataset.tipo || '') === (dashboardTicketsState.tipo || ''));
+    });
+
+    // Actualizar contadores y badges informativos
+    const totalMostrando = (dashboardTicketsState.ticketsActuales && dashboardTicketsState.ticketsActuales.length) || 0;
+    const totalGlobal = dashboardTicketsState.total || 0;
+    const lblMostrando = $('#lblMostrandoTickets');
+    if (lblMostrando) {
+      lblMostrando.textContent = `${totalMostrando} de ${totalGlobal}`;
+    }
+    const tabTodos = $('#tabBadgeTodos');
+    if (tabTodos) {
+      tabTodos.textContent = totalGlobal;
+    }
+    const tabCerradas = $('#tabBadgeCerradas');
+    if (tabCerradas && typeof estado !== 'undefined' && estado && estado.resumen) {
+      tabCerradas.textContent = estado.resumen.cerrados || 0;
+    }
+    const drawerBadge = $('#drawerBadgeTotalFiltrado');
+    if (drawerBadge) {
+      drawerBadge.textContent = `${totalGlobal} órdenes`;
+    }
+
+    const hayFiltrosActivos = !!(
+      (sBuscar && sBuscar.value) ||
+      dashboardTicketsState.estado ||
+      dashboardTicketsState.zona ||
+      dashboardTicketsState.prioridad ||
+      dashboardTicketsState.tipo ||
+      (dashboardTicketsState.tabActiva && dashboardTicketsState.tabActiva !== 'todos')
+    );
+
+    if (btnResetAll) {
+      btnResetAll.classList.toggle('hidden', !hayFiltrosActivos);
+    }
+  }
+
+  /**
+   * CONTROL DEL DRAWER DE FILTROS BOUTIQUE
+   */
+
+  function cambiarOrdenDashboard_(criterio) {
+    dashboardTicketsState.orden = criterio;
+    if (!dashboardTicketsState.ticketsActuales || !dashboardTicketsState.ticketsActuales.length) return;
+    
+    const arr = [...dashboardTicketsState.ticketsActuales];
+    if (criterio === 'recientes') {
+      arr.sort((a, b) => String(b.ticket_id || '').localeCompare(String(a.ticket_id || '')));
+    } else if (criterio === 'antiguos') {
+      arr.sort((a, b) => String(a.ticket_id || '').localeCompare(String(b.ticket_id || '')));
+    } else if (criterio === 'prioridad') {
+      const prioOrder = { 'Alta': 3, 'Media': 2, 'Baja': 1 };
+      arr.sort((a, b) => (prioOrder[b.prioridad || b.Prioridad] || 0) - (prioOrder[a.prioridad || a.Prioridad] || 0));
+    } else if (criterio === 'sla') {
+      arr.sort((a, b) => {
+        const da = a.fecha_programada || a.creado_en || '9999';
+        const db = b.fecha_programada || b.creado_en || '9999';
+        return String(da).localeCompare(String(db));
+      });
+    }
+    dashboardTicketsState.ticketsActuales = arr;
+    const esAdmin = !!(estado.sesion && estado.sesion.permisos && estado.sesion.permisos.admin);
+    renderizarVistaTickets_(esAdmin);
+  }
+
+  function limpiarBusquedaDashboard_() {
+    const sBuscar = $('#filtroBuscarTicket');
+    if (sBuscar) {
+      sBuscar.value = '';
+      sBuscar.focus();
+    }
+    dashboardTicketsState.buscar = '';
+    dashboardTicketsState.pagina = 1;
+    actualizarEstadoVisualFiltrosDashboard_();
+    if (typeof window.cargarTicketsDashboard_ === 'function') {
+      window.cargarTicketsDashboard_(null, true);
+    }
+  }
+
+  function resetearTodosFiltrosDashboard_() {
+    const sBuscar = $('#filtroBuscarTicket');
+    const sEst = $('#filtroEstadoTicket');
+    const sZona = $('#filtroZonaTicket');
+    const sPrio = $('#filtroPrioridadTicket');
+    const sTipo = $('#filtroTipoTicket');
+
+    if (sBuscar) sBuscar.value = '';
+    if (sEst) sEst.value = '';
+    if (sZona) sZona.value = '';
+    if (sPrio) sPrio.value = '';
+    if (sTipo) sTipo.value = '';
+
+    dashboardTicketsState.buscar = '';
+    dashboardTicketsState.estado = 'activas';
+    dashboardTicketsState.zona = '';
+    dashboardTicketsState.prioridad = '';
+    dashboardTicketsState.tipo = '';
+    dashboardTicketsState.pagina = 1;
+    dashboardTicketsState.tabActiva = 'todos';
+
+    document.querySelectorAll('.filter-tab-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.tab === 'todos');
+    });
+
+    actualizarEstadoVisualFiltrosDashboard_();
+    if (typeof window.cargarTicketsDashboard_ === 'function') {
+      window.cargarTicketsDashboard_(null, true);
+    }
+  }
+
+  /**
+   * APLICAR TABS DE FILTRO RÁPIDO
+   */
+  function aplicarTabFiltro_(tabKey) {
+    dashboardTicketsState.tabActiva = tabKey;
+    document.querySelectorAll('.filter-tab-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.tab === tabKey);
+    });
+
+    const sEst = $('#filtroEstadoTicket');
+    const sPrio = $('#filtroPrioridadTicket');
+
+    if (tabKey === 'todos') {
+      if (sEst) sEst.value = '';
+      if (sPrio) sPrio.value = '';
+      dashboardTicketsState.estado = 'activas';
+      dashboardTicketsState.prioridad = '';
+    } else if (tabKey === 'criticos') {
+      if (sPrio) sPrio.value = 'Alta';
+      dashboardTicketsState.prioridad = 'Alta';
+      dashboardTicketsState.estado = 'activas';
+    } else if (tabKey === 'asignar') {
+      if (sEst) sEst.value = 'Creado';
+      dashboardTicketsState.estado = 'Creado';
+    } else if (tabKey === 'ruta') {
+      if (sEst) sEst.value = 'Programado';
+      dashboardTicketsState.estado = 'Programado';
+    } else if (tabKey === 'auditar') {
+      if (sEst) sEst.value = 'Auditar';
+      dashboardTicketsState.estado = 'Auditar';
+    } else if (tabKey === 'cerradas') {
+      if (sEst) sEst.value = 'Cerrado';
+      if (sPrio) sPrio.value = '';
+      dashboardTicketsState.estado = 'Cerrado';
+      dashboardTicketsState.prioridad = '';
+    }
+
+    actualizarEstadoVisualFiltrosDashboard_();
+    dashboardTicketsState.pagina = 1;
+    if (typeof window.cargarTicketsDashboard_ === 'function') {
+      window.cargarTicketsDashboard_(null, true);
+    }
+  }
+
+  /**
+   * RENDERIZAR VISTA EN MODO TARJETAS UNIFICADO
+   */
+  function renderizarVistaTickets_(esAdmin) {
+    if (typeof renderizarTarjetasTickets_ === 'function') {
+      renderizarTarjetasTickets_(dashboardTicketsState.ticketsActuales, esAdmin);
+    }
+  }
+  window.renderizarVistaTickets_ = renderizarVistaTickets_;
+
+  /* ============================================================
+     DRAWER LATERAL DE FILTROS AVANZADOS (Absorbido de Views_Dashboard_Drawer)
+     ============================================================ */
+  function renderizarDashboardDrawerHtml_(c, opcionesPrioridad, opcionesTipo) {
+    const zonas = (c && c.zonas) || [];
+    const actual = dashboardTicketsState.filtroZona || "";
+    return `        <!-- 7. DRAWER LATERAL DE FILTROS & PREFERENCIAS (BOUTIQUE ENTERPRISE STITCH) -->
+        <div id="backdropFiltrosDashboard" class="filter-drawer-backdrop" onclick="toggleDrawerFiltrosDashboard_(false)"></div>
+
+        <aside id="drawerFiltrosDashboard" class="filter-drawer-panel border-l border-slate-100">
+          <!-- Header del Drawer -->
+          <div class="p-6 pb-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/60">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-primary text-[20px]">tune</span>
+                <h2 class="text-base sm:text-lg font-bold text-slate-900 tracking-tight">Filtros &amp; Preferencias</h2>
+              </div>
+              <p class="text-xs text-slate-400 mt-0.5">Refina el flujo operacional sin ruido visual</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" class="text-xs text-slate-400 hover:text-slate-900 font-medium underline underline-offset-4 decoration-slate-200 hover:decoration-slate-500 transition-colors cursor-pointer" onclick="resetearTodosFiltrosDashboard_()">
+                Restablecer
+              </button>
+              <button type="button" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition-colors cursor-pointer" onclick="toggleDrawerFiltrosDashboard_(false)">
+                <span class="material-symbols-outlined text-[18px]">close</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Contenido Scrollable con filtros curados y figuritas/iconos -->
+          <div class="flex-1 overflow-y-auto p-6 space-y-6">
+            <!-- Hidden selects for 100% backward compatibility with API calls and event listeners -->
+            <select id="filtroEstadoTicket" class="hidden">
+              <option value="">Estado: Todos</option>
+              <option value="Creado">Creado</option>
+              <option value="Programado">Programado</option>
+              <option value="Pendiente">Pendiente</option>
+              <option value="Auditar">Auditar</option>
+              <option value="Cerrado">Cerrado</option>
+              <option value="Cancelado">Cancelado</option>
+              <option value="PENDIENTE_REPROGRAMACION">Pendiente Reprogramación</option>
+              <option value="REVISOR_SOPORTE">Revisor Soporte</option>
+              <option value="EN_ESPERA">En Espera / Posponer</option>
+            </select>
+            <select id="filtroZonaTicket" class="hidden">
+              <option value="">Zona: Todas</option>
+            </select>
+            <select id="filtroPrioridadTicket" class="hidden">
+              <option value="">Prioridad: Todas</option>
+              \${opcionesPrioridad}
+            </select>
+            <select id="filtroTipoTicket" class="hidden">
+              <option value="">Tipo: Todos</option>
+              \${opcionesTipo}
+            </select>
+
+            <!-- SECCIÓN: ESTADO OPERATIVO -->
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-[15px] text-slate-400">flag</span>
+                  Estado Operativo
+                </span>
+                <span id="lblDrawerEstadoSeleccionado" class="text-[11px] text-blue-600 font-semibold font-mono">Todos</span>
+              </div>
+
+              <!-- Chips interactivos con figuritas e iconos -->
+              <div class="grid grid-cols-2 gap-2" id="drawerGroupEstado">
+                <button type="button" data-estado="" class="chip-drawer-estado chip-filter-btn active w-full" onclick="seleccionarEstadoDrawer_('')">
+                  <span class="material-symbols-outlined text-[16px] text-blue-600">view_list</span>
+                  <span class="flex-1 text-left">Todos</span>
+                </button>
+                <button type="button" data-estado="Creado" class="chip-drawer-estado chip-filter-btn w-full" onclick="seleccionarEstadoDrawer_('Creado')">
+                  <span class="w-2 h-2 rounded-full bg-blue-500"></span>
+                  <span class="flex-1 text-left">Creado</span>
+                  <span class="material-symbols-outlined text-[15px] text-slate-400">fiber_new</span>
+                </button>
+                <button type="button" data-estado="Programado" class="chip-drawer-estado chip-filter-btn w-full" onclick="seleccionarEstadoDrawer_('Programado')">
+                  <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+                  <span class="flex-1 text-left">Programado</span>
+                  <span class="material-symbols-outlined text-[15px] text-slate-400">calendar_month</span>
+                </button>
+                <button type="button" data-estado="Pendiente" class="chip-drawer-estado chip-filter-btn w-full" onclick="seleccionarEstadoDrawer_('Pendiente')">
+                  <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                  <span class="flex-1 text-left">Pendiente</span>
+                  <span class="material-symbols-outlined text-[15px] text-slate-400">pending_actions</span>
+                </button>
+                <button type="button" data-estado="Auditar" class="chip-drawer-estado chip-filter-btn w-full" onclick="seleccionarEstadoDrawer_('Auditar')">
+                  <span class="w-2 h-2 rounded-full bg-purple-500"></span>
+                  <span class="flex-1 text-left">Auditar</span>
+                  <span class="material-symbols-outlined text-[15px] text-slate-400">fact_check</span>
+                </button>
+                <button type="button" data-estado="Cerrado" class="chip-drawer-estado chip-filter-btn w-full" onclick="seleccionarEstadoDrawer_('Cerrado')">
+                  <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                  <span class="flex-1 text-left">Cerrado</span>
+                  <span class="material-symbols-outlined text-[15px] text-slate-400">task_alt</span>
+                </button>
+                <button type="button" data-estado="PENDIENTE_REPROGRAMACION" class="chip-drawer-estado chip-filter-btn w-full" onclick="seleccionarEstadoDrawer_('PENDIENTE_REPROGRAMACION')">
+                  <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+                  <span class="flex-1 text-left">Reprogramación</span>
+                  <span class="material-symbols-outlined text-[15px] text-rose-500">update</span>
+                </button>
+                <button type="button" data-estado="REVISOR_SOPORTE" class="chip-drawer-estado chip-filter-btn w-full" onclick="seleccionarEstadoDrawer_('REVISOR_SOPORTE')">
+                  <span class="w-2 h-2 rounded-full bg-sky-500"></span>
+                  <span class="flex-1 text-left">Revisor Soporte</span>
+                  <span class="material-symbols-outlined text-[15px] text-sky-500">rate_review</span>
+                </button>
+                <button type="button" data-estado="EN_ESPERA" class="chip-drawer-estado chip-filter-btn w-full" onclick="seleccionarEstadoDrawer_('EN_ESPERA')">
+                  <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                  <span class="flex-1 text-left">En Espera</span>
+                  <span class="material-symbols-outlined text-[15px] text-amber-500">pause_circle</span>
+                </button>
+                <button type="button" data-estado="Cancelado" class="chip-drawer-estado chip-filter-btn w-full" onclick="seleccionarEstadoDrawer_('Cancelado')">
+                  <span class="w-2 h-2 rounded-full bg-slate-500"></span>
+                  <span class="flex-1 text-left">Cancelado</span>
+                  <span class="material-symbols-outlined text-[15px] text-slate-400">cancel</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- SECCIÓN: PRIORIDAD -->
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-[15px] text-slate-400">speed</span>
+                  Prioridad
+                </span>
+                <span id="lblDrawerPrioridadSeleccionada" class="text-[11px] text-blue-600 font-semibold font-mono">Todas</span>
+              </div>
+              <div class="grid grid-cols-3 gap-2" id="drawerGroupPrioridad">
+                <button type="button" data-prio="" class="chip-drawer-prio chip-filter-btn active text-center flex-col py-2.5" onclick="seleccionarPrioridadDrawer_('')">
+                  <span class="material-symbols-outlined text-[16px] text-blue-600">tune</span>
+                  <span class="text-xs">Todas</span>
+                </button>
+                <button type="button" data-prio="Baja" class="chip-drawer-prio chip-filter-btn text-center flex-col py-2.5" onclick="seleccionarPrioridadDrawer_('Baja')">
+                  <span class="material-symbols-outlined text-[16px] text-slate-400">arrow_downward</span>
+                  <span class="text-xs">Baja</span>
+                </button>
+                <button type="button" data-prio="Media" class="chip-drawer-prio chip-filter-btn text-center flex-col py-2.5" onclick="seleccionarPrioridadDrawer_('Media')">
+                  <span class="material-symbols-outlined text-[16px] text-amber-500">remove</span>
+                  <span class="text-xs">Media</span>
+                </button>
+                <button type="button" data-prio="Alta" class="chip-drawer-prio chip-filter-btn col-span-3 py-2.5 px-3 justify-center text-rose-700 bg-rose-50/50 border-rose-200 hover:bg-rose-50" onclick="seleccionarPrioridadDrawer_('Alta')">
+                  <span class="material-symbols-outlined text-[16px] text-rose-600">priority_high</span>
+                  <span class="font-semibold text-xs">Alta / Crítica (Urgente SLA)</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- SECCIÓN: ZONA & TERRITORIO -->
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-[15px] text-slate-400">location_on</span>
+                  Zona &amp; Territorio
+                </span>
+                <span id="lblDrawerZonaSeleccionada" class="text-[11px] text-blue-600 font-semibold font-mono">Todas</span>
+              </div>
+              <div id="drawerZonasContainer" class="grid grid-cols-2 gap-2 max-h-44 overflow-y-auto pr-1">
+                <button type="button" data-zona="" class="chip-drawer-zona chip-filter-btn active col-span-2" onclick="seleccionarZonaDrawer_('')">
+                  <span class="material-symbols-outlined text-[16px] text-blue-600">travel_explore</span>
+                  <span class="flex-1 text-left">Todas las zonas</span>
+                </button>
+                <!-- Zonas se inyectan dinámicamente con poblarZonas() -->
+              </div>
+            </div>
+
+            <!-- SECCIÓN: TIPO DE ORDEN -->
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-[15px] text-slate-400">category</span>
+                  Tipo de Orden
+                </span>
+                <span id="lblDrawerTipoSeleccionado" class="text-[11px] text-blue-600 font-semibold font-mono">Todos</span>
+              </div>
+              <div class="grid grid-cols-2 gap-2" id="drawerGroupTipo">
+                <button type="button" data-tipo="" class="chip-drawer-tipo chip-filter-btn active col-span-2" onclick="seleccionarTipoDrawer_('')">
+                  <span class="material-symbols-outlined text-[16px] text-blue-600">apps</span>
+                  <span class="flex-1 text-left">Todos los tipos</span>
+                </button>
+                <button type="button" data-tipo="Cliente FTTH" class="chip-drawer-tipo chip-filter-btn" onclick="seleccionarTipoDrawer_('Cliente FTTH')">
+                  <span class="material-symbols-outlined text-[16px] text-blue-600">home</span>
+                  <span class="flex-1 text-left">Cliente FTTH</span>
+                </button>
+                <button type="button" data-tipo="Interno / Infraestructura" class="chip-drawer-tipo chip-filter-btn" onclick="seleccionarTipoDrawer_('Interno / Infraestructura')">
+                  <span class="material-symbols-outlined text-[16px] text-indigo-600">lan</span>
+                  <span class="flex-1 text-left">Interno / Infra</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Footer del Drawer -->
+          <div class="p-5 border-t border-slate-100 bg-slate-50/70 flex items-center justify-between gap-3">
+            <button type="button" class="h-11 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-medium transition-colors cursor-pointer" onclick="toggleDrawerFiltrosDashboard_(false)">
+              Cancelar
+            </button>
+            <button type="button" class="h-11 flex-1 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-sm transition-all flex items-center justify-center gap-2 active:scale-[0.99] cursor-pointer" onclick="aplicarFiltrosDesdeDrawerDashboard_()">
+              <span>Aplicar Filtros</span>
+              <span id="drawerBadgeTotalFiltrado" class="font-mono text-[11px] font-normal px-2 py-0.5 rounded-md bg-slate-800 text-slate-200">
+                0 órdenes
+              </span>
+            </button>
+          </div>
+        </aside>`;
+  }
+  window.renderizarDashboardDrawerHtml_ = renderizarDashboardDrawerHtml_;
+
+  function toggleDrawerFiltrosDashboard_(abrir) {
+    const backdrop = $('#backdropFiltrosDashboard');
+    const drawer = $('#drawerFiltrosDashboard');
+    if (!backdrop || !drawer) return;
+    if (abrir) {
+      backdrop.classList.add('active');
+      drawer.classList.add('open');
+      document.body.style.overflow = 'hidden';
+      actualizarEstadoVisualFiltrosDashboard_();
+    } else {
+      backdrop.classList.remove('active');
+      drawer.classList.remove('open');
+      document.body.style.overflow = '';
+    }
+  }
+
+  function seleccionarEstadoDrawer_(val) {
+    dashboardTicketsState.estado = val;
+    const sEst = $('#filtroEstadoTicket');
+    if (sEst) sEst.value = val;
+    actualizarEstadoVisualFiltrosDashboard_();
+  }
+
+  function seleccionarPrioridadDrawer_(val) {
+    dashboardTicketsState.prioridad = val;
+    const sPrio = $('#filtroPrioridadTicket');
+    if (sPrio) sPrio.value = val;
+    actualizarEstadoVisualFiltrosDashboard_();
+  }
+
+  function seleccionarZonaDrawer_(val) {
+    dashboardTicketsState.zona = val;
+    const sZona = $('#filtroZonaTicket');
+    if (sZona) sZona.value = val;
+    actualizarEstadoVisualFiltrosDashboard_();
+  }
+
+  function seleccionarTipoDrawer_(val) {
+    dashboardTicketsState.tipo = val;
+    const sTipo = $('#filtroTipoTicket');
+    if (sTipo) sTipo.value = val;
+    actualizarEstadoVisualFiltrosDashboard_();
+  }
+
+  function aplicarFiltrosDesdeDrawerDashboard_() {
+    toggleDrawerFiltrosDashboard_(false);
+    dashboardTicketsState.pagina = 1;
+    if (typeof window.cargarTicketsDashboard_ === 'function') {
+      window.cargarTicketsDashboard_(null, true);
+    }
+  }
+</script>

@@ -1,0 +1,455 @@
+<script>
+  /**
+   * ============================================================
+   * UI_Formatters.js — Módulo Canónico de Formateo, Sanitización y Media
+   * Sistema de Gestión de Tickets · OCA TICS
+   * Elimina duplicidades y estandariza fecha, hora, teléfono, fotos y CSV.
+   * ============================================================
+   */
+
+  /**
+   * Sanitizador canónico de horas para interfaz de usuario.
+   * Elimina definitivamente el artefacto epoch '1899-12-30' de Google Sheets.
+   * Extrae rangos del tipo '08:00 - 12:00' o valores simples '14:30'.
+   */
+  function sanearHoraUI_(h) {
+    if (!h) return '';
+    let str = String(h).trim();
+    str = str.replace(/1899-12-30[ T]?/g, '').trim();
+    if (str.includes('T')) {
+      str = str.split('T')[1] || str;
+    }
+    const mRange = str.match(/(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})/);
+    if (mRange) return `${mRange[1]} - ${mRange[2]}`;
+    const m = str.match(/(\d{1,2}:\d{2})/);
+    return m ? m[1] : str;
+  }
+  function sanearHoraProgUI_(h) { return sanearHoraUI_(h); }
+  window.sanearHoraUI_ = sanearHoraUI_;
+  window.sanearHoraProgUI_ = sanearHoraProgUI_;
+
+  /**
+   * Sanitizador canónico de fechas (YYYY-MM-DD).
+   * Filtra cadenas vacías o con error epoch 1899-12-30.
+   */
+  function sanearFechaUI_(f) {
+    if (!f) return '';
+    let str = String(f).trim();
+    if (str.indexOf('1899-12-30') >= 0) return '';
+    const m = str.match(/\d{4}-\d{2}-\d{2}/);
+    if (m) return m[0];
+    if (str.includes('T')) return str.split('T')[0];
+    if (str.includes(' ')) return str.split(' ')[0];
+    return str;
+  }
+  function sanearFechaProgUI_(f) { return sanearFechaUI_(f); }
+  window.sanearFechaUI_ = sanearFechaUI_;
+  window.sanearFechaProgUI_ = sanearFechaProgUI_;
+
+  /**
+   * Formateador unificado de Fecha y Hora combinadas para vistas históricas y tablas.
+   */
+  function formatearFechaHoraHist_(f, h) {
+    const fStr = sanearFechaUI_(f);
+    const hStr = sanearHoraUI_(h);
+    if (fStr && hStr) return `${fStr} · ${hStr}`;
+    return fStr || hStr || '-';
+  }
+  window.formatearFechaHoraHist_ = formatearFechaHoraHist_;
+
+  /**
+   * Extrae y normaliza un único número telefónico válido (fijo o celular de Colombia).
+   * Previene la concatenación errónea de múltiples números en un solo botón/enlace.
+   */
+  function sanearTelefonoUnico_(v) {
+    if (v == null) return '';
+    const str = String(v).trim();
+    if (!str) return '';
+    const partes = str.split(/\s*(?:[\/,;|\n\r]+|\s+[-–—]\s+)\s*/);
+    for (let p of partes) {
+      const soloDigitos = p.replace(/\D/g, '');
+      if (soloDigitos.length >= 7 && soloDigitos.length <= 12) {
+        return p.replace(/[^0-9+]/g, '').trim();
+      }
+    }
+    const match = str.match(/(?:\+?57)?\s*3\d{9}|\b\d{7,10}\b/);
+    if (match) return match[0].replace(/[^0-9+]/g, '').trim();
+    return str.replace(/[^0-9+]/g, '').trim();
+  }
+  window.sanearTelefonoUnico_ = sanearTelefonoUnico_;
+
+  /**
+   * Componente UI unificado para chips de contacto telefónico (Principal y Respaldo)
+   * con soporte Click-to-Copy y retroalimentación inmediata.
+   */
+  function renderizarGlobitosContacto_(t) {
+    if (!t) return '';
+    const tel = sanearTelefonoUnico_(t.telefono_entidad || t.telefono || t.telefono_contacto);
+    const telResp = sanearTelefonoUnico_(t.telefono_respaldo);
+    const respNombre = String(t.contacto_respaldo_nombre || '').trim();
+    const respCargo = String(t.contacto_respaldo_cargo || '').trim();
+
+    if (!tel && !telResp) return '';
+
+    const escFn = typeof escapeHtml === 'function' ? escapeHtml : (v => String(v ?? ''));
+
+    let html = '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">';
+    if (tel) {
+      html += '<button type="button" class="admin-card-tel inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 hover:bg-blue-100 text-blue-700 font-mono text-[11px] font-medium border border-blue-200 transition-all cursor-pointer active:scale-95 shadow-2xs" onclick="copiarTelefono_(event, \'' + tel.replace(/'/g, "\\'") + '\')" title="Click para copiar número principal">📞 ' + escFn(tel) + '</button>';
+    }
+    if (telResp && telResp !== tel) {
+      const partes = [respNombre, respCargo].filter(Boolean);
+      const titleInfo = partes.length ? (partes.join(' · ') + ' · Click para copiar respaldo') : 'Click para copiar número de respaldo';
+      html += '<button type="button" class="admin-card-tel-respaldo inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 hover:bg-amber-100 text-amber-800 font-mono text-[11px] font-medium border border-amber-200 transition-all cursor-pointer active:scale-95 shadow-2xs" onclick="copiarTelefono_(event, \'' + telResp.replace(/'/g, "\\'") + '\')" title="' + escFn(titleInfo) + '">📞 ' + escFn(telResp) + '</button>';
+    }
+    html += '</div>';
+    return html;
+  }
+  window.renderizarGlobitosContacto_ = renderizarGlobitosContacto_;
+  // Aliases transversales para evitar rupturas en vistas especializadas
+  window.renderizarGlobitosContactoSmartHub_ = renderizarGlobitosContacto_;
+  window.renderizarGlobitosContactoDetalle_ = renderizarGlobitosContacto_;
+  window.renderizarContactoAuditoria_ = renderizarGlobitosContacto_;
+
+  /**
+   * Normalizador universal de materiales consumidos. Admite arrays, strings JSON o texto delimitado por comas.
+   */
+  function normalizarMaterialesArray_(materialesJson) {
+    if (!materialesJson) return [];
+    if (Array.isArray(materialesJson)) {
+      return materialesJson.map(item => {
+        if (!item) return null;
+        if (typeof item === 'string') {
+          const m = item.match(/^(.*?)(?:\s*[x×]\s*(\d+))?$/i);
+          return m ? { nombre: m[1].trim(), cantidad: m[2] ? Number(m[2]) : 1 } : { nombre: item, cantidad: 1 };
+        }
+        return {
+          nombre: String(item.nombre || item.material || item.item || item.descripcion || '').trim(),
+          cantidad: Number(item.cantidad || item.cant || item.qty || 1),
+          unidad: item.unidad ? String(item.unidad).trim() : '',
+          tipo: item.tipo ? String(item.tipo).trim().toUpperCase() : ''
+        };
+      }).filter(x => x && x.nombre);
+    }
+    if (typeof materialesJson === 'string' && materialesJson.trim()) {
+      const str = materialesJson.trim();
+      if (str.startsWith('[') || str.startsWith('{')) {
+        try {
+          const parsed = JSON.parse(str);
+          return normalizarMaterialesArray_(Array.isArray(parsed) ? parsed : [parsed]);
+        } catch (_) {
+          try {
+            const sanitized = str.replace(/&quot;/g, '"').replace(/[“”]/g, '"').replace(/'/g, '"');
+            const parsed = JSON.parse(sanitized);
+            return normalizarMaterialesArray_(Array.isArray(parsed) ? parsed : [parsed]);
+          } catch (_) {}
+        }
+      }
+      return str.split(',').map(s => {
+        const item = s.trim();
+        const m = item.match(/^(.*?)(?:\s*[x×]\s*(\d+))?$/i);
+        return m ? { nombre: m[1].trim(), cantidad: m[2] ? Number(m[2]) : 1 } : { nombre: item, cantidad: 1 };
+      }).filter(x => x && x.nombre);
+    }
+    return [];
+  }
+  window.normalizarMaterialesArray_ = normalizarMaterialesArray_;
+
+  /**
+   * Renderizador visual de materiales consumidos en tickets y visitas.
+   * Admite arreglos JSON, cadenas serializadas y texto delimitado por comas.
+   * Estilo autoajustable multi-línea con flex-wrap.
+   */
+  function renderizarMaterialesHtml_(materialesJson) {
+    const arr = normalizarMaterialesArray_(materialesJson);
+    if (!arr.length) {
+      return '<span style="color:var(--muted, #64748b);font-size:0.8rem;font-style:italic;">Sin materiales registrados</span>';
+    }
+    const escFn = window.escapeHtml || (v => String(v ?? ''));
+    return '<div class="cart" style="display:flex;flex-wrap:wrap;gap:6px;">' + arr.map(m => `
+    <div class="cart-item" style="display:inline-flex;align-items:center;gap:6px;background:#f8fafc;border:1px solid #cbd5e1;padding:4px 10px;border-radius:8px;font-size:0.75rem;font-family:var(--font-mono, monospace);white-space:normal;word-break:break-word;">
+      <span class="cart-nombre font-semibold text-slate-800">📦 ${escFn(m.nombre || '')}</span>
+      <span class="cart-cantidad font-bold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200">× ${escFn(m.cantidad || 0)}</span>
+      ${m.unidad ? `<span class="text-[10px] text-slate-400 font-normal">${escFn(m.unidad)}</span>` : ''}
+    </div>`).join('') + '</div>';
+  }
+  window.renderizarMaterialesHtml_ = renderizarMaterialesHtml_;
+  window.materialesHtml = renderizarMaterialesHtml_;
+
+  /**
+   * Extractor canónico de URLs de evidencias fotográficas.
+   * Normaliza arrays u objetos de tickets con múltiples variantes históricas de columna.
+   */
+  function extraerUrlsEvidencias_(ticketOEvidencias) {
+    if (!ticketOEvidencias) return [];
+    let raw = '';
+    if (typeof ticketOEvidencias === 'string') {
+      raw = ticketOEvidencias;
+    } else if (Array.isArray(ticketOEvidencias)) {
+      return ticketOEvidencias
+        .map(x => (typeof x === 'string' ? x : (x.url || x.drive_url || '')))
+        .filter(u => u.startsWith('http://') || u.startsWith('https://'));
+    } else if (typeof ticketOEvidencias === 'object') {
+      raw = ticketOEvidencias.evidencias_url || ticketOEvidencias.Evidencias_URL ||
+            ticketOEvidencias.evidencias || ticketOEvidencias.evidencias_fotograficas ||
+            ticketOEvidencias.evidencia_url || ticketOEvidencias.foto_url || ticketOEvidencias.fotos || '';
+    }
+    return String(raw)
+      .split(/[\n,]+/)
+      .map(u => u.trim())
+      .filter(u => u.startsWith('http://') || u.startsWith('https://'));
+  }
+  window.extraerUrlsEvidencias_ = extraerUrlsEvidencias_;
+
+  /**
+   * Formateador de fecha y hora para auditoría y drilldowns.
+   */
+  function formatearFechaAuditoria_(fechaRaw) {
+    if (!fechaRaw) return '—';
+    try {
+      const d = new Date(fechaRaw);
+      if (!isNaN(d.getTime())) {
+        const meses = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+        const dia = String(d.getDate()).padStart(2, '0');
+        const mes = meses[d.getMonth()];
+        const ano = d.getFullYear();
+        let h = d.getHours();
+        const m = String(d.getMinutes()).padStart(2, '0');
+        const ampm = h >= 12 ? 'pm' : 'am';
+        h = h % 12 || 12;
+        return `${dia} ${mes} ${ano}, ${h}:${m} ${ampm}`;
+      }
+    } catch (_) {}
+    return String(fechaRaw).slice(0, 16).replace('T', ' ');
+  }
+  window.formatearFechaAuditoria_ = formatearFechaAuditoria_;
+
+  /**
+   * Extrae el ID de un archivo o imagen alojado en Google Drive.
+   */
+  function obtenerDriveId_(url) {
+    if (!url || typeof url !== 'string') return null;
+    let m = url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+    if (m) return m[1];
+    m = url.match(/\/d\/([a-zA-Z0-9_-]+)/);
+    if (m) return m[1];
+    return null;
+  }
+  window.obtenerDriveId_ = obtenerDriveId_;
+
+  /**
+   * Genera una URL de miniatura optimizada de Google Drive con tamaño especificado.
+   */
+  function obtenerDriveThumbnail_(url, width = 600) {
+    if (!url || typeof url !== 'string') return '';
+    const id = obtenerDriveId_(url);
+    if (id) {
+      return 'https://drive.google.com/thumbnail?id=' + id + '&sz=w' + width;
+    }
+    return url;
+  }
+  window.obtenerDriveThumbnail_ = obtenerDriveThumbnail_;
+  window.obtenerDriveThumbnailLocal_ = obtenerDriveThumbnail_; // Alias de retrocompatibilidad
+
+  /**
+   * Exportador universal cliente a formato CSV con cabeceras y delimitador ';'.
+   */
+  function generarDescargaCSV_(items, nombreArchivo = 'exportacion_tickets.csv') {
+    if (!Array.isArray(items) || !items.length) {
+      if (typeof mostrarToast_ === 'function') mostrarToast_('No hay datos para exportar a CSV');
+      return;
+    }
+    const headers = Object.keys(items[0]).filter(k => !k.startsWith('_'));
+    const rows = items.map(it => {
+      return headers.map(h => {
+        let val = it[h];
+        if (val === null || val === undefined) val = '';
+        if (typeof val === 'object') {
+          try { val = JSON.stringify(val); } catch (e) { val = ''; }
+        }
+        val = String(val).replace(/"/g, '""');
+        return `"${val}"`;
+      }).join(';');
+    });
+    const csvContent = '\uFEFF' + headers.join(';') + '\r\n' + rows.join('\r\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.setAttribute('download', nombreArchivo);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    if (typeof mostrarToast_ === 'function') mostrarToast_(`Archivo ${nombreArchivo} descargado con éxito`);
+  }
+  window.generarDescargaCSV_ = generarDescargaCSV_;
+
+  /**
+   * Extrae de forma robusta las coordenadas numéricas de un ticket, cruzando con catálogos si es necesario.
+   */
+  function extraerCoordenadasTicket_(t) {
+    if (!t) return null;
+    let lat = null;
+    let lng = null;
+
+    const parseCoord_ = v => {
+      if (v === null || v === undefined) return NaN;
+      const s = String(v).trim().replace(',', '.');
+      return Number(s);
+    };
+
+    // 1. Coordenadas directas en el ticket
+    if (t.latitud !== undefined && t.latitud !== null && String(t.latitud).trim() !== '' &&
+        t.longitud !== undefined && t.longitud !== null && String(t.longitud).trim() !== '') {
+      lat = parseCoord_(t.latitud);
+      lng = parseCoord_(t.longitud);
+    } else if (t.lat !== undefined && t.lng !== undefined && t.lat !== null && t.lng !== null) {
+      lat = parseCoord_(t.lat);
+      lng = parseCoord_(t.lng);
+    } else if (t.coordenadas && typeof t.coordenadas === 'string') {
+      const partes = t.coordenadas.split(',').map(s => parseCoord_(s));
+      if (partes.length >= 2 && !isNaN(partes[0]) && !isNaN(partes[1])) {
+        lat = partes[0];
+        lng = partes[1];
+      }
+    }
+
+    // 2. Si no están en el ticket, buscar en catálogos de Clientes, Escuelas o Infraestructura
+    if ((lat === null || isNaN(lat) || (lat === 0 && lng === 0)) && window.estado && estado.catalogos) {
+      const pool = [].concat(estado.catalogos.clientes || [], estado.catalogos.escuelas || [], estado.catalogos.infraestructura || [], estado.catalogos.nodos || []);
+      const match = pool.find(c =>
+        (t.entidad_id && String(c.cliente_id || c.escuela_id || c.infra_id || c.nodo_id || c.id || '') === String(t.entidad_id)) ||
+        (t.cliente_id && String(c.cliente_id || c.id || '') === String(t.cliente_id)) ||
+        (t.cliente && String(c.nombre || c.cliente || c.nombre_nodo || '').toLowerCase() === String(t.cliente).toLowerCase()) ||
+        (t.entidad_nombre && String(c.nombre || c.cliente || c.nombre_nodo || '').toLowerCase() === String(t.entidad_nombre).toLowerCase()) ||
+        (t.nodo && String(c.nombre_nodo || c.nodo || c.nombre || '').toLowerCase() === String(t.nodo).toLowerCase())
+      );
+      if (match && match.latitud && match.longitud) {
+        lat = parseCoord_(match.latitud);
+        lng = parseCoord_(match.longitud);
+      }
+    }
+
+    if (lat !== null && lng !== null && !isNaN(lat) && !isNaN(lng) && !(lat === 0 && lng === 0)) {
+      return { lat, lng, zona: t.zona || t.municipio || '' };
+    }
+    return null;
+  }
+  window.extraerCoordenadasTicket_ = extraerCoordenadasTicket_;
+
+  /**
+   * Dispara el Mini Mapa In-App interactivo para cualquier ticket por su ID.
+   */
+  async function mostrarMiniMapaModalParaTicket_(ticketId) {
+    let t = null;
+    const idStr = String(ticketId || '').trim();
+
+    // 1. Preferir el ticket abierto en SmartHub (trae datos enriquecidos)
+    if (window._smartHubTicketActual && String(window._smartHubTicketActual.ticket_id) === idStr) {
+      t = Object.assign({}, window._smartHubTicketActual);
+    }
+    // 2. Buscar en los caches locales de las vistas
+    if (!t && window.dashboardTicketsState && Array.isArray(dashboardTicketsState.ticketsActuales)) {
+      t = dashboardTicketsState.ticketsActuales.find(x => String(x.ticket_id) === idStr);
+    }
+    if (!t && window.progTicketsState && Array.isArray(progTicketsState.tickets)) {
+      t = progTicketsState.tickets.find(x => String(x.ticket_id) === idStr);
+    }
+    if (!t && window.auditoriaState && Array.isArray(auditoriaState.tickets)) {
+      t = auditoriaState.tickets.find(x => String(x.ticket_id) === idStr);
+    }
+    if (!t && window.smarthubState) {
+      if (smarthubState.ticketActual && String(smarthubState.ticketActual.ticket_id) === idStr) {
+        t = smarthubState.ticketActual;
+      } else if (Array.isArray(smarthubState.tickets)) {
+        t = smarthubState.tickets.find(x => String(x.ticket_id) === idStr);
+      }
+    }
+    if (!t && window.programacionState_ && programacionState_.dataCache && Array.isArray(programacionState_.dataCache.tickets)) {
+      t = programacionState_.dataCache.tickets.find(x => String(x.ticket_id) === idStr);
+    }
+    if (!t && Array.isArray(window.auditoriaTicketsCache_)) {
+      t = window.auditoriaTicketsCache_.find(x => String(x.ticket_id) === idStr);
+    }
+
+    let coords = t ? extraerCoordenadasTicket_(t) : null;
+
+    // 3. Si aún no hay coordenadas y la API está disponible, consultar detalle en tiempo real
+    if (!coords && typeof api === 'function') {
+      try {
+        const res = await api('detalleTicket', idStr);
+        if (res && res.ticket) {
+          t = Object.assign({}, t || {}, res.ticket);
+          coords = extraerCoordenadasTicket_(t);
+        }
+      } catch (e) {
+        console.warn('No se pudo consultar detalle de ticket para mapa:', e);
+      }
+    }
+
+    if (!coords) {
+      if (typeof mostrarToast_ === 'function') mostrarToast_('Esta orden no posee coordenadas GPS registradas');
+      return;
+    }
+
+    mostrarMiniMapaModal({
+      ticketId: t ? t.ticket_id : ticketId,
+      lat: coords.lat,
+      lng: coords.lng,
+      titulo: t ? (t.cliente || t.nombre_cliente || t.entidad_nombre || 'Abonado') : 'Abonado',
+      subtitulo: t ? (t.actividad || t.tipo_servicio || t.actividad_nombre || 'Servicio Técnico') : '',
+      zona: coords.zona || (t ? t.zona : ''),
+      direccion: t ? (t.direccion || t.ubicacion || t.direccion_servicio || '') : '',
+      telefono: t ? (t.telefono || t.telefono_contacto || t.telefono_entidad || '') : ''
+    });
+  }
+  window.mostrarMiniMapaModalParaTicket_ = mostrarMiniMapaModalParaTicket_;
+
+  /**
+   * Renderiza la píldora geográfica compacta (GeoPill) basada en Stitch.
+   * Si existen coordenadas, despliega el botón interactivo que abre el Mini Mapa In-App.
+   */
+  function renderizarGeoPill_(t, opts = {}) {
+    if (!t) return '';
+    const escFn = typeof escapeHtml === 'function' ? escapeHtml : (s => String(s || ''));
+    const zona = String(t.zona || t.municipio || '').trim().toUpperCase();
+    const coords = extraerCoordenadasTicket_(t);
+    const ticketId = String(t.ticket_id || '').trim();
+
+    let html = '<div class="inline-flex items-center gap-1.5 flex-wrap">';
+    if (zona) {
+      html += `<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700 bg-slate-100 border border-slate-200/80 px-2 py-0.5 rounded-md"><svg class="w-3 h-3 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg><span>${escFn(zona)}</span></span>`;
+    }
+
+    if (coords) {
+      const latFmt = coords.lat.toFixed(4);
+      const lngFmt = coords.lng.toFixed(4);
+      html += `<button type="button" class="inline-flex items-center gap-1 font-mono text-[10.5px] text-cyan-800 bg-cyan-50/90 hover:bg-cyan-100 transition-colors border border-cyan-200/90 px-2 py-0.5 rounded-full group cursor-pointer shadow-xs active:scale-95" onclick="mostrarMiniMapaModalParaTicket_('${escFn(ticketId)}')" title="Ver en Mini-Mapa interactivo in-app"><span>📍</span><span class="tracking-tight font-medium">${latFmt}, ${lngFmt}</span><span class="text-[9.5px] font-bold text-[#00A8E8] group-hover:underline">(Maps)</span></button>`;
+    }
+    html += '</div>';
+    return html;
+  }
+  window.renderizarGeoPill_ = renderizarGeoPill_;
+
+  /**
+   * Limpia y normaliza el nombre de la entidad para visualización operativa:
+   * Para escuelas con formato "Institución - Sede", extrae únicamente la "Sede Educativa"
+   * evitando textos sobredimensionados que saturan la interfaz.
+   * Para Clientes e Infraestructura conserva el nombre limpio sin redundancias.
+   */
+  function sanearNombreEntidad_(nombre, t) {
+    if (t) {
+      const directSede = String(t.sede || t.nombre_sede || '').trim();
+      if (directSede) return directSede;
+    }
+    if (!nombre) return '—';
+    const str = String(nombre).trim();
+    if (str.includes(' - ')) {
+      const partes = str.split(' - ');
+      if (partes.length >= 2 && partes[1].trim()) {
+        return partes.slice(1).join(' - ').trim();
+      }
+    }
+    return str;
+  }
+  window.sanearNombreEntidad_ = sanearNombreEntidad_;
+</script>

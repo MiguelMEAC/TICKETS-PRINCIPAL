@@ -1,0 +1,1025 @@
+<!DOCTYPE html><html lang="es"><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<title>TeleOps Command Center - Centro de Notificaciones</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect">
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet">
+<script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#fff7ed',
+              500: '#f97316',
+              600: '#ea580c',
+              700: '#c2410c'
+            }
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+      display: inline-block;
+      vertical-align: middle;
+      line-height: 1;
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 5px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 4px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="bg-slate-900 text-slate-100 font-sans antialiased min-h-screen overflow-x-hidden relative">
+<!-- Top Navigation Bar (NOC Console Header) -->
+<header class="h-16 bg-slate-950/90 border-b border-slate-800 px-6 flex items-center justify-between sticky top-0 z-40 backdrop-blur-md">
+<!-- Brand / System Info -->
+<div class="flex items-center gap-4">
+<div class="flex items-center gap-3">
+<div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-orange-600 to-amber-500 flex items-center justify-center text-white shadow-lg shadow-orange-500/20">
+<span class="material-symbols-outlined text-[20px]">hub</span>
+</div>
+<div>
+<div class="flex items-center gap-2">
+<span class="font-extrabold text-sm tracking-wider text-white">OCA TICS</span>
+<span class="text-[10px] font-mono bg-slate-800 text-orange-400 px-1.5 py-0.5 rounded border border-slate-700">v4.2</span>
+</div>
+<span class="text-[10px] font-mono text-slate-400 block -mt-0.5">TELEOPS COMMAND CONSOLE</span>
+</div>
+</div>
+<div class="h-6 w-px bg-slate-800 hidden sm:block mx-1"></div>
+<!-- Live Connectivity Telemetry -->
+<div class="hidden md:flex items-center gap-2 px-2.5 py-1 rounded-full bg-emerald-950/40 border border-emerald-800/50 text-[11px] font-medium text-emerald-400">
+<span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+<span class="font-mono font-semibold">NOC ONLINE</span>
+<span class="text-slate-500">·</span>
+<span class="text-slate-300 font-mono">99.8% SLA</span>
+</div>
+</div>
+<!-- Center Search & Fast Filter -->
+<div class="hidden lg:flex items-center w-96 relative">
+<span class="material-symbols-outlined text-[18px] text-slate-400 absolute left-3 pointer-events-none">search</span>
+<input class="w-full bg-slate-900 border border-slate-800 rounded-lg pl-9 pr-4 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-orange-500 font-mono transition-colors" placeholder="Buscar por ticket (#OR-...), nodo, IP (10.0.21.22)..." type="text">
+<span class="absolute right-2.5 px-1.5 py-0.5 text-[9px] font-mono text-slate-400 bg-slate-800 rounded border border-slate-700">⌘K</span>
+</div>
+<!-- Right Controls: Alarms, Bell Active, User -->
+<div class="flex items-center gap-3">
+<!-- Fast Quick Actions -->
+<div class="flex items-center gap-1.5 bg-slate-900 border border-slate-800 rounded-lg p-1">
+<button class="px-2.5 py-1 text-xs font-medium text-slate-300 hover:text-white rounded hover:bg-slate-800 transition-colors flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[15px] text-amber-400">warning</span>
+<span class="font-mono text-[11px]">1 Crítica</span>
+</button>
+<button class="px-2.5 py-1 text-xs font-medium text-slate-300 hover:text-white rounded hover:bg-slate-800 transition-colors flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[15px] text-blue-400">router</span>
+<span class="font-mono text-[11px]">Nodo San Rafael</span>
+</button>
+</div>
+<!-- Notifications Bell Trigger -->
+<div class="relative">
+<button class="relative p-2 rounded-xl bg-orange-500/10 text-orange-400 border border-orange-500/40 hover:bg-orange-500/20 transition-all flex items-center justify-center cursor-pointer shadow-sm shadow-orange-500/10" id="btnNotificacionesTrigger">
+<span class="material-symbols-outlined text-[20px]">notifications_active</span>
+<!-- Badge counter -->
+<span class="absolute -top-1 -right-1 px-1.5 py-0.2 min-w-[18px] h-[18px] text-[10px] font-mono font-bold bg-orange-600 text-white rounded-full flex items-center justify-center shadow-md animate-pulse" style="display: flex;">7</span>
+</button>
+</div>
+<!-- User Profile -->
+<div class="flex items-center gap-2 pl-2 border-l border-slate-800">
+<div class="w-8 h-8 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-xs font-mono font-bold text-orange-400">
+          AD
+        </div>
+<div class="hidden xl:block text-left leading-tight">
+<div class="text-xs font-bold text-slate-200">Admin NOC</div>
+<div class="text-[10px] font-mono text-slate-400">Mdamiguelcossio</div>
+</div>
+</div>
+</div>
+</header>
+<!-- Main Background NOC Console Layout -->
+<div class="flex h-[calc(100vh-64px)] overflow-hidden">
+<!-- Sidebar -->
+<aside class="w-64 bg-slate-950/60 border-r border-slate-800/80 p-4 flex flex-col justify-between hidden md:flex">
+<div class="space-y-6">
+<div>
+<div class="text-[10px] font-mono uppercase tracking-wider text-slate-500 font-semibold mb-2 px-3">Operaciones</div>
+<nav class="space-y-1">
+<a class="flex items-center gap-3 px-3 py-2 rounded-xl bg-orange-500/10 text-orange-400 font-medium text-xs border border-orange-500/20" href="#">
+<span class="material-symbols-outlined text-[18px]">alt_route</span>
+<span class="">Dispatch Console</span>
+<span class="ml-auto font-mono text-[10px] bg-orange-500/20 px-1.5 py-0.5 rounded text-orange-300">12</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 rounded-xl text-slate-400 hover:text-slate-200 hover:bg-slate-900 font-medium text-xs transition-colors" href="#">
+<span class="material-symbols-outlined text-[18px]">show_chart</span>
+<span class="">Live Telemetry</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 rounded-xl text-slate-400 hover:text-slate-200 hover:bg-slate-900 font-medium text-xs transition-colors" href="#">
+<span class="material-symbols-outlined text-[18px]">warning</span>
+<span class="">Active Alarms</span>
+<span class="ml-auto font-mono text-[10px] bg-rose-500/20 text-rose-400 px-1.5 py-0.5 rounded">3</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 rounded-xl text-slate-400 hover:text-slate-200 hover:bg-slate-900 font-medium text-xs transition-colors" href="#">
+<span class="material-symbols-outlined text-[18px]">engineering</span>
+<span class="">Field Units</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 rounded-xl text-slate-400 hover:text-slate-200 hover:bg-slate-900 font-medium text-xs transition-colors" href="#">
+<span class="material-symbols-outlined text-[18px]">lan</span>
+<span class="">Circuit Topology</span>
+</a>
+</nav>
+</div>
+<div>
+<div class="text-[10px] font-mono uppercase tracking-wider text-slate-500 font-semibold mb-2 px-3">Nodos Relevantes</div>
+<div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3 space-y-2">
+<div class="flex items-center justify-between text-xs">
+<span class="font-bold text-slate-200">E.R SAN RAFAEL</span>
+<span class="font-mono text-[10px] text-emerald-400">1004 · MK</span>
+</div>
+<div class="text-[11px] font-mono text-slate-400 flex items-center gap-1.5">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+<span class="">IP: 10.0.21.22</span>
+</div>
+<div class="text-[10px] text-slate-400">Municipio: SAN JOAQUIN</div>
+</div>
+</div>
+</div>
+<!-- Quick Radio Status -->
+<div class="p-3 bg-slate-900/60 border border-slate-800 rounded-xl text-xs space-y-1">
+<div class="flex items-center justify-between">
+<span class="font-mono text-[10px] text-slate-400">RADIO FREQ CH-04</span>
+<span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+</div>
+<p class="text-[11px] text-slate-300 font-medium truncate">Canal Despacho: Santander Sur</p>
+</div>
+</aside>
+<!-- Main NOC Workspace Dashboard -->
+<main class="flex-1 overflow-y-auto p-6 bg-slate-900/70 space-y-6 relative">
+<!-- Backdrop Dimmer Overlay -->
+<div class="absolute inset-0 bg-slate-950/40 backdrop-blur-[1px] pointer-events-none z-30 transition-opacity"></div>
+<!-- Operations HUD Top Stat Bar -->
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 relative z-10">
+<div class="bg-slate-950/60 border border-slate-800 rounded-2xl p-4">
+<div class="text-xs font-medium text-slate-400">Tickets Activos Hoy</div>
+<div class="text-2xl font-bold font-mono text-white mt-1">18 <span class="text-xs text-orange-400 font-sans font-normal">(4 agendados)</span></div>
+</div>
+<div class="bg-slate-950/60 border border-slate-800 rounded-2xl p-4">
+<div class="text-xs font-medium text-slate-400">Cuadrillas en Ruta</div>
+<div class="text-2xl font-bold font-mono text-white mt-1">6 <span class="text-xs text-emerald-400 font-sans font-normal">Unidades GPS OK</span></div>
+</div>
+<div class="bg-slate-950/60 border border-slate-800 rounded-2xl p-4">
+<div class="text-xs font-medium text-slate-400">Alarma Crítica</div>
+<div class="text-2xl font-bold font-mono text-rose-400 mt-1">#OR-0001 <span class="text-xs text-slate-400 font-sans font-normal">(Reprogramar)</span></div>
+</div>
+<div class="bg-slate-950/60 border border-slate-800 rounded-2xl p-4">
+<div class="text-xs font-medium text-slate-400">Nodo E.R San Rafael</div>
+<div class="text-2xl font-bold font-mono text-emerald-400 mt-1">ONLINE <span class="text-xs text-slate-400 font-mono font-normal">10.0.21.22</span></div>
+</div>
+</div>
+<!-- Ticket Queue Table in background -->
+<div class="bg-slate-950/70 border border-slate-800 rounded-2xl p-5 relative z-10">
+<div class="flex items-center justify-between mb-4">
+<div>
+<h2 class="text-sm font-bold text-white uppercase tracking-wider font-mono">Consola de Despacho &amp; Órdenes en Curso</h2>
+<p class="text-xs text-slate-400">Gestión de enlaces inalámbricos y mantenimiento de infraestructura escolar</p>
+</div>
+<div class="flex items-center gap-2">
+<span class="text-xs font-mono bg-slate-900 border border-slate-800 px-2.5 py-1 rounded-lg text-slate-300">Filtro: Todos los nodos</span>
+</div>
+</div>
+<div class="divide-y divide-slate-800/80 text-xs">
+<div class="py-3 flex items-center justify-between">
+<div class="flex items-center gap-3">
+<span class="font-mono font-bold text-blue-400 bg-blue-950/60 border border-blue-800/80 px-2 py-0.5 rounded">#OR-0009</span>
+<div>
+<div class="font-bold text-slate-200">COLEGIO INTEGRADO ROEL Y VELASCO - ESCUELA RURAL SAN JOAQUIN</div>
+<div class="text-[11px] text-slate-400">Técnico: Dilber Edilio Pardo Cortes · Hardware: LiteBeam 5AC Gen 2</div>
+</div>
+</div>
+<div class="flex items-center gap-3 font-mono">
+<span class="text-emerald-400 bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-800/60">PROGRAMADO</span>
+<span class="text-slate-400">2026-10-22 08:00</span>
+</div>
+</div>
+<div class="py-3 flex items-center justify-between">
+<div class="flex items-center gap-3">
+<span class="font-mono font-bold text-blue-400 bg-blue-950/60 border border-blue-800/80 px-2 py-0.5 rounded">#OR-0006</span>
+<div>
+<div class="font-bold text-slate-200">NODO BARBOSA - SUBESTACIÓN CENTRAL</div>
+<div class="text-[11px] text-slate-400">Técnico: Alfer Mauricio Gonzalez · Terminal de Ojo Calibre 4 AWG</div>
+</div>
+</div>
+<div class="flex items-center gap-3 font-mono">
+<span class="text-blue-400 bg-blue-950/60 px-2 py-0.5 rounded border border-blue-800/60">AGENDADA</span>
+<span class="text-slate-400">2026-10-31 08:00</span>
+</div>
+</div>
+<div class="py-3 flex items-center justify-between">
+<div class="flex items-center gap-3">
+<span class="font-mono font-bold text-rose-400 bg-rose-950/60 border border-rose-800/80 px-2 py-0.5 rounded">#OR-0001</span>
+<div>
+<div class="font-bold text-slate-200">OSNALDER ARTURO - PREDIO EL PINAR</div>
+<div class="text-[11px] text-rose-300">⚠️ Faltan evidencias de enlace. Requiere reprogramación inmediata.</div>
+</div>
+</div>
+<div class="flex items-center gap-3 font-mono">
+<span class="text-rose-400 bg-rose-950/60 px-2 py-0.5 rounded border border-rose-800/60">CRÍTICA</span>
+<span class="text-slate-400">14 oct</span>
+</div>
+</div>
+</div>
+</div>
+</main>
+</div>
+<!-- ========================================================================= -->
+<!-- USER REQUEST: CENTRO DE NOTIFICACIONES IN-APP MEJORADO                    -->
+<!-- ========================================================================= -->
+<div class="fixed top-16 right-2 sm:right-6 z-[99990] w-[470px] max-w-[96vw] bg-white rounded-2xl shadow-2xl border border-slate-200/90 overflow-hidden transition-all duration-150 text-slate-800 flex flex-col max-h-[calc(100vh-80px)]" id="panelCentroNotificaciones">
+<!-- Top Header Bar -->
+<div class="px-4 py-3 bg-slate-900 text-white flex items-center justify-between gap-2 border-b border-slate-800 shrink-0">
+<div class="flex items-center gap-2 min-w-0">
+<span class="material-symbols-outlined text-[20px] text-orange-400">notifications_active</span>
+<div class="min-w-0">
+<h3 class="font-bold text-xs sm:text-sm leading-tight truncate">Centro de Notificaciones</h3>
+<p class="text-[10px] text-slate-300 font-mono truncate" id="subtituloCentroNotif">Bandeja activa · Rol: ADMIN · NOC TeleOps</p>
+</div>
+</div>
+<div class="flex items-center gap-1.5 shrink-0">
+<button class="px-2 py-1 rounded-lg text-[10.5px] font-semibold bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 transition-colors cursor-pointer flex items-center gap-1" onclick="marcarTodasNotificacionesLeidas_()" title="Marcar todas como leídas" type="button">
+<span class="material-symbols-outlined text-[13px]">done_all</span>
+<span class="">✓ Leídas</span>
+</button>
+<button class="p-1 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer" onclick="refrescarNotificacionesInApp_(true)" title="Actualizar notificaciones" type="button">
+<span class="material-symbols-outlined text-[16px]">refresh</span>
+</button>
+<button class="p-1 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer" onclick="cerrarCentroNotificaciones_()" title="Cerrar" type="button">
+<span class="material-symbols-outlined text-[16px]">close</span>
+</button>
+</div>
+</div>
+<!-- Main Filter Tabs Header -->
+<div class="px-3 py-2 bg-slate-50 border-b border-slate-200/80 flex items-center justify-between gap-1 shrink-0">
+<div class="flex items-center gap-1">
+<button class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white text-slate-800 shadow-sm border border-slate-200/90 cursor-pointer transition-all" id="tabNotifTodas" onclick="filtrarTabNotificaciones_('todas')" type="button">
+          Todas <span class="ml-0.5 font-mono text-[10px] text-slate-500" id="countNotifTodas">11</span>
+</button>
+<button class="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 hover:bg-white/60 cursor-pointer transition-all" id="tabNotifNoLeidas" onclick="filtrarTabNotificaciones_('noleidas')" type="button">
+          No leídas <span class="ml-0.5 font-mono text-[10px] text-orange-600 font-bold" id="countNotifNoLeidas">7</span>
+</button>
+<button class="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 hover:bg-white/60 cursor-pointer transition-all" id="tabNotifCriticas" onclick="filtrarTabNotificaciones_('criticas')" type="button">
+          ⚠️ Críticas <span class="ml-0.5 font-mono text-[10px] text-rose-600 font-bold" id="countNotifCriticas">2</span>
+</button>
+</div>
+
+</div>
+<!-- Toolbar: Search, Sort and Category Chips -->
+<div class="px-3 py-2 bg-white border-b border-slate-200 space-y-2 shrink-0">
+<!-- Search Input & Sort Dropdown -->
+<div class="flex items-center gap-2">
+<div class="relative flex-1">
+<span class="material-symbols-outlined text-[16px] text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none">search</span>
+<input class="w-full bg-slate-50 border border-slate-200 rounded-lg pl-8 pr-3 py-1.5 text-[11px] text-slate-700 placeholder-slate-400 focus:outline-none focus:border-orange-500 focus:bg-white transition-all font-sans" id="inputBuscarNotif" oninput="aplicarFiltrosGlobales_()" placeholder="Buscar por motivo, nodo o #ticket..." type="text">
+</div>
+<!-- Sort Select -->
+<div class="flex items-center gap-1 shrink-0">
+<label class="text-[10px] font-mono text-slate-400 hidden sm:inline" for="selectOrdenNotif">Ordenar:</label>
+<select class="bg-slate-50 border border-slate-200 rounded-lg text-[11px] text-slate-700 font-medium py-1.5 px-2 focus:outline-none focus:border-orange-500 cursor-pointer transition-all" id="selectOrdenNotif" onchange="aplicarOrdenacionNotificaciones_()">
+<option value="recientes">Más recientes</option>
+<option value="antiguas">Más antiguas</option>
+<option value="prioridad">Mayor prioridad</option>
+<option value="ticket">Ticket / Nodo</option>
+</select>
+</div>
+</div>
+<!-- Quick Category Pills -->
+<div class="flex items-center gap-1.5 overflow-x-auto pb-0.5 text-[10.5px]">
+<button class="chip-filtro px-2 py-0.5 rounded-full font-bold bg-slate-800 text-white shrink-0 transition-all cursor-pointer" data-cat="todas" onclick="filtrarCategoriaChip_('todas')" type="button">
+          Todos los tipos
+        </button>
+<button class="chip-filtro px-2 py-0.5 rounded-full font-medium bg-slate-100 text-slate-600 hover:bg-blue-50 hover:text-blue-700 border border-slate-200 shrink-0 transition-all cursor-pointer" data-cat="programada" onclick="filtrarCategoriaChip_('programada')" type="button">
+          📅 Agendadas
+        </button>
+<button class="chip-filtro px-2 py-0.5 rounded-full font-medium bg-slate-100 text-slate-600 hover:bg-purple-50 hover:text-purple-700 border border-slate-200 shrink-0 transition-all cursor-pointer" data-cat="auditoria" onclick="filtrarCategoriaChip_('auditoria')" type="button">
+          🔍 Auditorías
+        </button>
+<button class="chip-filtro px-2 py-0.5 rounded-full font-medium bg-slate-100 text-slate-600 hover:bg-rose-50 hover:text-rose-700 border border-slate-200 shrink-0 transition-all cursor-pointer" data-cat="critica" onclick="filtrarCategoriaChip_('critica')" type="button">
+          ⚠️ Incidentes / Reprog
+        </button>
+<button class="chip-filtro px-2 py-0.5 rounded-full font-medium bg-slate-100 text-slate-600 hover:bg-amber-50 hover:text-amber-700 border border-slate-200 shrink-0 transition-all cursor-pointer" data-cat="telemetria" onclick="filtrarCategoriaChip_('telemetria')" type="button">
+          📡 Telemetría
+        </button>
+</div>
+</div>
+<!-- Scrollable Notification Items List -->
+<div class="flex-1 overflow-y-auto divide-y divide-slate-100 bg-white custom-scrollbar" id="listaCentroNotificaciones">
+<!-- ITEM 1: #OR-0006 - Programado NODO BARBOSA (Leída) -->
+<div class="p-3.5 transition-all cursor-pointer relative group border-b border-slate-100 last:border-b-0 bg-white hover:bg-slate-50/80 opacity-80 notif-item" data-destino="NODO BARBOSA" data-estado="leida" data-id="notif-1" data-prioridad="2" data-ticket="OR-0006" data-timestamp="2026-10-31T08:00:00" data-tipo="programada" onclick="abrirNotificacionTicket_('OPS_PROG_OR-0006_2026-10-31', 'OR-0006')">
+<!-- Header -->
+<div class="flex items-center justify-between gap-2 mb-1.5">
+<div class="flex items-center gap-1.5 min-w-0">
+<div class="w-6 h-6 rounded-md flex items-center justify-center shrink-0 bg-blue-50 text-blue-700 border border-blue-200">
+<span class="material-symbols-outlined text-[15px]">event_available</span>
+</div>
+<span class="font-mono font-bold text-[11px] text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200/80 shrink-0">#OR-0006</span>
+<span class="text-[11px] font-bold text-slate-800 truncate">Agendada</span>
+</div>
+<div class="flex items-center gap-1 shrink-0">
+<span class="text-[10px] font-mono text-slate-400">Hace 3 d</span>
+<button class="w-5 h-5 rounded hover:bg-slate-200/80 text-slate-400 hover:text-slate-700 flex items-center justify-center transition-colors cursor-pointer ml-0.5" onclick="marcarNotificacionLeidaIndividual_(this, event)" title="Marcar como leída" type="button">
+<span class="material-symbols-outlined text-[13px]">check</span>
+</button>
+</div>
+</div>
+<!-- Entidad / Destino -->
+<div class="text-xs font-bold text-slate-900 truncate mb-1.5">
+          NODO BARBOSA
+        </div>
+<!-- MOTIVO / POR QUÉ (DEDICATED TECH PILL/CONTAINER) -->
+<div class="mb-2 p-2 rounded-lg bg-blue-50/70 border border-blue-200/70 text-[11px] leading-relaxed">
+<span class="inline-flex items-center gap-1 font-bold text-[10px] uppercase font-mono text-blue-900 mb-0.5">
+<span class="material-symbols-outlined text-[13px] text-blue-600">info</span>
+            Motivo / Por qué:
+          </span>
+<p class="text-blue-950 font-medium">Mantenimiento preventivo programado para ajuste de aterramiento eléctrico y empalme en barrajes del nodo central.</p>
+</div>
+<!-- Mensaje / Cuadrilla -->
+<div class="bg-slate-100/60 rounded-lg px-2.5 py-1.5 border border-slate-200/60 text-[11px] text-slate-600 leading-relaxed">
+          Cuadrilla: ALFER MAURICIO GONZALEZ BORNACHERA · Fecha: 2026-10-31 08:00
+        </div>
+<!-- Footer interactivo -->
+<div class="mt-2 flex items-center justify-between pt-1 border-t border-slate-100/80">
+<span class="text-[10px] font-medium text-slate-400 font-mono">Estado: Programado</span>
+<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:text-blue-800">
+<span class="">Gestionar Orden</span>
+<span class="material-symbols-outlined text-[13px]">arrow_forward</span>
+</span>
+</div>
+</div>
+<!-- ITEM 2: #OR-0009 - COLEGIO INTEGRADO ROEL Y VELASCO (Leída) -->
+<div class="p-3.5 transition-all cursor-pointer relative group border-b border-slate-100 last:border-b-0 bg-white hover:bg-slate-50/80 opacity-80 notif-item" data-destino="COLEGIO INTEGRADO ROEL Y VELASCO - ESCUELA RURAL SAN JOAQUIN" data-estado="leida" data-id="notif-2" data-prioridad="2" data-ticket="OR-0009" data-timestamp="2026-10-21T08:00:00" data-tipo="programada" onclick="abrirNotificacionTicket_('OPS_PROG_OR-0009_2026-10-22', 'OR-0009')">
+<!-- Header -->
+<div class="flex items-center justify-between gap-2 mb-1.5">
+<div class="flex items-center gap-1.5 min-w-0">
+<div class="w-6 h-6 rounded-md flex items-center justify-center shrink-0 bg-blue-50 text-blue-700 border border-blue-200">
+<span class="material-symbols-outlined text-[15px]">event_available</span>
+</div>
+<span class="font-mono font-bold text-[11px] text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200/80 shrink-0">#OR-0009</span>
+<span class="text-[11px] font-bold text-slate-800 truncate">Agendada</span>
+</div>
+<div class="flex items-center gap-1 shrink-0">
+<span class="text-[10px] font-mono text-slate-400">21 oct</span>
+<button class="w-5 h-5 rounded hover:bg-slate-200/80 text-slate-400 hover:text-slate-700 flex items-center justify-center transition-colors cursor-pointer ml-0.5" onclick="marcarNotificacionLeidaIndividual_(this, event)" title="Marcar como leída" type="button">
+<span class="material-symbols-outlined text-[13px]">check</span>
+</button>
+</div>
+</div>
+<!-- Entidad / Destino -->
+<div class="text-xs font-bold text-slate-900 truncate mb-1.5">
+          COLEGIO INTEGRADO ROEL Y VELASCO - ESCUELA RURAL SAN JOAQUIN
+        </div>
+<!-- MOTIVO / POR QUÉ -->
+<div class="mb-2 p-2 rounded-lg bg-blue-50/70 border border-blue-200/70 text-[11px] leading-relaxed">
+<span class="inline-flex items-center gap-1 font-bold text-[10px] uppercase font-mono text-blue-900 mb-0.5">
+<span class="material-symbols-outlined text-[13px] text-blue-600">info</span>
+            Motivo / Por qué:
+          </span>
+<p class="text-blue-950 font-medium">Falla de enlace escolar por antena desalineada y corte de latiguillo exterior tras ráfagas de viento.</p>
+</div>
+<!-- Mensaje -->
+<div class="bg-slate-100/60 rounded-lg px-2.5 py-1.5 border border-slate-200/60 text-[11px] text-slate-600 leading-relaxed">
+          Cuadrilla: DILBER EDILIO PARDO CORTES · Fecha: 2026-10-22 08:00
+        </div>
+<!-- Footer interactivo -->
+<div class="mt-2 flex items-center justify-between pt-1 border-t border-slate-100/80">
+<span class="text-[10px] font-medium text-slate-400 font-mono">Estado: Programado</span>
+<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:text-blue-800">
+<span class="">Gestionar Orden</span>
+<span class="material-symbols-outlined text-[13px]">arrow_forward</span>
+</span>
+</div>
+</div>
+<!-- ITEM 3: #OR-0002 - Auditoría DIEGO ADRIEL (No leída) -->
+<div class="p-3.5 transition-all cursor-pointer relative group border-b border-slate-100 last:border-b-0 bg-slate-50/40 hover:bg-slate-50/90 font-medium notif-item" data-destino="DIEGO ADRIEL GALVIS HERNANDEZ" data-estado="noleida" data-id="notif-3" data-prioridad="3" data-ticket="OR-0002" data-timestamp="2026-10-17T14:30:00" data-tipo="auditoria" onclick="abrirNotificacionTicket_('AUDIT_REQ_OR-0002', 'OR-0002')">
+<!-- Header -->
+<div class="flex items-center justify-between gap-2 mb-1.5">
+<div class="flex items-center gap-1.5 min-w-0">
+<div class="w-6 h-6 rounded-md flex items-center justify-center shrink-0 bg-purple-50 text-purple-700 border border-purple-200">
+<span class="material-symbols-outlined text-[15px]">verified</span>
+</div>
+<span class="font-mono font-bold text-[11px] text-purple-700 bg-purple-50 px-1.5 py-0.5 rounded border border-purple-200/80 shrink-0">#OR-0002</span>
+<span class="text-[11px] font-bold text-slate-800 truncate">Auditoría Requerida</span>
+</div>
+<div class="flex items-center gap-1 shrink-0">
+<span class="w-2 h-2 rounded-full bg-orange-500 animate-pulse" title="No leída"></span>
+<span class="text-[10px] font-mono text-slate-400">17 oct</span>
+<button class="w-5 h-5 rounded hover:bg-slate-200/80 text-slate-400 hover:text-slate-700 flex items-center justify-center transition-colors cursor-pointer ml-0.5" onclick="marcarNotificacionLeidaIndividual_(this, event)" title="Marcar como leída" type="button">
+<span class="material-symbols-outlined text-[13px]">check</span>
+</button>
+</div>
+</div>
+<!-- Entidad / Destino -->
+<div class="text-xs font-bold text-slate-900 truncate mb-1.5">
+          DIEGO ADRIEL GALVIS HERNANDEZ
+        </div>
+<!-- MOTIVO / POR QUÉ -->
+<div class="mb-2 p-2 rounded-lg bg-purple-50/80 border border-purple-200/80 text-[11px] leading-relaxed">
+<span class="inline-flex items-center gap-1 font-bold text-[10px] uppercase font-mono text-purple-900 mb-0.5">
+<span class="material-symbols-outlined text-[13px] text-purple-600">verified_user</span>
+            Motivo / Por qué:
+          </span>
+<p class="text-purple-950 font-medium">Cierre técnico enviado por cuadrilla en terreno; requiere validación de fotomultas, SNR y actas firmadas por rectoría.</p>
+</div>
+<!-- Mensaje -->
+<div class="bg-slate-100/60 rounded-lg px-2.5 py-1.5 border border-slate-200/60 text-[11px] text-slate-600 leading-relaxed">
+          Ejecutado por MAICOL PINZON HIGUITA. Listo para revisión de evidencias.
+        </div>
+<!-- Footer interactivo -->
+<div class="mt-2 flex items-center justify-between pt-1 border-t border-slate-100/80">
+<span class="text-[10px] font-medium text-slate-400 font-mono">Estado: Auditar</span>
+<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-purple-600 hover:text-purple-800">
+<span class="">Gestionar Orden</span>
+<span class="material-symbols-outlined text-[13px]">arrow_forward</span>
+</span>
+</div>
+</div>
+<!-- ITEM 4: #OR-0002 - Agendada anterior DIEGO ADRIEL (No leída) -->
+<div class="p-3.5 transition-all cursor-pointer relative group border-b border-slate-100 last:border-b-0 bg-slate-50/40 hover:bg-slate-50/90 font-medium notif-item" data-destino="DIEGO ADRIEL GALVIS HERNANDEZ" data-estado="noleida" data-id="notif-4" data-prioridad="2" data-ticket="OR-0002" data-timestamp="2026-10-16T11:00:00" data-tipo="programada" onclick="abrirNotificacionTicket_('OPS_PROG_OR-0002_2026-10-17', 'OR-0002')">
+<!-- Header -->
+<div class="flex items-center justify-between gap-2 mb-1.5">
+<div class="flex items-center gap-1.5 min-w-0">
+<div class="w-6 h-6 rounded-md flex items-center justify-center shrink-0 bg-blue-50 text-blue-700 border border-blue-200">
+<span class="material-symbols-outlined text-[15px]">event_available</span>
+</div>
+<span class="font-mono font-bold text-[11px] text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200/80 shrink-0">#OR-0002</span>
+<span class="text-[11px] font-bold text-slate-800 truncate">Re-Agendada</span>
+</div>
+<div class="flex items-center gap-1 shrink-0">
+<span class="w-2 h-2 rounded-full bg-orange-500 animate-pulse" title="No leída"></span>
+<span class="text-[10px] font-mono text-slate-400">16 oct</span>
+<button class="w-5 h-5 rounded hover:bg-slate-200/80 text-slate-400 hover:text-slate-700 flex items-center justify-center transition-colors cursor-pointer ml-0.5" onclick="marcarNotificacionLeidaIndividual_(this, event)" title="Marcar como leída" type="button">
+<span class="material-symbols-outlined text-[13px]">check</span>
+</button>
+</div>
+</div>
+<!-- Entidad / Destino -->
+<div class="text-xs font-bold text-slate-900 truncate mb-1.5">
+          DIEGO ADRIEL GALVIS HERNANDEZ
+        </div>
+<!-- MOTIVO / POR QUÉ -->
+<div class="mb-2 p-2 rounded-lg bg-blue-50/70 border border-blue-200/70 text-[11px] leading-relaxed">
+<span class="inline-flex items-center gap-1 font-bold text-[10px] uppercase font-mono text-blue-900 mb-0.5">
+<span class="material-symbols-outlined text-[13px] text-blue-600">info</span>
+            Motivo / Por qué:
+          </span>
+<p class="text-blue-950 font-medium">Reasignación de fecha de visita técnica acordada previamente con rector.</p>
+</div>
+<!-- Mensaje -->
+<div class="bg-slate-100/60 rounded-lg px-2.5 py-1.5 border border-slate-200/60 text-[11px] text-slate-600 leading-relaxed">
+          Cuadrilla: MAICOL PINZON HIGUITA · Nueva Fecha: 2026-10-17 08:00
+        </div>
+<!-- Footer interactivo -->
+<div class="mt-2 flex items-center justify-between pt-1 border-t border-slate-100/80">
+<span class="text-[10px] font-medium text-slate-400 font-mono">Estado: Auditar</span>
+<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:text-blue-800">
+<span class="">Gestionar Orden</span>
+<span class="material-symbols-outlined text-[13px]">arrow_forward</span>
+</span>
+</div>
+</div>
+<!-- ITEM 5: #OR-0001 - Reprogramar CRÍTICA OSNALDER ARTURO (Leída, Crítica) -->
+<div class="p-3.5 transition-all cursor-pointer relative group border-b border-slate-100 last:border-b-0 bg-white hover:bg-slate-50/80 opacity-80 notif-item" data-destino="OSNALDER ARTURO" data-estado="leida" data-id="notif-5" data-prioridad="4" data-ticket="OR-0001" data-timestamp="2026-10-14T17:00:00" data-tipo="critica" onclick="abrirNotificacionTicket_('REPROG_OR-0001_98c868ce-4e7c-4f46-9d96-06a25169e6d6', 'OR-0001')">
+<!-- Header -->
+<div class="flex items-center justify-between gap-2 mb-1.5">
+<div class="flex items-center gap-1.5 min-w-0">
+<div class="w-6 h-6 rounded-md flex items-center justify-center shrink-0 bg-rose-50 text-rose-700 border border-rose-200">
+<span class="material-symbols-outlined text-[15px]">event_busy</span>
+</div>
+<span class="font-mono font-bold text-[11px] text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200/80 shrink-0">#OR-0001</span>
+<span class="text-[11px] font-bold text-slate-800 truncate">Reprogramar</span>
+<span class="px-1.5 py-0.2 rounded text-[9px] font-mono font-bold bg-rose-100 text-rose-800 border border-rose-200 shrink-0">CRÍTICA</span>
+</div>
+<div class="flex items-center gap-1 shrink-0">
+<span class="text-[10px] font-mono text-slate-400">14 oct</span>
+<button class="w-5 h-5 rounded hover:bg-slate-200/80 text-slate-400 hover:text-slate-700 flex items-center justify-center transition-colors cursor-pointer ml-0.5" onclick="marcarNotificacionLeidaIndividual_(this, event)" title="Marcar como leída" type="button">
+<span class="material-symbols-outlined text-[13px]">check</span>
+</button>
+</div>
+</div>
+<!-- Entidad / Destino -->
+<div class="text-xs font-bold text-slate-900 truncate mb-1.5">
+          OSNALDER ARTURO - PREDIO EL PINAR
+        </div>
+<!-- MOTIVO / POR QUÉ (CRÍTICA) -->
+<div class="mb-2 p-2 rounded-lg bg-rose-50/90 border border-rose-200 text-[11px] leading-relaxed">
+<span class="inline-flex items-center gap-1 font-bold text-[10px] uppercase font-mono text-rose-900 mb-0.5">
+<span class="material-symbols-outlined text-[13px] text-rose-600">report_problem</span>
+            Motivo / Por qué:
+          </span>
+<p class="text-rose-950 font-semibold">RECHAZO EN AUDITORÍA: El técnico no subió fotografías de prueba de velocidad ni anclaje a mástil. Requiere re-visita prioritaria.</p>
+</div>
+<!-- Mensaje -->
+<div class="bg-rose-50/40 rounded-lg px-2.5 py-1.5 border border-rose-200/60 text-[11px] text-rose-800 leading-relaxed">
+          ⚠️ Faltan evidencias técnicas indispensables para firma de acta.
+        </div>
+<!-- Footer interactivo -->
+<div class="mt-2 flex items-center justify-between pt-1 border-t border-slate-100/80">
+<span class="text-[10px] font-medium text-slate-400 font-mono">Estado: EN_ESPERA</span>
+<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-600 hover:text-rose-800">
+<span class="">Gestionar Orden Prioritaria</span>
+<span class="material-symbols-outlined text-[13px]">arrow_forward</span>
+</span>
+</div>
+</div>
+<!-- ITEM 6: NOTIFICACIÓN DE TELEMETRÍA - NODO SAN RAFAEL (No leída, Telemetría/Crítica) -->
+<div class="p-3.5 transition-all cursor-pointer relative group border-b border-slate-100 last:border-b-0 bg-slate-50/40 hover:bg-slate-50/90 font-medium notif-item" data-destino="E.R SAN RAFAEL" data-estado="noleida" data-id="notif-6" data-prioridad="4" data-ticket="NODE-MK1004" data-timestamp="2026-10-23T06:15:00" data-tipo="telemetria" onclick="abrirNotificacionTicket_('NOC_TELEMETRY_SAN_RAFAEL', 'MK-1004')">
+<!-- Header -->
+<div class="flex items-center justify-between gap-2 mb-1.5">
+<div class="flex items-center gap-1.5 min-w-0">
+<div class="w-6 h-6 rounded-md flex items-center justify-center shrink-0 bg-amber-50 text-amber-700 border border-amber-200">
+<span class="material-symbols-outlined text-[15px]">sensors</span>
+</div>
+<span class="font-mono font-bold text-[11px] text-amber-800 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200/80 shrink-0">#MK-1004</span>
+<span class="text-[11px] font-bold text-slate-800 truncate">Telemetría NOC</span>
+<span class="px-1.5 py-0.2 rounded text-[9px] font-mono font-bold bg-amber-100 text-amber-800 border border-amber-300 shrink-0">ALERTA</span>
+</div>
+<div class="flex items-center gap-1 shrink-0">
+<span class="w-2 h-2 rounded-full bg-orange-500 animate-pulse" title="No leída"></span>
+<span class="text-[10px] font-mono text-slate-400">Hoy 06:15</span>
+<button class="w-5 h-5 rounded hover:bg-slate-200/80 text-slate-400 hover:text-slate-700 flex items-center justify-center transition-colors cursor-pointer ml-0.5" onclick="marcarNotificacionLeidaIndividual_(this, event)" title="Marcar como leída" type="button">
+<span class="material-symbols-outlined text-[13px]">check</span>
+</button>
+</div>
+</div>
+<!-- Entidad / Destino -->
+<div class="text-xs font-bold text-slate-900 truncate mb-1.5">
+          E.R SAN RAFAEL · IP: 10.0.21.22
+        </div>
+<!-- MOTIVO / POR QUÉ -->
+<div class="mb-2 p-2 rounded-lg bg-amber-50/90 border border-amber-200 text-[11px] leading-relaxed">
+<span class="inline-flex items-center gap-1 font-bold text-[10px] uppercase font-mono text-amber-900 mb-0.5">
+<span class="material-symbols-outlined text-[13px] text-amber-600">alt_route</span>
+            Motivo / Por qué:
+          </span>
+<p class="text-amber-950 font-semibold">Flapping de interfaz SFP (10.0.21.22) detectado en nodo repetidor.</p>
+</div>
+<!-- Mensaje -->
+<div class="bg-slate-100/60 rounded-lg px-2.5 py-1.5 border border-slate-200/60 text-[11px] text-slate-600 leading-relaxed font-mono">
+          Mikrotik CCR1009 · Pérdida paquetes: 12% · San Joaquín Santander
+        </div>
+<!-- Footer interactivo -->
+<div class="mt-2 flex items-center justify-between pt-1 border-t border-slate-100/80">
+<span class="text-[10px] font-medium text-emerald-600 font-mono">Enlace en recuperación</span>
+<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 hover:text-amber-900">
+<span class="">Ver SFP Console</span>
+<span class="material-symbols-outlined text-[13px]">arrow_forward</span>
+</span>
+</div>
+</div>
+<!-- ITEM 7: #OR-0001 - Auditoría previa OSNALDER ARTURO (No leída) -->
+<div class="p-3.5 transition-all cursor-pointer relative group border-b border-slate-100 last:border-b-0 bg-slate-50/40 hover:bg-slate-50/90 font-medium notif-item" data-destino="OSNALDER ARTURO" data-estado="noleida" data-id="notif-7" data-prioridad="3" data-ticket="OR-0001" data-timestamp="2026-10-14T14:20:00" data-tipo="auditoria" onclick="abrirNotificacionTicket_('AUDIT_REQ_OR-0001', 'OR-0001')">
+<!-- Header -->
+<div class="flex items-center justify-between gap-2 mb-1.5">
+<div class="flex items-center gap-1.5 min-w-0">
+<div class="w-6 h-6 rounded-md flex items-center justify-center shrink-0 bg-purple-50 text-purple-700 border border-purple-200">
+<span class="material-symbols-outlined text-[15px]">verified</span>
+</div>
+<span class="font-mono font-bold text-[11px] text-purple-700 bg-purple-50 px-1.5 py-0.5 rounded border border-purple-200/80 shrink-0">#OR-0001</span>
+<span class="text-[11px] font-bold text-slate-800 truncate">Auditoría Previa</span>
+</div>
+<div class="flex items-center gap-1 shrink-0">
+<span class="w-2 h-2 rounded-full bg-orange-500 animate-pulse" title="No leída"></span>
+<span class="text-[10px] font-mono text-slate-400">14 oct</span>
+<button class="w-5 h-5 rounded hover:bg-slate-200/80 text-slate-400 hover:text-slate-700 flex items-center justify-center transition-colors cursor-pointer ml-0.5" onclick="marcarNotificacionLeidaIndividual_(this, event)" title="Marcar como leída" type="button">
+<span class="material-symbols-outlined text-[13px]">check</span>
+</button>
+</div>
+</div>
+<!-- Entidad / Destino -->
+<div class="text-xs font-bold text-slate-900 truncate mb-1.5">
+          OSNALDER ARTURO
+        </div>
+<!-- MOTIVO / POR QUÉ -->
+<div class="mb-2 p-2 rounded-lg bg-purple-50/80 border border-purple-200/80 text-[11px] leading-relaxed">
+<span class="inline-flex items-center gap-1 font-bold text-[10px] uppercase font-mono text-purple-900 mb-0.5">
+<span class="material-symbols-outlined text-[13px] text-purple-600">verified_user</span>
+            Motivo / Por qué:
+          </span>
+<p class="text-purple-950 font-medium">Revisión técnica en cola de despacho con solicitud de verificación.</p>
+</div>
+<!-- Mensaje -->
+<div class="bg-slate-100/60 rounded-lg px-2.5 py-1.5 border border-slate-200/60 text-[11px] text-slate-600 leading-relaxed">
+          Ejecutado por Cuadrilla. Listo para revisión de evidencias.
+        </div>
+<!-- Footer interactivo -->
+<div class="mt-2 flex items-center justify-between pt-1 border-t border-slate-100/80">
+<span class="text-[10px] font-medium text-slate-400 font-mono">Estado: EN_ESPERA</span>
+<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-purple-600 hover:text-purple-800">
+<span class="">Gestionar Orden</span>
+<span class="material-symbols-outlined text-[13px]">arrow_forward</span>
+</span>
+</div>
+</div>
+<!-- ITEM 8: #OR-0001 - Agendada inicial OSNALDER ARTURO (No leída) -->
+<div class="p-3.5 transition-all cursor-pointer relative group border-b border-slate-100 last:border-b-0 bg-slate-50/40 hover:bg-slate-50/90 font-medium notif-item" data-destino="OSNALDER ARTURO" data-estado="noleida" data-id="notif-8" data-prioridad="2" data-ticket="OR-0001" data-timestamp="2026-10-14T09:15:00" data-tipo="programada" onclick="abrirNotificacionTicket_('OPS_PROG_OR-0001_2026-10-15', 'OR-0001')">
+<!-- Header -->
+<div class="flex items-center justify-between gap-2 mb-1.5">
+<div class="flex items-center gap-1.5 min-w-0">
+<div class="w-6 h-6 rounded-md flex items-center justify-center shrink-0 bg-blue-50 text-blue-700 border border-blue-200">
+<span class="material-symbols-outlined text-[15px]">event_available</span>
+</div>
+<span class="font-mono font-bold text-[11px] text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200/80 shrink-0">#OR-0001</span>
+<span class="text-[11px] font-bold text-slate-800 truncate">Agendada Inicial</span>
+</div>
+<div class="flex items-center gap-1 shrink-0">
+<span class="w-2 h-2 rounded-full bg-orange-500 animate-pulse" title="No leída"></span>
+<span class="text-[10px] font-mono text-slate-400">14 oct</span>
+<button class="w-5 h-5 rounded hover:bg-slate-200/80 text-slate-400 hover:text-slate-700 flex items-center justify-center transition-colors cursor-pointer ml-0.5" onclick="marcarNotificacionLeidaIndividual_(this, event)" title="Marcar como leída" type="button">
+<span class="material-symbols-outlined text-[13px]">check</span>
+</button>
+</div>
+</div>
+<!-- Entidad / Destino -->
+<div class="text-xs font-bold text-slate-900 truncate mb-1.5">
+          OSNALDER ARTURO
+        </div>
+<!-- MOTIVO / POR QUÉ -->
+<div class="mb-2 p-2 rounded-lg bg-blue-50/70 border border-blue-200/70 text-[11px] leading-relaxed">
+<span class="inline-flex items-center gap-1 font-bold text-[10px] uppercase font-mono text-blue-900 mb-0.5">
+<span class="material-symbols-outlined text-[13px] text-blue-600">info</span>
+            Motivo / Por qué:
+          </span>
+<p class="text-blue-950 font-medium">Asignación inicial de orden de soporte de enlace rural.</p>
+</div>
+<!-- Mensaje -->
+<div class="bg-slate-100/60 rounded-lg px-2.5 py-1.5 border border-slate-200/60 text-[11px] text-slate-600 leading-relaxed">
+          Cuadrilla: DEYVIS ALONSO CHACON GUAITERO · Fecha: 2026-10-15 10:30
+        </div>
+<!-- Footer interactivo -->
+<div class="mt-2 flex items-center justify-between pt-1 border-t border-slate-100/80">
+<span class="text-[10px] font-medium text-slate-400 font-mono">Estado: EN_ESPERA</span>
+<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:text-blue-800">
+<span class="">Gestionar Orden</span>
+<span class="material-symbols-outlined text-[13px]">arrow_forward</span>
+</span>
+</div>
+</div>
+<!-- ITEM 9: #OR-0009 - Ticket con Materiales LITEBEAM (No leída) -->
+<div class="p-3.5 transition-all cursor-pointer relative group border-b border-slate-100 last:border-b-0 bg-slate-50/40 hover:bg-slate-50/90 font-medium notif-item" data-destino="COLEGIO INTEGRADO ROEL Y VELASCO - ESCUELA RURAL SAN JOAQUIN" data-estado="noleida" data-id="notif-9" data-prioridad="2" data-ticket="OR-0009" data-timestamp="2026-10-21T16:00:00" data-tipo="programada" onclick="abrirNotificacionTicket_('TK_PROG_OR-0009', 'OR-0009')">
+<!-- Header -->
+<div class="flex items-center justify-between gap-2 mb-1.5">
+<div class="flex items-center gap-1.5 min-w-0">
+<div class="w-6 h-6 rounded-md flex items-center justify-center shrink-0 bg-blue-50 text-blue-700 border border-blue-200">
+<span class="material-symbols-outlined text-[15px]">inventory_2</span>
+</div>
+<span class="font-mono font-bold text-[11px] text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200/80 shrink-0">#OR-0009</span>
+<span class="text-[11px] font-bold text-slate-800 truncate">Material Asignado</span>
+</div>
+<div class="flex items-center gap-1 shrink-0">
+<span class="w-2 h-2 rounded-full bg-orange-500 animate-pulse" title="No leída"></span>
+<span class="text-[10px] font-mono text-slate-400">21 oct</span>
+<button class="w-5 h-5 rounded hover:bg-slate-200/80 text-slate-400 hover:text-slate-700 flex items-center justify-center transition-colors cursor-pointer ml-0.5" onclick="marcarNotificacionLeidaIndividual_(this, event)" title="Marcar como leída" type="button">
+<span class="material-symbols-outlined text-[13px]">check</span>
+</button>
+</div>
+</div>
+<!-- Entidad / Destino -->
+<div class="text-xs font-bold text-slate-900 truncate mb-1.5">
+          COLEGIO INTEGRADO ROEL Y VELASCO - ESCUELA RURAL SAN JOAQUIN
+        </div>
+<!-- MOTIVO / POR QUÉ -->
+<div class="mb-2 p-2 rounded-lg bg-blue-50/70 border border-blue-200/70 text-[11px] leading-relaxed">
+<span class="inline-flex items-center gap-1 font-bold text-[10px] uppercase font-mono text-blue-900 mb-0.5">
+<span class="material-symbols-outlined text-[13px] text-blue-600">info</span>
+            Motivo / Por qué:
+          </span>
+<p class="text-blue-950 font-medium">Falla de enlace escolar por antena desalineada y corte de latiguillo exterior tras ráfagas de viento.</p>
+</div>
+<!-- Material Pill -->
+<div class="mt-1 text-[10.5px] text-orange-800 font-semibold truncate flex items-center gap-1 bg-orange-50/80 px-2 py-1 rounded-lg border border-orange-200/70 w-fit">
+<span class="material-symbols-outlined text-[14px] text-orange-600">inventory</span>
+<span class="">📦 LITEBEAM 5AC GEN 2 (1 und) despachada a móvil</span>
+</div>
+<!-- Footer interactivo -->
+<div class="mt-2 flex items-center justify-between pt-1 border-t border-slate-100/80">
+<span class="text-[10px] font-medium text-slate-400 font-mono">Estado: Programado</span>
+<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:text-blue-800">
+<span class="">Gestionar Orden</span>
+<span class="material-symbols-outlined text-[13px]">arrow_forward</span>
+</span>
+</div>
+</div>
+<!-- ITEM 10: #OR-0006 - Ticket con Terminal de Ojo Calibre 4 AWG (Leída) -->
+<div class="p-3.5 transition-all cursor-pointer relative group border-b border-slate-100 last:border-b-0 bg-white hover:bg-slate-50/80 opacity-80 notif-item" data-destino="NODO BARBOSA" data-estado="leida" data-id="notif-10" data-prioridad="2" data-ticket="OR-0006" data-timestamp="2026-10-31T07:30:00" data-tipo="programada" onclick="abrirNotificacionTicket_('TK_PROG_OR-0006', 'OR-0006')">
+<!-- Header -->
+<div class="flex items-center justify-between gap-2 mb-1.5">
+<div class="flex items-center gap-1.5 min-w-0">
+<div class="w-6 h-6 rounded-md flex items-center justify-center shrink-0 bg-blue-50 text-blue-700 border border-blue-200">
+<span class="material-symbols-outlined text-[15px]">inventory_2</span>
+</div>
+<span class="font-mono font-bold text-[11px] text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200/80 shrink-0">#OR-0006</span>
+<span class="text-[11px] font-bold text-slate-800 truncate">Material Eléctrico</span>
+</div>
+<div class="flex items-center gap-1 shrink-0">
+<span class="text-[10px] font-mono text-slate-400">Hace 3 d</span>
+<button class="w-5 h-5 rounded hover:bg-slate-200/80 text-slate-400 hover:text-slate-700 flex items-center justify-center transition-colors cursor-pointer ml-0.5" onclick="marcarNotificacionLeidaIndividual_(this, event)" title="Marcar como leída" type="button">
+<span class="material-symbols-outlined text-[13px]">check</span>
+</button>
+</div>
+</div>
+<!-- Entidad / Destino -->
+<div class="text-xs font-bold text-slate-900 truncate mb-1.5">
+          NODO BARBOSA
+        </div>
+<!-- MOTIVO / POR QUÉ -->
+<div class="mb-2 p-2 rounded-lg bg-blue-50/70 border border-blue-200/70 text-[11px] leading-relaxed">
+<span class="inline-flex items-center gap-1 font-bold text-[10px] uppercase font-mono text-blue-900 mb-0.5">
+<span class="material-symbols-outlined text-[13px] text-blue-600">info</span>
+            Motivo / Por qué:
+          </span>
+<p class="text-blue-950 font-medium">Mantenimiento preventivo programado para ajuste de aterramiento eléctrico y empalme en barrajes del nodo central.</p>
+</div>
+<!-- Material Pill -->
+<div class="mt-1 text-[10.5px] text-orange-800 font-semibold truncate flex items-center gap-1 bg-orange-50/80 px-2 py-1 rounded-lg border border-orange-200/70 w-fit">
+<span class="material-symbols-outlined text-[14px] text-orange-600">bolt</span>
+<span class="">📦 TERMINAL DE OJO CALIBRE 4 AWG (4 UND) asignadas</span>
+</div>
+<!-- Footer interactivo -->
+<div class="mt-2 flex items-center justify-between pt-1 border-t border-slate-100/80">
+<span class="text-[10px] font-medium text-slate-400 font-mono">Estado: Programado</span>
+<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:text-blue-800">
+<span class="">Gestionar Orden</span>
+<span class="material-symbols-outlined text-[13px]">arrow_forward</span>
+</span>
+</div>
+</div>
+<!-- ITEM 11: #OR-0002 - Visita previa Diego Adriel (No leída) -->
+<div class="p-3.5 transition-all cursor-pointer relative group border-b border-slate-100 last:border-b-0 bg-slate-50/40 hover:bg-slate-50/90 font-medium notif-item" data-destino="DIEGO ADRIEL GALVIS HERNANDEZ" data-estado="noleida" data-id="notif-11" data-prioridad="2" data-ticket="OR-0002" data-timestamp="2026-10-15T15:00:00" data-tipo="programada" onclick="abrirNotificacionTicket_('OPS_PROG_OR-0002_2026-10-15', 'OR-0002')">
+<!-- Header -->
+<div class="flex items-center justify-between gap-2 mb-1.5">
+<div class="flex items-center gap-1.5 min-w-0">
+<div class="w-6 h-6 rounded-md flex items-center justify-center shrink-0 bg-blue-50 text-blue-700 border border-blue-200">
+<span class="material-symbols-outlined text-[15px]">event_available</span>
+</div>
+<span class="font-mono font-bold text-[11px] text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200/80 shrink-0">#OR-0002</span>
+<span class="text-[11px] font-bold text-slate-800 truncate">Agendada Inicial</span>
+</div>
+<div class="flex items-center gap-1 shrink-0">
+<span class="w-2 h-2 rounded-full bg-orange-500 animate-pulse" title="No leída"></span>
+<span class="text-[10px] font-mono text-slate-400">15 oct</span>
+<button class="w-5 h-5 rounded hover:bg-slate-200/80 text-slate-400 hover:text-slate-700 flex items-center justify-center transition-colors cursor-pointer ml-0.5" onclick="marcarNotificacionLeidaIndividual_(this, event)" title="Marcar como leída" type="button">
+<span class="material-symbols-outlined text-[13px]">check</span>
+</button>
+</div>
+</div>
+<!-- Entidad / Destino -->
+<div class="text-xs font-bold text-slate-900 truncate mb-1.5">
+          DIEGO ADRIEL GALVIS HERNANDEZ
+        </div>
+<!-- MOTIVO / POR QUÉ -->
+<div class="mb-2 p-2 rounded-lg bg-blue-50/70 border border-blue-200/70 text-[11px] leading-relaxed">
+<span class="inline-flex items-center gap-1 font-bold text-[10px] uppercase font-mono text-blue-900 mb-0.5">
+<span class="material-symbols-outlined text-[13px] text-blue-600">info</span>
+            Motivo / Por qué:
+          </span>
+<p class="text-blue-950 font-medium">Reasignación de fecha de visita técnica acordada previamente con rector.</p>
+</div>
+<!-- Mensaje -->
+<div class="bg-slate-100/60 rounded-lg px-2.5 py-1.5 border border-slate-200/60 text-[11px] text-slate-600 leading-relaxed">
+          Cuadrilla: MAICOL PINZON HIGUITA · Fecha: 2026-10-15 08:00
+        </div>
+<!-- Footer interactivo -->
+<div class="mt-2 flex items-center justify-between pt-1 border-t border-slate-100/80">
+<span class="text-[10px] font-medium text-slate-400 font-mono">Estado: Auditar</span>
+<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:text-blue-800">
+<span class="">Gestionar Orden</span>
+<span class="material-symbols-outlined text-[13px]">arrow_forward</span>
+</span>
+</div>
+</div>
+</div>
+<!-- Quick Footer Action within Panel -->
+<div class="p-2.5 bg-slate-50 border-t border-slate-200/80 flex items-center justify-between text-[11px] shrink-0">
+<span class="text-slate-500 font-mono" id="footerConteoTexto">11 registradas · 7 sin leer</span>
+<button class="text-orange-600 hover:text-orange-700 font-bold hover:underline cursor-pointer flex items-center gap-1" onclick="marcarTodasNotificacionesLeidas_()">
+<span class="material-symbols-outlined text-[14px]">done_all</span>
+<span class="">Limpiar pendientes</span>
+</button>
+</div>
+</div>
+<!-- Interactive JavaScript logic for tabs, search, sort, read actions -->
+<script>
+    let estadoTabActual = 'todas';
+    let categoriaChipActual = 'todas';
+
+    function filtrarTabNotificaciones_(tab) {
+      estadoTabActual = tab;
+      const btnTodas = document.getElementById('tabNotifTodas');
+      const btnNoLeidas = document.getElementById('tabNotifNoLeidas');
+      const btnCriticas = document.getElementById('tabNotifCriticas');
+
+      [btnTodas, btnNoLeidas, btnCriticas].forEach(b => {
+        b.className = "px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 hover:bg-white/60 cursor-pointer transition-all";
+      });
+
+      if (tab === 'todas') {
+        btnTodas.className = "px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white text-slate-800 shadow-sm border border-slate-200/90 cursor-pointer transition-all";
+      } else if (tab === 'noleidas') {
+        btnNoLeidas.className = "px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white text-orange-600 shadow-sm border border-slate-200/90 cursor-pointer transition-all";
+      } else if (tab === 'criticas') {
+        btnCriticas.className = "px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white text-rose-600 shadow-sm border border-slate-200/90 cursor-pointer transition-all";
+      }
+
+      aplicarFiltrosGlobales_();
+    }
+
+    function filtrarCategoriaChip_(cat) {
+      categoriaChipActual = cat;
+      const chips = document.querySelectorAll('.chip-filtro');
+      chips.forEach(chip => {
+        const chipCat = chip.getAttribute('data-cat');
+        if (chipCat === cat) {
+          chip.className = "chip-filtro px-2 py-0.5 rounded-full font-bold bg-slate-800 text-white shrink-0 transition-all cursor-pointer";
+        } else {
+          chip.className = "chip-filtro px-2 py-0.5 rounded-full font-medium bg-slate-100 text-slate-600 hover:bg-slate-200/80 border border-slate-200 shrink-0 transition-all cursor-pointer";
+        }
+      });
+      aplicarFiltrosGlobales_();
+    }
+
+    function aplicarFiltrosGlobales_() {
+      const query = (document.getElementById('inputBuscarNotif')?.value || '').toLowerCase().trim();
+      const items = document.querySelectorAll('#listaCentroNotificaciones .notif-item');
+
+      let visibles = 0;
+      items.forEach(item => {
+        const estado = item.getAttribute('data-estado');
+        const tipo = item.getAttribute('data-tipo');
+        const texto = item.textContent.toLowerCase();
+
+        // 1. Tab filter
+        let cumpleTab = true;
+        if (estadoTabActual === 'noleidas') {
+          cumpleTab = (estado === 'noleida');
+        } else if (estadoTabActual === 'criticas') {
+          cumpleTab = (tipo === 'critica' || tipo === 'telemetria' || item.getAttribute('data-prioridad') === '4');
+        }
+
+        // 2. Chip category filter
+        let cumpleChip = true;
+        if (categoriaChipActual !== 'todas') {
+          cumpleChip = (tipo === categoriaChipActual);
+        }
+
+        // 3. Search query filter
+        let cumpleSearch = true;
+        if (query.length > 0) {
+          cumpleSearch = texto.includes(query);
+        }
+
+        if (cumpleTab && cumpleChip && cumpleSearch) {
+          item.style.display = 'block';
+          visibles++;
+        } else {
+          item.style.display = 'none';
+        }
+      });
+    }
+
+    function aplicarOrdenacionNotificaciones_() {
+      const criterio = document.getElementById('selectOrdenNotif')?.value || 'recientes';
+      const container = document.getElementById('listaCentroNotificaciones');
+      const items = Array.from(container.querySelectorAll('.notif-item'));
+
+      items.sort((a, b) => {
+        if (criterio === 'recientes') {
+          const tA = new Date(a.getAttribute('data-timestamp') || 0).getTime();
+          const tB = new Date(b.getAttribute('data-timestamp') || 0).getTime();
+          return tB - tA;
+        } else if (criterio === 'antiguas') {
+          const tA = new Date(a.getAttribute('data-timestamp') || 0).getTime();
+          const tB = new Date(b.getAttribute('data-timestamp') || 0).getTime();
+          return tA - tB;
+        } else if (criterio === 'prioridad') {
+          const pA = parseInt(a.getAttribute('data-prioridad') || '1', 10);
+          const pB = parseInt(b.getAttribute('data-prioridad') || '1', 10);
+          return pB - pA;
+        } else if (criterio === 'ticket') {
+          const tickA = a.getAttribute('data-ticket') || '';
+          const tickB = b.getAttribute('data-ticket') || '';
+          return tickA.localeCompare(tickB);
+        }
+        return 0;
+      });
+
+      items.forEach(el => container.appendChild(el));
+    }
+
+    function marcarNotificacionLeidaIndividual_(btn, event) {
+      if (event) event.stopPropagation();
+      const card = btn.closest('[data-estado]');
+      if (card) {
+        card.setAttribute('data-estado', 'leida');
+        card.classList.remove('bg-slate-50/40', 'font-medium');
+        card.classList.add('bg-white', 'opacity-80');
+        const dot = card.querySelector('.animate-pulse');
+        if (dot) dot.remove();
+        actualizarContadores();
+        aplicarFiltrosGlobales_();
+      }
+    }
+
+    function marcarTodasNotificacionesLeidas_() {
+      const items = document.querySelectorAll('#listaCentroNotificaciones .notif-item');
+      items.forEach(item => {
+        item.setAttribute('data-estado', 'leida');
+        item.classList.remove('bg-slate-50/40', 'font-medium');
+        item.classList.add('bg-white', 'opacity-80');
+        const dot = item.querySelector('.animate-pulse');
+        if (dot) dot.remove();
+      });
+      actualizarContadores();
+      aplicarFiltrosGlobales_();
+    }
+
+    function actualizarContadores() {
+      const items = document.querySelectorAll('#listaCentroNotificaciones .notif-item');
+      const total = items.length;
+      const noLeidas = document.querySelectorAll('#listaCentroNotificaciones .notif-item[data-estado="noleida"]').length;
+      const criticas = document.querySelectorAll('#listaCentroNotificaciones .notif-item[data-tipo="critica"], #listaCentroNotificaciones .notif-item[data-prioridad="4"]').length;
+
+      const countTotalEl = document.getElementById('countNotifTodas');
+      if (countTotalEl) countTotalEl.innerText = total;
+
+      const countNoLeidasEl = document.getElementById('countNotifNoLeidas');
+      if (countNoLeidasEl) countNoLeidasEl.innerText = noLeidas;
+
+      const countCriticasEl = document.getElementById('countNotifCriticas');
+      if (countCriticasEl) countCriticasEl.innerText = criticas;
+      
+      const badgeBell = document.querySelector('#btnNotificacionesTrigger span.bg-orange-600');
+      if (badgeBell) {
+        if (noLeidas === 0) {
+          badgeBell.style.display = 'none';
+        } else {
+          badgeBell.style.display = 'flex';
+          badgeBell.innerText = noLeidas;
+        }
+      }
+
+      const footerTexto = document.getElementById('footerConteoTexto');
+      if (footerTexto) {
+        footerTexto.innerText = `${total} registradas · ${noLeidas} sin leer`;
+      }
+    }
+
+    function refrescarNotificacionesInApp_(showToast) {
+      const icon = document.querySelector('button[title="Actualizar notificaciones"] span');
+      if (icon) {
+        icon.classList.add('animate-spin');
+        setTimeout(() => {
+          icon.classList.remove('animate-spin');
+        }, 500);
+      }
+    }
+
+    function cerrarCentroNotificaciones_() {
+      const panel = document.getElementById('panelCentroNotificaciones');
+      if (panel) {
+        panel.classList.toggle('hidden');
+      }
+    }
+
+    document.getElementById('btnNotificacionesTrigger')?.addEventListener('click', () => {
+      const panel = document.getElementById('panelCentroNotificaciones');
+      if (panel) {
+        panel.classList.remove('hidden');
+      }
+    });
+
+    function abrirNotificacionTicket_(key, ticket) {
+      console.log('NOC Action: Inspeccionando ticket', ticket, key);
+    }
+
+    // Inicializar contadores al cargar
+    actualizarContadores();
+  </script>
+
+
+</body></html>

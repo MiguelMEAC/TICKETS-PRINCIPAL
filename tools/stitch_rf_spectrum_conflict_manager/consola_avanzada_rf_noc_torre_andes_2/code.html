@@ -1,0 +1,1004 @@
+<!DOCTYPE html><html lang="es" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Carrier NOC - Analizador Espectro RF Torre ANDES</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            noc: {
+              950: '#070b13',
+              900: '#0c1322',
+              850: '#111b2e',
+              800: '#17243c',
+              border: '#1f2e4d',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    .rf-grid {
+      background-size: 50px 24px;
+      background-image: 
+        linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+    }
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: #070b13; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #1f2e4d; border-radius: 4px; }
+    .custom-scroll::-webkit-scrollbar-thumb:hover { background: #38bdf8; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen p-2 sm:p-4 flex items-center justify-center font-sans antialiased selection:bg-cyan-500 selection:text-white">
+
+  <!-- Master Carrier Grade Modal Container -->
+  <div class="w-full max-w-[1400px] max-h-[96vh] bg-noc-900 border border-noc-border rounded-2xl shadow-[0_25px_80px_rgba(0,0,0,0.9)] flex flex-col overflow-hidden backdrop-blur-2xl">
+    
+    <!-- TOP BAR: NOC Brand & Live Node Telemetry -->
+    <header class="px-5 py-3.5 bg-noc-950/95 border-b border-noc-border flex flex-wrap items-center justify-between gap-3 shrink-0">
+      <div class="flex items-center gap-3.5">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-600/30 to-indigo-600/30 border border-cyan-400/40 flex items-center justify-center text-cyan-400 shadow-[0_0_15px_rgba(6,182,212,0.25)]">
+          <span class="material-symbols-outlined text-2xl">settings_input_antenna</span>
+        </div>
+        <div>
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold tracking-wider uppercase bg-cyan-500/10 text-cyan-300 border border-cyan-500/20">NOC SPECTRUM CARRIER v4.9</span>
+            <h1 class="text-base sm:text-lg font-bold text-white tracking-tight flex items-center gap-1.5">
+              Torre: <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-sky-200 to-indigo-300">ANDES</span>
+            </h1>
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-mono font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/40 flex items-center gap-1.5 shadow-[0_0_10px_rgba(244,63,94,0.3)] animate-pulse">
+              <span class="w-2 h-2 rounded-full bg-rose-500 inline-block"></span>
+              15 Colisiones RF Activas
+            </span>
+          </div>
+          <div class="flex items-center gap-4 text-xs text-slate-400 mt-0.5 font-mono">
+            <span class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Latencia: <strong class="text-slate-200">1.8 ms</strong></span>
+            <span class="text-slate-600">•</span>
+            <span class="">Piso de Ruido: <strong class="text-slate-200">-96 dBm</strong></span>
+            <span class="text-slate-600">•</span>
+            
+          </div>
+        </div>
+      </div>
+
+      <!-- Controls -->
+      <div class="flex items-center gap-2.5">
+        <div class="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-noc-900 border border-noc-border text-xs font-mono text-emerald-400">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+          
+        </div>
+        <button type="button" class="bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white text-xs font-semibold px-3.5 py-2 rounded-xl flex items-center gap-1.5 shadow-[0_0_15px_rgba(6,182,212,0.3)] transition-transform active:scale-95">
+          <span class="material-symbols-outlined text-sm">add_circle</span>
+          <span class="">+ Nuevo AP/PTP</span>
+        </button>
+        <button type="button" class="w-8 h-8 rounded-xl bg-noc-850 hover:bg-slate-800 border border-noc-border text-slate-400 hover:text-white flex items-center justify-center transition-colors" title="Cerrar modal">
+          ✕
+        </button>
+      </div>
+    </header>
+
+    <!-- NODE SELECTOR & KPI TELCO BAR -->
+    <div class="px-5 py-3 bg-noc-900/90 border-b border-noc-border flex flex-col xl:flex-row xl:items-center justify-between gap-4 shrink-0">
+      <div class="w-full xl:max-w-md">
+        <div class="flex items-center justify-between mb-1 text-[11px] font-mono">
+          <span class="text-cyan-400 font-bold uppercase tracking-wider flex items-center gap-1">
+            <span class="material-symbols-outlined text-xs">cell_tower</span>
+            Torre / Nodo de Infraestructura:
+          </span>
+          <span class="text-slate-400">19 Nodos Activos</span>
+        </div>
+        <div class="relative">
+          <select class="w-full bg-noc-950 border border-noc-border hover:border-slate-500 focus:border-cyan-500 rounded-xl px-3.5 py-2 text-xs font-semibold font-mono text-slate-100 shadow-inner focus:outline-none appearance-none cursor-pointer">
+            <option selected="">ANDES (26 APs ⚠️ 15 colisiones RF)</option>
+            <option>ARMAS (21 APs ⚠️ 11 colisiones RF)</option>
+            <option>FRECUENCIAS TONA (8 APs - Limpio)</option>
+            <option>LEBRIJA (16 APs ⚠️ 9 colisiones RF)</option>
+            <option>PLAYON (32 APs ⚠️ 19 colisiones RF)</option>
+            <option>SABANA GRANDE (11 APs ⚠️ 7 colisiones RF)</option>
+            <option>SALTO BETANIA (7 APs ⚠️ 4 colisiones RF)</option>
+            <option>SALTO BUENOS AIRES (3 APs ⚠️ 2 colisiones RF)</option>
+            <option>SAN VICENTE (18 APs ⚠️ 9 colisiones RF)</option>
+            <option>TORRE CASCO URBANO (9 APs ⚠️ 5 colisiones RF)</option>
+            <option>TORRE PORTUGAL (16 APs ⚠️ 9 colisiones RF)</option>
+            <option>TORRE POZO NUTRIAS (15 APs ⚠️ 9 colisiones RF)</option>
+            <option>TORRE SAN PEDRO (11 APs ⚠️ 7 colisiones RF)</option>
+          </select>
+          <span class="material-symbols-outlined absolute right-3 top-2.5 text-cyan-400 pointer-events-none text-base">expand_more</span>
+        </div>
+      </div>
+
+      <!-- KPI Grid -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-2.5 w-full xl:w-auto">
+        <div class="bg-noc-950/80 border border-noc-border rounded-xl p-2.5 px-3">
+          <div class="text-[10px] uppercase font-bold text-slate-400 font-mono flex items-center justify-between">
+            <span class="">Total Radios</span>
+            <span class="material-symbols-outlined text-xs text-sky-400">router</span>
+          </div>
+          <div class="text-xl font-bold font-mono text-white mt-1">26 <span class="text-[10px] text-slate-400 font-normal">APs/PTP</span></div>
+        </div>
+
+        <div class="bg-rose-950/40 border border-rose-500/40 rounded-xl p-2.5 px-3 shadow-[0_0_12px_rgba(244,63,94,0.15)]">
+          <div class="text-[10px] uppercase font-bold text-rose-300 font-mono flex items-center justify-between">
+            <span class="">Colisiones RF</span>
+            <span class="material-symbols-outlined text-xs text-rose-400">warning</span>
+          </div>
+          <div class="text-xl font-extrabold font-mono text-rose-400 mt-1">15 <span class="text-[10px] text-rose-300/80 font-normal">en conflicto</span></div>
+        </div>
+
+        <div class="bg-noc-950/80 border border-noc-border rounded-xl p-2.5 px-3">
+          <div class="text-[10px] uppercase font-bold text-slate-400 font-mono flex items-center justify-between">
+            <span class="">Espectro Ocupado</span>
+            <span class="material-symbols-outlined text-xs text-cyan-400">equalizer</span>
+          </div>
+          <div class="flex items-baseline justify-between mt-1">
+            <span class="text-lg font-bold font-mono text-cyan-300">940 <span class="text-xs text-slate-400 font-normal">MHz</span></span>
+            <span class="text-[10px] font-mono text-cyan-400">62.6%</span>
+          </div>
+          <div class="w-full bg-slate-800 h-1 rounded-full mt-1 overflow-hidden">
+            <div class="bg-gradient-to-r from-cyan-400 to-indigo-500 h-full w-[62.6%]"></div>
+          </div>
+        </div>
+
+        <div class="bg-noc-950/80 border border-noc-border rounded-xl p-2.5 px-3">
+          <div class="text-[10px] uppercase font-bold text-slate-400 font-mono flex items-center justify-between">
+            <span class="">Factor Reuso</span>
+            <span class="material-symbols-outlined text-xs text-indigo-400">sync_alt</span>
+          </div>
+          <div class="text-xl font-bold font-mono text-indigo-300 mt-1">1.8x <span class="text-[10px] text-emerald-400 font-normal">Sectorial</span></div>
+        </div>
+
+        <div class="bg-noc-950/80 border border-noc-border rounded-xl p-2.5 px-3 col-span-2 sm:col-span-4 lg:col-span-1">
+          <div class="text-[10px] uppercase font-bold text-slate-400 font-mono flex items-center justify-between">
+            <span class="">Segmento Limpio</span>
+            <span class="material-symbols-outlined text-xs text-emerald-400">check_circle</span>
+          </div>
+          <div class="text-base font-bold font-mono text-emerald-400 mt-1">5300-5440 <span class="text-[10px] text-slate-400 font-normal">DFS</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MAIN SCROLLABLE DASHBOARD -->
+    <div class="p-4 sm:p-5 overflow-y-auto space-y-5 flex-1 bg-gradient-to-b from-noc-900 to-noc-950 custom-scroll">
+
+      <!-- RF SPECTRUM ANALYZER (CARRIER GRADE VIEW) -->
+      <section class="bg-noc-950 rounded-2xl border border-noc-border p-4 shadow-2xl relative">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-3 pb-3 border-b border-noc-border/80">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-lg bg-cyan-950/80 border border-cyan-500/40 flex items-center justify-center text-cyan-400">
+              <span class="material-symbols-outlined text-lg">stacked_line_chart</span>
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <h2 class="text-xs font-bold text-white uppercase tracking-wider font-mono">Analizador Espectral RF Carrier Grade</h2>
+                <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-500/10 text-cyan-300 border border-cyan-500/20">4900 MHz - 6400 MHz (Span 1500 MHz)</span>
+              </div>
+              <p class="text-[11px] text-slate-400">Mapeo matemático de solapamiento de canales y detección de colisiones co-canal</p>
+            </div>
+          </div>
+
+          <!-- Quick Interactive Spectrum Filters -->
+          <div class="flex items-center gap-1.5 flex-wrap text-xs font-mono">
+            <span class="text-slate-400 text-[10px] uppercase font-bold mr-1">Filtro:</span>
+            <button class="px-2.5 py-1 rounded-lg bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 font-bold">Todos (26)</button>
+            <button class="px-2.5 py-1 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-300 hover:bg-rose-500/20 flex items-center gap-1">
+              <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span> Conflictos (15)
+            </button>
+            <button class="px-2.5 py-1 rounded-lg bg-noc-850 border border-noc-border text-slate-300 hover:text-white">Normales (11)</button>
+            <button class="px-2.5 py-1 rounded-lg bg-noc-850 border border-noc-border text-slate-300 hover:text-white">BW 20M</button>
+            <button class="px-2.5 py-1 rounded-lg bg-noc-850 border border-noc-border text-slate-300 hover:text-white">BW 40M/80M</button>
+          </div>
+        </div>
+
+        <!-- UNII Regulatory Bands Banner -->
+        <div class="w-full h-5 flex text-[9px] font-mono font-semibold uppercase tracking-wider text-slate-400 mb-1 border-b border-noc-border/60">
+          <div class="h-full border-r border-slate-700/60 bg-slate-900/40 flex items-center justify-center" style="width: 16.66%;">UNII-1 (5150-5250)</div>
+          <div class="h-full border-r border-slate-700/60 bg-slate-900/60 flex items-center justify-center text-sky-400" style="width: 6.66%;">UNII-2A</div>
+          <div class="h-full border-r border-slate-700/60 bg-cyan-950/20 flex items-center justify-center text-cyan-400" style="width: 25.33%;">UNII-2C DFS (5470-5725)</div>
+          <div class="h-full border-r border-slate-700/60 bg-indigo-950/20 flex items-center justify-center text-indigo-300" style="width: 10%;">UNII-3</div>
+          <div class="h-full bg-purple-950/20 flex items-center justify-center text-purple-300" style="width: 41.35%;">UNII-5 / 6GHz Ext (5925-6400)</div>
+        </div>
+
+        <!-- Frequency Scale Rule (Span 1500 MHz: 4900 -> 6400 MHz) -->
+        <div class="relative w-full h-6 border-b border-noc-border bg-noc-900/90 font-mono text-[9px] text-slate-400 select-none flex items-center">
+          <span class="absolute left-[0%] font-bold text-slate-200">| 4900</span>
+          <span class="absolute left-[13.33%] -translate-x-1/2 text-cyan-400">| 5100</span>
+          <span class="absolute left-[26.66%] -translate-x-1/2">| 5300</span>
+          <span class="absolute left-[40.00%] -translate-x-1/2 text-cyan-400">| 5500</span>
+          <span class="absolute left-[53.33%] -translate-x-1/2">| 5700</span>
+          <span class="absolute left-[66.66%] -translate-x-1/2 text-cyan-400">| 5900</span>
+          <span class="absolute left-[80.00%] -translate-x-1/2">| 6100</span>
+          <span class="absolute left-[93.33%] -translate-x-1/2 text-cyan-400">| 6300</span>
+          <span class="absolute right-0 font-bold text-slate-200">6400 |</span>
+        </div>
+
+        <!-- Spectrum Tracks with Exact Geometry & Collision Rendering -->
+        <div class="relative w-full bg-noc-950/90 rounded-xl p-3 border border-noc-border/80 flex flex-col gap-1.5 rf-grid my-2 shadow-inner overflow-hidden">
+          
+          <!-- AP 1: AP CENTRAL ANDES (40MHz, 5180, Colisión) -->
+          <div class="relative w-full h-6 bg-noc-900/40 rounded flex items-center px-1 border border-white/5 hover:border-slate-500 transition-colors">
+            <span class="text-[9px] font-mono text-slate-500 w-16 truncate">CH-36/40</span>
+            <div class="absolute h-4.5 rounded px-2 flex items-center justify-between text-[9px] font-mono font-bold text-white bg-gradient-to-r from-rose-600 to-rose-700 shadow-[0_0_12px_rgba(244,63,94,0.4)] border border-rose-400/60 z-10 cursor-pointer" style="left: 17.33%; width: 2.67%;" title="AP CENTRAL ANDES | 5180 MHz (40M) | [5160 - 5200] ⚠️ Colisiona con PTP MANIZALES (-30 MHz)">
+              <span class="truncate max-w-[120px]">AP CENTRAL ANDES</span>
+              <span class="opacity-90 ml-1">5180</span>
+            </div>
+          </div>
+
+          <!-- AP 2: AP NORTE (20MHz, 5240, Operativo) -->
+          <div class="relative w-full h-6 bg-noc-900/40 rounded flex items-center px-1 border border-white/5 hover:border-slate-500 transition-colors">
+            <span class="text-[9px] font-mono text-slate-500 w-16 truncate">CH-48</span>
+            <div class="absolute h-4.5 rounded px-2 flex items-center justify-between text-[9px] font-mono font-bold text-white bg-gradient-to-r from-cyan-600 to-cyan-700 shadow-[0_0_10px_rgba(6,182,212,0.3)] border border-cyan-400/60 z-10 cursor-pointer" style="left: 22.00%; width: 1.33%;" title="AP NORTE | 5240 MHz (20M) | [5230 - 5250] ✓ Limpio">
+              <span class="truncate max-w-[120px]">AP NORTE</span>
+              <span class="opacity-90 ml-1">5240</span>
+            </div>
+          </div>
+
+          <!-- AP 3: AP SUR (40MHz, 5820, Colisión) -->
+          <div class="relative w-full h-6 bg-noc-900/40 rounded flex items-center px-1 border border-white/5 hover:border-slate-500 transition-colors">
+            <span class="text-[9px] font-mono text-slate-500 w-16 truncate">CH-164</span>
+            <div class="absolute h-4.5 rounded px-2 flex items-center justify-between text-[9px] font-mono font-bold text-white bg-gradient-to-r from-rose-600 to-rose-700 shadow-[0_0_12px_rgba(244,63,94,0.4)] border border-rose-400/60 z-10 cursor-pointer" style="left: 60.00%; width: 2.67%;" title="AP SUR | 5820 MHz (40M) | [5800 - 5840] ⚠️ Colisiona con AP CUMBRE 1 / CHINCHINA">
+              <span class="truncate max-w-[120px]">AP SUR</span>
+              <span class="opacity-90 ml-1">5820</span>
+            </div>
+          </div>
+
+          <!-- AP 4: AP ORIENTE (40MHz, 5760, Colisión) -->
+          <div class="relative w-full h-6 bg-noc-900/40 rounded flex items-center px-1 border border-white/5 hover:border-slate-500 transition-colors">
+            <span class="text-[9px] font-mono text-slate-500 w-16 truncate">CH-152</span>
+            <div class="absolute h-4.5 rounded px-2 flex items-center justify-between text-[9px] font-mono font-bold text-white bg-gradient-to-r from-rose-600 to-rose-700 shadow-[0_0_12px_rgba(244,63,94,0.4)] border border-rose-400/60 z-10 cursor-pointer" style="left: 56.00%; width: 2.67%;" title="AP ORIENTE | 5760 MHz (40M) | [5740 - 5780] ⚠️ Colisiona con AP GUAYABAL">
+              <span class="truncate max-w-[120px]">AP ORIENTE</span>
+              <span class="opacity-90 ml-1">5760</span>
+            </div>
+          </div>
+
+          <!-- AP 5: AP OCCIDENTE (80MHz, 6100, Colisión Múltiple) -->
+          <div class="relative w-full h-6 bg-noc-900/40 rounded flex items-center px-1 border border-white/5 hover:border-slate-500 transition-colors">
+            <span class="text-[9px] font-mono text-slate-500 w-16 truncate">CH-EXT-80</span>
+            <div class="absolute h-4.5 rounded px-2 flex items-center justify-between text-[9px] font-mono font-bold text-white bg-gradient-to-r from-purple-600 to-rose-700 shadow-[0_0_15px_rgba(244,63,94,0.5)] border border-rose-400/70 z-10 cursor-pointer" style="left: 77.33%; width: 5.33%;" title="AP OCCIDENTE | 6100 MHz (80M) | [6060 - 6140] ⚠️ Colisión con PETAQUEROS, ANSERMA, RISARALDA">
+              <span class="truncate max-w-[120px]">AP OCCIDENTE</span>
+              <span class="opacity-90 ml-1">6100 (80M)</span>
+            </div>
+          </div>
+
+          <!-- AP 6: AP CUMBRE 1 (40MHz, 5830, Colisión) -->
+          <div class="relative w-full h-6 bg-noc-900/40 rounded flex items-center px-1 border border-white/5 hover:border-slate-500 transition-colors">
+            <span class="text-[9px] font-mono text-slate-500 w-16 truncate">CH-166</span>
+            <div class="absolute h-4.5 rounded px-2 flex items-center justify-between text-[9px] font-mono font-bold text-white bg-gradient-to-r from-rose-600 to-rose-700 shadow-[0_0_12px_rgba(244,63,94,0.4)] border border-rose-400/60 z-10 cursor-pointer" style="left: 60.67%; width: 2.67%;" title="AP CUMBRE 1 | 5830 MHz (40M) | [5810 - 5850] ⚠️ Colisión Co-Canal 100% con CHINCHINA">
+              <span class="truncate max-w-[120px]">AP CUMBRE 1</span>
+              <span class="opacity-90 ml-1">5830</span>
+            </div>
+          </div>
+
+          <!-- AP 7: AP CUMBRE 2 (50MHz, 6000, Colisión) -->
+          <div class="relative w-full h-6 bg-noc-900/40 rounded flex items-center px-1 border border-white/5 hover:border-slate-500 transition-colors">
+            <span class="text-[9px] font-mono text-slate-500 w-16 truncate">CH-U5-50M</span>
+            <div class="absolute h-4.5 rounded px-2 flex items-center justify-between text-[9px] font-mono font-bold text-white bg-gradient-to-r from-rose-600 to-rose-700 shadow-[0_0_12px_rgba(244,63,94,0.4)] border border-rose-400/60 z-10 cursor-pointer" style="left: 71.67%; width: 3.33%;" title="AP CUMBRE 2 | 6000 MHz (50M) | [5975 - 6025] ⚠️ Colisión con SUPIA y RIOSUCIO (-5 MHz)">
+              <span class="truncate max-w-[120px]">AP CUMBRE 2</span>
+              <span class="opacity-90 ml-1">6000</span>
+            </div>
+          </div>
+
+          <!-- AP 8: AP PETAQUEROS (50MHz, 6130, Colisión) -->
+          <div class="relative w-full h-6 bg-noc-900/40 rounded flex items-center px-1 border border-white/5 hover:border-slate-500 transition-colors">
+            <span class="text-[9px] font-mono text-slate-500 w-16 truncate">CH-U5-B</span>
+            <div class="absolute h-4.5 rounded px-2 flex items-center justify-between text-[9px] font-mono font-bold text-white bg-gradient-to-r from-rose-600 to-rose-700 shadow-[0_0_12px_rgba(244,63,94,0.4)] border border-rose-400/60 z-10 cursor-pointer" style="left: 80.33%; width: 3.33%;" title="AP PETAQUEROS | 6130 MHz (50M) | [6105 - 6155] ⚠️ Colisión con OCCIDENTE / RISARALDA / BELALCAZAR">
+              <span class="truncate max-w-[120px]">AP PETAQUEROS</span>
+              <span class="opacity-90 ml-1">6130</span>
+            </div>
+          </div>
+
+          <!-- AP 9: AP ALTO BONITO (20MHz, 5580, Operativo DFS) -->
+          <div class="relative w-full h-6 bg-noc-900/40 rounded flex items-center px-1 border border-white/5 hover:border-slate-500 transition-colors">
+            <span class="text-[9px] font-mono text-slate-500 w-16 truncate">CH-116</span>
+            <div class="absolute h-4.5 rounded px-2 flex items-center justify-between text-[9px] font-mono font-bold text-white bg-gradient-to-r from-cyan-600 to-cyan-700 shadow-[0_0_10px_rgba(6,182,212,0.3)] border border-cyan-400/60 z-10 cursor-pointer" style="left: 44.67%; width: 1.33%;" title="AP ALTO BONITO | 5580 MHz (20M) | [5570 - 5590] ✓ Limpio DFS">
+              <span class="truncate max-w-[120px]">AP ALTO BONITO</span>
+              <span class="opacity-90 ml-1">5580</span>
+            </div>
+          </div>
+
+          <!-- AP 10: AP CHINCHINA (40MHz, 5830, Colisión) -->
+          <div class="relative w-full h-6 bg-noc-900/40 rounded flex items-center px-1 border border-white/5 hover:border-slate-500 transition-colors">
+            <span class="text-[9px] font-mono text-slate-500 w-16 truncate">CH-166</span>
+            <div class="absolute h-4.5 rounded px-2 flex items-center justify-between text-[9px] font-mono font-bold text-white bg-gradient-to-r from-rose-600 to-rose-700 shadow-[0_0_12px_rgba(244,63,94,0.4)] border border-rose-400/60 z-10 cursor-pointer" style="left: 60.67%; width: 2.67%;" title="AP CHINCHINA | 5830 MHz (40M) | [5810 - 5850] ⚠️ Colisión con SUR y CUMBRE 1">
+              <span class="truncate max-w-[120px]">AP CHINCHINA</span>
+              <span class="opacity-90 ml-1">5830</span>
+            </div>
+          </div>
+
+          <!-- AP 11: AP SAN BARTOLOME (40MHz, 6240, Operativo) -->
+          <div class="relative w-full h-6 bg-noc-900/40 rounded flex items-center px-1 border border-white/5 hover:border-slate-500 transition-colors">
+            <span class="text-[9px] font-mono text-slate-500 w-16 truncate">CH-U5-D</span>
+            <div class="absolute h-4.5 rounded px-2 flex items-center justify-between text-[9px] font-mono font-bold text-white bg-gradient-to-r from-cyan-600 to-cyan-700 shadow-[0_0_10px_rgba(6,182,212,0.3)] border border-cyan-400/60 z-10 cursor-pointer" style="left: 88.00%; width: 2.67%;" title="AP SAN BARTOLOME | 6240 MHz (40M) | [6220 - 6260] ✓ Limpio">
+              <span class="truncate max-w-[120px]">AP SAN BARTOLOME</span>
+              <span class="opacity-90 ml-1">6240</span>
+            </div>
+          </div>
+
+          <!-- AP 12: AP GUAYABAL (40MHz, 5750, Colisión) -->
+          <div class="relative w-full h-6 bg-noc-900/40 rounded flex items-center px-1 border border-white/5 hover:border-slate-500 transition-colors">
+            <span class="text-[9px] font-mono text-slate-500 w-16 truncate">CH-150</span>
+            <div class="absolute h-4.5 rounded px-2 flex items-center justify-between text-[9px] font-mono font-bold text-white bg-gradient-to-r from-rose-600 to-rose-700 shadow-[0_0_12px_rgba(244,63,94,0.4)] border border-rose-400/60 z-10 cursor-pointer" style="left: 55.33%; width: 2.67%;" title="AP GUAYABAL | 5750 MHz (40M) | [5730 - 5770] ⚠️ Colisiona con ORIENTE">
+              <span class="truncate max-w-[120px]">AP GUAYABAL</span>
+              <span class="opacity-90 ml-1">5750</span>
+            </div>
+          </div>
+
+          <!-- AP 13: PTP MANIZALES (40MHz, 5190, Colisión) -->
+          <div class="relative w-full h-6 bg-noc-900/40 rounded flex items-center px-1 border border-white/5 hover:border-slate-500 transition-colors">
+            <span class="text-[9px] font-mono text-slate-500 w-16 truncate">PTP-38</span>
+            <div class="absolute h-4.5 rounded px-2 flex items-center justify-between text-[9px] font-mono font-bold text-white bg-gradient-to-r from-rose-600 to-rose-700 shadow-[0_0_12px_rgba(244,63,94,0.4)] border border-rose-400/60 z-10 cursor-pointer" style="left: 18.00%; width: 2.67%;" title="PTP MANIZALES | 5190 MHz (40M) | [5170 - 5210] ⚠️ Colisiona con AP CENTRAL ANDES">
+              <span class="truncate max-w-[120px]">PTP MANIZALES</span>
+              <span class="opacity-90 ml-1">5190</span>
+            </div>
+          </div>
+
+          <!-- AP 14: AP AGUADAS (20MHz, 5140, Operativo) -->
+          <div class="relative w-full h-6 bg-noc-900/40 rounded flex items-center px-1 border border-white/5 hover:border-slate-500 transition-colors">
+            <span class="text-[9px] font-mono text-slate-500 w-16 truncate">CH-28</span>
+            <div class="absolute h-4.5 rounded px-2 flex items-center justify-between text-[9px] font-mono font-bold text-white bg-gradient-to-r from-cyan-600 to-cyan-700 shadow-[0_0_10px_rgba(6,182,212,0.3)] border border-cyan-400/60 z-10 cursor-pointer" style="left: 15.33%; width: 1.33%;" title="AP AGUADAS | 5140 MHz (20M) | [5130 - 5150] ✓ Limpio">
+              <span class="truncate max-w-[120px]">AP AGUADAS</span>
+              <span class="opacity-90 ml-1">5140</span>
+            </div>
+          </div>
+
+          <!-- AP 15: AP PACORA (40MHz, 5280, Operativo) -->
+          <div class="relative w-full h-6 bg-noc-900/40 rounded flex items-center px-1 border border-white/5 hover:border-slate-500 transition-colors">
+            <span class="text-[9px] font-mono text-slate-500 w-16 truncate">CH-56</span>
+            <div class="absolute h-4.5 rounded px-2 flex items-center justify-between text-[9px] font-mono font-bold text-white bg-gradient-to-r from-cyan-600 to-cyan-700 shadow-[0_0_10px_rgba(6,182,212,0.3)] border border-cyan-400/60 z-10 cursor-pointer" style="left: 24.00%; width: 2.67%;" title="AP PACORA | 5280 MHz (40M) | [5260 - 5300] ✓ Limpio">
+              <span class="truncate max-w-[120px]">AP PACORA</span>
+              <span class="opacity-90 ml-1">5280</span>
+            </div>
+          </div>
+
+          <!-- AP 16: PTP SALAMINA (40MHz, 5460, Operativo) -->
+          <div class="relative w-full h-6 bg-noc-900/40 rounded flex items-center px-1 border border-white/5 hover:border-slate-500 transition-colors">
+            <span class="text-[9px] font-mono text-slate-500 w-16 truncate">PTP-92</span>
+            <div class="absolute h-4.5 rounded px-2 flex items-center justify-between text-[9px] font-mono font-bold text-white bg-gradient-to-r from-cyan-600 to-cyan-700 shadow-[0_0_10px_rgba(6,182,212,0.3)] border border-cyan-400/60 z-10 cursor-pointer" style="left: 36.00%; width: 2.67%;" title="PTP SALAMINA | 5460 MHz (40M) | [5440 - 5480] ✓ Limpio">
+              <span class="truncate max-w-[120px]">PTP SALAMINA</span>
+              <span class="opacity-90 ml-1">5460</span>
+            </div>
+          </div>
+
+          <!-- AP 17: AP ARANZAZU (20MHz, 5640, Operativo DFS) -->
+          <div class="relative w-full h-6 bg-noc-900/40 rounded flex items-center px-1 border border-white/5 hover:border-slate-500 transition-colors">
+            <span class="text-[9px] font-mono text-slate-500 w-16 truncate">CH-128</span>
+            <div class="absolute h-4.5 rounded px-2 flex items-center justify-between text-[9px] font-mono font-bold text-white bg-gradient-to-r from-cyan-600 to-cyan-700 shadow-[0_0_10px_rgba(6,182,212,0.3)] border border-cyan-400/60 z-10 cursor-pointer" style="left: 48.67%; width: 1.33%;" title="AP ARANZAZU | 5640 MHz (20M) | [5630 - 5650] ✓ Limpio DFS">
+              <span class="truncate max-w-[120px]">AP ARANZAZU</span>
+              <span class="opacity-90 ml-1">5640</span>
+            </div>
+          </div>
+
+          <!-- AP 18: AP FILADELFIA (20MHz, 5700, Operativo) -->
+          <div class="relative w-full h-6 bg-noc-900/40 rounded flex items-center px-1 border border-white/5 hover:border-slate-500 transition-colors">
+            <span class="text-[9px] font-mono text-slate-500 w-16 truncate">CH-140</span>
+            <div class="absolute h-4.5 rounded px-2 flex items-center justify-between text-[9px] font-mono font-bold text-white bg-gradient-to-r from-cyan-600 to-cyan-700 shadow-[0_0_10px_rgba(6,182,212,0.3)] border border-cyan-400/60 z-10 cursor-pointer" style="left: 52.67%; width: 1.33%;" title="AP FILADELFIA | 5700 MHz (20M) | [5690 - 5710] ✓ Limpio">
+              <span class="truncate max-w-[120px]">AP FILADELFIA</span>
+              <span class="opacity-90 ml-1">5700</span>
+            </div>
+          </div>
+
+          <!-- AP 19: AP NEIRA (20MHz, 5720, Operativo) -->
+          <div class="relative w-full h-6 bg-noc-900/40 rounded flex items-center px-1 border border-white/5 hover:border-slate-500 transition-colors">
+            <span class="text-[9px] font-mono text-slate-500 w-16 truncate">CH-144</span>
+            <div class="absolute h-4.5 rounded px-2 flex items-center justify-between text-[9px] font-mono font-bold text-white bg-gradient-to-r from-cyan-600 to-cyan-700 shadow-[0_0_10px_rgba(6,182,212,0.3)] border border-cyan-400/60 z-10 cursor-pointer" style="left: 54.00%; width: 1.33%;" title="AP NEIRA | 5720 MHz (20M) | [5710 - 5730] ✓ Limpio">
+              <span class="truncate max-w-[120px]">AP NEIRA</span>
+              <span class="opacity-90 ml-1">5720</span>
+            </div>
+          </div>
+
+          <!-- AP 20: AP LA MERCED (40MHz, 5880, Operativo) -->
+          <div class="relative w-full h-6 bg-noc-900/40 rounded flex items-center px-1 border border-white/5 hover:border-slate-500 transition-colors">
+            <span class="text-[9px] font-mono text-slate-500 w-16 truncate">CH-176</span>
+            <div class="absolute h-4.5 rounded px-2 flex items-center justify-between text-[9px] font-mono font-bold text-white bg-gradient-to-r from-cyan-600 to-cyan-700 shadow-[0_0_10px_rgba(6,182,212,0.3)] border border-cyan-400/60 z-10 cursor-pointer" style="left: 64.00%; width: 2.67%;" title="AP LA MERCED | 5880 MHz (40M) | [5860 - 5900] ✓ Limpio">
+              <span class="truncate max-w-[120px]">AP LA MERCED</span>
+              <span class="opacity-90 ml-1">5880</span>
+            </div>
+          </div>
+
+          <!-- AP 21: AP MARMATO (40MHz, 5920, Operativo) -->
+          <div class="relative w-full h-6 bg-noc-900/40 rounded flex items-center px-1 border border-white/5 hover:border-slate-500 transition-colors">
+            <span class="text-[9px] font-mono text-slate-500 w-16 truncate">CH-U5-1</span>
+            <div class="absolute h-4.5 rounded px-2 flex items-center justify-between text-[9px] font-mono font-bold text-white bg-gradient-to-r from-cyan-600 to-cyan-700 shadow-[0_0_10px_rgba(6,182,212,0.3)] border border-cyan-400/60 z-10 cursor-pointer" style="left: 66.67%; width: 2.67%;" title="AP MARMATO | 5920 MHz (40M) | [5900 - 5940] ✓ Limpio">
+              <span class="truncate max-w-[120px]">AP MARMATO</span>
+              <span class="opacity-90 ml-1">5920</span>
+            </div>
+          </div>
+
+          <!-- AP 22: AP SUPIA (40MHz, 5960, Colisión) -->
+          <div class="relative w-full h-6 bg-noc-900/40 rounded flex items-center px-1 border border-white/5 hover:border-slate-500 transition-colors">
+            <span class="text-[9px] font-mono text-slate-500 w-16 truncate">CH-U5-9</span>
+            <div class="absolute h-4.5 rounded px-2 flex items-center justify-between text-[9px] font-mono font-bold text-white bg-gradient-to-r from-rose-600 to-rose-700 shadow-[0_0_12px_rgba(244,63,94,0.4)] border border-rose-400/60 z-10 cursor-pointer" style="left: 69.33%; width: 2.67%;" title="AP SUPIA | 5960 MHz (40M) | [5940 - 5980] ⚠️ Colisión con CUMBRE 2 (-5 MHz)">
+              <span class="truncate max-w-[120px]">AP SUPIA</span>
+              <span class="opacity-90 ml-1">5960</span>
+            </div>
+          </div>
+
+          <!-- AP 23: AP RIOSUCIO (40MHz, 6040, Colisión) -->
+          <div class="relative w-full h-6 bg-noc-900/40 rounded flex items-center px-1 border border-white/5 hover:border-slate-500 transition-colors">
+            <span class="text-[9px] font-mono text-slate-500 w-16 truncate">CH-U5-17</span>
+            <div class="absolute h-4.5 rounded px-2 flex items-center justify-between text-[9px] font-mono font-bold text-white bg-gradient-to-r from-rose-600 to-rose-700 shadow-[0_0_12px_rgba(244,63,94,0.4)] border border-rose-400/60 z-10 cursor-pointer" style="left: 74.67%; width: 2.67%;" title="AP RIOSUCIO | 6040 MHz (40M) | [6020 - 6060] ⚠️ Colisión con CUMBRE 2 (-5 MHz)">
+              <span class="truncate max-w-[120px]">AP RIOSUCIO</span>
+              <span class="opacity-90 ml-1">6040</span>
+            </div>
+          </div>
+
+          <!-- AP 24: AP ANSERMA (40MHz, 6080, Colisión) -->
+          <div class="relative w-full h-6 bg-noc-900/40 rounded flex items-center px-1 border border-white/5 hover:border-slate-500 transition-colors">
+            <span class="text-[9px] font-mono text-slate-500 w-16 truncate">CH-U5-25</span>
+            <div class="absolute h-4.5 rounded px-2 flex items-center justify-between text-[9px] font-mono font-bold text-white bg-gradient-to-r from-rose-600 to-rose-700 shadow-[0_0_12px_rgba(244,63,94,0.4)] border border-rose-400/60 z-10 cursor-pointer" style="left: 77.33%; width: 2.67%;" title="AP ANSERMA | 6080 MHz (40M) | [6060 - 6100] ⚠️ Colisión con OCCIDENTE (-40 MHz)">
+              <span class="truncate max-w-[120px]">AP ANSERMA</span>
+              <span class="opacity-90 ml-1">6080</span>
+            </div>
+          </div>
+
+          <!-- AP 25: AP RISARALDA (20MHz, 6120, Colisión) -->
+          <div class="relative w-full h-6 bg-noc-900/40 rounded flex items-center px-1 border border-white/5 hover:border-slate-500 transition-colors">
+            <span class="text-[9px] font-mono text-slate-500 w-16 truncate">CH-U5-33</span>
+            <div class="absolute h-4.5 rounded px-2 flex items-center justify-between text-[9px] font-mono font-bold text-white bg-gradient-to-r from-rose-600 to-rose-700 shadow-[0_0_12px_rgba(244,63,94,0.4)] border border-rose-400/60 z-10 cursor-pointer" style="left: 80.67%; width: 1.33%;" title="AP RISARALDA | 6120 MHz (20M) | [6110 - 6130] ⚠️ Colisión con OCCIDENTE y PETAQUEROS">
+              <span class="truncate max-w-[120px]">AP RISARALDA</span>
+              <span class="opacity-90 ml-1">6120</span>
+            </div>
+          </div>
+
+          <!-- AP 26: AP BELALCAZAR (20MHz, 6160, Colisión) -->
+          <div class="relative w-full h-6 bg-noc-900/40 rounded flex items-center px-1 border border-white/5 hover:border-slate-500 transition-colors">
+            <span class="text-[9px] font-mono text-slate-500 w-16 truncate">CH-U5-41</span>
+            <div class="absolute h-4.5 rounded px-2 flex items-center justify-between text-[9px] font-mono font-bold text-white bg-gradient-to-r from-rose-600 to-rose-700 shadow-[0_0_12px_rgba(244,63,94,0.4)] border border-rose-400/60 z-10 cursor-pointer" style="left: 83.33%; width: 1.33%;" title="AP BELALCAZAR | 6160 MHz (20M) | [6150 - 6170] ⚠️ Colisión con PETAQUEROS (-5 MHz)">
+              <span class="truncate max-w-[120px]">AP BELALCAZAR</span>
+              <span class="opacity-90 ml-1">6160</span>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Analyzer Footer Info -->
+        <div class="flex items-center justify-between text-[11px] text-slate-400 font-mono flex-wrap gap-2 pt-1 border-t border-noc-border/60">
+          <div class="flex items-center gap-4">
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded bg-cyan-400 shadow-[0_0_8px_#06b6d4]"></span> Canal Estable / Sin Solapamiento</span>
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded bg-rose-500 shadow-[0_0_8px_#f43f5e] animate-pulse"></span> Solapamiento Co-Canal / Conflicto RF</span>
+          </div>
+          <div class="text-[10px] text-slate-400 flex items-center gap-2">
+            <span class="">Resolución RBW: <strong class="text-slate-200">100 kHz</strong></span>
+            <span class="">•</span>
+            <span class="">Span: <strong class="text-slate-200">1.50 GHz</strong></span>
+            <span class="">•</span>
+            <span class="text-emerald-400">Piso Térmico: OK (-96dBm)</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- INTELLIGENT RF COLLISION DIAGNOSTIC GRID -->
+      <section class="bg-gradient-to-r from-rose-950/30 via-noc-900 to-noc-950 border border-rose-500/40 rounded-2xl p-4 space-y-3 shadow-xl">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-rose-500/20">
+          <div class="flex items-center gap-2 text-rose-300 font-bold text-xs uppercase tracking-wider font-mono">
+            <span class="material-symbols-outlined text-rose-400 text-lg">warning</span>
+            <span class="">Matriz de Colisiones RF Detectadas en ANDES (15 Radios / 24 Vectores de Choque)</span>
+          </div>
+          <button type="button" class="text-[11px] font-mono font-bold bg-cyan-600/30 hover:bg-cyan-600/50 text-cyan-300 px-3 py-1 rounded-lg border border-cyan-400/40 flex items-center gap-1 transition-colors">
+            <span class="material-symbols-outlined text-xs">auto_fix_high</span>
+            Calcular Reasignación Óptima
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-52 overflow-y-auto custom-scroll pr-1">
+          <!-- Card 1 -->
+          <div class="bg-noc-950 border border-rose-500/30 rounded-xl p-2.5 flex flex-col justify-between">
+            <div class="flex items-center justify-between text-xs font-mono">
+              <span class="font-bold text-white">AP CENTRAL ANDES ↔ PTP MANIZALES</span>
+              <span class="px-1.5 py-0.5 rounded text-[10px] bg-rose-500/20 text-rose-400 font-bold">30 MHz</span>
+            </div>
+            <div class="text-[11px] text-slate-400 font-mono mt-1">5180 MHz (40M) colisiona con 5190 MHz (40M)</div>
+            <div class="flex items-center justify-between mt-2 pt-1.5 border-t border-white/5 text-[10px] font-mono">
+              <span class="text-rose-400">Severidad: Crítica</span>
+              <span class="text-cyan-400 hover:underline cursor-pointer">Sugerir: 5210 MHz</span>
+            </div>
+          </div>
+
+          <!-- Card 2 -->
+          <div class="bg-noc-950 border border-rose-500/30 rounded-xl p-2.5 flex flex-col justify-between">
+            <div class="flex items-center justify-between text-xs font-mono">
+              <span class="font-bold text-white">AP SUR ↔ AP CUMBRE 1 / CHINCHINA</span>
+              <span class="px-1.5 py-0.5 rounded text-[10px] bg-rose-500/20 text-rose-400 font-bold">30-40 MHz</span>
+            </div>
+            <div class="text-[11px] text-slate-400 font-mono mt-1">5820 MHz (40M) colisiona con 5830 MHz (40M)</div>
+            <div class="flex items-center justify-between mt-2 pt-1.5 border-t border-white/5 text-[10px] font-mono">
+              <span class="text-rose-400">Severidad: Crítica</span>
+              <span class="text-cyan-400 hover:underline cursor-pointer">Sugerir: 5780 MHz</span>
+            </div>
+          </div>
+
+          <!-- Card 3 -->
+          <div class="bg-noc-950 border border-rose-500/30 rounded-xl p-2.5 flex flex-col justify-between">
+            <div class="flex items-center justify-between text-xs font-mono">
+              <span class="font-bold text-white">AP ORIENTE ↔ AP GUAYABAL</span>
+              <span class="px-1.5 py-0.5 rounded text-[10px] bg-rose-500/20 text-rose-400 font-bold">30 MHz</span>
+            </div>
+            <div class="text-[11px] text-slate-400 font-mono mt-1">5760 MHz (40M) colisiona con 5750 MHz (40M)</div>
+            <div class="flex items-center justify-between mt-2 pt-1.5 border-t border-white/5 text-[10px] font-mono">
+              <span class="text-rose-400">Severidad: Crítica</span>
+              <span class="text-cyan-400 hover:underline cursor-pointer">Sugerir: 5680 MHz</span>
+            </div>
+          </div>
+
+          <!-- Card 4 -->
+          <div class="bg-noc-950 border border-rose-500/30 rounded-xl p-2.5 flex flex-col justify-between">
+            <div class="flex items-center justify-between text-xs font-mono">
+              <span class="font-bold text-white">AP OCCIDENTE (80M) ↔ Múltiples APs</span>
+              <span class="px-1.5 py-0.5 rounded text-[10px] bg-purple-500/20 text-purple-300 font-bold">40 MHz</span>
+            </div>
+            <div class="text-[11px] text-slate-400 font-mono mt-1">6100 MHz (80M) choca con ANSERMA, PETAQUEROS, RISARALDA</div>
+            <div class="flex items-center justify-between mt-2 pt-1.5 border-t border-white/5 text-[10px] font-mono">
+              <span class="text-rose-400">Severidad: Máxima</span>
+              <span class="text-cyan-400 hover:underline cursor-pointer">Reducir a 40M</span>
+            </div>
+          </div>
+
+          <!-- Card 5 -->
+          <div class="bg-noc-950 border border-rose-500/30 rounded-xl p-2.5 flex flex-col justify-between">
+            <div class="flex items-center justify-between text-xs font-mono">
+              <span class="font-bold text-white">AP CUMBRE 1 ↔ AP CHINCHINA</span>
+              <span class="px-1.5 py-0.5 rounded text-[10px] bg-rose-500/20 text-rose-400 font-bold">Co-Canal 100%</span>
+            </div>
+            <div class="text-[11px] text-slate-400 font-mono mt-1">5830 MHz (40M) en ambas radios simultáneamente</div>
+            <div class="flex items-center justify-between mt-2 pt-1.5 border-t border-white/5 text-[10px] font-mono">
+              <span class="text-rose-400">Severidad: Bloqueo Co-Canal</span>
+              <span class="text-cyan-400 hover:underline cursor-pointer">Mover a 5860 MHz</span>
+            </div>
+          </div>
+
+          <!-- Card 6 -->
+          <div class="bg-noc-950 border border-rose-500/30 rounded-xl p-2.5 flex flex-col justify-between">
+            <div class="flex items-center justify-between text-xs font-mono">
+              <span class="font-bold text-white">AP CUMBRE 2 ↔ SUPIA / RIOSUCIO</span>
+              <span class="px-1.5 py-0.5 rounded text-[10px] bg-sky-500/20 text-sky-300 font-bold">5 MHz</span>
+            </div>
+            <div class="text-[11px] text-slate-400 font-mono mt-1">6000 MHz (50M) solapamiento de guarda lateral</div>
+            <div class="flex items-center justify-between mt-2 pt-1.5 border-t border-white/5 text-[10px] font-mono">
+              <span class="text-sky-400">Severidad: Menor Guard-Band</span>
+              <span class="text-cyan-400 hover:underline cursor-pointer">Ajustar Filtro</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- CARRIER AP LINKS TABLE -->
+      <section class="bg-noc-950 rounded-2xl border border-noc-border overflow-hidden shadow-2xl">
+        <div class="p-3.5 bg-noc-900/90 border-b border-noc-border flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <div class="w-7 h-7 rounded-lg bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center text-indigo-400">
+              <span class="material-symbols-outlined text-base">table_rows</span>
+            </div>
+            <div>
+              <h3 class="text-xs font-bold text-white uppercase tracking-wider font-mono">Matriz de Enlaces y Radios RF (Torre ANDES)</h3>
+              <span class="text-[11px] text-slate-400 font-mono">26 enlaces activos sincronizados con The Dude</span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <div class="relative">
+              <span class="material-symbols-outlined text-xs absolute left-2.5 top-2.5 text-slate-400 pointer-events-none">search</span>
+              <input type="text" placeholder="Buscar AP, PTP o MHz..." class="bg-noc-950 border border-noc-border text-xs rounded-xl pl-8 pr-3 py-1.5 text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-500 font-mono w-52 sm:w-64">
+            </div>
+            <select class="bg-noc-950 border border-noc-border text-xs rounded-xl px-2.5 py-1.5 text-slate-200 focus:outline-none focus:border-cyan-500 font-mono cursor-pointer">
+              <option>Todos los Estados (26)</option>
+              <option>Solo Conflictos RF (15)</option>
+              <option>Solo Operativos (11)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto max-h-72 custom-scroll">
+          <table class="w-full text-left text-xs font-mono">
+            <thead class="bg-noc-900/95 border-b border-noc-border text-slate-400 uppercase text-[10px] tracking-wider sticky top-0 z-20">
+              <tr>
+                <th class="py-3 px-4">AP / Enlace Carrier</th>
+                <th class="py-3 px-3">Ancho Canal</th>
+                <th class="py-3 px-3">Frecuencia</th>
+                <th class="py-3 px-3">Span Ocupado</th>
+                <th class="py-3 px-3">Equipo / Hardware</th>
+                <th class="py-3 px-3">Estado RF</th>
+                <th class="py-3 px-4 text-right">Acción</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-noc-border/60 text-slate-300">
+              
+              <!-- 1 -->
+              <tr class="hover:bg-noc-900/60 transition-colors">
+                <td class="py-2.5 px-4 font-semibold text-white flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span>
+                  <span class="text-rose-200">AP CENTRAL ANDES</span>
+                </td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-800 text-cyan-300 font-bold border border-noc-border">40 MHz</span></td>
+                <td class="py-2.5 px-3 font-bold text-cyan-400">5180 MHz</td>
+                <td class="py-2.5 px-3 text-slate-400">[5160 - 5200]</td>
+                <td class="py-2.5 px-3 text-slate-400">MikroTik NetMetal 5</td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">⚠️ Conflicto RF (-30M)</span></td>
+                <td class="py-2.5 px-4 text-right"><button class="bg-noc-850 hover:bg-noc-800 border border-noc-border hover:border-cyan-500 text-cyan-300 px-2.5 py-1 rounded-lg text-[11px]">Reasignar</button></td>
+              </tr>
+
+              <!-- 2 -->
+              <tr class="hover:bg-noc-900/60 transition-colors">
+                <td class="py-2.5 px-4 font-semibold text-white flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                  <span class="">AP NORTE</span>
+                </td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-noc-border">20 MHz</span></td>
+                <td class="py-2.5 px-3 font-bold text-cyan-400">5240 MHz</td>
+                <td class="py-2.5 px-3 text-slate-400">[5230 - 5250]</td>
+                <td class="py-2.5 px-3 text-slate-400">Ubiquiti Rocket Prism 5AC</td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">✓ Operativo Limpio</span></td>
+                <td class="py-2.5 px-4 text-right"><button class="bg-noc-850 hover:bg-noc-800 border border-noc-border hover:border-slate-500 text-slate-300 px-2.5 py-1 rounded-lg text-[11px]">Editar</button></td>
+              </tr>
+
+              <!-- 3 -->
+              <tr class="hover:bg-noc-900/60 transition-colors">
+                <td class="py-2.5 px-4 font-semibold text-white flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+                  <span class="text-rose-200">AP SUR</span>
+                </td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-800 text-cyan-300 font-bold border border-noc-border">40 MHz</span></td>
+                <td class="py-2.5 px-3 font-bold text-cyan-400">5820 MHz</td>
+                <td class="py-2.5 px-3 text-slate-400">[5800 - 5840]</td>
+                <td class="py-2.5 px-3 text-slate-400">Cambium ePMP 3000</td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">⚠️ Conflicto RF (-30M)</span></td>
+                <td class="py-2.5 px-4 text-right"><button class="bg-noc-850 hover:bg-noc-800 border border-noc-border hover:border-cyan-500 text-cyan-300 px-2.5 py-1 rounded-lg text-[11px]">Reasignar</button></td>
+              </tr>
+
+              <!-- 4 -->
+              <tr class="hover:bg-noc-900/60 transition-colors">
+                <td class="py-2.5 px-4 font-semibold text-white flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+                  <span class="text-rose-200">AP ORIENTE</span>
+                </td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-800 text-cyan-300 font-bold border border-noc-border">40 MHz</span></td>
+                <td class="py-2.5 px-3 font-bold text-cyan-400">5760 MHz</td>
+                <td class="py-2.5 px-3 text-slate-400">[5740 - 5780]</td>
+                <td class="py-2.5 px-3 text-slate-400">MikroTik BaseBox 5</td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">⚠️ Conflicto RF (-30M)</span></td>
+                <td class="py-2.5 px-4 text-right"><button class="bg-noc-850 hover:bg-noc-800 border border-noc-border hover:border-cyan-500 text-cyan-300 px-2.5 py-1 rounded-lg text-[11px]">Reasignar</button></td>
+              </tr>
+
+              <!-- 5 -->
+              <tr class="hover:bg-noc-900/60 transition-colors">
+                <td class="py-2.5 px-4 font-semibold text-white flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+                  <span class="text-rose-200">AP OCCIDENTE</span>
+                </td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-purple-950 text-purple-300 font-bold border border-purple-500/40">80 MHz</span></td>
+                <td class="py-2.5 px-3 font-bold text-cyan-400">6100 MHz</td>
+                <td class="py-2.5 px-3 text-slate-400">[6060 - 6140]</td>
+                <td class="py-2.5 px-3 text-slate-400">Mimosa A5c Carrier</td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">⚠️ Conflicto Múltiple 80M</span></td>
+                <td class="py-2.5 px-4 text-right"><button class="bg-noc-850 hover:bg-noc-800 border border-noc-border hover:border-cyan-500 text-cyan-300 px-2.5 py-1 rounded-lg text-[11px]">Reasignar</button></td>
+              </tr>
+
+              <!-- 6 -->
+              <tr class="hover:bg-noc-900/60 transition-colors">
+                <td class="py-2.5 px-4 font-semibold text-white flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+                  <span class="text-rose-200">AP CUMBRE 1</span>
+                </td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-800 text-cyan-300 font-bold border border-noc-border">40 MHz</span></td>
+                <td class="py-2.5 px-3 font-bold text-cyan-400">5830 MHz</td>
+                <td class="py-2.5 px-3 text-slate-400">[5810 - 5850]</td>
+                <td class="py-2.5 px-3 text-slate-400">Ubiquiti Rocket Prism 5AC</td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">⚠️ Conflicto Co-Canal</span></td>
+                <td class="py-2.5 px-4 text-right"><button class="bg-noc-850 hover:bg-noc-800 border border-noc-border hover:border-cyan-500 text-cyan-300 px-2.5 py-1 rounded-lg text-[11px]">Reasignar</button></td>
+              </tr>
+
+              <!-- 7 -->
+              <tr class="hover:bg-noc-900/60 transition-colors">
+                <td class="py-2.5 px-4 font-semibold text-white flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+                  <span class="text-rose-200">AP CUMBRE 2</span>
+                </td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-800 text-cyan-300 font-bold border border-noc-border">50 MHz</span></td>
+                <td class="py-2.5 px-3 font-bold text-cyan-400">6000 MHz</td>
+                <td class="py-2.5 px-3 text-slate-400">[5975 - 6025]</td>
+                <td class="py-2.5 px-3 text-slate-400">Ubiquiti AirFiber 5XHD</td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">⚠️ Conflicto RF (-5M)</span></td>
+                <td class="py-2.5 px-4 text-right"><button class="bg-noc-850 hover:bg-noc-800 border border-noc-border hover:border-cyan-500 text-cyan-300 px-2.5 py-1 rounded-lg text-[11px]">Reasignar</button></td>
+              </tr>
+
+              <!-- 8 -->
+              <tr class="hover:bg-noc-900/60 transition-colors">
+                <td class="py-2.5 px-4 font-semibold text-white flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+                  <span class="text-rose-200">AP PETAQUEROS</span>
+                </td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-800 text-cyan-300 font-bold border border-noc-border">50 MHz</span></td>
+                <td class="py-2.5 px-3 font-bold text-cyan-400">6130 MHz</td>
+                <td class="py-2.5 px-3 text-slate-400">[6105 - 6155]</td>
+                <td class="py-2.5 px-3 text-slate-400">Cambium ePMP 3000</td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">⚠️ Conflicto RF (-35M)</span></td>
+                <td class="py-2.5 px-4 text-right"><button class="bg-noc-850 hover:bg-noc-800 border border-noc-border hover:border-cyan-500 text-cyan-300 px-2.5 py-1 rounded-lg text-[11px]">Reasignar</button></td>
+              </tr>
+
+              <!-- 9 -->
+              <tr class="hover:bg-noc-900/60 transition-colors">
+                <td class="py-2.5 px-4 font-semibold text-white flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                  <span class="">AP ALTO BONITO</span>
+                </td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-noc-border">20 MHz</span></td>
+                <td class="py-2.5 px-3 font-bold text-cyan-400">5580 MHz</td>
+                <td class="py-2.5 px-3 text-slate-400">[5570 - 5590]</td>
+                <td class="py-2.5 px-3 text-slate-400">MikroTik BaseBox 5</td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">✓ Operativo DFS Limpio</span></td>
+                <td class="py-2.5 px-4 text-right"><button class="bg-noc-850 hover:bg-noc-800 border border-noc-border hover:border-slate-500 text-slate-300 px-2.5 py-1 rounded-lg text-[11px]">Editar</button></td>
+              </tr>
+
+              <!-- 10 -->
+              <tr class="hover:bg-noc-900/60 transition-colors">
+                <td class="py-2.5 px-4 font-semibold text-white flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+                  <span class="text-rose-200">AP CHINCHINA</span>
+                </td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-800 text-cyan-300 font-bold border border-noc-border">40 MHz</span></td>
+                <td class="py-2.5 px-3 font-bold text-cyan-400">5830 MHz</td>
+                <td class="py-2.5 px-3 text-slate-400">[5810 - 5850]</td>
+                <td class="py-2.5 px-3 text-slate-400">Ubiquiti Rocket Prism 5AC</td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">⚠️ Conflicto Co-Canal</span></td>
+                <td class="py-2.5 px-4 text-right"><button class="bg-noc-850 hover:bg-noc-800 border border-noc-border hover:border-cyan-500 text-cyan-300 px-2.5 py-1 rounded-lg text-[11px]">Reasignar</button></td>
+              </tr>
+
+              <!-- 11 -->
+              <tr class="hover:bg-noc-900/60 transition-colors">
+                <td class="py-2.5 px-4 font-semibold text-white flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                  <span class="">AP SAN BARTOLOME</span>
+                </td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-800 text-cyan-300 font-bold border border-noc-border">40 MHz</span></td>
+                <td class="py-2.5 px-3 font-bold text-cyan-400">6240 MHz</td>
+                <td class="py-2.5 px-3 text-slate-400">[6220 - 6260]</td>
+                <td class="py-2.5 px-3 text-slate-400">Ubiquiti AirFiber 5XHD</td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">✓ Operativo Limpio</span></td>
+                <td class="py-2.5 px-4 text-right"><button class="bg-noc-850 hover:bg-noc-800 border border-noc-border hover:border-slate-500 text-slate-300 px-2.5 py-1 rounded-lg text-[11px]">Editar</button></td>
+              </tr>
+
+              <!-- 12 -->
+              <tr class="hover:bg-noc-900/60 transition-colors">
+                <td class="py-2.5 px-4 font-semibold text-white flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+                  <span class="text-rose-200">AP GUAYABAL</span>
+                </td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-800 text-cyan-300 font-bold border border-noc-border">40 MHz</span></td>
+                <td class="py-2.5 px-3 font-bold text-cyan-400">5750 MHz</td>
+                <td class="py-2.5 px-3 text-slate-400">[5730 - 5770]</td>
+                <td class="py-2.5 px-3 text-slate-400">MikroTik BaseBox 5</td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">⚠️ Conflicto RF (-30M)</span></td>
+                <td class="py-2.5 px-4 text-right"><button class="bg-noc-850 hover:bg-noc-800 border border-noc-border hover:border-cyan-500 text-cyan-300 px-2.5 py-1 rounded-lg text-[11px]">Reasignar</button></td>
+              </tr>
+
+              <!-- 13 -->
+              <tr class="hover:bg-noc-900/60 transition-colors">
+                <td class="py-2.5 px-4 font-semibold text-white flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+                  <span class="text-rose-200">PTP MANIZALES</span>
+                </td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-800 text-cyan-300 font-bold border border-noc-border">40 MHz</span></td>
+                <td class="py-2.5 px-3 font-bold text-cyan-400">5190 MHz</td>
+                <td class="py-2.5 px-3 text-slate-400">[5170 - 5210]</td>
+                <td class="py-2.5 px-3 text-slate-400">Ubiquiti AirFiber 5XHD</td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">⚠️ Conflicto RF (-30M)</span></td>
+                <td class="py-2.5 px-4 text-right"><button class="bg-noc-850 hover:bg-noc-800 border border-noc-border hover:border-cyan-500 text-cyan-300 px-2.5 py-1 rounded-lg text-[11px]">Reasignar</button></td>
+              </tr>
+
+              <!-- 14 -->
+              <tr class="hover:bg-noc-900/60 transition-colors">
+                <td class="py-2.5 px-4 font-semibold text-white flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                  <span class="">AP AGUADAS</span>
+                </td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-noc-border">20 MHz</span></td>
+                <td class="py-2.5 px-3 font-bold text-cyan-400">5140 MHz</td>
+                <td class="py-2.5 px-3 text-slate-400">[5130 - 5150]</td>
+                <td class="py-2.5 px-3 text-slate-400">Cambium Force 300-25</td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">✓ Operativo Limpio</span></td>
+                <td class="py-2.5 px-4 text-right"><button class="bg-noc-850 hover:bg-noc-800 border border-noc-border hover:border-slate-500 text-slate-300 px-2.5 py-1 rounded-lg text-[11px]">Editar</button></td>
+              </tr>
+
+              <!-- 15 -->
+              <tr class="hover:bg-noc-900/60 transition-colors">
+                <td class="py-2.5 px-4 font-semibold text-white flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                  <span class="">AP PACORA</span>
+                </td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-800 text-cyan-300 font-bold border border-noc-border">40 MHz</span></td>
+                <td class="py-2.5 px-3 font-bold text-cyan-400">5280 MHz</td>
+                <td class="py-2.5 px-3 text-slate-400">[5260 - 5300]</td>
+                <td class="py-2.5 px-3 text-slate-400">Ubiquiti Rocket Prism 5AC</td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">✓ Operativo Limpio</span></td>
+                <td class="py-2.5 px-4 text-right"><button class="bg-noc-850 hover:bg-noc-800 border border-noc-border hover:border-slate-500 text-slate-300 px-2.5 py-1 rounded-lg text-[11px]">Editar</button></td>
+              </tr>
+
+              <!-- 16 -->
+              <tr class="hover:bg-noc-900/60 transition-colors">
+                <td class="py-2.5 px-4 font-semibold text-white flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                  <span class="">PTP SALAMINA</span>
+                </td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-800 text-cyan-300 font-bold border border-noc-border">40 MHz</span></td>
+                <td class="py-2.5 px-3 font-bold text-cyan-400">5460 MHz</td>
+                <td class="py-2.5 px-3 text-slate-400">[5440 - 5480]</td>
+                <td class="py-2.5 px-3 text-slate-400">Mimosa B5c Backhaul</td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">✓ Operativo Limpio</span></td>
+                <td class="py-2.5 px-4 text-right"><button class="bg-noc-850 hover:bg-noc-800 border border-noc-border hover:border-slate-500 text-slate-300 px-2.5 py-1 rounded-lg text-[11px]">Editar</button></td>
+              </tr>
+
+              <!-- 17 -->
+              <tr class="hover:bg-noc-900/60 transition-colors">
+                <td class="py-2.5 px-4 font-semibold text-white flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                  <span class="">AP ARANZAZU</span>
+                </td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-noc-border">20 MHz</span></td>
+                <td class="py-2.5 px-3 font-bold text-cyan-400">5640 MHz</td>
+                <td class="py-2.5 px-3 text-slate-400">[5630 - 5650]</td>
+                <td class="py-2.5 px-3 text-slate-400">MikroTik BaseBox 5</td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">✓ Operativo DFS Limpio</span></td>
+                <td class="py-2.5 px-4 text-right"><button class="bg-noc-850 hover:bg-noc-800 border border-noc-border hover:border-slate-500 text-slate-300 px-2.5 py-1 rounded-lg text-[11px]">Editar</button></td>
+              </tr>
+
+              <!-- 18 -->
+              <tr class="hover:bg-noc-900/60 transition-colors">
+                <td class="py-2.5 px-4 font-semibold text-white flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                  <span class="">AP FILADELFIA</span>
+                </td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-noc-border">20 MHz</span></td>
+                <td class="py-2.5 px-3 font-bold text-cyan-400">5700 MHz</td>
+                <td class="py-2.5 px-3 text-slate-400">[5690 - 5710]</td>
+                <td class="py-2.5 px-3 text-slate-400">Cambium Force 300-16</td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">✓ Operativo Limpio</span></td>
+                <td class="py-2.5 px-4 text-right"><button class="bg-noc-850 hover:bg-noc-800 border border-noc-border hover:border-slate-500 text-slate-300 px-2.5 py-1 rounded-lg text-[11px]">Editar</button></td>
+              </tr>
+
+              <!-- 19 -->
+              <tr class="hover:bg-noc-900/60 transition-colors">
+                <td class="py-2.5 px-4 font-semibold text-white flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                  <span class="">AP NEIRA</span>
+                </td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-noc-border">20 MHz</span></td>
+                <td class="py-2.5 px-3 font-bold text-cyan-400">5720 MHz</td>
+                <td class="py-2.5 px-3 text-slate-400">[5710 - 5730]</td>
+                <td class="py-2.5 px-3 text-slate-400">Ubiquiti Rocket 5AC Lite</td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">✓ Operativo Limpio</span></td>
+                <td class="py-2.5 px-4 text-right"><button class="bg-noc-850 hover:bg-noc-800 border border-noc-border hover:border-slate-500 text-slate-300 px-2.5 py-1 rounded-lg text-[11px]">Editar</button></td>
+              </tr>
+
+              <!-- 20 -->
+              <tr class="hover:bg-noc-900/60 transition-colors">
+                <td class="py-2.5 px-4 font-semibold text-white flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                  <span class="">AP LA MERCED</span>
+                </td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-800 text-cyan-300 font-bold border border-noc-border">40 MHz</span></td>
+                <td class="py-2.5 px-3 font-bold text-cyan-400">5880 MHz</td>
+                <td class="py-2.5 px-3 text-slate-400">[5860 - 5900]</td>
+                <td class="py-2.5 px-3 text-slate-400">MikroTik NetMetal 5</td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">✓ Operativo Limpio</span></td>
+                <td class="py-2.5 px-4 text-right"><button class="bg-noc-850 hover:bg-noc-800 border border-noc-border hover:border-slate-500 text-slate-300 px-2.5 py-1 rounded-lg text-[11px]">Editar</button></td>
+              </tr>
+
+              <!-- 21 -->
+              <tr class="hover:bg-noc-900/60 transition-colors">
+                <td class="py-2.5 px-4 font-semibold text-white flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                  <span class="">AP MARMATO</span>
+                </td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-800 text-cyan-300 font-bold border border-noc-border">40 MHz</span></td>
+                <td class="py-2.5 px-3 font-bold text-cyan-400">5920 MHz</td>
+                <td class="py-2.5 px-3 text-slate-400">[5900 - 5940]</td>
+                <td class="py-2.5 px-3 text-slate-400">Ubiquiti Rocket Prism 5AC</td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">✓ Operativo Limpio</span></td>
+                <td class="py-2.5 px-4 text-right"><button class="bg-noc-850 hover:bg-noc-800 border border-noc-border hover:border-slate-500 text-slate-300 px-2.5 py-1 rounded-lg text-[11px]">Editar</button></td>
+              </tr>
+
+              <!-- 22 -->
+              <tr class="hover:bg-noc-900/60 transition-colors">
+                <td class="py-2.5 px-4 font-semibold text-white flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+                  <span class="text-rose-200">AP SUPIA</span>
+                </td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-800 text-cyan-300 font-bold border border-noc-border">40 MHz</span></td>
+                <td class="py-2.5 px-3 font-bold text-cyan-400">5960 MHz</td>
+                <td class="py-2.5 px-3 text-slate-400">[5940 - 5980]</td>
+                <td class="py-2.5 px-3 text-slate-400">Cambium ePMP 3000</td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">⚠️ Conflicto RF (-5M)</span></td>
+                <td class="py-2.5 px-4 text-right"><button class="bg-noc-850 hover:bg-noc-800 border border-noc-border hover:border-cyan-500 text-cyan-300 px-2.5 py-1 rounded-lg text-[11px]">Reasignar</button></td>
+              </tr>
+
+              <!-- 23 -->
+              <tr class="hover:bg-noc-900/60 transition-colors">
+                <td class="py-2.5 px-4 font-semibold text-white flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+                  <span class="text-rose-200">AP RIOSUCIO</span>
+                </td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-800 text-cyan-300 font-bold border border-noc-border">40 MHz</span></td>
+                <td class="py-2.5 px-3 font-bold text-cyan-400">6040 MHz</td>
+                <td class="py-2.5 px-3 text-slate-400">[6020 - 6060]</td>
+                <td class="py-2.5 px-3 text-slate-400">Cambium ePMP 3000</td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">⚠️ Conflicto RF (-5M)</span></td>
+                <td class="py-2.5 px-4 text-right"><button class="bg-noc-850 hover:bg-noc-800 border border-noc-border hover:border-cyan-500 text-cyan-300 px-2.5 py-1 rounded-lg text-[11px]">Reasignar</button></td>
+              </tr>
+
+              <!-- 24 -->
+              <tr class="hover:bg-noc-900/60 transition-colors">
+                <td class="py-2.5 px-4 font-semibold text-white flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+                  <span class="text-rose-200">AP ANSERMA</span>
+                </td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-800 text-cyan-300 font-bold border border-noc-border">40 MHz</span></td>
+                <td class="py-2.5 px-3 font-bold text-cyan-400">6080 MHz</td>
+                <td class="py-2.5 px-3 text-slate-400">[6060 - 6100]</td>
+                <td class="py-2.5 px-3 text-slate-400">MikroTik NetMetal 5</td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">⚠️ Conflicto RF (-40M)</span></td>
+                <td class="py-2.5 px-4 text-right"><button class="bg-noc-850 hover:bg-noc-800 border border-noc-border hover:border-cyan-500 text-cyan-300 px-2.5 py-1 rounded-lg text-[11px]">Reasignar</button></td>
+              </tr>
+
+              <!-- 25 -->
+              <tr class="hover:bg-noc-900/60 transition-colors">
+                <td class="py-2.5 px-4 font-semibold text-white flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+                  <span class="text-rose-200">AP RISARALDA</span>
+                </td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-noc-border">20 MHz</span></td>
+                <td class="py-2.5 px-3 font-bold text-cyan-400">6120 MHz</td>
+                <td class="py-2.5 px-3 text-slate-400">[6110 - 6130]</td>
+                <td class="py-2.5 px-3 text-slate-400">Ubiquiti Rocket Prism 5AC</td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">⚠️ Conflicto RF (-20M)</span></td>
+                <td class="py-2.5 px-4 text-right"><button class="bg-noc-850 hover:bg-noc-800 border border-noc-border hover:border-cyan-500 text-cyan-300 px-2.5 py-1 rounded-lg text-[11px]">Reasignar</button></td>
+              </tr>
+
+              <!-- 26 -->
+              <tr class="hover:bg-noc-900/60 transition-colors">
+                <td class="py-2.5 px-4 font-semibold text-white flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+                  <span class="text-rose-200">AP BELALCAZAR</span>
+                </td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-noc-border">20 MHz</span></td>
+                <td class="py-2.5 px-3 font-bold text-cyan-400">6160 MHz</td>
+                <td class="py-2.5 px-3 text-slate-400">[6150 - 6170]</td>
+                <td class="py-2.5 px-3 text-slate-400">Cambium ePMP 3000</td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">⚠️ Conflicto RF (-5M)</span></td>
+                <td class="py-2.5 px-4 text-right"><button class="bg-noc-850 hover:bg-noc-800 border border-noc-border hover:border-cyan-500 text-cyan-300 px-2.5 py-1 rounded-lg text-[11px]">Reasignar</button></td>
+              </tr>
+
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- FOOTER -->
+    <footer class="px-5 py-3 bg-noc-950/95 border-t border-noc-border flex items-center justify-between text-xs text-slate-400 font-mono shrink-0">
+      <div class="flex items-center gap-2">
+        <span class="inline-block w-2 h-2 rounded-full bg-emerald-400"></span>
+        <span class="">Fuente de datos: OCATICS RF Master Sheet &amp; The Dude v6.49.21 (SNMP v3 Telco Poller)</span>
+      </div>
+      <button type="button" class="bg-noc-850 hover:bg-slate-800 border border-noc-border text-slate-200 px-4 py-1.5 rounded-xl font-semibold transition-colors">
+        Cerrar Módulo
+      </button>
+    </footer>
+
+  </div>
+
+
+
+
+</body></html>

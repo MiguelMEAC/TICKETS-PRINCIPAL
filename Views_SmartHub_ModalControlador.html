@@ -1,0 +1,458 @@
+<script>
+/**
+ * Views_SmartHub_ModalControlador.html — Controlador del modal SmartHub y modal de Cierre de tickets.
+ * Módulo desacoplado de Views_SmartHub (SRP).
+ */
+  /**
+   * Modal Unificado de Diagnóstico y Operaciones (SmartHub Enterprise)
+   * Integra Ficha Técnica, Diagnóstico, Materiales, Evidencias, Stepper y Acciones Rápidas
+   */
+  async function abrirSmartHub(param, opts = {}) {
+    let t;
+    const rolUsuario_ = (estado && estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol) || '';
+    if (typeof param === 'string') {
+      if (param.startsWith('{') || param.startsWith('[')) {
+        try { t = JSON.parse(param); } catch (e) { t = null; }
+      }
+      if (!t && typeof programacionState_ !== 'undefined' && programacionState_.dataCache && Array.isArray(programacionState_.dataCache.tickets)) {
+        const tkProg = programacionState_.dataCache.tickets.find(x => String(x.ticket_id) === String(param));
+        if (tkProg) {
+          t = Object.assign({}, tkProg);
+          const as = (programacionState_.dataCache.asignaciones && programacionState_.dataCache.asignaciones[param]) || {};
+          if (as.tecnico_nombre) t.tecnico_asignado = as.tecnico_nombre;
+          if (as.fecha_programada) t.fecha_programada = as.fecha_programada;
+          if (as.hora_programada) t.hora_programada = as.hora_programada;
+          if (as.estado_visita) t.estado_visita = as.estado_visita;
+          if (as.observacion) t.ultima_observacion_visita = as.observacion;
+          if (as.evento) t.ultimo_evento = as.evento;
+        }
+      }
+      if (!t && typeof dashboardTicketsState !== 'undefined' && Array.isArray(dashboardTicketsState.ticketsActuales)) {
+        t = dashboardTicketsState.ticketsActuales.find(x => String(x.ticket_id) === String(param));
+      }
+      if (!t) {
+        carga(true, 'Cargando orden...');
+        try {
+          const res = await api('detalleTicket', param);
+          t = res.ticket;
+        } finally {
+          carga(false);
+        }
+      }
+    } else if (typeof param === 'object' && param !== null) {
+      t = param;
+    }
+    if (!t) return;
+
+    // Resiliencia de Coordenadas y Contacto: Si faltan latitud/longitud o datos de entidad, cruzar con dashboard o catálogos
+    if ((!t.latitud || !t.longitud) && typeof dashboardTicketsState !== 'undefined' && Array.isArray(dashboardTicketsState.ticketsActuales)) {
+      const tDash = dashboardTicketsState.ticketsActuales.find(x => String(x.ticket_id) === String(t.ticket_id));
+      if (tDash) {
+        if (!t.latitud && tDash.latitud) t.latitud = tDash.latitud;
+        if (!t.longitud && tDash.longitud) t.longitud = tDash.longitud;
+        if (!t.zona && tDash.zona) t.zona = tDash.zona;
+        if (!t.telefono_entidad && tDash.telefono_entidad) t.telefono_entidad = tDash.telefono_entidad;
+        if (!t.telefono_respaldo && tDash.telefono_respaldo) t.telefono_respaldo = tDash.telefono_respaldo;
+      }
+    }
+    if ((!t.latitud || !t.longitud) && typeof estado !== 'undefined' && estado && estado.catalogos && t.entidad_id) {
+      const entPool = [].concat(estado.catalogos.clientes || [], estado.catalogos.escuelas || [], estado.catalogos.infraestructura || []);
+      const entMatch = entPool.find(e => String(e.cliente_id || e.escuela_id || e.infra_id || e.id || '') === String(t.entidad_id));
+      if (entMatch) {
+        if (!t.latitud && entMatch.latitud) t.latitud = entMatch.latitud;
+        if (!t.longitud && entMatch.longitud) t.longitud = entMatch.longitud;
+      }
+    }
+    window._smartHubTicketActual = t;
+
+    const rol = (estado && estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol) || '';
+    const tId = escapeHtml(t.ticket_id || '');
+    const rawEntNom = t.entidad_nombre || 'Ticket';
+    const entNom = escapeHtml(typeof sanearNombreEntidad_ === 'function' ? sanearNombreEntidad_(rawEntNom, t) : rawEntNom);
+    const tipoTicket = escapeHtml(t.tipo_ticket || 'GAS V8');
+    const fCreacion = escapeHtml(t.fecha_creacion || 'N/A');
+    let puntos = Number(t.puntos_otorgados || 0);
+    if (!puntos) {
+      const normId_ = v => String(v == null ? '' : v).trim().toLowerCase();
+      const acts = (estado && estado.catalogos && estado.catalogos.actividades) || [];
+      const aObj = acts.find(x => normId_(x.actividad_id) === normId_(t.actividad_id) || (x.nombre_actividad && normId_(x.nombre_actividad) === normId_(t.actividad_nombre)) || (x.nombre && normId_(x.nombre) === normId_(t.actividad_nombre)));
+      if (aObj && aObj.valor !== undefined && aObj.valor !== '') puntos = Number(aObj.valor);
+    }
+    const prio = String(t.prioridad || 'Media').trim();
+
+    const modalHtml = renderizarSmartHubModalHtml_({ t, rol, tId, entNom, tipoTicket, fCreacion, puntos, prio });
+    Swal.fire({
+      width: 'min(96vw, 52rem)',
+      showConfirmButton: false,
+      showCloseButton: false,
+      customClass: { popup: 'teleops-modal-unified-smarthub' },
+      html: modalHtml
+    });
+
+    // Consulta asíncrona no bloqueante de la última actividad del historial y carga de la bitácora
+    setTimeout(async () => {
+      try {
+        const d = await api('detalleTicket', tId);
+        const hist = (d && d.historial) ? d.historial : [];
+        const statusEl = document.getElementById('smarthub-historial-status');
+        const tecEl = document.getElementById('smarthub-tecnico-asignado');
+
+        // Actualizar contador del tab de trazabilidad y renderizar timeline completo integrado
+        const badgeTab = document.getElementById('badgeTabSmartHubEventos');
+        if (badgeTab) badgeTab.textContent = String(hist.length || 0);
+
+        const timelineFullEl = document.getElementById('smarthub-timeline-full-container');
+        if (timelineFullEl) {
+          timelineFullEl.innerHTML = renderizarTimelineHistorialHtml_(hist, t);
+        }
+
+        // Actualizar técnico asignado de inmediato si no estaba presente
+        let tecNombre = (d && d.ticket && d.ticket.tecnico_asignado) || '';
+        if (!tecNombre && hist.length > 0) {
+          const ultProg = hist.slice().reverse().find(h => ['PROGRAMADO', 'REPROGRAMADO', 'CIERRE', 'ATENCION_EN_SITIO', 'EN_SITIO'].includes(h.evento) && h.tecnico_nombre);
+          const ultConTec = ultProg || hist.slice().reverse().find(h => h.tecnico_nombre);
+          if (ultConTec) tecNombre = ultConTec.tecnico_nombre;
+        }
+        if (tecEl && tecNombre) {
+          tecEl.textContent = tecNombre;
+          tecEl.className = 'font-semibold text-slate-900';
+          if (t) t.tecnico_asignado = tecNombre;
+          if (typeof dashboardTicketsState !== 'undefined' && Array.isArray(dashboardTicketsState.ticketsActuales)) {
+            const tkEncontrado = dashboardTicketsState.ticketsActuales.find(x => String(x.ticket_id) === String(tId));
+            if (tkEncontrado) tkEncontrado.tecnico_asignado = tecNombre;
+          }
+        }
+
+        if (statusEl) {
+          if (hist.length > 0) {
+            // Filtrar eventos representativos de visitas e intervenciones
+            const asignacionesVisitas = hist.filter(h => ['PROGRAMADO', 'REPROGRAMADO', 'VISITA_PARCIAL_PENDIENTE', 'RECHAZO_REPROGRAMAR', 'RECHAZO_AUDITORIA', 'RECHAZO_EVIDENCIAS', 'SUBSANACION_EVIDENCIAS', 'AUDITORIA_SOLICITADA', 'CIERRE_AUDITADO'].includes(h.evento));
+
+            if (asignacionesVisitas.length > 0) {
+              let htmlVisitas = '<div class="space-y-1 text-left">';
+              asignacionesVisitas.forEach((h, idx) => {
+                const ev = h.evento;
+                let colorTag = 'bg-slate-100 text-slate-700 border-slate-200';
+                let nombreTag = 'Programado';
+                if (ev === 'RECHAZO_REPROGRAMAR' || ev === 'RECHAZO_AUDITORIA') {
+                  colorTag = 'bg-rose-50 text-rose-700 border-rose-200'; nombreTag = 'Rechazo Campo';
+                } else if (ev === 'RECHAZO_EVIDENCIAS') {
+                  colorTag = 'bg-amber-50 text-amber-800 border-amber-200'; nombreTag = 'Falta Evidencia';
+                } else if (ev === 'VISITA_PARCIAL_PENDIENTE') {
+                  colorTag = 'bg-sky-50 text-sky-800 border-sky-200'; nombreTag = 'Parcial / Pendiente';
+                } else if (ev === 'REPROGRAMADO') {
+                  colorTag = 'bg-purple-50 text-purple-700 border-purple-200'; nombreTag = 'Reprogramado';
+                } else if (ev === 'SUBSANACION_EVIDENCIAS') {
+                  colorTag = 'bg-indigo-50 text-indigo-700 border-indigo-200'; nombreTag = 'Subsanado';
+                } else if (ev === 'AUDITORIA_SOLICITADA') {
+                  colorTag = 'bg-blue-50 text-blue-700 border-blue-200'; nombreTag = 'Atendido';
+                } else if (ev === 'CIERRE_AUDITADO') {
+                  colorTag = 'bg-emerald-50 text-emerald-700 border-emerald-200'; nombreTag = 'Cerrado';
+                }
+                const fh = typeof formatearFechaHoraHist_ === 'function' ? formatearFechaHoraHist_(h.fecha_programada, h.hora_programada) : (h.fecha_programada || '');
+                htmlVisitas += `
+                  <div class="flex items-center justify-between gap-1 text-[11px] py-0.5 border-b border-slate-100 last:border-0">
+                    <div class="min-w-0 truncate">
+                      <span class="font-bold text-slate-800">#${idx + 1}</span>
+                      <span class="text-slate-700 ml-1 truncate font-medium">${escapeHtml(h.tecnico_nombre || tecNombre || 'Cuadrilla')}</span>
+                      ${fh ? `<span class="text-slate-400 font-mono text-[10px] ml-1">(${escapeHtml(fh)})</span>` : ''}
+                    </div>
+                    <span class="px-1.5 py-0.2 rounded font-bold text-[9px] border ${colorTag} shrink-0">${nombreTag}</span>
+                  </div>
+                `;
+              });
+              htmlVisitas += '</div>';
+              statusEl.innerHTML = htmlVisitas;
+            } else {
+              const ultimo = hist[hist.length - 1];
+              statusEl.innerHTML = '<span class="font-semibold text-slate-800">' + escapeHtml(ultimo.evento) + '</span> &bull; <span class="text-slate-600">' + escapeHtml(ultimo.tecnico_nombre || tecNombre || 'Técnico') + '</span>';
+            }
+          } else if (tecNombre) {
+            statusEl.innerHTML = '<span class="font-semibold text-slate-800">PROGRAMADO</span> &bull; <span class="text-slate-600">' + escapeHtml(tecNombre) + '</span>';
+          } else {
+            statusEl.textContent = 'Sin actividades o visitas registradas.';
+          }
+        }
+      } catch (err) {
+        const statusEl = document.getElementById('smarthub-historial-status');
+        if (statusEl && statusEl.textContent === 'Consultando historial...') {
+          statusEl.textContent = 'Sin actividades registradas todavía.';
+        }
+      }
+    }, 50);
+  }
+
+  /**
+   * Cierre operativo formal de la orden
+   */
+  async function abrirModalCerrar(ticketId) {
+    carga(true, 'Consultando orden y técnicos asignados...');
+    let tecnicosAsignados = [];
+    try {
+      const d = await api('detalleTicket', ticketId);
+      const historial = (d && d.historial) || [];
+
+      // Buscar las asignaciones del último evento de programación
+      const progs = historial.filter(h => h.evento === 'PROGRAMADO' || h.evento === 'REPROGRAMADO');
+      if (progs.length > 0) {
+        progs.sort((a, b) => new Date(b.fecha_registro) - new Date(a.fecha_registro));
+        const ultFecha = new Date(progs[0].fecha_registro).getTime();
+        const ultimos = progs.filter(h => Math.abs(new Date(h.fecha_registro).getTime() - ultFecha) < 5000 && h.tecnico_id);
+        const vistos = new Set();
+        ultimos.forEach(h => {
+          if (!vistos.has(h.tecnico_id)) {
+            vistos.add(h.tecnico_id);
+            tecnicosAsignados.push({ id: h.tecnico_id, nombre: h.tecnico_nombre || h.tecnico_id });
+          }
+        });
+      }
+
+      // Si no hubo evento explícito, buscar los que tengan estado_visita === 'Programado'
+      if (!tecnicosAsignados.length) {
+        const activos = historial.filter(h => h.estado_visita === 'Programado' && h.tecnico_id);
+        const vistos = new Set();
+        activos.forEach(h => {
+          if (!vistos.has(h.tecnico_id)) {
+            vistos.add(h.tecnico_id);
+            tecnicosAsignados.push({ id: h.tecnico_id, nombre: h.tecnico_nombre || h.tecnico_id });
+          }
+        });
+      }
+    } catch (e) {
+      console.error('Error obteniendo técnicos:', e);
+    } finally {
+      carga(false);
+    }
+
+    if (!tecnicosAsignados.length) {
+      const confirma = await Swal.fire({
+        icon: 'warning',
+        title: 'Sin técnicos asignados',
+        text: 'Esta orden no registra técnicos asignados previamente en la programación. ¿Desea continuar?',
+        showCancelButton: true,
+        confirmButtonText: 'Continuar de todos modos',
+        cancelButtonText: 'Cancelar'
+      });
+      if (!confirma.isConfirmed) return;
+    }
+
+    const esquema = construirEsquemaCerrar(tecnicosAsignados);
+    esquema.titulo = 'Cerrar Orden ' + ticketId;
+
+    esquema.onGuardar = async function (values) {
+      const payload = Object.assign({
+        ticketId: ticketId,
+        tecnicoIds: tecnicosAsignados.map(t => t.id)
+      }, values, {
+        evidencias: values.evidencias || []
+      });
+      carga(true, 'Cerrando orden...');
+      try {
+        return await api('cerrarTicket', payload);
+      } finally {
+        carga(false);
+      }
+    };
+
+    const r = await FormKit.abrir(esquema, {});
+    if (r.cancelado) return;
+    await Swal.fire('Orden Cerrada', 'Se otorgaron ' + (r.resultado && r.resultado.puntosPorTecnico ? r.resultado.puntosPorTecnico : 0) + ' puntos a cada técnico participante.', 'success');
+    if (typeof navegar === 'function') {
+      navegar(estado.vista || 'consultar');
+    }
+  }
+
+  function alternarModoSmartHub_(ticketId) {
+    abrirSmartHub(ticketId);
+  }
+
+  var _shFiltroTecnicoModo_ = 'programadas';
+  var _shCacheTickets_ = [];
+  var _shCacheAsignaciones_ = {};
+
+  function filtrarSmartHubTecnico_(modo) {
+    _shFiltroTecnicoModo_ = modo || 'programadas';
+    const bProg = document.getElementById('btnShTecProg');
+    const bTodas = document.getElementById('btnShTecTodas');
+    if (bProg && bTodas) {
+      const esProg = _shFiltroTecnicoModo_ === 'programadas';
+      bProg.className = esProg
+        ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-lime-800 shadow-2xs border border-lime-200 transition-all cursor-pointer'
+        : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all cursor-pointer';
+      bTodas.className = !esProg
+        ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-lime-800 shadow-2xs border border-lime-200 transition-all cursor-pointer'
+        : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all cursor-pointer';
+    }
+    renderizarListaSmartHub_();
+  }
+  window.filtrarSmartHubTecnico_ = filtrarSmartHubTecnico_;
+
+  function renderizarListaSmartHub_() {
+    const rolActual_ = (typeof estado !== 'undefined' && estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol) || '';
+    const esTecnico_ = rolActual_ === 'TECNICO';
+    const cont = $('#smarthubLista');
+    if (!cont) return;
+
+    const lista = (esTecnico_ && _shFiltroTecnicoModo_ === 'todas')
+      ? _shCacheTickets_
+      : _shCacheTickets_.filter(t => t.estado === 'Programado');
+
+    const cProg = document.getElementById('countShTecProg');
+    const cTodas = document.getElementById('countShTecTodas');
+    if (cProg) cProg.textContent = _shCacheTickets_.filter(t => t.estado === 'Programado').length;
+    if (cTodas) cTodas.textContent = _shCacheTickets_.length;
+
+    if (!lista.length) {
+      cont.innerHTML = `
+        <div class="p-8 text-center rounded-2xl bg-surface-container-low/50 border border-slate-200/80">
+          <div class="w-12 h-12 rounded-2xl bg-surface-container mx-auto flex items-center justify-center text-primary mb-3">
+            <span class="material-symbols-outlined text-[28px]">task_alt</span>
+          </div>
+          <h3 class="text-base font-bold text-on-surface">${esTecnico_ ? 'No tienes órdenes programadas para hoy' : 'No hay órdenes programadas pendientes para hoy'}</h3>
+          <p class="text-xs text-on-surface-variant max-w-md mx-auto mt-1 mb-4">${esTecnico_ ? 'Tu agenda de campo se encuentra al día. Consulta con Programación para nuevas asignaciones.' : 'Todas las cuadrillas han completado sus servicios o aún no se han asignado turnos en la agenda.'}</p>
+          ${esTecnico_ ? '' : '<button class="btn-op btn-op-primary btn-op-sm" onclick="navegar(\'programar\')">Abrir Agenda y Programar</button>'}
+        </div>
+      `;
+      return;
+    }
+
+    cont.innerHTML = `
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        ${lista.map(t => {
+          const asig = _shCacheAsignaciones_[t.ticket_id] || {};
+          t.tecnico_asignado = asig.tecnico_nombre || t.tecnico_asignado || '';
+          t.fecha_programada = asig.fecha_programada || t.fecha_programada || '';
+          t.hora_programada = asig.hora_programada || t.hora_programada || '';
+          if (typeof renderizarTicketCardUniversal_ === 'function') {
+            return renderizarTicketCardUniversal_(t, { asig, contexto: 'smarthub', soloLectura: esTecnico_ });
+          }
+          return '';
+        }).join('')}
+      </div>
+    `;
+  }
+
+  /**
+   * VISTA SMARTHUB CUADRILLAS: Centro Operativo de Campo y Despacho en Vivo (Absorbido de Views_SmartHub_Vista)
+   */
+  async function vistaSmartHub() {
+    const rolActual_ = (typeof estado !== 'undefined' && estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol) || '';
+    const esTecnico_ = rolActual_ === 'TECNICO';
+    const tituloHub = esTecnico_ ? 'Mi Agenda de Campo' : 'SmartHub Cuadrillas';
+    const descHub = esTecnico_ ? 'Mis órdenes de trabajo asignadas en terreno e itinerario programado (Modo Solo Lectura).' : 'Centro de operaciones en campo, itinerario técnico en vivo y telemetría de despacho.';
+    const puedeVerAgenda_ = !!(typeof estado !== 'undefined' && estado.sesion && estado.sesion.permisos && estado.sesion.permisos.programar);
+    const prefCorreoTec_ = !!(typeof estado !== 'undefined' && estado.sesion && estado.sesion.usuario && estado.sesion.usuario.alerta_material_email);
+    const toggleCorreoTecHtml = esTecnico_ ? `
+      <label class="h-9 px-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-200/90 flex items-center gap-2 cursor-pointer transition-all select-none text-xs font-medium text-slate-700 shadow-2xs" title="Activar o desactivar la recepción de alertas de agenda">
+        <span class="material-symbols-outlined text-[16px] text-lime-700">notifications_active</span>
+        <span>Recibir alertas de agenda</span>
+        <input type="checkbox" id="chkPreferenciaCorreoTecnico" class="sr-only peer" ${prefCorreoTec_ ? 'checked' : ''} onchange="cambiarPreferenciaCorreoBodega_(this.checked)">
+        <div class="w-7 h-4 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-lime-600 relative"></div>
+      </label>
+    ` : '';
+    const btnAgendaHtml = puedeVerAgenda_ ? `
+      <button class="btn-op btn-op-primary btn-op-sm" onclick="navegar('programar')">
+        <span class="material-symbols-outlined text-[16px]">calendar_month</span> Ver Agenda
+      </button>
+    ` : '';
+    const barraFiltroTecnicoHtml = esTecnico_ ? `
+      <div class="mb-4 flex items-center justify-between flex-wrap gap-2 bg-slate-50 p-2 rounded-xl border border-slate-200/80">
+        <div class="flex items-center gap-1.5">
+          <button type="button" id="btnShTecProg" onclick="filtrarSmartHubTecnico_('programadas')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-lime-800 shadow-2xs border border-lime-200 transition-all cursor-pointer">
+            📅 Programadas Activas <span id="countShTecProg" class="ml-1 font-mono text-[10px]">0</span>
+          </button>
+          <button type="button" id="btnShTecTodas" onclick="filtrarSmartHubTecnico_('todas')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all cursor-pointer">
+            📋 Todas Mis Órdenes <span id="countShTecTodas" class="ml-1 font-mono text-[10px]">0</span>
+          </button>
+        </div>
+        <span class="text-[11px] font-mono text-slate-500 flex items-center gap-1"><span class="material-symbols-outlined text-[14px] text-lime-700">verified_user</span> Vista personal filtrada por tu ID técnico</span>
+      </div>
+    ` : '';
+
+    $('#viewContainer').innerHTML = `
+      <div class="card">
+        <div class="admin-toolbar" style="margin-bottom:var(--space-md);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+              <h2 class="section-title" style="margin:0;">${tituloHub}</h2>
+            </div>
+            <p class="admin-help" style="margin:4px 0 0 0;">${descHub}</p>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            ${toggleCorreoTecHtml}
+            <button class="btn-op btn-op-secondary btn-op-sm" onclick="vistaSmartHub()">
+              <span class="material-symbols-outlined text-[16px]">sync</span> Actualizar
+            </button>
+            ${btnAgendaHtml}
+          </div>
+        </div>
+
+        <!-- KPI SUMMARY BAR (STITCH BENTO PODS) -->
+        <div id="smarthubKpis" class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
+          <div class="p-4 rounded-xl bg-surface-container-low border border-slate-200/80 shadow-xs">
+            <span class="text-[11px] text-outline font-data-mono uppercase tracking-wider">${esTecnico_ ? 'Mis Órdenes Hoy/Ruta' : 'Órdenes Hoy'}</span>
+            <div class="text-2xl font-bold font-data-mono text-on-surface mt-1" id="shKpiTotal">—</div>
+          </div>
+          <div class="p-4 rounded-xl bg-surface-container-low border border-slate-200/80 shadow-xs">
+            <span class="text-[11px] text-outline font-data-mono uppercase tracking-wider">${esTecnico_ ? 'Total Histórico Mío' : 'En Atención'}</span>
+            <div class="text-2xl font-bold font-data-mono text-primary mt-1" id="shKpiAtencion">—</div>
+          </div>
+          <div class="p-4 rounded-xl bg-surface-container-low border border-slate-200/80 shadow-xs">
+            <span class="text-[11px] text-outline font-data-mono uppercase tracking-wider">Por Confirmar</span>
+            <div class="text-2xl font-bold font-data-mono text-amber-700 mt-1" id="shKpiConfirmar">—</div>
+          </div>
+          <div class="p-4 rounded-xl bg-surface-container-low border border-slate-200/80 shadow-xs">
+            <span class="text-[11px] text-outline font-data-mono uppercase tracking-wider">${esTecnico_ ? 'Puntos Asignados' : 'Puntos en Juego'}</span>
+            <div class="text-2xl font-bold font-data-mono text-emerald-700 mt-1" id="shKpiPuntos">—</div>
+          </div>
+        </div>
+
+        ${barraFiltroTecnicoHtml}
+
+        <!-- LISTADO OPERATIVO DE SERVICIOS -->
+        <div id="smarthubLista" class="space-y-4">
+          <div style="text-align:center;padding:32px;color:var(--color-text-secondary);">
+            <div class="spinner mx-auto mb-2"></div>
+            ${esTecnico_ ? 'Cargando mis órdenes de trabajo...' : 'Cargando cuadrillas y servicios en vivo...'}
+          </div>
+        </div>
+      </div>
+    `;
+
+    try {
+      const data = await api('listarProgramacion');
+      const tickets = (data && data.tickets) || [];
+      const asignaciones = (data && data.asignaciones) || {};
+      _shCacheTickets_ = tickets;
+      _shCacheAsignaciones_ = asignaciones;
+
+      const cont = $('#smarthubLista');
+      if (!cont) return;
+
+      const programados = tickets.filter(t => t.estado === 'Programado');
+      const porConfirmar = programados.filter(t => {
+        const asig = asignaciones[t.ticket_id] || {};
+        return asig.estado_visita !== 'Confirmada';
+      });
+
+      let totalPuntos = 0;
+      (esTecnico_ ? tickets : programados).forEach(t => { totalPuntos += Number(t.puntos_otorgados || 0); });
+
+      const elTot = $('#shKpiTotal'); if (elTot) elTot.textContent = programados.length;
+      const elAtn = $('#shKpiAtencion'); if (elAtn) elAtn.textContent = esTecnico_ ? tickets.length : programados.length;
+      const elCnf = $('#shKpiConfirmar'); if (elCnf) elCnf.textContent = porConfirmar.length;
+      const elPts = $('#shKpiPuntos'); if (elPts) elPts.textContent = totalPuntos + ' PTS';
+
+      renderizarListaSmartHub_();
+    } catch (e) {
+      const cont = $('#smarthubLista');
+      if (cont) cont.innerHTML = `<div class="p-6 text-center text-rose-600">Error al cargar SmartHub: ${escapeHtml(e.message)}</div>`;
+    }
+  }
+
+window.abrirSmartHub = abrirSmartHub;
+window.abrirModalCerrar = abrirModalCerrar;
+window.alternarModoSmartHub_ = alternarModoSmartHub_;
+window.vistaSmartHub = vistaSmartHub;
+</script>

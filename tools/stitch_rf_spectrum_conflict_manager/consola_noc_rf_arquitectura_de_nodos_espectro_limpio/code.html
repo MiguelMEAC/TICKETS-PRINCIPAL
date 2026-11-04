@@ -1,0 +1,1955 @@
+<!DOCTYPE html><html class="dark" lang="es" style=""><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<title>Carrier NOC - Analizador Espectro RF Torre ANDES</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect">
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet">
+<script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            noc: {
+              950: '#070b13',
+              900: '#0c1322',
+              850: '#111b2e',
+              800: '#17243c',
+              border: '#1f2e4d',
+            }
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .rf-grid {
+      background-size: 50px 28px;
+      background-image: 
+        linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+    }
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: #070b13; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #1f2e4d; border-radius: 4px; }
+    .custom-scroll::-webkit-scrollbar-thumb:hover { background: #38bdf8; }
+
+    /* Tooltip styles */
+    .spectrum-slot:hover .rf-tooltip {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen p-2 sm:p-4 flex items-center justify-center font-sans antialiased selection:bg-cyan-500 selection:text-white">
+<!-- Master Carrier Grade Modal Container -->
+<div class="w-full max-w-[1400px] h-[94vh] bg-[#0b0f17] border border-slate-800/80 rounded-2xl shadow-2xl flex flex-col overflow-hidden font-sans text-slate-200">
+<!-- HEADER: Minimalist Linear / Vercel style bar -->
+<header class="px-6 py-3.5 border-b border-slate-800/70 bg-[#090d14]/90 backdrop-blur-md flex items-center justify-between gap-4 shrink-0">
+<div class="flex items-center gap-3.5">
+<div class="w-8 h-8 rounded-lg bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400">
+<span class="material-symbols-outlined text-lg">cell_tower</span>
+</div>
+<div>
+<div class="flex items-center gap-2.5">
+<h1 class="text-sm font-semibold text-white tracking-tight">Carrier Spectrum NOC</h1>
+
+<span class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-rose-500/10 text-rose-400 border border-rose-500/20 flex items-center gap-1.5" id="header-collision-badge">
+<span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>
+<span id="header-collision-text" class="">12 colisiones detectadas</span>
+</span>
+</div>
+<div class="flex items-center gap-3 text-xs text-slate-400 mt-0.5 font-mono">
+<span class="">Piso de Ruido: <strong class="text-slate-300 font-normal">-96 dBm</strong></span>
+<span class="text-slate-700">•</span>
+
+</div>
+</div>
+</div>
+<!-- Actions -->
+<div class="flex items-center gap-2.5">
+<button class="px-3 py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700/90 border border-slate-700 text-slate-200 text-xs font-medium flex items-center gap-1.5 transition-all" onclick="window.openNewTowerModal()" type="button">
+<span class="material-symbols-outlined text-sm text-cyan-400">add_location_alt</span>
+<span class="">+ Nueva Torre</span>
+</button>
+<button class="px-3 py-1.5 rounded-lg bg-cyan-600/20 hover:bg-cyan-600/30 border border-cyan-500/30 text-cyan-300 text-xs font-medium flex items-center gap-1.5 transition-all" onclick="window.openNewRadioModal()" type="button">
+<span class="material-symbols-outlined text-sm">add</span>
+<span class="">+ Instalar AP</span>
+</button>
+<button class="px-3 py-1.5 rounded-lg bg-slate-800/50 hover:bg-slate-800 border border-slate-700/60 text-slate-300 text-xs font-medium flex items-center gap-1.5 transition-all" onclick="window.autoResolveSpectrum()" title="Optimizar frecuencias co-canal automáticamente" type="button">
+<span class="material-symbols-outlined text-sm text-amber-400">auto_fix_high</span>
+<span class="">Auto-Reasignar</span>
+</button>
+</div>
+</header>
+<!-- SUBHEADER: Node selector & Essential stats -->
+<div class="px-6 py-3 border-b border-slate-800/60 bg-[#0c101a]/70 flex flex-wrap items-center justify-between gap-4 shrink-0">
+<!-- Node selector -->
+<div class="flex items-center gap-3">
+<span class="text-xs font-mono text-slate-400 uppercase tracking-wide">Torre:</span>
+<div class="relative">
+<select class="bg-[#111724] border border-slate-700/80 hover:border-slate-600 focus:border-cyan-500 text-xs font-mono rounded-lg px-3 py-1.5 pr-8 text-white focus:outline-none appearance-none cursor-pointer" id="tower-select" onchange="window.onTowerChange(this.value)">
+<option value="ANDES">Torre ANDES (Caldas) — 26 Radios</option>
+<option value="ARMAS">Torre ARMAS — 21 Radios</option>
+<option value="TONA">Torre FRECUENCIAS TONA — 8 Radios</option>
+<option value="LEBRIJA">Torre LEBRIJA — 16 Radios</option>
+<option value="__new__">+ Crear nueva infraestructura...</option>
+</select>
+<span class="material-symbols-outlined absolute right-2 top-2 text-slate-400 pointer-events-none text-base">unfold_more</span>
+</div>
+<span class="text-[11px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20" id="tower-status-pill">Operativa Normal</span>
+</div>
+<!-- Essential lightweight metrics (Linear style) -->
+<div class="flex items-center gap-6 font-mono text-xs">
+<div class="flex items-baseline gap-2">
+<span class="text-slate-400 text-[11px]">En Servicio:</span>
+<span class="text-sm font-semibold text-white" id="kpi-active-num">24</span>
+<span class="text-slate-500 text-[11px]">/ 26</span>
+</div>
+<div class="flex items-baseline gap-2">
+
+
+</div>
+<div class="flex items-baseline gap-2">
+<span class="text-slate-400 text-[11px]">Colisiones RF:</span>
+<span class="text-sm font-semibold text-rose-400" id="kpi-conflict-num">12</span>
+</div>
+<div class="flex items-baseline gap-2">
+<span class="text-slate-400 text-[11px]">Ocupación:</span>
+<span class="text-sm font-semibold text-cyan-400" id="kpi-occupied-num">860 MHz (57.3%)</span>
+</div>
+</div>
+</div>
+<!-- MAIN WORKSPACE -->
+<div class="flex-1 overflow-y-auto custom-scroll p-6 space-y-6 bg-gradient-to-b from-[#0b0f17] to-[#080c13]">
+<!-- RF SPECTRUM TIMELINE (Ultra Clean & Visual) -->
+<div class="bg-[#0e1422] border border-slate-800/80 rounded-xl p-5 shadow-lg">
+<div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-800/60">
+<div class="flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+<h2 class="text-xs font-semibold uppercase tracking-wider text-slate-300 font-mono">Espectro Electromagnético 5 GHz - 6.4 GHz</h2>
+<span class="text-[11px] font-mono text-slate-500">(Span 1500 MHz • RBW 100 kHz)</span>
+</div>
+<!-- Filter pills -->
+<div class="flex items-center gap-1.5 text-xs font-mono">
+<span class="text-slate-400 text-[11px] mr-1">Ver:</span>
+<button class="px-2.5 py-0.5 rounded text-[11px] bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 font-medium" id="btn-flt-all" onclick="window.setRfFilter('all')" type="button">Todos (<span id="cnt-all" class="">24</span>)</button>
+<button class="px-2.5 py-0.5 rounded text-[11px] bg-slate-800/60 hover:bg-slate-800 text-slate-400 hover:text-slate-200 border border-slate-700/60" id="btn-flt-conflicts" onclick="window.setRfFilter('conflicts')" type="button">Con Conflicto (<span id="cnt-conflicts" class="">12</span>)</button>
+<button class="px-2.5 py-0.5 rounded text-[11px] bg-slate-800/60 hover:bg-slate-800 text-slate-400 hover:text-slate-200 border border-slate-700/60" id="btn-flt-clean" onclick="window.setRfFilter('clean')" type="button">Límpios (<span id="cnt-clean" class="">12</span>)</button>
+</div>
+</div>
+<!-- Band subdivisions (UNII) minimal headers -->
+<div class="w-full flex text-[10px] font-mono text-slate-400 mb-1 border-b border-slate-800/60 pb-1">
+<div class="border-r border-slate-800/80 px-1" style="width: 23.33%;">UNII-1 / UNII-2A (5.15-5.35G)</div>
+<div class="border-r border-slate-800/80 px-1 text-cyan-400/80" style="width: 25.33%;">UNII-2C DFS (5.47-5.72G)</div>
+<div class="border-r border-slate-800/80 px-1" style="width: 10%;">UNII-3 (5.72-5.85G)</div>
+<div class="px-1 text-indigo-400/80" style="width: 41.34%;">UNII-5 / 6GHz Ext (5.92-6.40G)</div>
+</div>
+<!-- Frequency Scale Ruler -->
+<div class="relative w-full h-5 border-b border-slate-800 text-[10px] font-mono text-slate-400 select-none flex items-center mb-2">
+<span class="absolute left-[0%]">4900</span>
+<span class="absolute left-[13.33%] -translate-x-1/2 text-slate-400">5100</span>
+<span class="absolute left-[26.66%] -translate-x-1/2">5300</span>
+<span class="absolute left-[40.00%] -translate-x-1/2 text-slate-400">5500</span>
+<span class="absolute left-[53.33%] -translate-x-1/2">5700</span>
+<span class="absolute left-[66.66%] -translate-x-1/2 text-slate-400">5900</span>
+<span class="absolute left-[80.00%] -translate-x-1/2">6100</span>
+<span class="absolute left-[93.33%] -translate-x-1/2 text-slate-400">6300</span>
+<span class="absolute right-0 text-slate-400">6400 MHz</span>
+</div>
+<!-- Dynamic Interactive Spectrum Visualizer -->
+<div class="w-full flex flex-col gap-1.5 py-1 min-h-[140px]" id="spectrum-visualizer-container"><div class="relative w-full h-6 rounded flex items-center hover:bg-slate-800/40 transition-colors px-1 group">
+        <div class="w-24 text-[10px] font-mono text-slate-400 truncate pr-2 shrink-0 flex items-center gap-1.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>
+          <span class="truncate" title="CH-36/40">CH-36/40</span>
+        </div>
+        <div class="relative flex-1 h-full flex items-center">
+          <div class="absolute h-4 rounded-md border flex items-center justify-between px-1.5 cursor-pointer text-[9px] font-mono transition-all bg-rose-500/30 border-rose-500/60 text-rose-300 shadow-[0_0_8px_rgba(244,63,94,0.25)]" style="left: 17.333333333333336%; width: 2.666666666666667%;" title="AP CENTRAL ANDES: 5180 MHz (40M) - ⚠️ Colisión RF">
+            <span class="truncate font-bold">5180</span>
+            <span class="text-[8px] opacity-75 hidden sm:inline">40M</span>
+          </div>
+          <div class="absolute opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none text-[10px] font-mono text-slate-300 bg-[#060a12]/95 border border-slate-700 rounded px-2 py-0.5 z-20 whitespace-nowrap shadow-lg" style="left: 21%;">
+            AP CENTRAL ANDES • MikroTik NetMetal 5 • ⚠️ En colisión con PTP-38
+          </div>
+        </div>
+      </div><div class="relative w-full h-6 rounded flex items-center hover:bg-slate-800/40 transition-colors px-1 group">
+        <div class="w-24 text-[10px] font-mono text-slate-400 truncate pr-2 shrink-0 flex items-center gap-1.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
+          <span class="truncate" title="CH-48">CH-48</span>
+        </div>
+        <div class="relative flex-1 h-full flex items-center">
+          <div class="absolute h-4 rounded-md border flex items-center justify-between px-1.5 cursor-pointer text-[9px] font-mono transition-all bg-cyan-500/25 border-cyan-500/50 text-cyan-300 shadow-[0_0_8px_rgba(6,182,212,0.2)]" style="left: 22%; width: 2.5%;" title="AP NORTE: 5240 MHz (20M) - ✓ Normal">
+            <span class="truncate font-bold">5240</span>
+            <span class="text-[8px] opacity-75 hidden sm:inline">20M</span>
+          </div>
+          <div class="absolute opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none text-[10px] font-mono text-slate-300 bg-[#060a12]/95 border border-slate-700 rounded px-2 py-0.5 z-20 whitespace-nowrap shadow-lg" style="left: 24.3333%;">
+            AP NORTE • Ubiquiti Rocket Prism 5AC • Operativo normal
+          </div>
+        </div>
+      </div><div class="relative w-full h-6 rounded flex items-center hover:bg-slate-800/40 transition-colors px-1 group">
+        <div class="w-24 text-[10px] font-mono text-slate-400 truncate pr-2 shrink-0 flex items-center gap-1.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>
+          <span class="truncate" title="CH-164">CH-164</span>
+        </div>
+        <div class="relative flex-1 h-full flex items-center">
+          <div class="absolute h-4 rounded-md border flex items-center justify-between px-1.5 cursor-pointer text-[9px] font-mono transition-all bg-rose-500/30 border-rose-500/60 text-rose-300 shadow-[0_0_8px_rgba(244,63,94,0.25)]" style="left: 60%; width: 2.666666666666667%;" title="AP SUR: 5820 MHz (40M) - ⚠️ Colisión RF">
+            <span class="truncate font-bold">5820</span>
+            <span class="text-[8px] opacity-75 hidden sm:inline">40M</span>
+          </div>
+          <div class="absolute opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none text-[10px] font-mono text-slate-300 bg-[#060a12]/95 border border-slate-700 rounded px-2 py-0.5 z-20 whitespace-nowrap shadow-lg" style="left: 63.6667%;">
+            AP SUR • Cambium ePMP 3000 • ⚠️ En colisión con CH-166
+          </div>
+        </div>
+      </div><div class="relative w-full h-6 rounded flex items-center hover:bg-slate-800/40 transition-colors px-1 group">
+        <div class="w-24 text-[10px] font-mono text-slate-400 truncate pr-2 shrink-0 flex items-center gap-1.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
+          <span class="truncate" title="CH-152">CH-152</span>
+        </div>
+        <div class="relative flex-1 h-full flex items-center">
+          <div class="absolute h-4 rounded-md border flex items-center justify-between px-1.5 cursor-pointer text-[9px] font-mono transition-all bg-cyan-500/25 border-cyan-500/50 text-cyan-300 shadow-[0_0_8px_rgba(6,182,212,0.2)]" style="left: 56.00000000000001%; width: 2.666666666666667%;" title="AP ORIENTE: 5760 MHz (40M) - ✓ Normal">
+            <span class="truncate font-bold">5760</span>
+            <span class="text-[8px] opacity-75 hidden sm:inline">40M</span>
+          </div>
+          <div class="absolute opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none text-[10px] font-mono text-slate-300 bg-[#060a12]/95 border border-slate-700 rounded px-2 py-0.5 z-20 whitespace-nowrap shadow-lg" style="left: 59.6667%;">
+            AP ORIENTE • MikroTik BaseBox 5 • Operativo normal
+          </div>
+        </div>
+      </div><div class="relative w-full h-6 rounded flex items-center hover:bg-slate-800/40 transition-colors px-1 group">
+        <div class="w-24 text-[10px] font-mono text-slate-400 truncate pr-2 shrink-0 flex items-center gap-1.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>
+          <span class="truncate" title="CH-EXT-80">CH-EXT-80</span>
+        </div>
+        <div class="relative flex-1 h-full flex items-center">
+          <div class="absolute h-4 rounded-md border flex items-center justify-between px-1.5 cursor-pointer text-[9px] font-mono transition-all bg-rose-500/30 border-rose-500/60 text-rose-300 shadow-[0_0_8px_rgba(244,63,94,0.25)]" style="left: 77.33333333333333%; width: 5.333333333333334%;" title="AP OCCIDENTE: 6100 MHz (80M) - ⚠️ Colisión RF">
+            <span class="truncate font-bold">6100</span>
+            <span class="text-[8px] opacity-75 hidden sm:inline">80M</span>
+          </div>
+          <div class="absolute opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none text-[10px] font-mono text-slate-300 bg-[#060a12]/95 border border-slate-700 rounded px-2 py-0.5 z-20 whitespace-nowrap shadow-lg" style="left: 75%;">
+            AP OCCIDENTE • Mimosa A5c Carrier • ⚠️ En colisión con CH-U5-B, CH-U5-25, CH-U5-33
+          </div>
+        </div>
+      </div><div class="relative w-full h-6 rounded flex items-center hover:bg-slate-800/40 transition-colors px-1 group">
+        <div class="w-24 text-[10px] font-mono text-slate-400 truncate pr-2 shrink-0 flex items-center gap-1.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>
+          <span class="truncate" title="CH-166">CH-166</span>
+        </div>
+        <div class="relative flex-1 h-full flex items-center">
+          <div class="absolute h-4 rounded-md border flex items-center justify-between px-1.5 cursor-pointer text-[9px] font-mono transition-all bg-rose-500/30 border-rose-500/60 text-rose-300 shadow-[0_0_8px_rgba(244,63,94,0.25)]" style="left: 60.66666666666667%; width: 2.666666666666667%;" title="AP CUMBRE 1: 5830 MHz (40M) - ⚠️ Colisión RF">
+            <span class="truncate font-bold">5830</span>
+            <span class="text-[8px] opacity-75 hidden sm:inline">40M</span>
+          </div>
+          <div class="absolute opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none text-[10px] font-mono text-slate-300 bg-[#060a12]/95 border border-slate-700 rounded px-2 py-0.5 z-20 whitespace-nowrap shadow-lg" style="left: 64.3333%;">
+            AP CUMBRE 1 • Ubiquiti Rocket Prism 5AC • ⚠️ En colisión con CH-164
+          </div>
+        </div>
+      </div><div class="relative w-full h-6 rounded flex items-center hover:bg-slate-800/40 transition-colors px-1 group">
+        <div class="w-24 text-[10px] font-mono text-slate-400 truncate pr-2 shrink-0 flex items-center gap-1.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>
+          <span class="truncate" title="CH-U5-50M">CH-U5-50M</span>
+        </div>
+        <div class="relative flex-1 h-full flex items-center">
+          <div class="absolute h-4 rounded-md border flex items-center justify-between px-1.5 cursor-pointer text-[9px] font-mono transition-all bg-rose-500/30 border-rose-500/60 text-rose-300 shadow-[0_0_8px_rgba(244,63,94,0.25)]" style="left: 71.66666666666667%; width: 3.3333333333333335%;" title="AP CUMBRE 2: 6000 MHz (50M) - ⚠️ Colisión RF">
+            <span class="truncate font-bold">6000</span>
+            <span class="text-[8px] opacity-75 hidden sm:inline">50M</span>
+          </div>
+          <div class="absolute opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none text-[10px] font-mono text-slate-300 bg-[#060a12]/95 border border-slate-700 rounded px-2 py-0.5 z-20 whitespace-nowrap shadow-lg" style="left: 75%;">
+            AP CUMBRE 2 • Ubiquiti AirFiber 5XHD • ⚠️ En colisión con CH-U5-9, CH-U5-17
+          </div>
+        </div>
+      </div><div class="relative w-full h-6 rounded flex items-center hover:bg-slate-800/40 transition-colors px-1 group">
+        <div class="w-24 text-[10px] font-mono text-slate-400 truncate pr-2 shrink-0 flex items-center gap-1.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>
+          <span class="truncate" title="CH-U5-B">CH-U5-B</span>
+        </div>
+        <div class="relative flex-1 h-full flex items-center">
+          <div class="absolute h-4 rounded-md border flex items-center justify-between px-1.5 cursor-pointer text-[9px] font-mono transition-all bg-rose-500/30 border-rose-500/60 text-rose-300 shadow-[0_0_8px_rgba(244,63,94,0.25)]" style="left: 80.33333333333333%; width: 3.3333333333333335%;" title="AP PETAQUEROS: 6130 MHz (50M) - ⚠️ Colisión RF">
+            <span class="truncate font-bold">6130</span>
+            <span class="text-[8px] opacity-75 hidden sm:inline">50M</span>
+          </div>
+          <div class="absolute opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none text-[10px] font-mono text-slate-300 bg-[#060a12]/95 border border-slate-700 rounded px-2 py-0.5 z-20 whitespace-nowrap shadow-lg" style="left: 75%;">
+            AP PETAQUEROS • Cambium ePMP 3000 • ⚠️ En colisión con CH-EXT-80, CH-U5-33, CH-U5-41
+          </div>
+        </div>
+      </div><div class="relative w-full h-6 rounded flex items-center hover:bg-slate-800/40 transition-colors px-1 group">
+        <div class="w-24 text-[10px] font-mono text-slate-400 truncate pr-2 shrink-0 flex items-center gap-1.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
+          <span class="truncate" title="CH-116">CH-116</span>
+        </div>
+        <div class="relative flex-1 h-full flex items-center">
+          <div class="absolute h-4 rounded-md border flex items-center justify-between px-1.5 cursor-pointer text-[9px] font-mono transition-all bg-cyan-500/25 border-cyan-500/50 text-cyan-300 shadow-[0_0_8px_rgba(6,182,212,0.2)]" style="left: 44.666666666666664%; width: 2.5%;" title="AP ALTO BONITO: 5580 MHz (20M) - ✓ Normal">
+            <span class="truncate font-bold">5580</span>
+            <span class="text-[8px] opacity-75 hidden sm:inline">20M</span>
+          </div>
+          <div class="absolute opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none text-[10px] font-mono text-slate-300 bg-[#060a12]/95 border border-slate-700 rounded px-2 py-0.5 z-20 whitespace-nowrap shadow-lg" style="left: 47%;">
+            AP ALTO BONITO • MikroTik BaseBox 5 • Operativo normal
+          </div>
+        </div>
+      </div><div class="relative w-full h-6 rounded flex items-center hover:bg-slate-800/40 transition-colors px-1 group">
+        <div class="w-24 text-[10px] font-mono text-slate-400 truncate pr-2 shrink-0 flex items-center gap-1.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
+          <span class="truncate" title="CH-U5-D">CH-U5-D</span>
+        </div>
+        <div class="relative flex-1 h-full flex items-center">
+          <div class="absolute h-4 rounded-md border flex items-center justify-between px-1.5 cursor-pointer text-[9px] font-mono transition-all bg-cyan-500/25 border-cyan-500/50 text-cyan-300 shadow-[0_0_8px_rgba(6,182,212,0.2)]" style="left: 88%; width: 2.666666666666667%;" title="AP SAN BARTOLOME: 6240 MHz (40M) - ✓ Normal">
+            <span class="truncate font-bold">6240</span>
+            <span class="text-[8px] opacity-75 hidden sm:inline">40M</span>
+          </div>
+          <div class="absolute opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none text-[10px] font-mono text-slate-300 bg-[#060a12]/95 border border-slate-700 rounded px-2 py-0.5 z-20 whitespace-nowrap shadow-lg" style="left: 75%;">
+            AP SAN BARTOLOME • Ubiquiti AirFiber 5XHD • Operativo normal
+          </div>
+        </div>
+      </div><div class="relative w-full h-6 rounded flex items-center hover:bg-slate-800/40 transition-colors px-1 group">
+        <div class="w-24 text-[10px] font-mono text-slate-400 truncate pr-2 shrink-0 flex items-center gap-1.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>
+          <span class="truncate" title="PTP-38">PTP-38</span>
+        </div>
+        <div class="relative flex-1 h-full flex items-center">
+          <div class="absolute h-4 rounded-md border flex items-center justify-between px-1.5 cursor-pointer text-[9px] font-mono transition-all bg-rose-500/30 border-rose-500/60 text-rose-300 shadow-[0_0_8px_rgba(244,63,94,0.25)]" style="left: 18%; width: 2.666666666666667%;" title="PTP MANIZALES: 5190 MHz (40M) - ⚠️ Colisión RF">
+            <span class="truncate font-bold">5190</span>
+            <span class="text-[8px] opacity-75 hidden sm:inline">40M</span>
+          </div>
+          <div class="absolute opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none text-[10px] font-mono text-slate-300 bg-[#060a12]/95 border border-slate-700 rounded px-2 py-0.5 z-20 whitespace-nowrap shadow-lg" style="left: 21.6667%;">
+            PTP MANIZALES • Ubiquiti AirFiber 5XHD • ⚠️ En colisión con CH-36/40
+          </div>
+        </div>
+      </div><div class="relative w-full h-6 rounded flex items-center hover:bg-slate-800/40 transition-colors px-1 group">
+        <div class="w-24 text-[10px] font-mono text-slate-400 truncate pr-2 shrink-0 flex items-center gap-1.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
+          <span class="truncate" title="CH-28">CH-28</span>
+        </div>
+        <div class="relative flex-1 h-full flex items-center">
+          <div class="absolute h-4 rounded-md border flex items-center justify-between px-1.5 cursor-pointer text-[9px] font-mono transition-all bg-cyan-500/25 border-cyan-500/50 text-cyan-300 shadow-[0_0_8px_rgba(6,182,212,0.2)]" style="left: 15.333333333333332%; width: 2.5%;" title="AP AGUADAS: 5140 MHz (20M) - ✓ Normal">
+            <span class="truncate font-bold">5140</span>
+            <span class="text-[8px] opacity-75 hidden sm:inline">20M</span>
+          </div>
+          <div class="absolute opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none text-[10px] font-mono text-slate-300 bg-[#060a12]/95 border border-slate-700 rounded px-2 py-0.5 z-20 whitespace-nowrap shadow-lg" style="left: 17.6667%;">
+            AP AGUADAS • Cambium Force 300-25 • Operativo normal
+          </div>
+        </div>
+      </div><div class="relative w-full h-6 rounded flex items-center hover:bg-slate-800/40 transition-colors px-1 group">
+        <div class="w-24 text-[10px] font-mono text-slate-400 truncate pr-2 shrink-0 flex items-center gap-1.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
+          <span class="truncate" title="CH-56">CH-56</span>
+        </div>
+        <div class="relative flex-1 h-full flex items-center">
+          <div class="absolute h-4 rounded-md border flex items-center justify-between px-1.5 cursor-pointer text-[9px] font-mono transition-all bg-cyan-500/25 border-cyan-500/50 text-cyan-300 shadow-[0_0_8px_rgba(6,182,212,0.2)]" style="left: 24%; width: 2.666666666666667%;" title="AP PACORA: 5280 MHz (40M) - ✓ Normal">
+            <span class="truncate font-bold">5280</span>
+            <span class="text-[8px] opacity-75 hidden sm:inline">40M</span>
+          </div>
+          <div class="absolute opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none text-[10px] font-mono text-slate-300 bg-[#060a12]/95 border border-slate-700 rounded px-2 py-0.5 z-20 whitespace-nowrap shadow-lg" style="left: 27.6667%;">
+            AP PACORA • Ubiquiti Rocket Prism 5AC • Operativo normal
+          </div>
+        </div>
+      </div><div class="relative w-full h-6 rounded flex items-center hover:bg-slate-800/40 transition-colors px-1 group">
+        <div class="w-24 text-[10px] font-mono text-slate-400 truncate pr-2 shrink-0 flex items-center gap-1.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
+          <span class="truncate" title="PTP-92">PTP-92</span>
+        </div>
+        <div class="relative flex-1 h-full flex items-center">
+          <div class="absolute h-4 rounded-md border flex items-center justify-between px-1.5 cursor-pointer text-[9px] font-mono transition-all bg-cyan-500/25 border-cyan-500/50 text-cyan-300 shadow-[0_0_8px_rgba(6,182,212,0.2)]" style="left: 36%; width: 2.666666666666667%;" title="PTP SALAMINA: 5460 MHz (40M) - ✓ Normal">
+            <span class="truncate font-bold">5460</span>
+            <span class="text-[8px] opacity-75 hidden sm:inline">40M</span>
+          </div>
+          <div class="absolute opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none text-[10px] font-mono text-slate-300 bg-[#060a12]/95 border border-slate-700 rounded px-2 py-0.5 z-20 whitespace-nowrap shadow-lg" style="left: 39.6667%;">
+            PTP SALAMINA • Mimosa B5c Backhaul • Operativo normal
+          </div>
+        </div>
+      </div><div class="relative w-full h-6 rounded flex items-center hover:bg-slate-800/40 transition-colors px-1 group">
+        <div class="w-24 text-[10px] font-mono text-slate-400 truncate pr-2 shrink-0 flex items-center gap-1.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
+          <span class="truncate" title="CH-128">CH-128</span>
+        </div>
+        <div class="relative flex-1 h-full flex items-center">
+          <div class="absolute h-4 rounded-md border flex items-center justify-between px-1.5 cursor-pointer text-[9px] font-mono transition-all bg-cyan-500/25 border-cyan-500/50 text-cyan-300 shadow-[0_0_8px_rgba(6,182,212,0.2)]" style="left: 48.66666666666667%; width: 2.5%;" title="AP ARANZAZU: 5640 MHz (20M) - ✓ Normal">
+            <span class="truncate font-bold">5640</span>
+            <span class="text-[8px] opacity-75 hidden sm:inline">20M</span>
+          </div>
+          <div class="absolute opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none text-[10px] font-mono text-slate-300 bg-[#060a12]/95 border border-slate-700 rounded px-2 py-0.5 z-20 whitespace-nowrap shadow-lg" style="left: 51%;">
+            AP ARANZAZU • MikroTik BaseBox 5 • Operativo normal
+          </div>
+        </div>
+      </div><div class="relative w-full h-6 rounded flex items-center hover:bg-slate-800/40 transition-colors px-1 group">
+        <div class="w-24 text-[10px] font-mono text-slate-400 truncate pr-2 shrink-0 flex items-center gap-1.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
+          <span class="truncate" title="CH-140">CH-140</span>
+        </div>
+        <div class="relative flex-1 h-full flex items-center">
+          <div class="absolute h-4 rounded-md border flex items-center justify-between px-1.5 cursor-pointer text-[9px] font-mono transition-all bg-cyan-500/25 border-cyan-500/50 text-cyan-300 shadow-[0_0_8px_rgba(6,182,212,0.2)]" style="left: 52.666666666666664%; width: 2.5%;" title="AP FILADELFIA: 5700 MHz (20M) - ✓ Normal">
+            <span class="truncate font-bold">5700</span>
+            <span class="text-[8px] opacity-75 hidden sm:inline">20M</span>
+          </div>
+          <div class="absolute opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none text-[10px] font-mono text-slate-300 bg-[#060a12]/95 border border-slate-700 rounded px-2 py-0.5 z-20 whitespace-nowrap shadow-lg" style="left: 55%;">
+            AP FILADELFIA • Cambium Force 300-16 • Operativo normal
+          </div>
+        </div>
+      </div><div class="relative w-full h-6 rounded flex items-center hover:bg-slate-800/40 transition-colors px-1 group">
+        <div class="w-24 text-[10px] font-mono text-slate-400 truncate pr-2 shrink-0 flex items-center gap-1.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
+          <span class="truncate" title="CH-144">CH-144</span>
+        </div>
+        <div class="relative flex-1 h-full flex items-center">
+          <div class="absolute h-4 rounded-md border flex items-center justify-between px-1.5 cursor-pointer text-[9px] font-mono transition-all bg-cyan-500/25 border-cyan-500/50 text-cyan-300 shadow-[0_0_8px_rgba(6,182,212,0.2)]" style="left: 54%; width: 2.5%;" title="AP NEIRA: 5720 MHz (20M) - ✓ Normal">
+            <span class="truncate font-bold">5720</span>
+            <span class="text-[8px] opacity-75 hidden sm:inline">20M</span>
+          </div>
+          <div class="absolute opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none text-[10px] font-mono text-slate-300 bg-[#060a12]/95 border border-slate-700 rounded px-2 py-0.5 z-20 whitespace-nowrap shadow-lg" style="left: 56.3333%;">
+            AP NEIRA • Ubiquiti Rocket 5AC Lite • Operativo normal
+          </div>
+        </div>
+      </div><div class="relative w-full h-6 rounded flex items-center hover:bg-slate-800/40 transition-colors px-1 group">
+        <div class="w-24 text-[10px] font-mono text-slate-400 truncate pr-2 shrink-0 flex items-center gap-1.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
+          <span class="truncate" title="CH-176">CH-176</span>
+        </div>
+        <div class="relative flex-1 h-full flex items-center">
+          <div class="absolute h-4 rounded-md border flex items-center justify-between px-1.5 cursor-pointer text-[9px] font-mono transition-all bg-cyan-500/25 border-cyan-500/50 text-cyan-300 shadow-[0_0_8px_rgba(6,182,212,0.2)]" style="left: 64%; width: 2.666666666666667%;" title="AP LA MERCED: 5880 MHz (40M) - ✓ Normal">
+            <span class="truncate font-bold">5880</span>
+            <span class="text-[8px] opacity-75 hidden sm:inline">40M</span>
+          </div>
+          <div class="absolute opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none text-[10px] font-mono text-slate-300 bg-[#060a12]/95 border border-slate-700 rounded px-2 py-0.5 z-20 whitespace-nowrap shadow-lg" style="left: 67.6667%;">
+            AP LA MERCED • MikroTik NetMetal 5 • Operativo normal
+          </div>
+        </div>
+      </div><div class="relative w-full h-6 rounded flex items-center hover:bg-slate-800/40 transition-colors px-1 group">
+        <div class="w-24 text-[10px] font-mono text-slate-400 truncate pr-2 shrink-0 flex items-center gap-1.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
+          <span class="truncate" title="CH-U5-1">CH-U5-1</span>
+        </div>
+        <div class="relative flex-1 h-full flex items-center">
+          <div class="absolute h-4 rounded-md border flex items-center justify-between px-1.5 cursor-pointer text-[9px] font-mono transition-all bg-cyan-500/25 border-cyan-500/50 text-cyan-300 shadow-[0_0_8px_rgba(6,182,212,0.2)]" style="left: 66.66666666666666%; width: 2.666666666666667%;" title="AP MARMATO: 5920 MHz (40M) - ✓ Normal">
+            <span class="truncate font-bold">5920</span>
+            <span class="text-[8px] opacity-75 hidden sm:inline">40M</span>
+          </div>
+          <div class="absolute opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none text-[10px] font-mono text-slate-300 bg-[#060a12]/95 border border-slate-700 rounded px-2 py-0.5 z-20 whitespace-nowrap shadow-lg" style="left: 70.3333%;">
+            AP MARMATO • Ubiquiti Rocket Prism 5AC • Operativo normal
+          </div>
+        </div>
+      </div><div class="relative w-full h-6 rounded flex items-center hover:bg-slate-800/40 transition-colors px-1 group">
+        <div class="w-24 text-[10px] font-mono text-slate-400 truncate pr-2 shrink-0 flex items-center gap-1.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>
+          <span class="truncate" title="CH-U5-9">CH-U5-9</span>
+        </div>
+        <div class="relative flex-1 h-full flex items-center">
+          <div class="absolute h-4 rounded-md border flex items-center justify-between px-1.5 cursor-pointer text-[9px] font-mono transition-all bg-rose-500/30 border-rose-500/60 text-rose-300 shadow-[0_0_8px_rgba(244,63,94,0.25)]" style="left: 69.33333333333334%; width: 2.666666666666667%;" title="AP SUPIA: 5960 MHz (40M) - ⚠️ Colisión RF">
+            <span class="truncate font-bold">5960</span>
+            <span class="text-[8px] opacity-75 hidden sm:inline">40M</span>
+          </div>
+          <div class="absolute opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none text-[10px] font-mono text-slate-300 bg-[#060a12]/95 border border-slate-700 rounded px-2 py-0.5 z-20 whitespace-nowrap shadow-lg" style="left: 73%;">
+            AP SUPIA • Cambium ePMP 3000 • ⚠️ En colisión con CH-U5-50M
+          </div>
+        </div>
+      </div><div class="relative w-full h-6 rounded flex items-center hover:bg-slate-800/40 transition-colors px-1 group">
+        <div class="w-24 text-[10px] font-mono text-slate-400 truncate pr-2 shrink-0 flex items-center gap-1.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>
+          <span class="truncate" title="CH-U5-17">CH-U5-17</span>
+        </div>
+        <div class="relative flex-1 h-full flex items-center">
+          <div class="absolute h-4 rounded-md border flex items-center justify-between px-1.5 cursor-pointer text-[9px] font-mono transition-all bg-rose-500/30 border-rose-500/60 text-rose-300 shadow-[0_0_8px_rgba(244,63,94,0.25)]" style="left: 74.66666666666667%; width: 2.666666666666667%;" title="AP RIOSUCIO: 6040 MHz (40M) - ⚠️ Colisión RF">
+            <span class="truncate font-bold">6040</span>
+            <span class="text-[8px] opacity-75 hidden sm:inline">40M</span>
+          </div>
+          <div class="absolute opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none text-[10px] font-mono text-slate-300 bg-[#060a12]/95 border border-slate-700 rounded px-2 py-0.5 z-20 whitespace-nowrap shadow-lg" style="left: 75%;">
+            AP RIOSUCIO • Cambium ePMP 3000 • ⚠️ En colisión con CH-U5-50M
+          </div>
+        </div>
+      </div><div class="relative w-full h-6 rounded flex items-center hover:bg-slate-800/40 transition-colors px-1 group">
+        <div class="w-24 text-[10px] font-mono text-slate-400 truncate pr-2 shrink-0 flex items-center gap-1.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>
+          <span class="truncate" title="CH-U5-25">CH-U5-25</span>
+        </div>
+        <div class="relative flex-1 h-full flex items-center">
+          <div class="absolute h-4 rounded-md border flex items-center justify-between px-1.5 cursor-pointer text-[9px] font-mono transition-all bg-rose-500/30 border-rose-500/60 text-rose-300 shadow-[0_0_8px_rgba(244,63,94,0.25)]" style="left: 77.33333333333333%; width: 2.666666666666667%;" title="AP ANSERMA: 6080 MHz (40M) - ⚠️ Colisión RF">
+            <span class="truncate font-bold">6080</span>
+            <span class="text-[8px] opacity-75 hidden sm:inline">40M</span>
+          </div>
+          <div class="absolute opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none text-[10px] font-mono text-slate-300 bg-[#060a12]/95 border border-slate-700 rounded px-2 py-0.5 z-20 whitespace-nowrap shadow-lg" style="left: 75%;">
+            AP ANSERMA • MikroTik NetMetal 5 • ⚠️ En colisión con CH-EXT-80
+          </div>
+        </div>
+      </div><div class="relative w-full h-6 rounded flex items-center hover:bg-slate-800/40 transition-colors px-1 group">
+        <div class="w-24 text-[10px] font-mono text-slate-400 truncate pr-2 shrink-0 flex items-center gap-1.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>
+          <span class="truncate" title="CH-U5-33">CH-U5-33</span>
+        </div>
+        <div class="relative flex-1 h-full flex items-center">
+          <div class="absolute h-4 rounded-md border flex items-center justify-between px-1.5 cursor-pointer text-[9px] font-mono transition-all bg-rose-500/30 border-rose-500/60 text-rose-300 shadow-[0_0_8px_rgba(244,63,94,0.25)]" style="left: 80.66666666666666%; width: 2.5%;" title="AP RISARALDA: 6120 MHz (20M) - ⚠️ Colisión RF">
+            <span class="truncate font-bold">6120</span>
+            <span class="text-[8px] opacity-75 hidden sm:inline">20M</span>
+          </div>
+          <div class="absolute opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none text-[10px] font-mono text-slate-300 bg-[#060a12]/95 border border-slate-700 rounded px-2 py-0.5 z-20 whitespace-nowrap shadow-lg" style="left: 75%;">
+            AP RISARALDA • Ubiquiti Rocket Prism 5AC • ⚠️ En colisión con CH-EXT-80, CH-U5-B
+          </div>
+        </div>
+      </div><div class="relative w-full h-6 rounded flex items-center hover:bg-slate-800/40 transition-colors px-1 group">
+        <div class="w-24 text-[10px] font-mono text-slate-400 truncate pr-2 shrink-0 flex items-center gap-1.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>
+          <span class="truncate" title="CH-U5-41">CH-U5-41</span>
+        </div>
+        <div class="relative flex-1 h-full flex items-center">
+          <div class="absolute h-4 rounded-md border flex items-center justify-between px-1.5 cursor-pointer text-[9px] font-mono transition-all bg-rose-500/30 border-rose-500/60 text-rose-300 shadow-[0_0_8px_rgba(244,63,94,0.25)]" style="left: 83.33333333333334%; width: 2.5%;" title="AP BELALCAZAR: 6160 MHz (20M) - ⚠️ Colisión RF">
+            <span class="truncate font-bold">6160</span>
+            <span class="text-[8px] opacity-75 hidden sm:inline">20M</span>
+          </div>
+          <div class="absolute opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none text-[10px] font-mono text-slate-300 bg-[#060a12]/95 border border-slate-700 rounded px-2 py-0.5 z-20 whitespace-nowrap shadow-lg" style="left: 75%;">
+            AP BELALCAZAR • Cambium ePMP 3000 • ⚠️ En colisión con CH-U5-B
+          </div>
+        </div>
+      </div></div>
+<!-- Timeline legend -->
+<div class="flex items-center justify-between pt-3 mt-3 border-t border-slate-800/60 text-[11px] font-mono text-slate-400">
+<div class="flex items-center gap-4">
+<span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-cyan-400"></span> Canal Limpio</span>
+<span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-rose-400"></span> Conflicto Co-Canal</span>
+<span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-slate-600"></span> Retirado / Inactivo</span>
+</div>
+<span class="">Haz clic en cualquier barra o botón de acción para gestionar</span>
+</div>
+</div>
+<!-- AP MANAGEMENT SECTION WITH ACTIVE vs RETIRED / DESINSTALADOS TABS -->
+<div class="bg-[#0e1422] border border-slate-800/80 rounded-xl overflow-hidden shadow-lg">
+<!-- Tab header -->
+<div class="p-4 border-b border-slate-800/70 bg-[#090e18]/80 flex flex-wrap items-center justify-between gap-3">
+<div class="flex items-center gap-2">
+<button class="px-3.5 py-1.5 rounded-lg text-xs font-medium font-mono bg-cyan-500/10 text-cyan-300 border border-cyan-500/20 flex items-center gap-2" id="tab-btn-active" onclick="window.setActiveTab('active')" type="button">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+<span class="">Radios Activos en Torre</span>
+<span class="px-1.5 py-0.2 rounded bg-black/40 text-[10px] text-cyan-200 font-normal" id="tab-cnt-active">24</span>
+</button>
+<button class="px-3.5 py-1.5 rounded-lg text-xs font-medium font-mono text-slate-400 hover:text-slate-200 hover:bg-slate-800/50 border border-transparent flex items-center gap-2" id="tab-btn-retired" onclick="window.setActiveTab('retired')" type="button">
+<span class="w-1.5 h-1.5 rounded-full bg-slate-500"></span>
+<span class="">Desinstalados / Retirados</span>
+<span class="px-1.5 py-0.2 rounded bg-slate-800 text-[10px] text-slate-400 font-normal" id="tab-cnt-retired">2</span>
+</button>
+</div>
+<!-- Search & Filter -->
+<div class="flex items-center gap-3">
+<div class="relative">
+<span class="material-symbols-outlined text-sm absolute left-2.5 top-2 text-slate-400 pointer-events-none">search</span>
+<input class="bg-[#111724] border border-slate-700/80 text-xs rounded-lg pl-8 pr-3 py-1.5 text-slate-200 placeholder-slate-400 focus:outline-none focus:border-cyan-500 font-mono w-56 sm:w-64" id="radio-search-input" oninput="window.onRadioSearch(this.value)" placeholder="Filtrar AP, frecuencia, canal..." type="text">
+</div>
+<button class="text-xs font-mono font-medium px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 flex items-center gap-1.5" onclick="window.openNewRadioModal()" type="button">
+<span class="material-symbols-outlined text-sm text-cyan-400">add</span>
+<span class="">Instalar Radio</span>
+</button>
+</div>
+</div>
+<!-- Table -->
+<div class="overflow-x-auto max-h-80 custom-scroll">
+<table class="w-full text-left text-xs font-mono">
+<thead class="bg-[#0b101c] border-b border-slate-800/80 text-slate-400 text-[11px] tracking-wide sticky top-0 z-10">
+<tr>
+<th class="py-2.5 px-4 font-medium">Estado / AP</th>
+<th class="py-2.5 px-3 font-medium">Canal</th>
+<th class="py-2.5 px-3 font-medium">Frecuencia</th>
+<th class="py-2.5 px-3 font-medium">Ancho (BW)</th>
+<th class="py-2.5 px-3 font-medium">Hardware</th>
+<th class="py-2.5 px-3 font-medium">Diagnóstico RF</th>
+<th class="py-2.5 px-4 font-medium text-right">Gestión de Torre</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-slate-800/60 text-slate-300" id="radios-table-body"><tr class="hover:bg-slate-800/30 transition-colors">
+        <td class="py-2.5 px-4 font-medium text-white flex items-center gap-2">
+          <span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>
+          <span class="text-slate-200">AP CENTRAL ANDES</span>
+        </td>
+        <td class="py-2.5 px-3 text-slate-400">CH-36/40</td>
+        <td class="py-2.5 px-3 font-semibold text-cyan-400">5180 MHz</td>
+        <td class="py-2.5 px-3"><span class="px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-700/60 text-slate-300 text-[10px]">40 MHz</span></td>
+        <td class="py-2.5 px-3 text-slate-400 truncate max-w-[140px]">MikroTik NetMetal 5</td>
+        <td class="py-2.5 px-3"><span class="text-[10px] px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30 font-medium">⚠️ Conflicto (1)</span></td>
+        <td class="py-2.5 px-4 text-right"><div class="flex items-center justify-end gap-1.5">
+            <button type="button" onclick="window.retireRadio('ap-1')" class="px-2.5 py-1 rounded-md text-xs font-mono bg-slate-800/80 hover:bg-rose-950/40 text-slate-400 hover:text-rose-300 border border-slate-700/60 hover:border-rose-500/30 flex items-center gap-1 transition-colors" title="Desinstala el AP de la torre y libera el espectro">
+              <span class="material-symbols-outlined text-xs">archive</span>
+              <span class="">Desinstalar / Retirar</span>
+            </button>
+           </div></td>
+      </tr><tr class="hover:bg-slate-800/30 transition-colors">
+        <td class="py-2.5 px-4 font-medium text-white flex items-center gap-2">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+          <span class="text-slate-200">AP NORTE</span>
+        </td>
+        <td class="py-2.5 px-3 text-slate-400">CH-48</td>
+        <td class="py-2.5 px-3 font-semibold text-cyan-400">5240 MHz</td>
+        <td class="py-2.5 px-3"><span class="px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-700/60 text-slate-300 text-[10px]">20 MHz</span></td>
+        <td class="py-2.5 px-3 text-slate-400 truncate max-w-[140px]">Ubiquiti Rocket Prism 5AC</td>
+        <td class="py-2.5 px-3"><span class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">✓ Espectro Limpio</span></td>
+        <td class="py-2.5 px-4 text-right"><div class="flex items-center justify-end gap-1.5">
+            <button type="button" onclick="window.retireRadio('ap-2')" class="px-2.5 py-1 rounded-md text-xs font-mono bg-slate-800/80 hover:bg-rose-950/40 text-slate-400 hover:text-rose-300 border border-slate-700/60 hover:border-rose-500/30 flex items-center gap-1 transition-colors" title="Desinstala el AP de la torre y libera el espectro">
+              <span class="material-symbols-outlined text-xs">archive</span>
+              <span class="">Desinstalar / Retirar</span>
+            </button>
+           </div></td>
+      </tr><tr class="hover:bg-slate-800/30 transition-colors">
+        <td class="py-2.5 px-4 font-medium text-white flex items-center gap-2">
+          <span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>
+          <span class="text-slate-200">AP SUR</span>
+        </td>
+        <td class="py-2.5 px-3 text-slate-400">CH-164</td>
+        <td class="py-2.5 px-3 font-semibold text-cyan-400">5820 MHz</td>
+        <td class="py-2.5 px-3"><span class="px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-700/60 text-slate-300 text-[10px]">40 MHz</span></td>
+        <td class="py-2.5 px-3 text-slate-400 truncate max-w-[140px]">Cambium ePMP 3000</td>
+        <td class="py-2.5 px-3"><span class="text-[10px] px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30 font-medium">⚠️ Conflicto (1)</span></td>
+        <td class="py-2.5 px-4 text-right"><div class="flex items-center justify-end gap-1.5">
+            <button type="button" onclick="window.retireRadio('ap-3')" class="px-2.5 py-1 rounded-md text-xs font-mono bg-slate-800/80 hover:bg-rose-950/40 text-slate-400 hover:text-rose-300 border border-slate-700/60 hover:border-rose-500/30 flex items-center gap-1 transition-colors" title="Desinstala el AP de la torre y libera el espectro">
+              <span class="material-symbols-outlined text-xs">archive</span>
+              <span class="">Desinstalar / Retirar</span>
+            </button>
+           </div></td>
+      </tr><tr class="hover:bg-slate-800/30 transition-colors">
+        <td class="py-2.5 px-4 font-medium text-white flex items-center gap-2">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+          <span class="text-slate-200">AP ORIENTE</span>
+        </td>
+        <td class="py-2.5 px-3 text-slate-400">CH-152</td>
+        <td class="py-2.5 px-3 font-semibold text-cyan-400">5760 MHz</td>
+        <td class="py-2.5 px-3"><span class="px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-700/60 text-slate-300 text-[10px]">40 MHz</span></td>
+        <td class="py-2.5 px-3 text-slate-400 truncate max-w-[140px]">MikroTik BaseBox 5</td>
+        <td class="py-2.5 px-3"><span class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">✓ Espectro Limpio</span></td>
+        <td class="py-2.5 px-4 text-right"><div class="flex items-center justify-end gap-1.5">
+            <button type="button" onclick="window.retireRadio('ap-4')" class="px-2.5 py-1 rounded-md text-xs font-mono bg-slate-800/80 hover:bg-rose-950/40 text-slate-400 hover:text-rose-300 border border-slate-700/60 hover:border-rose-500/30 flex items-center gap-1 transition-colors" title="Desinstala el AP de la torre y libera el espectro">
+              <span class="material-symbols-outlined text-xs">archive</span>
+              <span class="">Desinstalar / Retirar</span>
+            </button>
+           </div></td>
+      </tr><tr class="hover:bg-slate-800/30 transition-colors">
+        <td class="py-2.5 px-4 font-medium text-white flex items-center gap-2">
+          <span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>
+          <span class="text-slate-200">AP OCCIDENTE</span>
+        </td>
+        <td class="py-2.5 px-3 text-slate-400">CH-EXT-80</td>
+        <td class="py-2.5 px-3 font-semibold text-cyan-400">6100 MHz</td>
+        <td class="py-2.5 px-3"><span class="px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-700/60 text-slate-300 text-[10px]">80 MHz</span></td>
+        <td class="py-2.5 px-3 text-slate-400 truncate max-w-[140px]">Mimosa A5c Carrier</td>
+        <td class="py-2.5 px-3"><span class="text-[10px] px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30 font-medium">⚠️ Conflicto (3)</span></td>
+        <td class="py-2.5 px-4 text-right"><div class="flex items-center justify-end gap-1.5">
+            <button type="button" onclick="window.retireRadio('ap-5')" class="px-2.5 py-1 rounded-md text-xs font-mono bg-slate-800/80 hover:bg-rose-950/40 text-slate-400 hover:text-rose-300 border border-slate-700/60 hover:border-rose-500/30 flex items-center gap-1 transition-colors" title="Desinstala el AP de la torre y libera el espectro">
+              <span class="material-symbols-outlined text-xs">archive</span>
+              <span class="">Desinstalar / Retirar</span>
+            </button>
+           </div></td>
+      </tr><tr class="hover:bg-slate-800/30 transition-colors">
+        <td class="py-2.5 px-4 font-medium text-white flex items-center gap-2">
+          <span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>
+          <span class="text-slate-200">AP CUMBRE 1</span>
+        </td>
+        <td class="py-2.5 px-3 text-slate-400">CH-166</td>
+        <td class="py-2.5 px-3 font-semibold text-cyan-400">5830 MHz</td>
+        <td class="py-2.5 px-3"><span class="px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-700/60 text-slate-300 text-[10px]">40 MHz</span></td>
+        <td class="py-2.5 px-3 text-slate-400 truncate max-w-[140px]">Ubiquiti Rocket Prism 5AC</td>
+        <td class="py-2.5 px-3"><span class="text-[10px] px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30 font-medium">⚠️ Conflicto (1)</span></td>
+        <td class="py-2.5 px-4 text-right"><div class="flex items-center justify-end gap-1.5">
+            <button type="button" onclick="window.retireRadio('ap-6')" class="px-2.5 py-1 rounded-md text-xs font-mono bg-slate-800/80 hover:bg-rose-950/40 text-slate-400 hover:text-rose-300 border border-slate-700/60 hover:border-rose-500/30 flex items-center gap-1 transition-colors" title="Desinstala el AP de la torre y libera el espectro">
+              <span class="material-symbols-outlined text-xs">archive</span>
+              <span class="">Desinstalar / Retirar</span>
+            </button>
+           </div></td>
+      </tr><tr class="hover:bg-slate-800/30 transition-colors">
+        <td class="py-2.5 px-4 font-medium text-white flex items-center gap-2">
+          <span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>
+          <span class="text-slate-200">AP CUMBRE 2</span>
+        </td>
+        <td class="py-2.5 px-3 text-slate-400">CH-U5-50M</td>
+        <td class="py-2.5 px-3 font-semibold text-cyan-400">6000 MHz</td>
+        <td class="py-2.5 px-3"><span class="px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-700/60 text-slate-300 text-[10px]">50 MHz</span></td>
+        <td class="py-2.5 px-3 text-slate-400 truncate max-w-[140px]">Ubiquiti AirFiber 5XHD</td>
+        <td class="py-2.5 px-3"><span class="text-[10px] px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30 font-medium">⚠️ Conflicto (2)</span></td>
+        <td class="py-2.5 px-4 text-right"><div class="flex items-center justify-end gap-1.5">
+            <button type="button" onclick="window.retireRadio('ap-7')" class="px-2.5 py-1 rounded-md text-xs font-mono bg-slate-800/80 hover:bg-rose-950/40 text-slate-400 hover:text-rose-300 border border-slate-700/60 hover:border-rose-500/30 flex items-center gap-1 transition-colors" title="Desinstala el AP de la torre y libera el espectro">
+              <span class="material-symbols-outlined text-xs">archive</span>
+              <span class="">Desinstalar / Retirar</span>
+            </button>
+           </div></td>
+      </tr><tr class="hover:bg-slate-800/30 transition-colors">
+        <td class="py-2.5 px-4 font-medium text-white flex items-center gap-2">
+          <span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>
+          <span class="text-slate-200">AP PETAQUEROS</span>
+        </td>
+        <td class="py-2.5 px-3 text-slate-400">CH-U5-B</td>
+        <td class="py-2.5 px-3 font-semibold text-cyan-400">6130 MHz</td>
+        <td class="py-2.5 px-3"><span class="px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-700/60 text-slate-300 text-[10px]">50 MHz</span></td>
+        <td class="py-2.5 px-3 text-slate-400 truncate max-w-[140px]">Cambium ePMP 3000</td>
+        <td class="py-2.5 px-3"><span class="text-[10px] px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30 font-medium">⚠️ Conflicto (3)</span></td>
+        <td class="py-2.5 px-4 text-right"><div class="flex items-center justify-end gap-1.5">
+            <button type="button" onclick="window.retireRadio('ap-8')" class="px-2.5 py-1 rounded-md text-xs font-mono bg-slate-800/80 hover:bg-rose-950/40 text-slate-400 hover:text-rose-300 border border-slate-700/60 hover:border-rose-500/30 flex items-center gap-1 transition-colors" title="Desinstala el AP de la torre y libera el espectro">
+              <span class="material-symbols-outlined text-xs">archive</span>
+              <span class="">Desinstalar / Retirar</span>
+            </button>
+           </div></td>
+      </tr><tr class="hover:bg-slate-800/30 transition-colors">
+        <td class="py-2.5 px-4 font-medium text-white flex items-center gap-2">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+          <span class="text-slate-200">AP ALTO BONITO</span>
+        </td>
+        <td class="py-2.5 px-3 text-slate-400">CH-116</td>
+        <td class="py-2.5 px-3 font-semibold text-cyan-400">5580 MHz</td>
+        <td class="py-2.5 px-3"><span class="px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-700/60 text-slate-300 text-[10px]">20 MHz</span></td>
+        <td class="py-2.5 px-3 text-slate-400 truncate max-w-[140px]">MikroTik BaseBox 5</td>
+        <td class="py-2.5 px-3"><span class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">✓ Espectro Limpio</span></td>
+        <td class="py-2.5 px-4 text-right"><div class="flex items-center justify-end gap-1.5">
+            <button type="button" onclick="window.retireRadio('ap-9')" class="px-2.5 py-1 rounded-md text-xs font-mono bg-slate-800/80 hover:bg-rose-950/40 text-slate-400 hover:text-rose-300 border border-slate-700/60 hover:border-rose-500/30 flex items-center gap-1 transition-colors" title="Desinstala el AP de la torre y libera el espectro">
+              <span class="material-symbols-outlined text-xs">archive</span>
+              <span class="">Desinstalar / Retirar</span>
+            </button>
+           </div></td>
+      </tr><tr class="hover:bg-slate-800/30 transition-colors">
+        <td class="py-2.5 px-4 font-medium text-white flex items-center gap-2">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+          <span class="text-slate-200">AP SAN BARTOLOME</span>
+        </td>
+        <td class="py-2.5 px-3 text-slate-400">CH-U5-D</td>
+        <td class="py-2.5 px-3 font-semibold text-cyan-400">6240 MHz</td>
+        <td class="py-2.5 px-3"><span class="px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-700/60 text-slate-300 text-[10px]">40 MHz</span></td>
+        <td class="py-2.5 px-3 text-slate-400 truncate max-w-[140px]">Ubiquiti AirFiber 5XHD</td>
+        <td class="py-2.5 px-3"><span class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">✓ Espectro Limpio</span></td>
+        <td class="py-2.5 px-4 text-right"><div class="flex items-center justify-end gap-1.5">
+            <button type="button" onclick="window.retireRadio('ap-11')" class="px-2.5 py-1 rounded-md text-xs font-mono bg-slate-800/80 hover:bg-rose-950/40 text-slate-400 hover:text-rose-300 border border-slate-700/60 hover:border-rose-500/30 flex items-center gap-1 transition-colors" title="Desinstala el AP de la torre y libera el espectro">
+              <span class="material-symbols-outlined text-xs">archive</span>
+              <span class="">Desinstalar / Retirar</span>
+            </button>
+           </div></td>
+      </tr><tr class="hover:bg-slate-800/30 transition-colors">
+        <td class="py-2.5 px-4 font-medium text-white flex items-center gap-2">
+          <span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>
+          <span class="text-slate-200">PTP MANIZALES</span>
+        </td>
+        <td class="py-2.5 px-3 text-slate-400">PTP-38</td>
+        <td class="py-2.5 px-3 font-semibold text-cyan-400">5190 MHz</td>
+        <td class="py-2.5 px-3"><span class="px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-700/60 text-slate-300 text-[10px]">40 MHz</span></td>
+        <td class="py-2.5 px-3 text-slate-400 truncate max-w-[140px]">Ubiquiti AirFiber 5XHD</td>
+        <td class="py-2.5 px-3"><span class="text-[10px] px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30 font-medium">⚠️ Conflicto (1)</span></td>
+        <td class="py-2.5 px-4 text-right"><div class="flex items-center justify-end gap-1.5">
+            <button type="button" onclick="window.retireRadio('ap-13')" class="px-2.5 py-1 rounded-md text-xs font-mono bg-slate-800/80 hover:bg-rose-950/40 text-slate-400 hover:text-rose-300 border border-slate-700/60 hover:border-rose-500/30 flex items-center gap-1 transition-colors" title="Desinstala el AP de la torre y libera el espectro">
+              <span class="material-symbols-outlined text-xs">archive</span>
+              <span class="">Desinstalar / Retirar</span>
+            </button>
+           </div></td>
+      </tr><tr class="hover:bg-slate-800/30 transition-colors">
+        <td class="py-2.5 px-4 font-medium text-white flex items-center gap-2">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+          <span class="text-slate-200">AP AGUADAS</span>
+        </td>
+        <td class="py-2.5 px-3 text-slate-400">CH-28</td>
+        <td class="py-2.5 px-3 font-semibold text-cyan-400">5140 MHz</td>
+        <td class="py-2.5 px-3"><span class="px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-700/60 text-slate-300 text-[10px]">20 MHz</span></td>
+        <td class="py-2.5 px-3 text-slate-400 truncate max-w-[140px]">Cambium Force 300-25</td>
+        <td class="py-2.5 px-3"><span class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">✓ Espectro Limpio</span></td>
+        <td class="py-2.5 px-4 text-right"><div class="flex items-center justify-end gap-1.5">
+            <button type="button" onclick="window.retireRadio('ap-14')" class="px-2.5 py-1 rounded-md text-xs font-mono bg-slate-800/80 hover:bg-rose-950/40 text-slate-400 hover:text-rose-300 border border-slate-700/60 hover:border-rose-500/30 flex items-center gap-1 transition-colors" title="Desinstala el AP de la torre y libera el espectro">
+              <span class="material-symbols-outlined text-xs">archive</span>
+              <span class="">Desinstalar / Retirar</span>
+            </button>
+           </div></td>
+      </tr><tr class="hover:bg-slate-800/30 transition-colors">
+        <td class="py-2.5 px-4 font-medium text-white flex items-center gap-2">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+          <span class="text-slate-200">AP PACORA</span>
+        </td>
+        <td class="py-2.5 px-3 text-slate-400">CH-56</td>
+        <td class="py-2.5 px-3 font-semibold text-cyan-400">5280 MHz</td>
+        <td class="py-2.5 px-3"><span class="px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-700/60 text-slate-300 text-[10px]">40 MHz</span></td>
+        <td class="py-2.5 px-3 text-slate-400 truncate max-w-[140px]">Ubiquiti Rocket Prism 5AC</td>
+        <td class="py-2.5 px-3"><span class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">✓ Espectro Limpio</span></td>
+        <td class="py-2.5 px-4 text-right"><div class="flex items-center justify-end gap-1.5">
+            <button type="button" onclick="window.retireRadio('ap-15')" class="px-2.5 py-1 rounded-md text-xs font-mono bg-slate-800/80 hover:bg-rose-950/40 text-slate-400 hover:text-rose-300 border border-slate-700/60 hover:border-rose-500/30 flex items-center gap-1 transition-colors" title="Desinstala el AP de la torre y libera el espectro">
+              <span class="material-symbols-outlined text-xs">archive</span>
+              <span class="">Desinstalar / Retirar</span>
+            </button>
+           </div></td>
+      </tr><tr class="hover:bg-slate-800/30 transition-colors">
+        <td class="py-2.5 px-4 font-medium text-white flex items-center gap-2">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+          <span class="text-slate-200">PTP SALAMINA</span>
+        </td>
+        <td class="py-2.5 px-3 text-slate-400">PTP-92</td>
+        <td class="py-2.5 px-3 font-semibold text-cyan-400">5460 MHz</td>
+        <td class="py-2.5 px-3"><span class="px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-700/60 text-slate-300 text-[10px]">40 MHz</span></td>
+        <td class="py-2.5 px-3 text-slate-400 truncate max-w-[140px]">Mimosa B5c Backhaul</td>
+        <td class="py-2.5 px-3"><span class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">✓ Espectro Limpio</span></td>
+        <td class="py-2.5 px-4 text-right"><div class="flex items-center justify-end gap-1.5">
+            <button type="button" onclick="window.retireRadio('ap-16')" class="px-2.5 py-1 rounded-md text-xs font-mono bg-slate-800/80 hover:bg-rose-950/40 text-slate-400 hover:text-rose-300 border border-slate-700/60 hover:border-rose-500/30 flex items-center gap-1 transition-colors" title="Desinstala el AP de la torre y libera el espectro">
+              <span class="material-symbols-outlined text-xs">archive</span>
+              <span class="">Desinstalar / Retirar</span>
+            </button>
+           </div></td>
+      </tr><tr class="hover:bg-slate-800/30 transition-colors">
+        <td class="py-2.5 px-4 font-medium text-white flex items-center gap-2">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+          <span class="text-slate-200">AP ARANZAZU</span>
+        </td>
+        <td class="py-2.5 px-3 text-slate-400">CH-128</td>
+        <td class="py-2.5 px-3 font-semibold text-cyan-400">5640 MHz</td>
+        <td class="py-2.5 px-3"><span class="px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-700/60 text-slate-300 text-[10px]">20 MHz</span></td>
+        <td class="py-2.5 px-3 text-slate-400 truncate max-w-[140px]">MikroTik BaseBox 5</td>
+        <td class="py-2.5 px-3"><span class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">✓ Espectro Limpio</span></td>
+        <td class="py-2.5 px-4 text-right"><div class="flex items-center justify-end gap-1.5">
+            <button type="button" onclick="window.retireRadio('ap-17')" class="px-2.5 py-1 rounded-md text-xs font-mono bg-slate-800/80 hover:bg-rose-950/40 text-slate-400 hover:text-rose-300 border border-slate-700/60 hover:border-rose-500/30 flex items-center gap-1 transition-colors" title="Desinstala el AP de la torre y libera el espectro">
+              <span class="material-symbols-outlined text-xs">archive</span>
+              <span class="">Desinstalar / Retirar</span>
+            </button>
+           </div></td>
+      </tr><tr class="hover:bg-slate-800/30 transition-colors">
+        <td class="py-2.5 px-4 font-medium text-white flex items-center gap-2">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+          <span class="text-slate-200">AP FILADELFIA</span>
+        </td>
+        <td class="py-2.5 px-3 text-slate-400">CH-140</td>
+        <td class="py-2.5 px-3 font-semibold text-cyan-400">5700 MHz</td>
+        <td class="py-2.5 px-3"><span class="px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-700/60 text-slate-300 text-[10px]">20 MHz</span></td>
+        <td class="py-2.5 px-3 text-slate-400 truncate max-w-[140px]">Cambium Force 300-16</td>
+        <td class="py-2.5 px-3"><span class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">✓ Espectro Limpio</span></td>
+        <td class="py-2.5 px-4 text-right"><div class="flex items-center justify-end gap-1.5">
+            <button type="button" onclick="window.retireRadio('ap-18')" class="px-2.5 py-1 rounded-md text-xs font-mono bg-slate-800/80 hover:bg-rose-950/40 text-slate-400 hover:text-rose-300 border border-slate-700/60 hover:border-rose-500/30 flex items-center gap-1 transition-colors" title="Desinstala el AP de la torre y libera el espectro">
+              <span class="material-symbols-outlined text-xs">archive</span>
+              <span class="">Desinstalar / Retirar</span>
+            </button>
+           </div></td>
+      </tr><tr class="hover:bg-slate-800/30 transition-colors">
+        <td class="py-2.5 px-4 font-medium text-white flex items-center gap-2">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+          <span class="text-slate-200">AP NEIRA</span>
+        </td>
+        <td class="py-2.5 px-3 text-slate-400">CH-144</td>
+        <td class="py-2.5 px-3 font-semibold text-cyan-400">5720 MHz</td>
+        <td class="py-2.5 px-3"><span class="px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-700/60 text-slate-300 text-[10px]">20 MHz</span></td>
+        <td class="py-2.5 px-3 text-slate-400 truncate max-w-[140px]">Ubiquiti Rocket 5AC Lite</td>
+        <td class="py-2.5 px-3"><span class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">✓ Espectro Limpio</span></td>
+        <td class="py-2.5 px-4 text-right"><div class="flex items-center justify-end gap-1.5">
+            <button type="button" onclick="window.retireRadio('ap-19')" class="px-2.5 py-1 rounded-md text-xs font-mono bg-slate-800/80 hover:bg-rose-950/40 text-slate-400 hover:text-rose-300 border border-slate-700/60 hover:border-rose-500/30 flex items-center gap-1 transition-colors" title="Desinstala el AP de la torre y libera el espectro">
+              <span class="material-symbols-outlined text-xs">archive</span>
+              <span class="">Desinstalar / Retirar</span>
+            </button>
+           </div></td>
+      </tr><tr class="hover:bg-slate-800/30 transition-colors">
+        <td class="py-2.5 px-4 font-medium text-white flex items-center gap-2">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+          <span class="text-slate-200">AP LA MERCED</span>
+        </td>
+        <td class="py-2.5 px-3 text-slate-400">CH-176</td>
+        <td class="py-2.5 px-3 font-semibold text-cyan-400">5880 MHz</td>
+        <td class="py-2.5 px-3"><span class="px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-700/60 text-slate-300 text-[10px]">40 MHz</span></td>
+        <td class="py-2.5 px-3 text-slate-400 truncate max-w-[140px]">MikroTik NetMetal 5</td>
+        <td class="py-2.5 px-3"><span class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">✓ Espectro Limpio</span></td>
+        <td class="py-2.5 px-4 text-right"><div class="flex items-center justify-end gap-1.5">
+            <button type="button" onclick="window.retireRadio('ap-20')" class="px-2.5 py-1 rounded-md text-xs font-mono bg-slate-800/80 hover:bg-rose-950/40 text-slate-400 hover:text-rose-300 border border-slate-700/60 hover:border-rose-500/30 flex items-center gap-1 transition-colors" title="Desinstala el AP de la torre y libera el espectro">
+              <span class="material-symbols-outlined text-xs">archive</span>
+              <span class="">Desinstalar / Retirar</span>
+            </button>
+           </div></td>
+      </tr><tr class="hover:bg-slate-800/30 transition-colors">
+        <td class="py-2.5 px-4 font-medium text-white flex items-center gap-2">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+          <span class="text-slate-200">AP MARMATO</span>
+        </td>
+        <td class="py-2.5 px-3 text-slate-400">CH-U5-1</td>
+        <td class="py-2.5 px-3 font-semibold text-cyan-400">5920 MHz</td>
+        <td class="py-2.5 px-3"><span class="px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-700/60 text-slate-300 text-[10px]">40 MHz</span></td>
+        <td class="py-2.5 px-3 text-slate-400 truncate max-w-[140px]">Ubiquiti Rocket Prism 5AC</td>
+        <td class="py-2.5 px-3"><span class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">✓ Espectro Limpio</span></td>
+        <td class="py-2.5 px-4 text-right"><div class="flex items-center justify-end gap-1.5">
+            <button type="button" onclick="window.retireRadio('ap-21')" class="px-2.5 py-1 rounded-md text-xs font-mono bg-slate-800/80 hover:bg-rose-950/40 text-slate-400 hover:text-rose-300 border border-slate-700/60 hover:border-rose-500/30 flex items-center gap-1 transition-colors" title="Desinstala el AP de la torre y libera el espectro">
+              <span class="material-symbols-outlined text-xs">archive</span>
+              <span class="">Desinstalar / Retirar</span>
+            </button>
+           </div></td>
+      </tr><tr class="hover:bg-slate-800/30 transition-colors">
+        <td class="py-2.5 px-4 font-medium text-white flex items-center gap-2">
+          <span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>
+          <span class="text-slate-200">AP SUPIA</span>
+        </td>
+        <td class="py-2.5 px-3 text-slate-400">CH-U5-9</td>
+        <td class="py-2.5 px-3 font-semibold text-cyan-400">5960 MHz</td>
+        <td class="py-2.5 px-3"><span class="px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-700/60 text-slate-300 text-[10px]">40 MHz</span></td>
+        <td class="py-2.5 px-3 text-slate-400 truncate max-w-[140px]">Cambium ePMP 3000</td>
+        <td class="py-2.5 px-3"><span class="text-[10px] px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30 font-medium">⚠️ Conflicto (1)</span></td>
+        <td class="py-2.5 px-4 text-right"><div class="flex items-center justify-end gap-1.5">
+            <button type="button" onclick="window.retireRadio('ap-22')" class="px-2.5 py-1 rounded-md text-xs font-mono bg-slate-800/80 hover:bg-rose-950/40 text-slate-400 hover:text-rose-300 border border-slate-700/60 hover:border-rose-500/30 flex items-center gap-1 transition-colors" title="Desinstala el AP de la torre y libera el espectro">
+              <span class="material-symbols-outlined text-xs">archive</span>
+              <span class="">Desinstalar / Retirar</span>
+            </button>
+           </div></td>
+      </tr><tr class="hover:bg-slate-800/30 transition-colors">
+        <td class="py-2.5 px-4 font-medium text-white flex items-center gap-2">
+          <span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>
+          <span class="text-slate-200">AP RIOSUCIO</span>
+        </td>
+        <td class="py-2.5 px-3 text-slate-400">CH-U5-17</td>
+        <td class="py-2.5 px-3 font-semibold text-cyan-400">6040 MHz</td>
+        <td class="py-2.5 px-3"><span class="px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-700/60 text-slate-300 text-[10px]">40 MHz</span></td>
+        <td class="py-2.5 px-3 text-slate-400 truncate max-w-[140px]">Cambium ePMP 3000</td>
+        <td class="py-2.5 px-3"><span class="text-[10px] px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30 font-medium">⚠️ Conflicto (1)</span></td>
+        <td class="py-2.5 px-4 text-right"><div class="flex items-center justify-end gap-1.5">
+            <button type="button" onclick="window.retireRadio('ap-23')" class="px-2.5 py-1 rounded-md text-xs font-mono bg-slate-800/80 hover:bg-rose-950/40 text-slate-400 hover:text-rose-300 border border-slate-700/60 hover:border-rose-500/30 flex items-center gap-1 transition-colors" title="Desinstala el AP de la torre y libera el espectro">
+              <span class="material-symbols-outlined text-xs">archive</span>
+              <span class="">Desinstalar / Retirar</span>
+            </button>
+           </div></td>
+      </tr><tr class="hover:bg-slate-800/30 transition-colors">
+        <td class="py-2.5 px-4 font-medium text-white flex items-center gap-2">
+          <span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>
+          <span class="text-slate-200">AP ANSERMA</span>
+        </td>
+        <td class="py-2.5 px-3 text-slate-400">CH-U5-25</td>
+        <td class="py-2.5 px-3 font-semibold text-cyan-400">6080 MHz</td>
+        <td class="py-2.5 px-3"><span class="px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-700/60 text-slate-300 text-[10px]">40 MHz</span></td>
+        <td class="py-2.5 px-3 text-slate-400 truncate max-w-[140px]">MikroTik NetMetal 5</td>
+        <td class="py-2.5 px-3"><span class="text-[10px] px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30 font-medium">⚠️ Conflicto (1)</span></td>
+        <td class="py-2.5 px-4 text-right"><div class="flex items-center justify-end gap-1.5">
+            <button type="button" onclick="window.retireRadio('ap-24')" class="px-2.5 py-1 rounded-md text-xs font-mono bg-slate-800/80 hover:bg-rose-950/40 text-slate-400 hover:text-rose-300 border border-slate-700/60 hover:border-rose-500/30 flex items-center gap-1 transition-colors" title="Desinstala el AP de la torre y libera el espectro">
+              <span class="material-symbols-outlined text-xs">archive</span>
+              <span class="">Desinstalar / Retirar</span>
+            </button>
+           </div></td>
+      </tr><tr class="hover:bg-slate-800/30 transition-colors">
+        <td class="py-2.5 px-4 font-medium text-white flex items-center gap-2">
+          <span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>
+          <span class="text-slate-200">AP RISARALDA</span>
+        </td>
+        <td class="py-2.5 px-3 text-slate-400">CH-U5-33</td>
+        <td class="py-2.5 px-3 font-semibold text-cyan-400">6120 MHz</td>
+        <td class="py-2.5 px-3"><span class="px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-700/60 text-slate-300 text-[10px]">20 MHz</span></td>
+        <td class="py-2.5 px-3 text-slate-400 truncate max-w-[140px]">Ubiquiti Rocket Prism 5AC</td>
+        <td class="py-2.5 px-3"><span class="text-[10px] px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30 font-medium">⚠️ Conflicto (2)</span></td>
+        <td class="py-2.5 px-4 text-right"><div class="flex items-center justify-end gap-1.5">
+            <button type="button" onclick="window.retireRadio('ap-25')" class="px-2.5 py-1 rounded-md text-xs font-mono bg-slate-800/80 hover:bg-rose-950/40 text-slate-400 hover:text-rose-300 border border-slate-700/60 hover:border-rose-500/30 flex items-center gap-1 transition-colors" title="Desinstala el AP de la torre y libera el espectro">
+              <span class="material-symbols-outlined text-xs">archive</span>
+              <span class="">Desinstalar / Retirar</span>
+            </button>
+           </div></td>
+      </tr><tr class="hover:bg-slate-800/30 transition-colors">
+        <td class="py-2.5 px-4 font-medium text-white flex items-center gap-2">
+          <span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>
+          <span class="text-slate-200">AP BELALCAZAR</span>
+        </td>
+        <td class="py-2.5 px-3 text-slate-400">CH-U5-41</td>
+        <td class="py-2.5 px-3 font-semibold text-cyan-400">6160 MHz</td>
+        <td class="py-2.5 px-3"><span class="px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-700/60 text-slate-300 text-[10px]">20 MHz</span></td>
+        <td class="py-2.5 px-3 text-slate-400 truncate max-w-[140px]">Cambium ePMP 3000</td>
+        <td class="py-2.5 px-3"><span class="text-[10px] px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30 font-medium">⚠️ Conflicto (1)</span></td>
+        <td class="py-2.5 px-4 text-right"><div class="flex items-center justify-end gap-1.5">
+            <button type="button" onclick="window.retireRadio('ap-26')" class="px-2.5 py-1 rounded-md text-xs font-mono bg-slate-800/80 hover:bg-rose-950/40 text-slate-400 hover:text-rose-300 border border-slate-700/60 hover:border-rose-500/30 flex items-center gap-1 transition-colors" title="Desinstala el AP de la torre y libera el espectro">
+              <span class="material-symbols-outlined text-xs">archive</span>
+              <span class="">Desinstalar / Retirar</span>
+            </button>
+           </div></td>
+      </tr></tbody>
+</table>
+</div>
+</div>
+</div>
+<!-- FOOTER -->
+<footer class="px-6 py-3 border-t border-slate-800/70 bg-[#090d14]/90 flex items-center justify-between text-xs text-slate-400 font-mono shrink-0">
+<div class="flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+<span class="">Nodo Activo: <strong class="text-slate-300 font-semibold" id="footer-node-name">ANDES</strong> • Carrier Engine SNMP v3 Sincronizado</span>
+</div>
+<div class="flex items-center gap-3">
+<span class="text-slate-400">Arquitectura QAM-1024</span>
+<button class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-colors text-xs" onclick="window.closeModule()" type="button">
+        Cerrar Módulo
+      </button>
+</div>
+</footer>
+</div>
+<!-- MODAL: REGISTRAR NUEVA TORRE / NODO DE INFRAESTRUCTURA -->
+<div class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4" id="modal-new-tower">
+<div class="w-full max-w-md bg-[#0e1424] border border-slate-700/80 rounded-2xl shadow-2xl p-6 text-slate-200 font-sans">
+<div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-800">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded-lg bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400">
+<span class="material-symbols-outlined text-lg">add_location_alt</span>
+</div>
+<div>
+<h3 class="text-sm font-semibold text-white">Registrar Nueva Torre / Nodo</h3>
+<p class="text-xs text-slate-400">Configura la nueva infraestructura y su rango espectral</p>
+</div>
+</div>
+<button class="text-slate-400 hover:text-white text-lg leading-none" onclick="window.closeNewTowerModal()" type="button">✕</button>
+</div>
+<form class="space-y-4 text-xs font-mono" onsubmit="window.handleCreateTower(event)">
+<div>
+<label class="block text-slate-300 mb-1.5">Nombre de la Torre o Nodo *</label>
+<input class="w-full bg-[#131a2b] border border-slate-700 rounded-lg px-3 py-2 text-white placeholder-slate-400 focus:outline-none focus:border-cyan-500" id="new-tower-name" placeholder="Ej: TORRE CERRITOS NORTE" required="" type="text">
+</div>
+<div class="grid grid-cols-2 gap-3">
+<div>
+<label class="block text-slate-300 mb-1.5">Municipio / Zona</label>
+<input class="w-full bg-[#131a2b] border border-slate-700 rounded-lg px-3 py-2 text-white placeholder-slate-400 focus:outline-none focus:border-cyan-500" id="new-tower-location" placeholder="Ej: Pereira / Risaralda" type="text">
+</div>
+<div>
+<label class="block text-slate-300 mb-1.5">Altura / Cota (msnm)</label>
+<input class="w-full bg-[#131a2b] border border-slate-700 rounded-lg px-3 py-2 text-white placeholder-slate-400 focus:outline-none focus:border-cyan-500" id="new-tower-height" placeholder="Ej: 2,140 msnm" type="text">
+</div>
+</div>
+<div>
+<label class="block text-slate-300 mb-1.5">Rango de Espectro Autorizado</label>
+<select class="w-full bg-[#131a2b] border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-cyan-500" id="new-tower-band">
+<option value="4900-6400">4900 MHz - 6400 MHz (Banda Ancha 5GHz + 6GHz Ext)</option>
+<option value="5150-5850">5150 MHz - 5850 MHz (Estándar UNII-1/2/3)</option>
+<option value="5925-7125">5925 MHz - 7125 MHz (Wi-Fi 6E / Carrier 6G)</option>
+</select>
+</div>
+<div class="p-3 rounded-lg bg-cyan-950/30 border border-cyan-500/20 text-slate-300 text-[11px] leading-relaxed">
+        💡 Al crear el nodo, se inicializará con espectro limpio y quedará listo para incorporar nuevos APs o migrar enlaces existentes.
+      </div>
+<div class="flex items-center justify-end gap-2.5 pt-2">
+<button class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium" onclick="window.closeNewTowerModal()" type="button">Cancelar</button>
+<button class="px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-medium flex items-center gap-1.5" type="submit">
+<span class="material-symbols-outlined text-sm">check</span>
+<span class="">Crear e Iniciar Nodo</span>
+</button>
+</div>
+</form>
+</div>
+</div>
+<!-- MODAL: INSTALAR NUEVO AP / PTP -->
+<div class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4" id="modal-new-radio">
+<div class="w-full max-w-md bg-[#0e1424] border border-slate-700/80 rounded-2xl shadow-2xl p-6 text-slate-200 font-sans">
+<div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-800">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded-lg bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400">
+<span class="material-symbols-outlined text-lg">add_circle</span>
+</div>
+<div>
+<h3 class="text-sm font-semibold text-white">Instalar Nuevo AP / PTP en Torre</h3>
+<p class="text-xs text-slate-400">Añade un radio al espectro de la infraestructura activa</p>
+</div>
+</div>
+<button class="text-slate-400 hover:text-white text-lg leading-none" onclick="window.closeNewRadioModal()" type="button">✕</button>
+</div>
+<form class="space-y-4 text-xs font-mono" onsubmit="window.handleCreateRadio(event)">
+<div>
+<label class="block text-slate-300 mb-1.5">Nombre del AP / Enlace *</label>
+<input class="w-full bg-[#131a2b] border border-slate-700 rounded-lg px-3 py-2 text-white placeholder-slate-400 focus:outline-none focus:border-cyan-500" id="new-radio-name" placeholder="Ej: AP SECTOR SUROCCIDENTE" required="" type="text">
+</div>
+<div class="grid grid-cols-2 gap-3">
+<div>
+<label class="block text-slate-300 mb-1.5">Canal / Identificador</label>
+<input class="w-full bg-[#131a2b] border border-slate-700 rounded-lg px-3 py-2 text-white placeholder-slate-400 focus:outline-none focus:border-cyan-500" id="new-radio-channel" placeholder="CH-100" required="" type="text">
+</div>
+<div>
+<label class="block text-slate-300 mb-1.5">Frecuencia Central (MHz) *</label>
+<input class="w-full bg-[#131a2b] border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-cyan-500" id="new-radio-freq" max="6400" min="4900" required="" type="number" value="5500">
+</div>
+</div>
+<div class="grid grid-cols-2 gap-3">
+<div>
+<label class="block text-slate-300 mb-1.5">Ancho de Canal (BW)</label>
+<select class="w-full bg-[#131a2b] border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-cyan-500" id="new-radio-bw">
+<option value="20">20 MHz</option>
+<option selected="" value="40">40 MHz</option>
+<option value="50">50 MHz</option>
+<option value="80">80 MHz</option>
+</select>
+</div>
+<div>
+<label class="block text-slate-300 mb-1.5">Hardware Carrier</label>
+<select class="w-full bg-[#131a2b] border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-cyan-500" id="new-radio-hw">
+<option value="Ubiquiti Rocket Prism 5AC">Ubiquiti Rocket Prism 5AC</option>
+<option value="Ubiquiti AirFiber 5XHD">Ubiquiti AirFiber 5XHD</option>
+<option value="Cambium ePMP 3000">Cambium ePMP 3000</option>
+<option value="MikroTik NetMetal 5">MikroTik NetMetal 5</option>
+<option value="Mimosa B5c Backhaul">Mimosa B5c Backhaul</option>
+</select>
+</div>
+</div>
+<div class="flex items-center justify-end gap-2.5 pt-2">
+<button class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium" onclick="window.closeNewRadioModal()" type="button">Cancelar</button>
+<button class="px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-medium flex items-center gap-1.5" type="submit">
+<span class="material-symbols-outlined text-sm">check</span>
+<span class="">Registrar e Instalar AP</span>
+</button>
+</div>
+</form>
+</div>
+</div>
+<!-- SCRIPT: CLEAN STATE & INTERACTIVITY -->
+<script>
+  // Complete data set with installed/retired concept
+  const INITIAL_RADIOS = [
+    { id: 'ap-1', name: 'AP CENTRAL ANDES', channel: 'CH-36/40', freq: 5180, bw: 40, hardware: 'MikroTik NetMetal 5', power: '27 dBm', retired: false },
+    { id: 'ap-2', name: 'AP NORTE', channel: 'CH-48', freq: 5240, bw: 20, hardware: 'Ubiquiti Rocket Prism 5AC', power: '24 dBm', retired: false },
+    { id: 'ap-3', name: 'AP SUR', channel: 'CH-164', freq: 5820, bw: 40, hardware: 'Cambium ePMP 3000', power: '28 dBm', retired: false },
+    { id: 'ap-4', name: 'AP ORIENTE', channel: 'CH-152', freq: 5760, bw: 40, hardware: 'MikroTik BaseBox 5', power: '26 dBm', retired: false },
+    { id: 'ap-5', name: 'AP OCCIDENTE', channel: 'CH-EXT-80', freq: 6100, bw: 80, hardware: 'Mimosa A5c Carrier', power: '30 dBm', retired: false },
+    { id: 'ap-6', name: 'AP CUMBRE 1', channel: 'CH-166', freq: 5830, bw: 40, hardware: 'Ubiquiti Rocket Prism 5AC', power: '25 dBm', retired: false },
+    { id: 'ap-7', name: 'AP CUMBRE 2', channel: 'CH-U5-50M', freq: 6000, bw: 50, hardware: 'Ubiquiti AirFiber 5XHD', power: '29 dBm', retired: false },
+    { id: 'ap-8', name: 'AP PETAQUEROS', channel: 'CH-U5-B', freq: 6130, bw: 50, hardware: 'Cambium ePMP 3000', power: '28 dBm', retired: false },
+    { id: 'ap-9', name: 'AP ALTO BONITO', channel: 'CH-116', freq: 5580, bw: 20, hardware: 'MikroTik BaseBox 5', power: '23 dBm', retired: false },
+    { id: 'ap-10', name: 'AP CHINCHINA', channel: 'CH-166', freq: 5830, bw: 40, hardware: 'Ubiquiti Rocket Prism 5AC', power: '25 dBm', retired: true }, // Retirado
+    { id: 'ap-11', name: 'AP SAN BARTOLOME', channel: 'CH-U5-D', freq: 6240, bw: 40, hardware: 'Ubiquiti AirFiber 5XHD', power: '27 dBm', retired: false },
+    { id: 'ap-12', name: 'AP GUAYABAL', channel: 'CH-150', freq: 5750, bw: 40, hardware: 'MikroTik BaseBox 5', power: '25 dBm', retired: true }, // Retirado
+    { id: 'ap-13', name: 'PTP MANIZALES', channel: 'PTP-38', freq: 5190, bw: 40, hardware: 'Ubiquiti AirFiber 5XHD', power: '30 dBm', retired: false },
+    { id: 'ap-14', name: 'AP AGUADAS', channel: 'CH-28', freq: 5140, bw: 20, hardware: 'Cambium Force 300-25', power: '24 dBm', retired: false },
+    { id: 'ap-15', name: 'AP PACORA', channel: 'CH-56', freq: 5280, bw: 40, hardware: 'Ubiquiti Rocket Prism 5AC', power: '25 dBm', retired: false },
+    { id: 'ap-16', name: 'PTP SALAMINA', channel: 'PTP-92', freq: 5460, bw: 40, hardware: 'Mimosa B5c Backhaul', power: '29 dBm', retired: false },
+    { id: 'ap-17', name: 'AP ARANZAZU', channel: 'CH-128', freq: 5640, bw: 20, hardware: 'MikroTik BaseBox 5', power: '22 dBm', retired: false },
+    { id: 'ap-18', name: 'AP FILADELFIA', channel: 'CH-140', freq: 5700, bw: 20, hardware: 'Cambium Force 300-16', power: '23 dBm', retired: false },
+    { id: 'ap-19', name: 'AP NEIRA', channel: 'CH-144', freq: 5720, bw: 20, hardware: 'Ubiquiti Rocket 5AC Lite', power: '24 dBm', retired: false },
+    { id: 'ap-20', name: 'AP LA MERCED', channel: 'CH-176', freq: 5880, bw: 40, hardware: 'MikroTik NetMetal 5', power: '27 dBm', retired: false },
+    { id: 'ap-21', name: 'AP MARMATO', channel: 'CH-U5-1', freq: 5920, bw: 40, hardware: 'Ubiquiti Rocket Prism 5AC', power: '26 dBm', retired: false },
+    { id: 'ap-22', name: 'AP SUPIA', channel: 'CH-U5-9', freq: 5960, bw: 40, hardware: 'Cambium ePMP 3000', power: '27 dBm', retired: false },
+    { id: 'ap-23', name: 'AP RIOSUCIO', channel: 'CH-U5-17', freq: 6040, bw: 40, hardware: 'Cambium ePMP 3000', power: '27 dBm', retired: false },
+    { id: 'ap-24', name: 'AP ANSERMA', channel: 'CH-U5-25', freq: 6080, bw: 40, hardware: 'MikroTik NetMetal 5', power: '26 dBm', retired: false },
+    { id: 'ap-25', name: 'AP RISARALDA', channel: 'CH-U5-33', freq: 6120, bw: 20, hardware: 'Ubiquiti Rocket Prism 5AC', power: '25 dBm', retired: false },
+    { id: 'ap-26', name: 'AP BELALCAZAR', channel: 'CH-U5-41', freq: 6160, bw: 20, hardware: 'Cambium ePMP 3000', power: '24 dBm', retired: false }
+  ];
+
+  let appState = {
+    currentTower: 'ANDES',
+    radios: JSON.parse(JSON.stringify(INITIAL_RADIOS)),
+    activeTab: 'active',
+    rfFilter: 'all',
+    searchQuery: '',
+    fMin: 4900,
+    fMax: 6400,
+    span: 1500
+  };
+
+  function checkOverlap(r1, r2) {
+    if (r1.retired || r2.retired || r1.id === r2.id) return false;
+    const min1 = r1.freq - (r1.bw / 2);
+    const max1 = r1.freq + (r1.bw / 2);
+    const min2 = r2.freq - (r2.bw / 2);
+    const max2 = r2.freq + (r2.bw / 2);
+    return (min1 < max2 && max1 > min2);
+  }
+
+  function recalculateRF() {
+    const active = appState.radios.filter(r => !r.retired);
+    const conflicts = new Map();
+
+    for (let i = 0; i < active.length; i++) {
+      for (let j = i + 1; j < active.length; j++) {
+        if (checkOverlap(active[i], active[j])) {
+          if (!conflicts.has(active[i].id)) conflicts.set(active[i].id, []);
+          if (!conflicts.has(active[j].id)) conflicts.set(active[j].id, []);
+          conflicts.get(active[i].id).push(active[j]);
+          conflicts.get(active[j].id).push(active[i]);
+        }
+      }
+    }
+
+    appState.radios.forEach(r => {
+      r.hasConflict = !r.retired && conflicts.has(r.id) && conflicts.get(r.id).length > 0;
+      r.conflictsWith = conflicts.get(r.id) || [];
+    });
+
+    renderUI();
+  }
+
+  function renderUI() {
+    const activeRadios = appState.radios.filter(r => !r.retired);
+    const retiredRadios = appState.radios.filter(r => r.retired);
+    const conflictRadios = activeRadios.filter(r => r.hasConflict);
+    const cleanRadios = activeRadios.filter(r => !r.hasConflict);
+
+    // Top stats
+    document.getElementById('kpi-active-num').innerText = activeRadios.length;
+    document.getElementById('kpi-retired-num').innerText = retiredRadios.length;
+    document.getElementById('kpi-conflict-num').innerText = conflictRadios.length;
+    
+    const occupiedMhz = activeRadios.reduce((acc, r) => acc + r.bw, 0);
+    const occupiedPct = ((occupiedMhz / appState.span) * 100).toFixed(1);
+    document.getElementById('kpi-occupied-num').innerText = `${occupiedMhz} MHz (${occupiedPct}%)`;
+
+    // Header badge
+    const badge = document.getElementById('header-collision-badge');
+    const badgeText = document.getElementById('header-collision-text');
+    if (conflictRadios.length > 0) {
+      badge.className = 'text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-rose-500/10 text-rose-400 border border-rose-500/20 flex items-center gap-1.5';
+      badgeText.innerText = `${conflictRadios.length} colisiones detectadas`;
+    } else {
+      badge.className = 'text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center gap-1.5';
+      badgeText.innerText = 'Espectro 100% Saneado';
+    }
+
+    // Filter pill numbers
+    document.getElementById('cnt-all').innerText = activeRadios.length;
+    document.getElementById('cnt-conflicts').innerText = conflictRadios.length;
+    document.getElementById('cnt-clean').innerText = cleanRadios.length;
+    document.getElementById('tab-cnt-active').innerText = activeRadios.length;
+    document.getElementById('tab-cnt-retired').innerText = retiredRadios.length;
+
+    // Render Spectrum visualizer
+    renderSpectrum(activeRadios);
+
+    // Render Table
+    renderTable();
+  }
+
+  function renderSpectrum(activeRadios) {
+    const container = document.getElementById('spectrum-visualizer-container');
+    container.innerHTML = '';
+
+    let toShow = activeRadios;
+    if (appState.rfFilter === 'conflicts') toShow = activeRadios.filter(r => r.hasConflict);
+    if (appState.rfFilter === 'clean') toShow = activeRadios.filter(r => !r.hasConflict);
+
+    if (toShow.length === 0) {
+      container.innerHTML = `<div class="p-6 text-center text-xs font-mono text-slate-500">No hay radios activos en este filtro espectral.</div>`;
+      return;
+    }
+
+    toShow.forEach(r => {
+      const left = ((r.freq - (r.bw / 2) - appState.fMin) / appState.span) * 100;
+      const width = (r.bw / appState.span) * 100;
+      const isConflict = r.hasConflict;
+
+      const row = document.createElement('div');
+      row.className = 'relative w-full h-6 rounded flex items-center hover:bg-slate-800/40 transition-colors px-1 group';
+      
+      // Minimal Bar Pill
+      const barColor = isConflict 
+        ? 'bg-rose-500/30 border-rose-500/60 text-rose-300 shadow-[0_0_8px_rgba(244,63,94,0.25)]' 
+        : 'bg-cyan-500/25 border-cyan-500/50 text-cyan-300 shadow-[0_0_8px_rgba(6,182,212,0.2)]';
+
+      row.innerHTML = `
+        <div class="w-24 text-[10px] font-mono text-slate-400 truncate pr-2 shrink-0 flex items-center gap-1.5">
+          <span class="w-1.5 h-1.5 rounded-full ${isConflict ? 'bg-rose-400' : 'bg-cyan-400'}"></span>
+          <span class="truncate" title="${r.channel}">${r.channel}</span>
+        </div>
+        <div class="relative flex-1 h-full flex items-center">
+          <div class="absolute h-4 rounded-md border flex items-center justify-between px-1.5 cursor-pointer text-[9px] font-mono transition-all ${barColor}" 
+               style="left: ${left}%; width: ${Math.max(width, 2.5)}%;"
+               title="${r.name}: ${r.freq} MHz (${r.bw}M) - ${isConflict ? '⚠️ Colisión RF' : '✓ Normal'}">
+            <span class="truncate font-bold">${r.freq}</span>
+            <span class="text-[8px] opacity-75 hidden sm:inline">${r.bw}M</span>
+          </div>
+          <div class="absolute opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none text-[10px] font-mono text-slate-300 bg-[#060a12]/95 border border-slate-700 rounded px-2 py-0.5 z-20 whitespace-nowrap shadow-lg" style="left: ${Math.min(left + width + 1, 75)}%;">
+            ${r.name} • ${r.hardware} • ${isConflict ? '⚠️ En colisión con ' + r.conflictsWith.map(c => c.channel).join(', ') : 'Operativo normal'}
+          </div>
+        </div>
+      `;
+      container.appendChild(row);
+    });
+  }
+
+  function renderTable() {
+    const tbody = document.getElementById('radios-table-body');
+    tbody.innerHTML = '';
+
+    const isViewingRetired = appState.activeTab === 'retired';
+    let list = appState.radios.filter(r => isViewingRetired ? r.retired : !r.retired);
+
+    if (appState.searchQuery) {
+      const q = appState.searchQuery.toLowerCase();
+      list = list.filter(r => r.name.toLowerCase().includes(q) || r.channel.toLowerCase().includes(q) || String(r.freq).includes(q));
+    }
+
+    if (list.length === 0) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="7" class="py-8 text-center text-slate-500 font-mono text-xs">
+            ${isViewingRetired ? 'No hay radios retirados o desinstalados en esta torre.' : 'No se encontraron radios activos con el criterio de búsqueda.'}
+          </td>
+        </tr>
+      `;
+      return;
+    }
+
+    list.forEach(r => {
+      const tr = document.createElement('tr');
+      tr.className = 'hover:bg-slate-800/30 transition-colors';
+      
+      let statusBadge = '';
+      if (r.retired) {
+        statusBadge = `<span class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">Retirado de Torre</span>`;
+      } else if (r.hasConflict) {
+        statusBadge = `<span class="text-[10px] px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30 font-medium">⚠️ Conflicto (${r.conflictsWith.length})</span>`;
+      } else {
+        statusBadge = `<span class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">✓ Espectro Limpio</span>`;
+      }
+
+      const actionHtml = r.retired
+        ? `<button type="button" onclick="window.restoreRadio('${r.id}')" class="px-2.5 py-1 rounded-md text-xs font-mono bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1 ml-auto">
+            <span class="material-symbols-outlined text-xs">settings_backup_restore</span>
+            <span>Reinstalar en Torre</span>
+           </button>`
+        : `<div class="flex items-center justify-end gap-1.5">
+            <button type="button" onclick="window.retireRadio('${r.id}')" class="px-2.5 py-1 rounded-md text-xs font-mono bg-slate-800/80 hover:bg-rose-950/40 text-slate-400 hover:text-rose-300 border border-slate-700/60 hover:border-rose-500/30 flex items-center gap-1 transition-colors" title="Desinstala el AP de la torre y libera el espectro">
+              <span class="material-symbols-outlined text-xs">archive</span>
+              <span>Desinstalar / Retirar</span>
+            </button>
+           </div>`;
+
+      tr.innerHTML = `
+        <td class="py-2.5 px-4 font-medium text-white flex items-center gap-2">
+          <span class="w-1.5 h-1.5 rounded-full ${r.retired ? 'bg-slate-500' : (r.hasConflict ? 'bg-rose-400' : 'bg-emerald-400')}"></span>
+          <span class="${r.retired ? 'text-slate-400 line-through' : 'text-slate-200'}">${r.name}</span>
+        </td>
+        <td class="py-2.5 px-3 text-slate-400">${r.channel}</td>
+        <td class="py-2.5 px-3 font-semibold ${r.retired ? 'text-slate-500' : 'text-cyan-400'}">${r.freq} MHz</td>
+        <td class="py-2.5 px-3"><span class="px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-700/60 text-slate-300 text-[10px]">${r.bw} MHz</span></td>
+        <td class="py-2.5 px-3 text-slate-400 truncate max-w-[140px]">${r.hardware}</td>
+        <td class="py-2.5 px-3">${statusBadge}</td>
+        <td class="py-2.5 px-4 text-right">${actionHtml}</td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
+
+  // Global handlers
+  window.retireRadio = function(id) {
+    const r = appState.radios.find(x => x.id === id);
+    if (r) {
+      r.retired = true;
+      recalculateRF();
+    }
+  };
+
+  window.restoreRadio = function(id) {
+    const r = appState.radios.find(x => x.id === id);
+    if (r) {
+      r.retired = false;
+      recalculateRF();
+    }
+  };
+
+  window.setActiveTab = function(tab) {
+    appState.activeTab = tab;
+    const btnActive = document.getElementById('tab-btn-active');
+    const btnRetired = document.getElementById('tab-btn-retired');
+    if (tab === 'active') {
+      btnActive.className = 'px-3.5 py-1.5 rounded-lg text-xs font-medium font-mono bg-cyan-500/10 text-cyan-300 border border-cyan-500/20 flex items-center gap-2';
+      btnRetired.className = 'px-3.5 py-1.5 rounded-lg text-xs font-medium font-mono text-slate-400 hover:text-slate-200 hover:bg-slate-800/50 border border-transparent flex items-center gap-2';
+    } else {
+      btnActive.className = 'px-3.5 py-1.5 rounded-lg text-xs font-medium font-mono text-slate-400 hover:text-slate-200 hover:bg-slate-800/50 border border-transparent flex items-center gap-2';
+      btnRetired.className = 'px-3.5 py-1.5 rounded-lg text-xs font-medium font-mono bg-cyan-500/10 text-cyan-300 border border-cyan-500/20 flex items-center gap-2';
+    }
+    renderTable();
+  };
+
+  window.setRfFilter = function(filter) {
+    appState.rfFilter = filter;
+    ['all', 'conflicts', 'clean'].forEach(f => {
+      const btn = document.getElementById(`btn-flt-${f}`);
+      if (btn) {
+        if (f === filter) {
+          btn.className = 'px-2.5 py-0.5 rounded text-[11px] bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 font-medium';
+        } else {
+          btn.className = 'px-2.5 py-0.5 rounded text-[11px] bg-slate-800/60 hover:bg-slate-800 text-slate-400 hover:text-slate-200 border border-slate-700/60';
+        }
+      }
+    });
+    renderSpectrum(appState.radios.filter(r => !r.retired));
+  };
+
+  window.onRadioSearch = function(query) {
+    appState.searchQuery = query;
+    renderTable();
+  };
+
+  window.autoResolveSpectrum = function() {
+    // Elegant shifting
+    appState.radios.forEach(r => {
+      if (r.id === 'ap-1') r.freq = 5210;
+      if (r.id === 'ap-3') r.freq = 5790;
+      if (r.id === 'ap-5') r.bw = 40;
+      if (r.id === 'ap-8') r.freq = 6140;
+      if (r.id === 'ap-22') r.freq = 5950;
+      if (r.id === 'ap-24') r.freq = 6070;
+      if (r.id === 'ap-25') r.freq = 6110;
+    });
+    recalculateRF();
+  };
+
+  // Tower node modal
+  window.openNewTowerModal = function() {
+    document.getElementById('modal-new-tower').classList.remove('hidden');
+  };
+  window.closeNewTowerModal = function() {
+    document.getElementById('modal-new-tower').classList.add('hidden');
+  };
+  window.handleCreateTower = function(e) {
+    e.preventDefault();
+    const name = document.getElementById('new-tower-name').value.trim();
+    if (!name) return;
+    
+    // Add new option to tower select
+    const select = document.getElementById('tower-select');
+    const opt = document.createElement('option');
+    opt.value = name;
+    opt.innerText = `Torre ${name} — 0 Radios (Nuevo)`;
+    select.insertBefore(opt, select.lastElementChild);
+    select.value = name;
+
+    // Switch to new tower empty state
+    appState.currentTower = name;
+    appState.radios = [];
+    document.getElementById('footer-node-name').innerText = name;
+    document.getElementById('tower-status-pill').innerText = 'Nodo Nuevo (Sin Radios)';
+    document.getElementById('tower-status-pill').className = 'text-[11px] font-mono px-2 py-0.5 rounded bg-cyan-500/10 text-cyan-400 border border-cyan-500/20';
+    
+    window.closeNewTowerModal();
+    recalculateRF();
+  };
+
+  window.onTowerChange = function(val) {
+    if (val === '__new__') {
+      window.openNewTowerModal();
+      return;
+    }
+    if (val === 'ANDES') {
+      appState.radios = JSON.parse(JSON.stringify(INITIAL_RADIOS));
+    } else {
+      // Demo load other nodes
+      appState.radios = [
+        { id: 'ap-demo-1', name: `AP ${val} PRINCIPAL`, channel: 'CH-36', freq: 5180, bw: 40, hardware: 'Ubiquiti Rocket Prism 5AC', power: '24 dBm', retired: false },
+        { id: 'ap-demo-2', name: `AP ${val} BACKHAUL`, channel: 'CH-140', freq: 5700, bw: 40, hardware: 'Ubiquiti AirFiber 5XHD', power: '28 dBm', retired: false }
+      ];
+    }
+    document.getElementById('footer-node-name').innerText = val;
+    recalculateRF();
+  };
+
+  // Radio create modal
+  window.openNewRadioModal = function() {
+    document.getElementById('modal-new-radio').classList.remove('hidden');
+  };
+  window.closeNewRadioModal = function() {
+    document.getElementById('modal-new-radio').classList.add('hidden');
+  };
+  window.handleCreateRadio = function(e) {
+    e.preventDefault();
+    const name = document.getElementById('new-radio-name').value.trim();
+    const channel = document.getElementById('new-radio-channel').value.trim();
+    const freq = parseInt(document.getElementById('new-radio-freq').value, 10);
+    const bw = parseInt(document.getElementById('new-radio-bw').value, 10);
+    const hardware = document.getElementById('new-radio-hw').value;
+
+    const newRadio = {
+      id: 'ap-' + Date.now(),
+      name,
+      channel,
+      freq,
+      bw,
+      hardware,
+      power: '26 dBm',
+      retired: false
+    };
+
+    appState.radios.unshift(newRadio);
+    window.closeNewRadioModal();
+    recalculateRF();
+  };
+
+  window.closeModule = function() {
+    alert('Módulo de espectro cerrado.');
+  };
+
+  // Run initially
+  recalculateRF();
+</script>
+<!-- JAVASCRIPT REAL-TIME RF ENGINE -->
+<script>
+    const INITIAL_RADIOS = [
+      { id: 'ap-1', name: 'AP CENTRAL ANDES', channel: 'CH-36/40', freq: 5180, bw: 40, hardware: 'MikroTik NetMetal 5', power: '27 dBm', enabled: true },
+      { id: 'ap-2', name: 'AP NORTE', channel: 'CH-48', freq: 5240, bw: 20, hardware: 'Ubiquiti Rocket Prism 5AC', power: '24 dBm', enabled: true },
+      { id: 'ap-3', name: 'AP SUR', channel: 'CH-164', freq: 5820, bw: 40, hardware: 'Cambium ePMP 3000', power: '28 dBm', enabled: true },
+      { id: 'ap-4', name: 'AP ORIENTE', channel: 'CH-152', freq: 5760, bw: 40, hardware: 'MikroTik BaseBox 5', power: '26 dBm', enabled: true },
+      { id: 'ap-5', name: 'AP OCCIDENTE', channel: 'CH-EXT-80', freq: 6100, bw: 80, hardware: 'Mimosa A5c Carrier', power: '30 dBm', enabled: true },
+      { id: 'ap-6', name: 'AP CUMBRE 1', channel: 'CH-166', freq: 5830, bw: 40, hardware: 'Ubiquiti Rocket Prism 5AC', power: '25 dBm', enabled: true },
+      { id: 'ap-7', name: 'AP CUMBRE 2', channel: 'CH-U5-50M', freq: 6000, bw: 50, hardware: 'Ubiquiti AirFiber 5XHD', power: '29 dBm', enabled: true },
+      { id: 'ap-8', name: 'AP PETAQUEROS', channel: 'CH-U5-B', freq: 6130, bw: 50, hardware: 'Cambium ePMP 3000', power: '28 dBm', enabled: true },
+      { id: 'ap-9', name: 'AP ALTO BONITO', channel: 'CH-116', freq: 5580, bw: 20, hardware: 'MikroTik BaseBox 5', power: '23 dBm', enabled: true },
+      { id: 'ap-10', name: 'AP CHINCHINA', channel: 'CH-166', freq: 5830, bw: 40, hardware: 'Ubiquiti Rocket Prism 5AC', power: '25 dBm', enabled: false }, // Demostración inicial desactivado
+      { id: 'ap-11', name: 'AP SAN BARTOLOME', channel: 'CH-U5-D', freq: 6240, bw: 40, hardware: 'Ubiquiti AirFiber 5XHD', power: '27 dBm', enabled: true },
+      { id: 'ap-12', name: 'AP GUAYABAL', channel: 'CH-150', freq: 5750, bw: 40, hardware: 'MikroTik BaseBox 5', power: '25 dBm', enabled: false }, // Demostración inicial desactivado
+      { id: 'ap-13', name: 'PTP MANIZALES', channel: 'PTP-38', freq: 5190, bw: 40, hardware: 'Ubiquiti AirFiber 5XHD', power: '30 dBm', enabled: true },
+      { id: 'ap-14', name: 'AP AGUADAS', channel: 'CH-28', freq: 5140, bw: 20, hardware: 'Cambium Force 300-25', power: '24 dBm', enabled: true },
+      { id: 'ap-15', name: 'AP PACORA', channel: 'CH-56', freq: 5280, bw: 40, hardware: 'Ubiquiti Rocket Prism 5AC', power: '25 dBm', enabled: true },
+      { id: 'ap-16', name: 'PTP SALAMINA', channel: 'PTP-92', freq: 5460, bw: 40, hardware: 'Mimosa B5c Backhaul', power: '29 dBm', enabled: true },
+      { id: 'ap-17', name: 'AP ARANZAZU', channel: 'CH-128', freq: 5640, bw: 20, hardware: 'MikroTik BaseBox 5', power: '22 dBm', enabled: true },
+      { id: 'ap-18', name: 'AP FILADELFIA', channel: 'CH-140', freq: 5700, bw: 20, hardware: 'Cambium Force 300-16', power: '23 dBm', enabled: true },
+      { id: 'ap-19', name: 'AP NEIRA', channel: 'CH-144', freq: 5720, bw: 20, hardware: 'Ubiquiti Rocket 5AC Lite', power: '24 dBm', enabled: true },
+      { id: 'ap-20', name: 'AP LA MERCED', channel: 'CH-176', freq: 5880, bw: 40, hardware: 'MikroTik NetMetal 5', power: '27 dBm', enabled: true },
+      { id: 'ap-21', name: 'AP MARMATO', channel: 'CH-U5-1', freq: 5920, bw: 40, hardware: 'Ubiquiti Rocket Prism 5AC', power: '26 dBm', enabled: true },
+      { id: 'ap-22', name: 'AP SUPIA', channel: 'CH-U5-9', freq: 5960, bw: 40, hardware: 'Cambium ePMP 3000', power: '27 dBm', enabled: true },
+      { id: 'ap-23', name: 'AP RIOSUCIO', channel: 'CH-U5-17', freq: 6040, bw: 40, hardware: 'Cambium ePMP 3000', power: '27 dBm', enabled: true },
+      { id: 'ap-24', name: 'AP ANSERMA', channel: 'CH-U5-25', freq: 6080, bw: 40, hardware: 'MikroTik NetMetal 5', power: '26 dBm', enabled: true },
+      { id: 'ap-25', name: 'AP RISARALDA', channel: 'CH-U5-33', freq: 6120, bw: 20, hardware: 'Ubiquiti Rocket Prism 5AC', power: '25 dBm', enabled: true },
+      { id: 'ap-26', name: 'AP BELALCAZAR', channel: 'CH-U5-41', freq: 6160, bw: 20, hardware: 'Cambium ePMP 3000', power: '24 dBm', enabled: true }
+    ];
+
+    class RFCarrierEngine {
+      constructor() {
+        this.radios = INITIAL_RADIOS.map(r => ({ ...r }));
+        this.activeFilter = 'all';
+        this.searchQuery = '';
+        this.tableStatusFilter = 'all';
+        this.fMin = 4900;
+        this.fMax = 6400;
+        this.span = this.fMax - this.fMin; // 1500 MHz
+        this.init();
+      }
+
+      init() {
+        this.recalculate();
+      }
+
+      // Check real mathematical RF overlap between two active radios
+      checkOverlap(r1, r2) {
+        if (!r1.enabled || !r2.enabled || r1.id === r2.id) return false;
+        const r1Min = r1.freq - (r1.bw / 2);
+        const r1Max = r1.freq + (r1.bw / 2);
+        const r2Min = r2.freq - (r2.bw / 2);
+        const r2Max = r2.freq + (r2.bw / 2);
+
+        // Standard overlap rule: r1Min < r2Max and r1Max > r2Min
+        return (r1Min < r2Max && r1Max > r2Min);
+      }
+
+      // Calculate dynamic collisions and conflict pairs
+      recalculate() {
+        this.conflicts = new Map(); // radioId -> array of colliding radio objects
+        this.allConflictPairs = [];
+
+        // Check each pair
+        for (let i = 0; i < this.radios.length; i++) {
+          for (let j = i + 1; j < this.radios.length; j++) {
+            const r1 = this.radios[i];
+            const r2 = this.radios[j];
+            if (this.checkOverlap(r1, r2)) {
+              if (!this.conflicts.has(r1.id)) this.conflicts.set(r1.id, []);
+              if (!this.conflicts.has(r2.id)) this.conflicts.set(r2.id, []);
+              this.conflicts.get(r1.id).push(r2);
+              this.conflicts.get(r2.id).push(r1);
+
+              const overlapWidth = Math.min(r1.freq + r1.bw/2, r2.freq + r2.bw/2) - Math.max(r1.freq - r1.bw/2, r2.freq - r2.bw/2);
+              this.allConflictPairs.push({
+                r1,
+                r2,
+                overlapWidth,
+                severity: overlapWidth >= 35 ? 'Crítica' : overlapWidth >= 20 ? 'Alta' : 'Moderada (Guarda)'
+              });
+            }
+          }
+        }
+
+        // Tag radios with conflict status
+        this.radios.forEach(r => {
+          r.hasConflict = r.enabled && this.conflicts.has(r.id) && this.conflicts.get(r.id).length > 0;
+          r.conflictingWith = this.conflicts.get(r.id) || [];
+        });
+
+        this.updateKPIs();
+        this.renderSpectrum();
+        this.renderCollisionAlerts();
+        this.renderTable();
+      }
+
+      // Update Header & Dashboard KPI Cards
+      updateKPIs() {
+        const total = this.radios.length;
+        const activeRadios = this.radios.filter(r => r.enabled);
+        const activeCount = activeRadios.length;
+        const conflictRadios = this.radios.filter(r => r.hasConflict);
+        const conflictCount = conflictRadios.length;
+        const occupiedMhz = activeRadios.reduce((acc, r) => acc + r.bw, 0);
+        const occupiedPct = ((occupiedMhz / this.span) * 100).toFixed(1);
+
+        // Header collision badge
+        const badgeTop = document.getElementById('badge-top-collisions');
+        const badgeTopText = document.getElementById('badge-top-collisions-text');
+        if (conflictCount > 0) {
+          badgeTop.className = 'px-2.5 py-0.5 rounded-full text-xs font-mono font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/40 flex items-center gap-1.5 shadow-[0_0_10px_rgba(244,63,94,0.3)] animate-pulse';
+          badgeTopText.innerText = `${conflictCount} Colisiones RF Activas`;
+        } else {
+          badgeTop.className = 'px-2.5 py-0.5 rounded-full text-xs font-mono font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 flex items-center gap-1.5 shadow-[0_0_10px_rgba(16,185,129,0.3)]';
+          badgeTopText.innerText = `0 Colisiones - Espectro Limpio`;
+        }
+
+        // KPIs
+        document.getElementById('kpi-active-radios').innerText = activeCount;
+        const kpiCollisionsBox = document.getElementById('kpi-collisions-box');
+        const kpiCollisionsCount = document.getElementById('kpi-collisions-count');
+        kpiCollisionsCount.innerText = conflictCount;
+
+        if (conflictCount === 0) {
+          kpiCollisionsBox.className = 'bg-emerald-950/40 border border-emerald-500/40 rounded-xl p-2.5 px-3 transition-colors';
+          kpiCollisionsBox.querySelector('.text-rose-300').className = 'text-[10px] uppercase font-bold text-emerald-300 font-mono flex items-center justify-between';
+          kpiCollisionsBox.querySelector('.text-rose-400').className = 'text-xl font-extrabold font-mono text-emerald-400 mt-1';
+        } else {
+          kpiCollisionsBox.className = 'bg-rose-950/40 border border-rose-500/40 rounded-xl p-2.5 px-3 shadow-[0_0_12px_rgba(244,63,94,0.15)] transition-colors';
+          kpiCollisionsBox.querySelector('.font-mono').className = 'text-[10px] uppercase font-bold text-rose-300 font-mono flex items-center justify-between';
+        }
+
+        document.getElementById('kpi-occupied-mhz').innerText = occupiedMhz;
+        document.getElementById('kpi-occupied-pct').innerText = `${occupiedPct}%`;
+        document.getElementById('kpi-occupied-bar').style.width = `${Math.min(occupiedPct, 100)}%`;
+
+        // Filter numbers
+        const cleanCount = activeRadios.filter(r => !r.hasConflict).length;
+        const offCount = total - activeCount;
+        document.getElementById('flt-cnt-conflicts').innerText = conflictCount;
+        document.getElementById('flt-cnt-clean').innerText = cleanCount;
+        document.getElementById('flt-cnt-off').innerText = offCount;
+
+        // Conflict section title
+        document.getElementById('alert-collision-count').innerText = conflictCount;
+
+        // Toggle conflict button state
+        const btnToggleConf = document.getElementById('btn-toggle-conflicts');
+        if (conflictCount === 0) {
+          btnToggleConf.innerHTML = `<span class="material-symbols-outlined text-sm">check_circle</span><span>Espectro Saneado</span>`;
+          btnToggleConf.className = 'px-3 py-1.5 rounded-xl bg-emerald-500/10 text-emerald-300 border border-emerald-500/30 text-xs font-mono font-semibold flex items-center gap-1.5 transition-all shadow-sm';
+        } else {
+          btnToggleConf.innerHTML = `<span class="material-symbols-outlined text-sm">power_settings_new</span><span>Apagar Radios con Conflicto (${conflictCount})</span>`;
+          btnToggleConf.className = 'px-3 py-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/40 text-xs font-mono font-semibold flex items-center gap-1.5 transition-all shadow-sm';
+        }
+      }
+
+      toggleRadio(id) {
+        const radio = this.radios.find(r => r.id === id);
+        if (radio) {
+          radio.enabled = !radio.enabled;
+          this.recalculate();
+        }
+      }
+
+      powerAll(state) {
+        this.radios.forEach(r => r.enabled = state);
+        this.recalculate();
+      }
+
+      toggleConflictedRadios() {
+        const hasConflicts = this.radios.some(r => r.hasConflict);
+        if (hasConflicts) {
+          // Turn off conflicting radios
+          this.radios.forEach(r => {
+            if (r.hasConflict) r.enabled = false;
+          });
+        } else {
+          // If already sane, turn all back on to re-demonstrate
+          this.powerAll(true);
+        }
+        this.recalculate();
+      }
+
+      autoResolve() {
+        // Quick frequency shift demo
+        this.radios.forEach(r => {
+          if (r.id === 'ap-1') r.freq = 5210;
+          if (r.id === 'ap-3') r.freq = 5790;
+          if (r.id === 'ap-4') r.freq = 5690;
+          if (r.id === 'ap-5') r.bw = 40;
+          if (r.id === 'ap-10') { r.enabled = true; r.freq = 5870; }
+          if (r.id === 'ap-12') { r.enabled = true; r.freq = 5510; }
+          if (r.id === 'ap-22') r.freq = 5950;
+        });
+        this.recalculate();
+      }
+
+      applyFilter(filterType) {
+        this.activeFilter = filterType;
+        document.querySelectorAll('.filter-btn').forEach(btn => {
+          btn.className = 'filter-btn px-2.5 py-1 rounded-lg bg-noc-850 border border-noc-border text-slate-300 hover:text-white flex items-center gap-1';
+        });
+        const currentBtn = document.getElementById(`flt-${filterType}`);
+        if (currentBtn) {
+          currentBtn.className = 'filter-btn px-2.5 py-1 rounded-lg bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 font-bold flex items-center gap-1';
+        }
+        this.renderSpectrum();
+      }
+
+      onSearch(query) {
+        this.searchQuery = query.toLowerCase();
+        this.renderTable();
+      }
+
+      onTableFilter(status) {
+        this.tableStatusFilter = status;
+        this.renderTable();
+      }
+
+      // RENDER SPECTRUM TRACKS WITH HIGH LEGIBILITY LABELS & ON/OFF SWITCH
+      renderSpectrum() {
+        const container = document.getElementById('spectrum-tracks');
+        container.innerHTML = '';
+
+        const filtered = this.radios.filter(r => {
+          if (this.activeFilter === 'conflict') return r.hasConflict;
+          if (this.activeFilter === 'clean') return r.enabled && !r.hasConflict;
+          if (this.activeFilter === 'off') return !r.enabled;
+          if (this.activeFilter === 'bw20') return r.bw === 20;
+          if (this.activeFilter === 'bw4080') return r.bw >= 40;
+          return true;
+        });
+
+        if (filtered.length === 0) {
+          container.innerHTML = `<div class="p-8 text-center text-slate-500 font-mono text-xs">No hay radios que coincidan con el filtro actual.</div>`;
+          return;
+        }
+
+        filtered.forEach(radio => {
+          const leftPercent = ((radio.freq - (radio.bw / 2) - this.fMin) / this.span) * 100;
+          const widthPercent = (radio.bw / this.span) * 100;
+          const fStart = radio.freq - (radio.bw / 2);
+          const fEnd = radio.freq + (radio.bw / 2);
+
+          // State styling
+          let barBg = '';
+          let barShadow = '';
+          let badgeBorder = '';
+          let badgeText = '';
+          let badgeBg = '';
+
+          if (!radio.enabled) {
+            barBg = 'bg-slate-800/80 border-dashed border-slate-600';
+            barShadow = 'opacity-40';
+            badgeBorder = 'border-slate-700';
+            badgeBg = 'bg-slate-900/90';
+            badgeText = 'text-slate-500';
+          } else if (radio.hasConflict) {
+            barBg = 'bg-gradient-to-r from-rose-600 to-rose-700 border-rose-400/80';
+            barShadow = 'shadow-[0_0_14px_rgba(244,63,94,0.5)]';
+            badgeBorder = 'border-rose-500/60';
+            badgeBg = 'bg-rose-950/90';
+            badgeText = 'text-rose-300 font-bold';
+          } else {
+            barBg = 'bg-gradient-to-r from-cyan-600 to-cyan-700 border-cyan-400/80';
+            barShadow = 'shadow-[0_0_12px_rgba(6,182,212,0.35)]';
+            badgeBorder = 'border-cyan-500/50';
+            badgeBg = 'bg-cyan-950/90';
+            badgeText = 'text-cyan-300 font-bold';
+          }
+
+          // Positioning of the external legibility badge to avoid edge cutoff
+          const badgeAlignClass = leftPercent > 72 
+            ? 'right-full mr-2' 
+            : 'left-full ml-2';
+
+          const track = document.createElement('div');
+          track.className = `group relative w-full h-7 rounded flex items-center px-2 border transition-all ${
+            radio.enabled ? 'bg-noc-900/50 border-white/5 hover:border-slate-500 hover:bg-noc-850/60' : 'bg-noc-950/40 border-white/[0.02] opacity-75'
+          }`;
+
+          track.innerHTML = `
+            <!-- Track Channel Name & Quick Switch -->
+            <div class="flex items-center gap-2 w-32 shrink-0 z-20">
+              <!-- Inline Switch -->
+              <button type="button" 
+                onclick="window.rfEngine.toggleRadio('${radio.id}')"
+                class="w-5 h-5 rounded flex items-center justify-center transition-colors ${
+                  radio.enabled 
+                    ? 'text-emerald-400 bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 shadow-[0_0_6px_rgba(16,185,129,0.3)]' 
+                    : 'text-slate-500 bg-slate-800 hover:bg-slate-700 border border-slate-700'
+                }"
+                title="${radio.enabled ? 'Clic para desactivar transmisor RF' : 'Clic para activar transmisor RF'}">
+                <span class="material-symbols-outlined text-[13px] leading-none">${radio.enabled ? 'bolt' : 'power_off'}</span>
+              </button>
+
+              <span class="text-[10px] font-mono font-semibold ${radio.enabled ? 'text-slate-300' : 'text-slate-500 line-through'} truncate" title="${radio.name} (${radio.channel})">
+                ${radio.channel}
+              </span>
+            </div>
+
+            <!-- Spectrum Slot Area -->
+            <div class="relative flex-1 h-full flex items-center">
+              
+              <!-- Frequency Bar Block -->
+              <div class="spectrum-slot absolute h-5 rounded flex items-center justify-center border text-[9px] font-mono z-10 cursor-pointer transition-all ${barBg} ${barShadow}" 
+                   style="left: ${leftPercent}%; width: ${Math.max(widthPercent, 1.2)}%;">
+
+                <!-- High Legibility Indicator inside if bar is wide enough, or miniature dots -->
+                <div class="w-full flex items-center justify-center px-1 overflow-hidden pointer-events-none">
+                  ${widthPercent >= 3.8 
+                    ? `<span class="text-[9px] font-mono font-bold text-white drop-shadow truncate">${radio.freq}</span>`
+                    : `<span class="w-1.5 h-1.5 rounded-full ${radio.enabled ? (radio.hasConflict ? 'bg-white' : 'bg-cyan-200') : 'bg-slate-500'}"></span>`
+                  }
+                </div>
+
+                <!-- EXTERNAL LEGIBILITY PIN BADGE (Never cut off, 100% readable) -->
+                <div class="absolute ${badgeAlignClass} top-1/2 -translate-y-1/2 flex items-center gap-1.5 px-2 py-0.5 rounded-md border ${badgeBorder} ${badgeBg} shadow-lg backdrop-blur-md pointer-events-none whitespace-nowrap z-30">
+                  <span class="text-[9px] font-mono ${badgeText}">${radio.freq} MHz</span>
+                  <span class="text-[8px] font-mono px-1 rounded bg-black/40 text-slate-300 font-semibold">${radio.bw}M</span>
+                  <span class="text-[9px] font-mono text-slate-300 max-w-[110px] truncate hidden sm:inline">${radio.name}</span>
+                  ${!radio.enabled ? '<span class="text-[8px] font-mono uppercase bg-slate-800 text-slate-400 px-1 rounded">OFF</span>' : ''}
+                </div>
+
+                <!-- ADVANCED TECHNICAL HOVER TOOLTIP -->
+                <div class="rf-tooltip opacity-0 invisible absolute -top-16 left-1/2 -translate-x-1/2 bg-noc-950/95 border border-cyan-500/50 rounded-lg p-2 shadow-2xl text-[10px] font-mono text-slate-200 whitespace-nowrap z-50 pointer-events-none transition-all duration-150 transform translate-y-1">
+                  <div class="flex items-center gap-2 border-b border-noc-border pb-1 mb-1 font-bold text-white">
+                    <span class="w-2 h-2 rounded-full ${radio.enabled ? (radio.hasConflict ? 'bg-rose-500' : 'bg-emerald-400') : 'bg-slate-500'}"></span>
+                    <span>${radio.name}</span>
+                    <span class="text-cyan-400 font-normal">(${radio.hardware})</span>
+                  </div>
+                  <div class="grid grid-cols-2 gap-x-3 gap-y-0.5 text-slate-400">
+                    <div>Frecuencia Central: <span class="text-white font-bold">${radio.freq} MHz</span></div>
+                    <div>Ancho de Banda: <span class="text-white font-bold">${radio.bw} MHz</span></div>
+                    <div>Rango Espectral: <span class="text-white">[${fStart} - ${fEnd} MHz]</span></div>
+                    <div>Potencia TX: <span class="text-emerald-400 font-bold">${radio.power}</span></div>
+                    <div class="col-span-2">Estado: <span class="${radio.enabled ? (radio.hasConflict ? 'text-rose-400 font-bold' : 'text-emerald-400 font-bold') : 'text-slate-500 font-bold'}">${radio.enabled ? (radio.hasConflict ? '⚠️ Conflicto Activo' : '✓ Canal Limpio') : '⚫ Radio Apagado'}</span></div>
+                  </div>
+                </div>
+
+              </div>
+
+            </div>
+          `;
+
+          container.appendChild(track);
+        });
+      }
+
+      // RENDER COLLISION ALERTS (UPDATED IN REAL TIME)
+      renderCollisionAlerts() {
+        const container = document.getElementById('collision-alert-container');
+        container.innerHTML = '';
+
+        if (this.allConflictPairs.length === 0) {
+          container.innerHTML = `
+            <div class="col-span-full py-6 flex flex-col items-center justify-center text-center bg-noc-950/60 rounded-xl border border-emerald-500/30">
+              <span class="material-symbols-outlined text-emerald-400 text-3xl mb-1">verified</span>
+              <p class="text-xs font-mono font-bold text-emerald-300">¡ESPECTRO TOTALMENTE LIMPIO Y SANEADO!</p>
+              <p class="text-[11px] font-mono text-slate-400 mt-0.5">No se detectaron colisiones co-canal ni solapamientos dañinos entre los radios activos.</p>
+            </div>
+          `;
+          return;
+        }
+
+        this.allConflictPairs.slice(0, 6).forEach(pair => {
+          const card = document.createElement('div');
+          card.className = 'bg-noc-950 border border-rose-500/30 rounded-xl p-2.5 flex flex-col justify-between hover:border-rose-500/60 transition-colors shadow-sm';
+          card.innerHTML = `
+            <div>
+              <div class="flex items-center justify-between text-xs font-mono">
+                <span class="font-bold text-white truncate max-w-[200px]" title="${pair.r1.name} ↔ ${pair.r2.name}">${pair.r1.name} ↔ ${pair.r2.name}</span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] bg-rose-500/20 text-rose-400 font-bold">${pair.overlapWidth} MHz</span>
+              </div>
+              <div class="text-[11px] text-slate-400 font-mono mt-1">
+                ${pair.r1.freq} MHz (${pair.r1.bw}M) choca con ${pair.r2.freq} MHz (${pair.r2.bw}M)
+              </div>
+            </div>
+            <div class="flex items-center justify-between mt-2 pt-1.5 border-t border-white/5 text-[10px] font-mono">
+              <span class="text-rose-400">Severidad: ${pair.severity}</span>
+              <button type="button" onclick="window.rfEngine.toggleRadio('${pair.r2.id}')" class="text-amber-400 hover:text-amber-300 underline cursor-pointer">
+                Apagar ${pair.r2.name.split(' ')[1] || 'Radio'}
+              </button>
+            </div>
+          `;
+          container.appendChild(card);
+        });
+      }
+
+      // RENDER LINK TABLE WITH POWER TOGGLE SWITCHES
+      renderTable() {
+        const tbody = document.getElementById('table-radios-body');
+        tbody.innerHTML = '';
+
+        const filtered = this.radios.filter(r => {
+          // Status filter
+          if (this.tableStatusFilter === 'conflict' && !r.hasConflict) return false;
+          if (this.tableStatusFilter === 'clean' && (!r.enabled || r.hasConflict)) return false;
+          if (this.tableStatusFilter === 'off' && r.enabled) return false;
+
+          // Search query
+          if (this.searchQuery) {
+            const str = `${r.name} ${r.channel} ${r.freq} ${r.hardware}`.toLowerCase();
+            return str.includes(this.searchQuery);
+          }
+          return true;
+        });
+
+        if (filtered.length === 0) {
+          tbody.innerHTML = `
+            <tr>
+              <td colspan="8" class="text-center py-6 text-slate-500 text-xs font-mono">
+                No se encontraron enlaces para los criterios especificados.
+              </td>
+            </tr>
+          `;
+          return;
+        }
+
+        filtered.forEach(radio => {
+          const fStart = radio.freq - (radio.bw / 2);
+          const fEnd = radio.freq + (radio.bw / 2);
+
+          let statusBadge = '';
+          let actionBtn = '';
+
+          if (!radio.enabled) {
+            statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-400 border border-slate-700">⚫ Desactivado (OFF)</span>`;
+            actionBtn = `<button onclick="window.rfEngine.toggleRadio('${radio.id}')" class="bg-emerald-950/60 hover:bg-emerald-900 border border-emerald-500/40 text-emerald-300 px-2.5 py-1 rounded-lg text-[11px] font-mono flex items-center gap-1 ml-auto">
+              <span class="material-symbols-outlined text-xs">power</span> Encender
+            </button>`;
+          } else if (radio.hasConflict) {
+            statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">⚠️ Conflicto RF (${radio.conflictingWith.length} choques)</span>`;
+            actionBtn = `<button onclick="window.rfEngine.toggleRadio('${radio.id}')" class="bg-rose-950/60 hover:bg-rose-900 border border-rose-500/40 text-rose-300 px-2.5 py-1 rounded-lg text-[11px] font-mono flex items-center gap-1 ml-auto">
+              <span class="material-symbols-outlined text-xs">power_settings_new</span> Apagar
+            </button>`;
+          } else {
+            statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">✓ Operativo Limpio</span>`;
+            actionBtn = `<button class="bg-noc-850 hover:bg-noc-800 border border-noc-border hover:border-slate-500 text-slate-300 px-2.5 py-1 rounded-lg text-[11px] font-mono ml-auto">
+              Editar
+            </button>`;
+          }
+
+          const tr = document.createElement('tr');
+          tr.className = `hover:bg-noc-900/60 transition-colors ${!radio.enabled ? 'opacity-60 bg-slate-950/30' : ''}`;
+          tr.innerHTML = `
+            <!-- Interactive Switch Toggle (iOS style) -->
+            <td class="py-2.5 px-4">
+              <label class="relative inline-flex items-center cursor-pointer select-none">
+                <input type="checkbox" onchange="window.rfEngine.toggleRadio('${radio.id}')" ${radio.enabled ? 'checked' : ''} class="sr-only peer">
+                <div class="w-9 h-5 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500 shadow-inner"></div>
+                <span class="ml-2 text-[10px] font-mono font-bold ${radio.enabled ? 'text-emerald-400' : 'text-slate-500'}">
+                  ${radio.enabled ? 'ON' : 'OFF'}
+                </span>
+              </label>
+            </td>
+
+            <td class="py-2.5 px-3 font-semibold text-white flex items-center gap-2 mt-1">
+              <span class="w-2 h-2 rounded-full ${radio.enabled ? (radio.hasConflict ? 'bg-rose-500 animate-ping' : 'bg-emerald-400') : 'bg-slate-600'}"></span>
+              <span class="${radio.enabled ? (radio.hasConflict ? 'text-rose-200' : 'text-slate-100') : 'text-slate-400 line-through'}">${radio.name}</span>
+            </td>
+
+            <td class="py-2.5 px-3">
+              <span class="px-2 py-0.5 rounded ${radio.bw >= 80 ? 'bg-purple-950 text-purple-300 border border-purple-500/40' : 'bg-slate-800 text-cyan-300 border border-noc-border'} font-bold">
+                ${radio.bw} MHz
+              </span>
+            </td>
+
+            <td class="py-2.5 px-3 font-bold ${radio.enabled ? 'text-cyan-400' : 'text-slate-500'}">
+              ${radio.freq} MHz
+            </td>
+
+            <td class="py-2.5 px-3 text-slate-400">
+              [${fStart} - ${fEnd}]
+            </td>
+
+            <td class="py-2.5 px-3 text-slate-400 truncate max-w-[150px]">
+              ${radio.hardware}
+            </td>
+
+            <td class="py-2.5 px-3">
+              ${statusBadge}
+            </td>
+
+            <td class="py-2.5 px-4 text-right">
+              ${actionBtn}
+            </td>
+          `;
+
+          tbody.appendChild(tr);
+        });
+      }
+    }
+
+    // Initialize Global RF Engine instance
+    window.addEventListener('DOMContentLoaded', () => {
+      window.rfEngine = new RFCarrierEngine();
+    });
+  </script>
+
+
+</body></html>

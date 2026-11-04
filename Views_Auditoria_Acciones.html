@@ -1,0 +1,602 @@
+<script>
+/**
+ * Views_Auditoria_Acciones.html — Modales de aprobación con liquidación de baremos, rechazo y subsanación.
+ * Módulo desacoplado de Views_Auditoria (SRP).
+ */
+  /**
+   * Modal de aprobación de auditoría con revisión exhaustiva y puntos fijos/certificados (SOLO LECTURA)
+   */
+  async function aprobarYCerrarUI(ticketId) {
+    let tObj = auditoriaTicketsCache_.find(x => String(x.ticket_id) === String(ticketId)) || {};
+    let hist = [];
+
+    // Cargar detalle completo del ticket y su historial técnico
+    try {
+      carga(true, 'Cargando datos de atención...');
+      const d = await api('detalleTicket', ticketId);
+      if (d && d.ticket) tObj = Object.assign({}, tObj, d.ticket);
+      hist = (d && d.historial) || [];
+    } catch (e) {
+      console.warn('Detalle en caché usado para auditoría:', e);
+    } finally {
+      carga(false);
+    }
+
+    // Extraer datos del evento de atención (AUDITORIA_SOLICITADA o último evento)
+    const evAud = hist.slice().reverse().find(h => h.evento === 'AUDITORIA_SOLICITADA') || hist[hist.length - 1] || {};
+    const rangoHoras = String(evAud.hora_programada || '').trim();
+    let horaLlegada = '—';
+    let horaSalida = '—';
+    if (rangoHoras.includes(' - ')) {
+      const partes = rangoHoras.split(' - ');
+      horaLlegada = partes[0] || '—';
+      horaSalida = partes[1] || '—';
+    } else if (rangoHoras) {
+      horaLlegada = rangoHoras;
+    }
+
+    const fechaAtencion = evAud.fecha_programada || tObj.fecha_actualizacion || tObj.fecha_creacion || 'Hoy';
+    const resumenLabor = evAud.observacion || tObj.descripcion || 'Sin trabajos técnicos detallados en sitio.';
+    const cuadrillaNom = evAud.tecnico_nombre || tObj.tecnico_asignado || 'Cuadrilla de campo';
+    const ptsOficiales = Number(tObj.puntos_otorgados && Number(tObj.puntos_otorgados) > 0 ? tObj.puntos_otorgados : 0.5);
+
+    // Materiales utilizados
+    const fnNormAudMats = window.normalizarMaterialesArray_ || (typeof normalizarMaterialesArray_ === 'function' ? normalizarMaterialesArray_ : null);
+    const arrMatsModal = fnNormAudMats
+      ? fnNormAudMats(tObj?.materiales)
+      : (Array.isArray(tObj?.materiales) ? tObj.materiales : []);
+    const matsModalHtml = arrMatsModal.length
+      ? arrMatsModal.map(m => `
+          <span style="display:inline-flex;align-items:center;gap:4px;padding:3px 8px;background:#fff;border:1px solid #cbd5e1;border-radius:6px;font-size:0.75rem;font-family:var(--font-mono, monospace);">
+            📦 <strong>${escapeHtml(m.nombre || '')}</strong> <span style="color:#2563eb;font-weight:700;">× ${escapeHtml(m.cantidad || 1)}</span>
+          </span>
+        `).join('')
+      : '<span style="color:var(--color-text-secondary);font-size:0.8rem;font-style:italic;">Sin materiales registrados en esta intervención</span>';
+
+    // Evidencias fotográficas
+    const rawEv = String(evAud.evidencias_url || tObj.evidencias_url || '').trim();
+    const urlsEv = rawEv ? rawEv.split(/[\n,]+/).map(u => u.trim()).filter(u => u.startsWith('http:') || u.startsWith('https:')) : [];
+    let evidenciasHtml = '<span style="color:var(--color-text-secondary);font-size:0.8rem;font-style:italic;">Sin evidencias fotográficas adjuntas</span>';
+    if (urlsEv.length) {
+      const jsonUrls = JSON.stringify(urlsEv).replace(/"/g, '&quot;');
+      evidenciasHtml = urlsEv.map((u, i) => `
+        <button type="button" onclick="mostrarEvidenciasModal('${escapeHtml(tObj.ticket_id)}', ${jsonUrls}, ${i}, { tipo: 'certificar', id: '${escapeHtml(tObj.ticket_id)}' })" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 text-xs font-semibold cursor-pointer transition-all active:scale-95 shadow-2xs">
+          <img src="${(typeof obtenerDriveThumbnail_ === 'function') ? obtenerDriveThumbnail_(u, 60) : u}" class="w-4 h-4 rounded object-cover border border-emerald-300" onerror="this.style.display='none';"/>
+          <span>Foto ${i + 1}</span>
+          <span class="material-symbols-outlined text-[13px]">zoom_in</span>
+        </button>
+      `).join('');
+    }
+
+    const textoPrevioFeedback = (window._audFeedbackMemoria && window._audFeedbackMemoria[ticketId]) || '';
+    const res = await Swal.fire({
+      width: Math.min(680, window.innerWidth * 0.95),
+      customClass: {
+        popup: 'teleops-workflow-modal',
+        htmlContainer: 'teleops-workflow-html',
+        actions: 'teleops-workflow-actions'
+      },
+      showCancelButton: true,
+      confirmButtonText: 'Aprobar y Cerrar Definitivamente',
+      confirmButtonColor: '#059669',
+      cancelButtonText: 'Cancelar',
+      cancelButtonColor: '#64748b',
+      focusConfirm: false,
+      html: `
+        <!-- HEADER MODERNO ESTILO STITCH -->
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid #e2e8f0;">
+          <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+            <div style="width:38px;height:38px;border-radius:10px;background:#ecfdf5;color:#059669;border:1px solid #a7f3d0;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+              <span class="material-symbols-outlined" style="font-size:22px;">verified</span>
+            </div>
+            <div style="display:flex;flex-direction:column;min-width:0;">
+              <h3 style="font-size:0.98rem;font-weight:700;color:#0f172a;margin:0;line-height:1.2;">Auditoría Técnica y Certificación</h3>
+              <span style="font-size:0.75rem;color:#64748b;margin-top:2px;">Revisión de calidad en sitio y liquidación de baremo oficial</span>
+            </div>
+          </div>
+          <button type="button" onclick="Swal.close()" style="width:28px;height:28px;border-radius:8px;border:none;background:transparent;color:#94a3b8;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.15s;" onmouseover="this.style.background='#f1f5f9';this.style.color='#0f172a';" onmouseout="this.style.background='transparent';this.style.color='#94a3b8';" title="Cerrar (Esc)">
+            <span class="material-symbols-outlined" style="font-size:18px;">close</span>
+          </button>
+        </div>
+
+        <div style="text-align:left;font-family:var(--font-sans);font-size:0.85rem;color:#1e293b;" class="custom-scrollbar">
+          
+          <!-- FICHA CABECERA -->
+          <div style="background:#f8fafc;border:1px solid #e2e8f0;padding:10px 14px;border-radius:10px;margin-bottom:12px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div>
+                <strong class="data-mono" style="font-size:1rem;color:#1e40af;">Ticket ${escapeHtml(ticketId)}</strong>
+                <span style="color:#64748b;font-size:0.78rem;margin-left:6px;">${escapeHtml(typeof sanearNombreEntidad_ === 'function' ? sanearNombreEntidad_(tObj?.entidad_nombre, tObj) : (tObj?.entidad_nombre || ''))}</span>
+              </div>
+              <span class="badge" style="background:#f3e8ff;color:#6b21a8;border:1px solid #d8b4fe;font-size:0.72rem;font-weight:700;">AUDITORÍA DE CALIDAD</span>
+            </div>
+            <div style="margin-top:4px;font-size:0.8rem;color:#475569;">
+              <strong>Actividad:</strong> ${escapeHtml(tObj?.actividad_nombre || 'General')} &bull; 📍 ${escapeHtml(tObj?.zona || 'Sin Zona')}
+            </div>
+          </div>
+
+          <!-- BLOQUE 1: PUNTOS PREESTABLECIDOS (SOLO LECTURA, SIN INPUT) -->
+          <div style="background:#ecfdf5;border:1px solid #a7f3d0;border-left:4px solid #10b981;padding:10px 14px;border-radius:8px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;">
+            <div>
+              <span style="font-size:0.72rem;font-weight:700;text-transform:uppercase;color:#065f46;display:block;letter-spacing:0.04em;">Puntaje Oficial de la Actividad</span>
+              <span style="font-size:0.78rem;color:#047857;">Heredado al marcar como atendido (No modificable)</span>
+            </div>
+            <div class="data-mono" style="font-size:1.25rem;font-weight:800;color:#065f46;background:#d1fae5;padding:4px 12px;border-radius:8px;border:1px solid #6ee7b7;">
+              +${ptsOficiales} pts
+            </div>
+          </div>
+
+          <!-- BLOQUE 2: REGISTRO HORARIO EN SITIO -->
+          <div style="background:#f8fafc;border:1px solid #e2e8f0;padding:10px 14px;border-radius:8px;margin-bottom:12px;">
+            <div style="font-size:0.72rem;font-weight:700;text-transform:uppercase;color:#475569;margin-bottom:6px;display:flex;align-items:center;gap:4px;">
+              <span class="material-symbols-outlined" style="font-size:15px;color:#2563eb;">schedule</span> Registro de Horarios en Sitio
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:8px;font-size:0.8rem;">
+              <div style="background:#fff;padding:6px 8px;border-radius:6px;border:1px solid #e2e8f0;">
+                <span style="font-size:0.68rem;color:#64748b;display:block;">Fecha de Atención</span>
+                <strong class="data-mono" style="color:#0f172a;">${escapeHtml(String(fechaAtencion).slice(0, 10))}</strong>
+              </div>
+              <div style="background:#fff;padding:6px 8px;border-radius:6px;border:1px solid #e2e8f0;">
+                <span style="font-size:0.68rem;color:#64748b;display:block;">Hora de Llegada</span>
+                <strong class="data-mono" style="color:#059669;">${escapeHtml(horaLlegada)}</strong>
+              </div>
+              <div style="background:#fff;padding:6px 8px;border-radius:6px;border:1px solid #e2e8f0;">
+                <span style="font-size:0.68rem;color:#64748b;display:block;">Hora de Salida</span>
+                <strong class="data-mono" style="color:#2563eb;">${escapeHtml(horaSalida)}</strong>
+              </div>
+            </div>
+            <div style="margin-top:6px;font-size:0.75rem;color:#64748b;">
+              <strong>Cuadrilla:</strong> <span class="text-slate-800 font-semibold">${escapeHtml(cuadrillaNom)}</span>
+            </div>
+          </div>
+
+          <!-- BLOQUE 3: RESUMEN DE LA ACTIVIDAD EJECUTADA -->
+          <div style="background:#f8fafc;border:1px solid #e2e8f0;padding:10px 14px;border-radius:8px;margin-bottom:12px;">
+            <div style="font-size:0.72rem;font-weight:700;text-transform:uppercase;color:#475569;margin-bottom:4px;display:flex;align-items:center;gap:4px;">
+              <span class="material-symbols-outlined" style="font-size:15px;color:#2563eb;">assignment</span> Resumen de Trabajos Ejecutados
+            </div>
+            <div style="background:#fff;padding:8px 10px;border-radius:6px;border:1px solid #e2e8f0;font-size:0.8rem;color:#1e293b;line-height:1.45;white-space:pre-wrap;">${escapeHtml(resumenLabor)}</div>
+          </div>
+
+          <!-- BLOQUE 4: MATERIALES UTILIZADOS -->
+          <div style="background:#f8fafc;border:1px solid #e2e8f0;padding:10px 14px;border-radius:8px;margin-bottom:12px;">
+            <div style="font-size:0.72rem;font-weight:700;text-transform:uppercase;color:#475569;margin-bottom:6px;display:flex;align-items:center;gap:4px;">
+              <span class="material-symbols-outlined" style="font-size:15px;color:#2563eb;">inventory_2</span> Materiales Registrados (${arrMatsModal.length})
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              ${matsModalHtml}
+            </div>
+          </div>
+
+          <!-- BLOQUE 5: EVIDENCIAS FOTOGRÁFICAS -->
+          <div style="background:#f8fafc;border:1px solid #e2e8f0;padding:10px 14px;border-radius:8px;margin-bottom:12px;">
+            <div style="font-size:0.72rem;font-weight:700;text-transform:uppercase;color:#475569;margin-bottom:6px;display:flex;align-items:center;gap:4px;">
+              <span class="material-symbols-outlined" style="font-size:15px;color:#2563eb;">photo_camera</span> Evidencias Adjuntas (${urlsEv.length})
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              ${evidenciasHtml}
+            </div>
+          </div>
+
+          <!-- BLOQUE 6: FEEDBACK OPCIONAL DEL JEFE DE SOPORTE -->
+          <div>
+            <label class="form-label" for="audFeedback" style="font-weight:600;display:block;margin-bottom:4px;font-size:0.8rem;">
+              Feedback / Observaciones de Calidad del Auditor (Opcional):
+            </label>
+            <textarea id="audFeedback" class="form-textarea" placeholder="Observaciones de calidad sobre la ejecución del servicio o felicitaciones..." style="width:100%;min-height:55px;box-sizing:border-box;font-size:0.8rem;border-radius:8px;border:1px solid #cbd5e1;padding:8px 10px;">${textoPrevioFeedback}</textarea>
+          </div>
+
+        </div>`,
+      showCancelButton: true,
+      confirmButtonText: 'Aprobar y Cerrar Definitivamente',
+      confirmButtonColor: '#059669',
+      cancelButtonText: 'Cancelar',
+      focusConfirm: false,
+      didOpen: () => {
+        const txtFb = document.getElementById('audFeedback');
+        if (txtFb) {
+          txtFb.addEventListener('input', function(e){
+            window._audFeedbackMemoria = window._audFeedbackMemoria || {};
+            window._audFeedbackMemoria[ticketId] = e.target.value;
+          });
+        }
+      },
+      preConfirm: () => {
+        const inputFeedback = document.getElementById('audFeedback');
+        const feedback = (inputFeedback ? inputFeedback.value : '').trim();
+        return { feedback: feedback };
+      }
+    });
+
+    if (!res.isConfirmed || !res.value) return;
+
+    try {
+      carga(true, 'Aprobando auditoría y liquidando puntos...');
+      await api('aprobarTicketJefe', ticketId, ptsOficiales, res.value.feedback);
+      if (window._audFeedbackMemoria) { delete window._audFeedbackMemoria[ticketId]; }
+    } catch (e) {
+      carga(false);
+      await Swal.fire('Error', e.message, 'error');
+      return;
+    }
+    carga(false);
+    await Swal.fire('Aprobado y Cerrado', 'El ticket ' + ticketId + ' fue aprobado satisfactoriamente con +' + ptsOficiales + ' pts liquidados.', 'success');
+    vistaAuditoria();
+  }
+
+  /**
+   * Modal de rechazo de auditoría: solicita motivo obligatorio y evidencia, devolviendo el ticket a Programación
+   */
+  async function rechazarTicketUI(ticketId) {
+    const res = await Swal.fire({
+      width: Math.min(580, window.innerWidth * 0.95),
+      customClass: {
+        popup: 'teleops-workflow-modal',
+        htmlContainer: 'teleops-workflow-html',
+        actions: 'teleops-workflow-actions'
+      },
+      showCancelButton: true,
+      confirmButtonText: 'Confirmar Rechazo',
+      confirmButtonColor: '#dc2626',
+      cancelButtonText: 'Cancelar',
+      cancelButtonColor: '#64748b',
+      focusConfirm: false,
+      html: `
+        <!-- HEADER MODERNO ESTILO STITCH -->
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid #e2e8f0;">
+          <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+            <div style="width:38px;height:38px;border-radius:10px;background:#fef2f2;color:#dc2626;border:1px solid #fecaca;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+              <span class="material-symbols-outlined" style="font-size:22px;">error</span>
+            </div>
+            <div style="display:flex;flex-direction:column;min-width:0;">
+              <h3 style="font-size:0.98rem;font-weight:700;color:#0f172a;margin:0;line-height:1.2;">Rechazar Auditoría Técnica</h3>
+              <span style="font-size:0.75rem;color:#64748b;margin-top:2px;">Devolución a Soporte o Reprogramación en Campo</span>
+            </div>
+          </div>
+          <button type="button" onclick="Swal.close()" style="width:28px;height:28px;border-radius:8px;border:none;background:transparent;color:#94a3b8;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.15s;" onmouseover="this.style.background='#f1f5f9';this.style.color='#0f172a';" onmouseout="this.style.background='transparent';this.style.color='#94a3b8';" title="Cerrar (Esc)">
+            <span class="material-symbols-outlined" style="font-size:18px;">close</span>
+          </button>
+        </div>
+
+        <div style="text-align:left;font-family:var(--font-sans);font-size:0.85rem;color:#1e293b;" class="custom-scrollbar">
+          <div style="background:#fff1f2;border:1px solid #fecdd3;border-left:4px solid #ef4444;padding:10px 12px;border-radius:8px;margin-bottom:14px;color:#9f1239;font-size:0.8rem;line-height:1.4;">
+            <strong>Tipificación de Rechazo:</strong> Indique si el rechazo es por falta de documentación/evidencias en plataforma (retorna a Soporte) o por actividad técnica no culminada en terreno (requiere nueva programación de cuadrilla).
+          </div>
+
+          <label style="font-weight:700;display:block;margin-bottom:8px;font-size:0.82rem;color:#0f172a;">
+            Tipo de rechazo / Destino del ticket <span style="color:#ef4444;">*</span>
+          </label>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(210px, 1fr));gap:10px;margin-bottom:14px;">
+            <label style="display:flex;flex-direction:column;gap:4px;padding:10px;border-radius:8px;border:2px solid #3b82f6;background:#eff6ff;cursor:pointer;" id="labelRechazoDoc">
+              <div style="display:flex;align-items:center;gap:6px;font-weight:700;font-size:0.82rem;color:#1e40af;">
+                <input type="radio" name="tipoRechazoRadio" value="DOCUMENTAL" checked onchange="document.getElementById('labelRechazoDoc').style.borderColor='#3b82f6';document.getElementById('labelRechazoDoc').style.background='#eff6ff';document.getElementById('labelRechazoTerr').style.borderColor='#cbd5e1';document.getElementById('labelRechazoTerr').style.background='#fff';">
+                <span>📷 Faltantes Documentales</span>
+              </div>
+              <span style="font-size:0.73rem;color:#475569;line-height:1.3;">Actividad sí se ejecutó en campo. Retorna a <strong>REVISOR_SOPORTE</strong> para subsanar sin nueva visita.</span>
+            </label>
+
+            <label style="display:flex;flex-direction:column;gap:4px;padding:10px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;" id="labelRechazoTerr">
+              <div style="display:flex;align-items:center;gap:6px;font-weight:700;font-size:0.82rem;color:#b91c1c;">
+                <input type="radio" name="tipoRechazoRadio" value="TERRENO" onchange="document.getElementById('labelRechazoTerr').style.borderColor='#ef4444';document.getElementById('labelRechazoTerr').style.background='#fff1f2';document.getElementById('labelRechazoDoc').style.borderColor='#cbd5e1';document.getElementById('labelRechazoDoc').style.background='#fff';">
+                <span>🛠️ Actividad Incompleta</span>
+              </div>
+              <span style="font-size:0.73rem;color:#475569;line-height:1.3;">No se culminó en campo. Retorna a <strong>PENDIENTE_REPROGRAMACION</strong> para nueva cuadrilla.</span>
+            </label>
+          </div>
+
+          <label class="form-label" for="rechazoMotivo" style="font-weight:700;display:block;margin-bottom:4px;font-size:0.82rem;">
+            Motivo del rechazo / No conformidad técnica <span style="color:#ef4444;">*</span>
+          </label>
+          <textarea id="rechazoMotivo" class="form-textarea" placeholder="Indique qué fotos faltaron, qué parámetro no cumple o por qué debe ser reprogramado..." style="width:100%;min-height:75px;box-sizing:border-box;margin-bottom:12px;font-size:0.82rem;border-radius:8px;border:1px solid #cbd5e1;padding:8px 10px;"></textarea>
+
+          <label class="form-label" for="rechazoEvidencia" style="font-weight:600;display:block;margin-bottom:4px;font-size:0.82rem;">
+            Evidencia o soporte del rechazo (URL / Drive / Nota adicional, opcional):
+          </label>
+          <input id="rechazoEvidencia" class="form-input" type="text" placeholder="https://drive.google.com/... o notas de soporte" style="width:100%;box-sizing:border-box;font-size:0.82rem;border-radius:8px;border:1px solid #cbd5e1;padding:7px 10px;">
+        </div>
+      `,
+      showCancelButton: true,
+      confirmButtonText: 'Confirmar Rechazo',
+      confirmButtonColor: '#ef4444',
+      cancelButtonText: 'Cancelar',
+      focusConfirm: false,
+      preConfirm: () => {
+        const inputMotivo = document.getElementById('rechazoMotivo');
+        const motivo = (inputMotivo ? inputMotivo.value : '').trim();
+        if (!motivo) {
+          Swal.showValidationMessage('El motivo del rechazo es obligatorio para auditar.');
+          return false;
+        }
+        const radioSel = document.querySelector('input[name="tipoRechazoRadio"]:checked');
+        const tipoRechazo = radioSel ? radioSel.value : 'DOCUMENTAL';
+        const inputEv = document.getElementById('rechazoEvidencia');
+        const evidencia = (inputEv ? inputEv.value : '').trim();
+        return { motivo: motivo, evidencia: evidencia, tipoRechazo: tipoRechazo };
+      }
+    });
+
+    if (!res.isConfirmed || !res.value) return;
+
+    carga(true, 'Procesando devolución de auditoría...');
+    try {
+      const resp = await api('rechazarTicketJefe', ticketId, res.value.motivo, res.value.evidencia, res.value.tipoRechazo);
+      if (res.value.tipoRechazo === 'DOCUMENTAL') {
+        await Swal.fire('Devuelto a Soporte', 'El ticket ' + ticketId + ' pasó al estado <strong>REVISOR_SOPORTE</strong> para subsanar evidencias y documentación sin nueva visita técnica.', 'info');
+      } else {
+        await Swal.fire('Enviado a Reprogramación', 'El ticket ' + ticketId + ' pasó al estado <strong>PENDIENTE_REPROGRAMACION</strong>. El intento anterior quedó congelado en la bitácora inmutable.', 'warning');
+      }
+      vistaAuditoria();
+    } catch (e) {
+      Swal.fire('Error', e.message, 'error');
+    } finally {
+      carga(false);
+    }
+  }
+
+  /**
+   * Flujo técnico para marcar visita atendida y enviar ticket a auditoría con fecha/hora real
+   */
+  async function marcarComoAtendidoUI(ticketId) {
+    if (typeof construirEsquemaAtendido !== 'function') {
+      Swal.fire('Error', 'El formulario de atención no está disponible.', 'error');
+      return;
+    }
+    const esquema = construirEsquemaAtendido();
+    esquema.onGuardar = async function (values) {
+      carga(true, 'Registrando atención...');
+      try {
+        return await api('marcarComoAuditar', ticketId, values);
+      } finally {
+        carga(false);
+      }
+    };
+    const r = await FormKit.abrir(esquema, {});
+    if (r.cancelado) return;
+    await Swal.fire('Ticket atendido', 'El ticket ' + ticketId + ' fue enviado a auditoría con sus datos de atención.', 'success');
+    if (typeof navegar === 'function') {
+      navegar(estado.vista);
+    }
+  }
+
+  /**
+   * Aprobación directa e inline desde el Inspector Split-Screen (sin popups redundantes)
+   */
+  async function aprobarAuditoriaInlineUI_(ticketId) {
+    if (!ticketId) return;
+    let tObj = (window.auditoriaTicketsCache_ || []).find(x => String(x.ticket_id) === String(ticketId)) || {};
+    const ptsOficiales = Number(tObj.puntos_otorgados && Number(tObj.puntos_otorgados) > 0 ? tObj.puntos_otorgados : 0.5);
+    const inputFeedback = document.getElementById('audInspectorFeedback');
+    const feedback = (inputFeedback ? inputFeedback.value : '').trim();
+
+    try {
+      carga(true, 'Aprobando auditoría y certificando calidad...');
+      await api('aprobarTicketJefe', ticketId, ptsOficiales, feedback || 'Certificado conforme para liquidación.');
+      if (window._audFeedbackMemoria) { delete window._audFeedbackMemoria[ticketId]; }
+    } catch (e) {
+      carga(false);
+      await Swal.fire('Error', e.message, 'error');
+      return;
+    }
+    carga(false);
+    await Swal.fire({
+      title: '¡Certificado y Liquidado!',
+      html: `El ticket <strong class="data-mono text-purple-700">#TICK-${escapeHtml(ticketId)}</strong> fue aprobado satisfactoriamente.<br><span class="text-xs text-slate-600 font-medium">Se liquidaron <strong>+${ptsOficiales} pts</strong> a la cuadrilla.</span>`,
+      icon: 'success',
+      timer: 2000,
+      showConfirmButton: false
+    });
+    vistaAuditoria();
+  }
+
+  /**
+   * Views_Auditoria_Inspector — Inspector Sticky Lateral para Split-Screen (60:40)
+   * Renderiza el expediente fotográfico 2x2, checklist de calidad, notas rápidas y acciones inline.
+   */
+
+  /**
+   * Selecciona una fila en split view y actualiza el inspector
+   */
+  function seleccionarFilaAuditoria_(ticketId) {
+    window.auditoriaTicketActivoId_ = ticketId;
+    document.querySelectorAll('.aud-ticket-row').forEach(row => {
+      const isAct = (row.dataset.id === String(ticketId));
+      row.classList.toggle('bg-purple-50/90', isAct);
+      row.classList.toggle('border-l-4', isAct);
+      row.classList.toggle('border-l-purple-600', isAct);
+      row.classList.toggle('font-medium', isAct);
+    });
+    renderizarInspectorAuditoria_(ticketId);
+  }
+
+  /**
+   * Renderiza el panel derecho del inspector split-screen
+   */
+  function renderizarInspectorAuditoria_(ticketId) {
+    const panel = $('#audInspectorPanel');
+    if (!panel) return;
+
+    if (!ticketId) {
+      panel.innerHTML = `
+        <div class="flex flex-col items-center justify-center h-full p-8 text-center text-slate-400">
+          <span class="material-symbols-outlined text-[42px] text-slate-300 mb-2">find_in_page</span>
+          <strong class="text-slate-700 text-sm">Seleccione un ticket para auditar</strong>
+          <p class="text-xs text-slate-400 mt-1">Haga clic en cualquier fila para inspeccionar fotos, parámetros y liquidar.</p>
+        </div>
+      `;
+      return;
+    }
+
+    const tObj = (window.auditoriaTicketsCache_ || []).find(x => String(x.ticket_id) === String(ticketId));
+    if (!tObj) return;
+
+    const esc = typeof escapeHtml === 'function' ? escapeHtml : (s => String(s || ''));
+    const tId = esc(tObj.ticket_id);
+    const tech = esc(tObj.tecnico_asignado || 'Cuadrilla de campo');
+    const initials = tech.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase() || 'TQ';
+    const pts = Number(tObj.puntos_otorgados && Number(tObj.puntos_otorgados) > 0 ? tObj.puntos_otorgados : 0.5);
+    const montoEst = (pts * 12000).toLocaleString('es-CO');
+    const cli = esc(typeof sanearNombreEntidad_ === 'function' ? sanearNombreEntidad_(tObj.entidad_nombre, tObj) : (tObj.entidad_nombre || 'Cliente'));
+    const act = esc(tObj.actividad_nombre || 'General');
+    const zona = esc(tObj.zona || 'Sin Zona');
+    const dir = esc(tObj.direccion || zona);
+    const fecha = esc(tObj.fecha_visita || tObj.fecha_actualizacion || tObj.fecha_creacion || 'Hoy');
+    const resumen = esc(tObj.descripcion || 'Sin observaciones técnicas detalladas.');
+
+    // Teléfono
+    const sanearTel = window.sanearTelefonoUnico_ || (v => String(v || '').trim());
+    const tel = sanearTel(tObj.telefono || tObj.telefono_contacto);
+
+    // Evidencias
+    const fnEv = window.extraerUrlsEvidencias_ || (typeof extraerUrlsEvidencias_ === 'function' ? extraerUrlsEvidencias_ : null);
+    const urls = fnEv ? fnEv(tObj) : String(tObj.evidencias_url || '').split(/[\n,]+/).map(u => u.trim()).filter(u => u.startsWith('http:') || u.startsWith('https:'));
+    const jsonUrls = JSON.stringify(urls).replace(/"/g, '&quot;');
+
+    // Materiales
+    const fnNorm = window.normalizarMaterialesArray_ || (typeof normalizarMaterialesArray_ === 'function' ? normalizarMaterialesArray_ : null);
+    const arrMats = fnNorm ? fnNorm(tObj?.materiales) : (Array.isArray(tObj?.materiales) ? tObj.materiales : []);
+
+    const etiquetasFotos = ['1. Acometida / Antes', '2. Equipos / ONT', '3. OTDR / Potencia', '4. Firma / Acta'];
+
+    panel.innerHTML = `
+      <!-- CABECERA DEL TÉCNICO & LIQUIDACIÓN -->
+      <div class="shrink-0 p-3.5 bg-white border-b border-slate-200/80 shadow-2xs flex flex-col gap-2">
+        <div class="flex items-start justify-between gap-3">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-10 h-10 rounded-full bg-purple-100 text-purple-700 font-bold flex items-center justify-center text-xs shrink-0 border border-purple-200">
+              ${initials}
+            </div>
+            <div class="flex flex-col min-w-0">
+              <span class="font-bold text-slate-900 text-xs sm:text-sm truncate leading-tight">${tech}</span>
+              <span class="text-[11px] text-slate-500 truncate mt-0.5">Cuadrilla de Campo • Cel: ${tel ? `<button type="button" onclick="copiarTelefono_(event, '${esc(tel)}')" class="inline-flex items-center gap-1 font-mono text-purple-700 bg-purple-50 hover:bg-purple-100 px-1.5 py-0.2 rounded cursor-pointer border border-purple-200">📞 ${esc(tel)}</button>` : '—'}</span>
+            </div>
+          </div>
+          <div class="flex flex-col items-end shrink-0">
+            <span class="px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-mono text-xs font-bold">
+              +${pts} Pts ($${montoEst})
+            </span>
+            <span class="text-[10px] text-slate-400 mt-0.5 font-mono">Baremo Certificado</span>
+          </div>
+        </div>
+        <!-- Tira de Referencia del Ticket -->
+        <div class="p-2 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between text-xs font-mono">
+          <div class="flex items-center gap-1.5 truncate text-slate-800">
+            <span class="material-symbols-outlined text-[15px] text-purple-600">router</span>
+            <strong class="font-bold">#TICK-${tId}</strong>
+            <span class="text-slate-400">•</span>
+            <span class="truncate text-slate-600">${cli} (${dir})</span>
+          </div>
+          <span class="text-[10.5px] text-slate-500 shrink-0 ml-2 font-sans">${fecha}</span>
+        </div>
+      </div>
+
+      <!-- CUERPO INSPECCIONABLE (SCROLL INDEPENDIENTE) -->
+      <div class="flex-1 overflow-y-auto p-3.5 space-y-3.5 custom-scrollbar">
+        <!-- EXPEDIENTE FOTOGRÁFICO 2X2 -->
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1">
+              <span class="material-symbols-outlined text-[15px] text-purple-600">photo_library</span>
+              Expediente Fotográfico (${urls.length})
+            </span>
+            ${urls.length > 0 ? `
+              <button type="button" class="text-[11px] font-semibold text-purple-700 hover:text-purple-900 cursor-pointer flex items-center gap-0.5" onclick="mostrarEvidenciasModal('${tId}', ${jsonUrls}, 0)">
+                <span class="material-symbols-outlined text-[13px]">zoom_in</span> Ver Completo
+              </button>
+            ` : ''}
+          </div>
+          ${urls.length === 0 ? `
+            <div class="p-4 rounded-xl border border-dashed border-slate-200 bg-white text-center text-xs text-slate-400">
+              Sin evidencias fotográficas adjuntas en este reporte.
+            </div>
+          ` : `
+            <div class="grid grid-cols-2 gap-2">
+              ${urls.slice(0, 4).map((u, i) => {
+                const thumb = (typeof obtenerDriveThumbnail_ === 'function') ? obtenerDriveThumbnail_(u, 180) : u;
+                const label = etiquetasFotos[i] || `Foto ${i + 1}`;
+                return `
+                  <div class="group relative rounded-xl overflow-hidden bg-white border border-slate-200 shadow-2xs cursor-pointer hover:border-purple-400 transition-all" onclick="mostrarEvidenciasModal('${tId}', ${jsonUrls}, ${i})">
+                    <div class="relative h-20 w-full bg-slate-100 overflow-hidden">
+                      <img src="${thumb}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200" onerror="this.src='https://placehold.co/180x100?text=Foto+${i+1}';"/>
+                      <span class="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-black/60 backdrop-blur-xs text-white font-mono text-[9px]">${label}</span>
+                      <span class="absolute bottom-1 right-1 p-0.5 rounded-full bg-white/90 text-slate-700 shadow-xs group-hover:bg-purple-600 group-hover:text-white transition-colors">
+                        <span class="material-symbols-outlined text-[12px]">zoom_in</span>
+                      </span>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+        </div>
+
+        <!-- PARÁMETROS Y MATERIALES -->
+        <div class="p-2.5 rounded-xl bg-white border border-slate-200/80 shadow-2xs space-y-2">
+          <span class="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 block">Materiales Registrados (${arrMats.length})</span>
+          <div class="flex flex-wrap gap-1">
+            ${arrMats.length ? arrMats.map(m => `
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-50 border border-slate-200 text-[10.5px] font-mono text-slate-700">
+                📦 <strong>${esc(m.nombre)}</strong> <span class="text-blue-600 font-bold">×${esc(m.cantidad || 1)}</span>
+              </span>
+            `).join('') : '<span class="text-xs text-slate-400 italic">Sin materiales reportados</span>'}
+          </div>
+          <div class="text-[11px] text-slate-700 bg-slate-50 p-2 rounded-lg border border-slate-200/70 leading-relaxed font-sans">
+            <strong>Resumen técnico:</strong> ${resumen}
+          </div>
+        </div>
+
+        <!-- CHECKLIST DE CALIDAD SUPERVISOR -->
+        <div class="p-2.5 rounded-xl bg-white border border-slate-200/80 shadow-2xs space-y-1.5">
+          <span class="text-[10.5px] font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1">
+            <span class="material-symbols-outlined text-[14px] text-purple-600">checklist</span>
+            Checklist de Auditoría Normativa
+          </span>
+          <div class="space-y-1 text-xs">
+            <label class="flex items-center justify-between p-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 cursor-pointer select-none">
+              <span class="text-slate-700 text-[11px]">📦 Materiales y seriales verificados</span>
+              <input type="checkbox" checked class="w-3.5 h-3.5 rounded text-purple-600 cursor-pointer">
+            </label>
+            <label class="flex items-center justify-between p-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 cursor-pointer select-none">
+              <span class="text-slate-700 text-[11px]">✍️ Firma digital de cliente y acta OK</span>
+              <input type="checkbox" checked class="w-3.5 h-3.5 rounded text-purple-600 cursor-pointer">
+            </label>
+            <label class="flex items-center justify-between p-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 cursor-pointer select-none">
+              <span class="text-slate-700 text-[11px]">⚡ Potencia óptica dentro de norma</span>
+              <input type="checkbox" checked class="w-3.5 h-3.5 rounded text-purple-600 cursor-pointer">
+            </label>
+          </div>
+        </div>
+
+        <!-- OBSERVACIONES DEL AUDITOR & NOTAS RÁPIDAS -->
+        <div class="space-y-1.5">
+          <span class="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 block">Observaciones del Auditor</span>
+          <div class="flex flex-wrap gap-1">
+            <button type="button" class="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600 hover:border-purple-300 font-mono text-[10px] cursor-pointer" onclick="insertarNotaRapidaAuditoria_('Instalación Impecable')">+ Impecable</button>
+            <button type="button" class="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600 hover:border-purple-300 font-mono text-[10px] cursor-pointer" onclick="insertarNotaRapidaAuditoria_('Falta Rotulado')">+ Rotulado</button>
+            <button type="button" class="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600 hover:border-purple-300 font-mono text-[10px] cursor-pointer" onclick="insertarNotaRapidaAuditoria_('Revisar Mufa')">+ Mufa</button>
+            <button type="button" class="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600 hover:border-purple-300 font-mono text-[10px] cursor-pointer" onclick="insertarNotaRapidaAuditoria_('Potencia al Límite')">+ Potencia</button>
+          </div>
+          <textarea id="audInspectorFeedback" class="w-full p-2 bg-white rounded-xl border border-slate-200 text-xs text-slate-800 placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-purple-100 focus:border-purple-500 transition-all resize-none" rows="2" placeholder="Observaciones de calidad (opcional)..."></textarea>
+        </div>
+      </div>
+
+      <!-- BOTTOM DUAL ACTION DOCK (STICKY FOOTER) -->
+      <div class="shrink-0 p-3 bg-white border-t border-slate-200/80 shadow-md flex items-center gap-2">
+        <button type="button" class="flex-1 h-9 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold flex items-center justify-center gap-1 transition-all active:scale-[0.99] cursor-pointer" onclick="rechazarTicketUI('${tId}')">
+          <span class="material-symbols-outlined text-[16px]">cancel</span>
+          <span>Rechazar</span>
+        </button>
+        <button type="button" class="flex-1 h-9 px-3 rounded-xl bg-gradient-to-r from-purple-700 to-indigo-700 hover:from-purple-800 hover:to-indigo-800 text-white text-xs font-semibold flex items-center justify-center gap-1 shadow-sm transition-all active:scale-[0.99] cursor-pointer" onclick="aprobarAuditoriaInlineUI_('${tId}')">
+          <span class="material-symbols-outlined text-[16px] text-amber-300">check_circle</span>
+          <span>Aprobar (+${pts} Pts)</span>
+        </button>
+      </div>
+    `;
+  }
+
+window.aprobarYCerrarUI = aprobarYCerrarUI;
+window.rechazarTicketUI = rechazarTicketUI;
+window.marcarComoAtendidoUI = marcarComoAtendidoUI;
+window.aprobarAuditoriaInlineUI_ = aprobarAuditoriaInlineUI_;
+window.seleccionarFilaAuditoria_ = seleccionarFilaAuditoria_;
+window.renderizarInspectorAuditoria_ = renderizarInspectorAuditoria_;
+</script>

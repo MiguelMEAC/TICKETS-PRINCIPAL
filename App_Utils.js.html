@@ -1,0 +1,405 @@
+<script>
+/**
+ * App_Utils.js.html — Utilidades universales del frontend (portapapeles, fechas, SLAs, toasts).
+ * Módulo desacoplado de App.js (SRP).
+ */
+  // Escape HTML universal
+  function escapeHtml(str) {
+    if (str === null || str === undefined) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+  window.escapeHtml = escapeHtml;
+
+  // =========================================================================
+  // MOTOR UNIVERSAL DE PORTAPAPELES (ROBUSTO ANTE IFRAMES Y MÓVIL)
+  // =========================================================================
+
+  /**
+   * Copia un número telefónico al portapapeles con tolerancia a orden de argumentos:
+   * Acepta copiarTelefono_(event, '123') o copiarTelefono_('123', event) o copiarTelefono_('123').
+   */
+  function copiarTelefono_(arg1, arg2) {
+    let ev = null;
+    let numero = '';
+
+    if (arg1 && typeof arg1 === 'object' && ('preventDefault' in arg1 || 'target' in arg1 || (typeof Event !== 'undefined' && arg1 instanceof Event))) {
+      ev = arg1;
+      numero = arg2;
+    } else if (arg2 && typeof arg2 === 'object' && ('preventDefault' in arg2 || 'target' in arg2 || (typeof Event !== 'undefined' && arg2 instanceof Event))) {
+      ev = arg2;
+      numero = arg1;
+    } else {
+      numero = arg1;
+    }
+
+    if (ev && typeof ev.preventDefault === 'function') {
+      try { ev.preventDefault(); ev.stopPropagation(); } catch (_) {}
+    }
+
+    const n = String(numero || '').trim();
+    if (!n) return;
+
+    // 1. CAPTURA Y FEEDBACK VISUAL INMEDIATO (0 ms)
+    let btn = null;
+    if (ev) {
+      const rawTarget = ev.currentTarget || ev.target;
+      if (rawTarget && typeof rawTarget.closest === 'function') {
+        btn = rawTarget.closest('button, [onclick*="copiarTelefono"], .admin-card-tel') || rawTarget;
+      } else {
+        btn = rawTarget;
+      }
+    }
+
+    if (btn && btn.innerHTML !== undefined && !btn.dataset.copiando) {
+      btn.dataset.copiando = '1';
+      const origHtml = btn.innerHTML;
+      btn.innerHTML = '<span class="material-symbols-outlined text-[13px] text-emerald-600 align-middle">check</span> <span class="text-emerald-700 font-bold">Copiado</span>';
+      btn.classList.add('bg-emerald-50', 'border-emerald-300');
+      setTimeout(() => {
+        try {
+          btn.innerHTML = origHtml;
+          btn.classList.remove('bg-emerald-50', 'border-emerald-300');
+          delete btn.dataset.copiando;
+        } catch (_) {}
+      }, 2500);
+    }
+    mostrarToast_('Copiado al portapapeles: ' + n);
+
+    // 2. EJECUCIÓN SÍNCRONA DE COPIADO EN EL GESTO DE USUARIO
+    ejecutarCopiaAlPortapapeles_(n);
+  }
+  window.copiarTelefono_ = copiarTelefono_;
+
+  /**
+   * Copia cualquier texto o enlace con soporte polimórfico de argumentos.
+   */
+  function copiarTexto_(arg1, arg2, mensaje = 'Copiado al portapapeles') {
+    let ev = null;
+    let texto = '';
+
+    if (arg1 && typeof arg1 === 'object' && ('preventDefault' in arg1 || 'target' in arg1 || (typeof Event !== 'undefined' && arg1 instanceof Event))) {
+      ev = arg1;
+      texto = arg2;
+    } else if (arg2 && typeof arg2 === 'object' && ('preventDefault' in arg2 || 'target' in arg2 || (typeof Event !== 'undefined' && arg2 instanceof Event))) {
+      ev = arg2;
+      texto = arg1;
+    } else {
+      texto = arg1;
+    }
+
+    if (ev && typeof ev.preventDefault === 'function') {
+      try { ev.preventDefault(); ev.stopPropagation(); } catch (_) {}
+    }
+
+    const txt = String(texto || '').trim();
+    if (!txt) return;
+
+    let btn = null;
+    if (ev) {
+      const rawTarget = ev.currentTarget || ev.target;
+      if (rawTarget && typeof rawTarget.closest === 'function') {
+        btn = rawTarget.closest('button, [onclick*="copiarTexto"], .admin-card-tel') || rawTarget;
+      } else {
+        btn = rawTarget;
+      }
+    }
+
+    if (btn && btn.innerHTML !== undefined && !btn.dataset.copiando) {
+      btn.dataset.copiando = '1';
+      const origHtml = btn.innerHTML;
+      btn.innerHTML = '<span class="material-symbols-outlined text-[13px] text-emerald-600 align-middle">check</span> <span class="text-emerald-700 font-bold">Copiado</span>';
+      btn.classList.add('bg-emerald-50', 'border-emerald-300');
+      setTimeout(() => {
+        try {
+          btn.innerHTML = origHtml;
+          btn.classList.remove('bg-emerald-50', 'border-emerald-300');
+          delete btn.dataset.copiando;
+        } catch (_) {}
+      }, 2500);
+    }
+    mostrarToast_(mensaje);
+
+    ejecutarCopiaAlPortapapeles_(txt);
+  }
+  window.copiarTexto_ = copiarTexto_;
+
+  /**
+   * Ejecutor universal de copiado con fallback síncrono y asíncrono
+   */
+  function ejecutarCopiaAlPortapapeles_(texto) {
+    const txt = String(texto || '').trim();
+    if (!txt) return;
+
+    // Foco de ventana para evitar bloqueos de portapapeles en iframes de Google Apps Script
+    try { window.focus(); } catch (_) {}
+
+    // 1. Ejecutar síncronamente execCommand('copy') aprovechando el User Gesture activo
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = txt;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      ta.style.top = '0';
+      ta.style.opacity = '0';
+      ta.style.fontSize = '16px';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      if (typeof ta.setSelectionRange === 'function') {
+        ta.setSelectionRange(0, 99999);
+      }
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    } catch (_) {}
+
+    // 2. Ejecutar navigator.clipboard de refuerzo moderno si está disponible
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      try {
+        navigator.clipboard.writeText(txt).catch(() => {});
+      } catch (_) {}
+    }
+  }
+
+  // Toast flotante animado de feedback
+  function mostrarToast_(mensaje) {
+    const t = document.getElementById('copy-toast');
+    const m = document.getElementById('toast-message');
+    if (t && m) {
+      m.textContent = mensaje;
+      t.classList.remove('opacity-0', 'pointer-events-none', 'translate-y-3');
+      t.classList.add('opacity-100', 'translate-y-0');
+      setTimeout(() => {
+        t.classList.remove('opacity-100', 'translate-y-0');
+        t.classList.add('opacity-0', 'pointer-events-none', 'translate-y-3');
+      }, 2200);
+    } else if (typeof Swal !== 'undefined') {
+      Swal.mixin({ toast: true, position: 'bottom-end', showConfirmButton: false, timer: 1800 }).fire({ icon: 'success', title: mensaje });
+    }
+  }
+
+  // Helper universal de parsing de fechas ISO / SQL / Date
+  function parsearFechaUniversal_(f) {
+    if (!f) return null;
+    if (f instanceof Date && !isNaN(f.getTime())) return f;
+    if (typeof f === 'string') {
+      const str = f.trim().replace(' ', 'T');
+      const d = new Date(str);
+      if (!isNaN(d.getTime())) return d;
+      const d2 = new Date(f);
+      if (!isNaN(d2.getTime())) return d2;
+      const m = f.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(?:\s+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?/);
+      if (m) {
+        return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), Number(m[4] || 0), Number(m[5] || 0), Number(m[6] || 0));
+      }
+    }
+    return null;
+  }
+
+  // Contador dinámico SLA de antigüedad desde creación del ticket
+  // 0 a 2 días: VERDE | 2 a 9 días: AMARILLO | > 9 días: ROJO
+  function calcularAntiguedadTicket_(fechaCreacion) {
+    const dCreacion = parsearFechaUniversal_(fechaCreacion);
+    if (!dCreacion) {
+      return {
+        dias: 0,
+        horasTotal: 0,
+        color: 'slate',
+        textoTiempo: 'Sin fecha',
+        alertaTexto: 'Fecha de creación no disponible',
+        badgeHtml: '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-mono font-medium bg-slate-100 text-slate-500 border border-slate-200">⏳ Sin fecha</span>',
+        badgeMiniHtml: '<span class="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-mono text-slate-500 bg-slate-100">⏳ —</span>',
+        badgeCompactoHtml: ''
+      };
+    }
+
+    const ahora = new Date();
+    const diffMs = ahora.getTime() - dCreacion.getTime();
+    const diffHorasTotal = Math.max(0, Math.floor(diffMs / (1000 * 60 * 60)));
+    const dias = Math.floor(diffHorasTotal / 24);
+    const horasRestantes = diffHorasTotal % 24;
+
+    let color = 'verde';
+    let textoTiempo = '';
+    let badgeCls = '';
+    let badgeMiniCls = '';
+    let alertaTexto = '';
+
+    if (dias <= 2) {
+      // 🟢 DENTRO DE LOS 2 PRIMEROS DÍAS: VERDE (ej: 0d, 1d, 2d)
+      color = 'verde';
+      textoTiempo = `${dias}d`;
+      alertaTexto = `SLA Normal: ${dias} día(s) de espera`;
+      badgeCls = 'bg-emerald-50 text-emerald-800 border-emerald-300';
+      badgeMiniCls = 'bg-emerald-50 text-emerald-700 border-emerald-300';
+    } else if (dias <= 9) {
+      // 🟡 DE 3 A 9 DÍAS: AMARILLO (ej: 6d, 8d)
+      color = 'amarillo';
+      textoTiempo = `${dias}d`;
+      alertaTexto = `SLA Alerta: ${dias} días de espera (Atención prioritaria)`;
+      badgeCls = 'bg-amber-50 text-amber-900 border-amber-300';
+      badgeMiniCls = 'bg-amber-50 text-amber-800 border-amber-300';
+    } else {
+      // 🔴 MÁS DE 9 DÍAS: ROJO (ej: 11d, 24d)
+      color = 'rojo';
+      textoTiempo = `${dias}d`;
+      alertaTexto = `SLA Crítico: ${dias} días de espera sin atención`;
+      badgeCls = 'bg-rose-50 text-rose-900 border-rose-300 shadow-2xs font-bold';
+      badgeMiniCls = 'bg-rose-50 text-rose-800 border-rose-300 font-bold';
+    }
+
+    const dotCls = color === 'verde' ? 'bg-emerald-500' : (color === 'amarillo' ? 'bg-amber-500' : 'bg-rose-600');
+
+    // Badge compacto para tablas: solo "2d", "7d", "14d" con micro punto y color
+    const badgeCompactoHtml = `
+      <span class="inline-flex items-center gap-0.5 px-1 py-0.2 rounded font-data-mono text-[10px] font-bold border ${badgeMiniCls} whitespace-nowrap" title="${alertaTexto} · Creado: ${dCreacion.toLocaleString()}">
+        <span class="w-1.5 h-1.5 rounded-full ${dotCls}"></span><span>${dias}d</span>
+      </span>
+    `;
+
+    const badgeMiniHtml = badgeCompactoHtml;
+
+    const badgeHtml = `
+      <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-xs font-mono font-semibold border ${badgeCls} shadow-2xs" title="${alertaTexto} · Creado: ${dCreacion.toLocaleString()}">
+        <span class="w-2 h-2 rounded-full ${dotCls}"></span>
+        <span>${textoTiempo}</span>
+      </span>
+    `;
+
+    return {
+      dias,
+      horasTotal: diffHorasTotal,
+      color,
+      textoTiempo,
+      alertaTexto,
+      badgeHtml,
+      badgeMiniHtml,
+      badgeCompactoHtml,
+      fechaFormateada: dCreacion.toLocaleString()
+    };
+  }
+
+  function obtenerNombreOperadorHistorial_(raw) {
+    if (!raw) return 'Sistema / Bot';
+    const str = String(raw).trim();
+    if (!str || str.toLowerCase() === 'sistema' || str.toLowerCase() === 'bot') return 'Sistema / Bot';
+
+    if (typeof estado !== 'undefined' && estado && estado.sesion && estado.sesion.usuario) {
+      const su = estado.sesion.usuario;
+      if (su.email && str.toLowerCase() === String(su.email).toLowerCase() && su.nombre) {
+        return su.nombre;
+      }
+    }
+
+    if (typeof _perfilesActivosCache_ !== 'undefined' && Array.isArray(_perfilesActivosCache_)) {
+      const uMatch = _perfilesActivosCache_.find(u => String(u.email || '').toLowerCase() === str.toLowerCase());
+      if (uMatch && uMatch.nombre) return uMatch.nombre;
+    }
+
+    if (str.includes('(') && str.includes(')')) {
+      const parteNombre = str.split('(')[0].trim();
+      if (parteNombre) return parteNombre;
+    }
+
+    if (str.includes('@')) {
+      const parteUser = str.split('@')[0];
+      const partes = parteUser.split(/[._-]+/).filter(Boolean);
+      if (partes.length > 0) {
+        return partes.map(p => p.charAt(0).toUpperCase() + p.slice(1).toLowerCase()).join(' ');
+      }
+    }
+
+    return str;
+  }
+  window.obtenerNombreOperadorHistorial_ = obtenerNombreOperadorHistorial_;
+  window.calcularAntiguedadTicket_ = calcularAntiguedadTicket_;
+  window.parsearFechaUniversal_ = parsearFechaUniversal_;
+
+  // Auto mayúsculas en inputs
+  document.addEventListener('input', e => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') {
+      if (e.target.classList && e.target.classList.contains('no-mayus')) return;
+      if (e.target.type === 'file') return;
+      if (e.target.type !== 'email' && e.target.type !== 'password' && e.target.type !== 'date' && e.target.type !== 'time') {
+         const start = e.target.selectionStart;
+         const end = e.target.selectionEnd;
+         e.target.value = e.target.value.toUpperCase();
+         if (e.target.type === 'text' || e.target.tagName === 'TEXTAREA') {
+           e.target.setSelectionRange(start, end);
+         }
+      }
+    }
+  });
+
+  function ocultarPopoversActivos_() {
+    const pop = document.getElementById('floatingTicketPopover');
+    if (pop) {
+      pop.classList.remove('visible');
+      pop.style.opacity = '0';
+    }
+  }
+  window.ocultarPopoversActivos_ = ocultarPopoversActivos_;
+
+  function generarUrlGoogleMaps_(lat, lng) {
+    if (!lat || !lng) return '';
+    const latC = String(lat).trim();
+    const lngC = String(lng).trim();
+    if (!latC || !lngC || latC === '0' || lngC === '0') return '';
+    const base = 'https' + '://www.google.com/maps/search/?api=1&query=';
+    return base + encodeURIComponent(latC) + ',' + encodeURIComponent(lngC);
+  }
+  window.generarUrlGoogleMaps_ = generarUrlGoogleMaps_;
+
+  if (typeof window.escapeHtml !== 'function') {
+    window.escapeHtml = function(valor) {
+      return String(valor ?? '').replace(/[&<>"']/g, x => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[x]));
+    };
+  }
+  if (typeof window.sanearTelefonoUnico_ !== 'function') {
+    window.sanearTelefonoUnico_ = function(v) {
+      if (v == null) return '';
+      return String(v).replace(/[^\d+]/g, '').trim();
+    };
+  }
+  if (typeof window.obtenerDriveThumbnail_ !== 'function') {
+    window.obtenerDriveThumbnail_ = function(url, width = 600) {
+      if (!url || typeof url !== 'string') return '';
+      let m = url.match(/[?&]id=([a-zA-Z0-9_-]+)/) || url.match(/\/d\/([a-zA-Z0-9_-]+)/);
+      return m ? ('https://drive.google.com/thumbnail?id=' + encodeURIComponent(m[1]) + '&sz=w' + width) : url;
+    };
+  }
+
+  // Atajo de teclado Ctrl+K para enfocar el buscador y Escape para cerrar drawers
+  document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
+      e.preventDefault();
+      const s = $('#filtroBuscarTicket') || $('#progSearchInput') || $('#audFiltroBuscar') || $('#adminBuscar') || $('#repBuscarTecnico');
+      if (s) { s.focus(); s.select(); }
+    }
+    if (e.key === 'Escape') {
+      const drawerAbierto = document.querySelector('.filter-drawer-panel.open');
+      if (drawerAbierto) {
+        drawerAbierto.classList.remove('open');
+        const b = document.querySelector('.filter-drawer-backdrop.active');
+        if (b) b.classList.remove('active');
+      }
+      if (typeof toggleDrawerFiltrosDashboard_ === 'function') toggleDrawerFiltrosDashboard_(false);
+      if (typeof toggleDrawerFiltrosProgramacion_ === 'function') toggleDrawerFiltrosProgramacion_(false);
+      if (typeof toggleDrawerFiltrosAuditoria_ === 'function') toggleDrawerFiltrosAuditoria_(false);
+      if (typeof toggleDrawerFiltrosAdmin_ === 'function') toggleDrawerFiltrosAdmin_(false);
+      ocultarPopoversActivos_();
+    }
+  });
+
+window.copiarTelefono_ = copiarTelefono_;
+window.copiarTexto_ = copiarTexto_;
+window.mostrarToast_ = mostrarToast_;
+window.parsearFechaUniversal_ = parsearFechaUniversal_;
+window.calcularAntiguedadTicket_ = calcularAntiguedadTicket_;
+window.generarUrlGoogleMaps_ = generarUrlGoogleMaps_;
+window.ocultarPopoversActivos_ = ocultarPopoversActivos_;
+</script>

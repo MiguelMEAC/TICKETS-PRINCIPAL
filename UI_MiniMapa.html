@@ -1,0 +1,572 @@
+<script>
+/**
+ * UI_MiniMapa.html — Mini-Mapa Interactivo In-App (Leaflet) con GPS del técnico,
+ * ruta sugerida OSRM con fallback geodésico y enlaces de navegación Google Maps / Waze.
+ */
+// =========================================================================
+// 1. MINI-MAPA INTERACTIVO IN-APP (LEAFLET)
+// =========================================================================
+let _miniMapInstance = null;
+let _miniMapTileLayer = null;
+let _miniMapIsDark = false;
+let _miniMapDestMarker = null;
+let _miniMapUserMarker = null;
+let _miniMapUserAccuracyCircle = null;
+let _miniMapRoutePolyline = null;
+let _miniMapUserCoords = null;
+let _miniMapDestCoords = null;
+let _miniMapTransportMode = 'moto';
+let _miniMapLastRouteData = null;
+
+/**
+ * Abre el Mini Mapa Interactivo in-app sin expulsar al usuario fuera de la plataforma.
+ */
+async function mostrarMiniMapaModal(opts = {}) {
+  const lat = Number(opts.lat || opts.latitud);
+  const lng = Number(opts.lng || opts.longitud);
+
+  if (isNaN(lat) || isNaN(lng) || (lat === 0 && lng === 0)) {
+    if (typeof Swal !== 'undefined') {
+      Swal.fire({
+        icon: 'info',
+        title: 'Coordenadas No Disponibles',
+        text: 'Esta orden no posee coordenadas geográficas registradas en la hoja ni en el catálogo de clientes.',
+        confirmButtonText: 'Entendido',
+        confirmButtonColor: '#0b132b'
+      });
+    }
+    return;
+  }
+
+  const ticketId = opts.ticketId || opts.idTicket || opts.ticket_id || 'TK-GPS';
+  const titulo = opts.titulo || opts.cliente || 'Ubicación de Despacho';
+  const subtitulo = opts.subtitulo || opts.actividad || 'Servicio Técnico';
+  const zona = opts.zona || opts.municipio || 'Zona de Cobertura';
+  const direccion = opts.direccion || opts.ubicacion || 'Dirección en terreno no especificada';
+  const telefono = opts.telefono || '';
+  const coordsStr = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+
+  // Guardar estado de destino y resetear contexto previo de usuario
+  _miniMapDestCoords = { lat, lng, titulo, ticketId, zona };
+  _miniMapUserCoords = null;
+  _miniMapRoutePolyline = null;
+  const googleMapsUrl = 'https://www.google.com/maps/search/?api=1&query=' + lat + ',' + lng;
+  const wazeUrl = 'https://waze.com/ul?ll=' + lat + ',' + lng + '&navigate=yes';
+
+  const modalHtml = `
+    <div class="relative w-full flex flex-col overflow-hidden bg-white text-slate-800 text-left font-sans">
+      <div class="h-1.5 w-full bg-gradient-to-r from-[#FF5E14] via-[#00A8E8] to-[#10B981] shrink-0"></div>
+      <!-- 1. HEADER -->
+      <header class="px-4 py-3 bg-white border-b border-slate-100 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-8 h-8 rounded-lg bg-orange-50 border border-orange-200/80 flex items-center justify-center text-[#FF5E14] shrink-0 shadow-xs">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="font-mono text-[11px] font-bold text-sky-800 bg-sky-50 px-2 py-0.5 rounded border border-sky-200/80">#${escapeHtml(ticketId)}</span>
+              <span class="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-800 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>GPS Activo</span>
+            </div>
+            <div class="flex items-center gap-1.5 mt-0.5 text-xs text-slate-500">
+              <span class="font-bold text-slate-900 truncate max-w-[260px]">${escapeHtml(titulo)}</span>
+              <span class="text-slate-300">•</span>
+              <span class="text-slate-600 text-[11px] font-medium truncate">${escapeHtml(zona)}</span>
+            </div>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 pl-2">
+          <span class="hidden sm:inline-block font-mono text-[10px] text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">Esc</span>
+          <button type="button" onclick="Swal.close()" class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors" title="Cerrar (Esc)">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- 2. MAP VIEWPORT -->
+      <div class="relative w-full h-[320px] bg-slate-900 overflow-hidden">
+        <div id="miniMapLeafletDiv" class="w-full h-full"></div>
+
+        <!-- Top Tools Overlay -->
+        <div class="absolute top-2 right-2 z-[1000] flex items-center gap-1 flex-wrap justify-end">
+          <button type="button" onclick="centrarMiniMapaDestino_()" class="h-7 px-2 bg-white/95 hover:bg-white text-slate-700 hover:text-[#FF5E14] text-[10.5px] font-semibold rounded-lg shadow-sm border border-slate-200 flex items-center gap-1 transition-all active:scale-95" title="Centrar cámara en el destino">
+            <span>🏫 Destino</span>
+          </button>
+          <button type="button" onclick="activarUbicacionTecnicoMiniMapa_()" id="btnMiniMapGpsUser" class="h-7 px-2 bg-white/95 hover:bg-white text-slate-700 hover:text-blue-600 text-[10.5px] font-semibold rounded-lg shadow-sm border border-slate-200 flex items-center gap-1 transition-all active:scale-95" title="Activar mi ubicación GPS">
+            <span id="iconMiniMapGpsUser">📍</span>
+            <span id="labelMiniMapGpsUser">Mi GPS</span>
+          </button>
+          <button type="button" onclick="trazarRutaSugeridaMiniMapa_()" id="btnMiniMapRoute" class="h-7 px-2 bg-blue-600 hover:bg-blue-700 text-white text-[10.5px] font-semibold rounded-lg shadow-sm border border-blue-700 flex items-center gap-1 transition-all active:scale-95" title="Calcular ruta sugerida">
+            <span>🛣️ Ruta</span>
+          </button>
+          <button type="button" onclick="alternarCapaMiniMapa_()" class="h-7 w-7 bg-white/95 hover:bg-white text-slate-700 text-[11px] rounded-lg shadow-sm border border-slate-200 flex items-center justify-center transition-all active:scale-95" title="Alternar Modo Claro / Oscuro">
+            <span id="miniMapLayerIcon">🌓</span>
+          </button>
+        </div>
+
+        <!-- Floating Badges at Bottom of Map -->
+        <div class="absolute bottom-2 left-2 right-2 z-[1000] flex items-center justify-between gap-2 pointer-events-none">
+          <!-- Destination GPS Coordinates -->
+          <div class="pointer-events-auto bg-slate-950/85 backdrop-blur-md border border-slate-700/80 text-white rounded-lg px-2 py-0.5 shadow-lg flex items-center gap-1.5">
+            <span class="w-1.5 h-1.5 rounded-full bg-[#FF5E14] animate-ping"></span>
+            <span class="text-[10px] font-mono font-bold text-white">${coordsStr}</span>
+          </div>
+
+          <!-- Discrete Route Pill on Map -->
+          <div id="miniMapTelemetryPill" class="hidden pointer-events-auto bg-slate-950/90 backdrop-blur-md border border-slate-700 text-white rounded-lg px-2.5 py-0.5 shadow-lg flex items-center gap-1.5 font-mono text-[10.5px]">
+            <span class="text-blue-400">🛣️</span>
+            <span id="miniMapTelemetryPillText" class="font-bold text-sky-200">-- km · --</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. BOTTOM DATA TRAY & NAVIGATION BUTTONS -->
+      <div class="p-3.5 bg-white border-t border-slate-100 flex flex-col gap-2.5">
+        <div class="flex items-start justify-between gap-3 text-xs">
+          <div class="min-w-0 flex-1">
+            <div class="font-semibold text-slate-800 leading-tight truncate">${escapeHtml(direccion)}</div>
+            <div class="text-[11px] text-slate-500 mt-0.5 flex items-center gap-2 flex-wrap">
+              ${telefono ? `<span class="inline-flex items-center gap-1 font-mono font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 px-1.5 py-0.5 rounded cursor-pointer transition-colors" onclick="copiarTelefonoMiniMapa_('${escapeHtml(telefono)}')">📞 ${escapeHtml(telefono)}</span>` : ''}
+              <span class="text-slate-400 truncate">${escapeHtml(subtitulo)}</span>
+            </div>
+          </div>
+
+          <button type="button" onclick="copiarCoordenadasMiniMapa_('${coordsStr}')" id="btnCopiarCoordsMiniMapa" class="shrink-0 inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 border border-slate-200 px-2.5 py-1.5 rounded-lg transition-all active:scale-95" title="Copiar coordenadas al portapapeles">
+            <span>📋</span>
+            <span id="labelCopiarCoords">Copiar GPS</span>
+          </button>
+        </div>
+
+        <!-- Clean Route Card in Data Tray -->
+        <div id="miniMapTelemetryCard" class="hidden px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2.5 transition-all">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-7 h-7 rounded-lg bg-blue-600 text-white flex items-center justify-center text-xs shadow-2xs shrink-0">🛣️</span>
+            <div class="min-w-0">
+              <span class="text-[9.5px] font-bold text-slate-500 uppercase tracking-wider block">Ruta Sugerida</span>
+              <span id="miniMapTelemetryText" class="text-xs font-mono font-bold text-slate-800 truncate block">Calculando ruta...</span>
+            </div>
+          </div>
+        </div>
+        <!-- Navigation Dock Footer -->
+        <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5">
+            <a id="btnMiniMapLinkWaze" href="${wazeUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-[11px] font-medium text-cyan-800 bg-cyan-50 hover:bg-cyan-100 border border-cyan-200 px-2.5 py-1.5 rounded-lg transition-colors"><span>🚗 Waze ↗</span></a>
+            <a id="btnMiniMapLinkGoogle" href="${googleMapsUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-[11px] font-medium text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200 px-2.5 py-1.5 rounded-lg transition-colors"><span>🗺️ Google Maps ↗</span></a>
+          </div>
+          <button type="button" onclick="Swal.close()" class="bg-[#0B132B] hover:bg-slate-900 text-white text-[12px] font-semibold px-4 py-1.5 rounded-lg shadow-sm transition-all active:scale-95">Cerrar Mapa</button>
+        </div>
+      </div>
+    </div>`;
+
+  Swal.fire({
+    html: modalHtml,
+    width: 'min(96vw, 640px)',
+    showConfirmButton: false,
+    showCloseButton: false,
+    customClass: { popup: 'teleops-minimap-popup' },
+    didOpen: () => {
+      _inicializarLeafletMiniMapa_(lat, lng, titulo, ticketId);
+    },
+    willClose: () => {
+      _limpiarRutaYUbicacionMiniMapa_();
+      if (_miniMapInstance) {
+        try { _miniMapInstance.remove(); } catch (_) {}
+        _miniMapInstance = null;
+        _miniMapTileLayer = null;
+      }
+    }
+  });
+}
+window.mostrarMiniMapaModal = mostrarMiniMapaModal;
+
+window._limpiarRutaYUbicacionMiniMapa_ = _limpiarRutaYUbicacionMiniMapa_;
+
+function _inicializarLeafletMiniMapa_(lat, lng, titulo, ticketId) {
+  if (typeof L === 'undefined') {
+    console.warn('Leaflet Maps no está disponible en la página.');
+    return;
+  }
+  const container = document.getElementById('miniMapLeafletDiv');
+  if (!container) return;
+
+  _miniMapIsDark = false;
+  const tileUrl = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+
+  _miniMapInstance = L.map(container, {
+    zoomControl: true,
+    attributionControl: false
+  }).setView([lat, lng], 15);
+
+  _miniMapTileLayer = L.tileLayer(tileUrl, {
+    maxZoom: 19
+  }).addTo(_miniMapInstance);
+
+  const pinHtml = `
+    <div class="relative flex items-center justify-center w-10 h-10 -ml-5 -mt-10 cursor-pointer">
+      <div class="absolute w-8 h-8 rounded-full bg-orange-500/40 radar-ring-pin"></div>
+      <div class="absolute w-8 h-8 rounded-full bg-orange-500/25 radar-ring-pin-2"></div>
+      <div class="relative z-10 w-8 h-8 rounded-xl bg-[#0B132B] border-2 border-white shadow-lg flex items-center justify-center text-white">
+        <svg class="w-4 h-4 text-[#FF5E14]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6">
+          <path d="M5 12.55a11 11 0 0 1 14.08 0"/>
+          <path d="M1.42 9a16 16 0 0 1 21.16 0"/>
+          <path d="M8.53 16.11a6 6 0 0 1 6.95 0"/>
+          <line x1="12" y1="20" x2="12.01" y2="20" stroke-width="3"/>
+        </svg>
+      </div>
+      <div class="absolute -bottom-1 z-0 w-2 h-2 bg-[#0B132B] rotate-45 border-r border-b border-white"></div>
+    </div>
+  `;
+
+  const customIcon = L.divIcon({
+    className: 'teleops-pin-container',
+    html: pinHtml,
+    iconSize: [20, 20],
+    iconAnchor: [10, 20],
+    popupAnchor: [0, -22]
+  });
+
+  _miniMapDestMarker = L.marker([lat, lng], { icon: customIcon }).addTo(_miniMapInstance);
+  _miniMapDestMarker.bindPopup(`
+    <div class="text-xs p-1 font-sans">
+      <div class="font-bold text-slate-900">${escapeHtml(titulo)}</div>
+      <div class="text-[11px] text-slate-500 mt-0.5">#${escapeHtml(ticketId)}</div>
+      <div class="text-[10px] text-orange-600 font-mono font-bold mt-1">${lat.toFixed(6)}, ${lng.toFixed(6)}</div>
+    </div>
+  `);
+
+  setTimeout(() => {
+    if (_miniMapInstance) {
+      _miniMapInstance.invalidateSize();
+      if (_miniMapDestMarker) _miniMapDestMarker.openPopup();
+    }
+  }, 200);
+}
+
+function centrarMiniMapaDestino_(lat, lng) {
+  const dLat = (lat !== undefined && !isNaN(lat)) ? lat : (_miniMapDestCoords ? _miniMapDestCoords.lat : null);
+  const dLng = (lng !== undefined && !isNaN(lng)) ? lng : (_miniMapDestCoords ? _miniMapDestCoords.lng : null);
+  if (_miniMapInstance && dLat !== null && dLng !== null) {
+    _miniMapInstance.flyTo([dLat, dLng], 16, { duration: 0.8 });
+  }
+}
+window.centrarMiniMapaDestino_ = centrarMiniMapaDestino_;
+
+function alternarCapaMiniMapa_() {
+  if (!_miniMapInstance) return;
+  _miniMapIsDark = !_miniMapIsDark;
+  const container = document.getElementById('miniMapLeafletDiv');
+  if (container) {
+    if (_miniMapIsDark) {
+      container.classList.add('mapa-modo-oscuro');
+    } else {
+      container.classList.remove('mapa-modo-oscuro');
+    }
+  }
+  const ico = document.getElementById('miniMapLayerIcon');
+  if (ico) ico.innerText = _miniMapIsDark ? '☀️' : '🌓';
+}
+window.alternarCapaMiniMapa_ = alternarCapaMiniMapa_;
+
+function _calcularDistanciaHaversineKm_(lat1, lon1, lat2, lon2) {
+  const R = 6371; // Radio de la Tierra en km
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLon = (lon2 - lon1) * Math.PI / 180;
+  const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+            Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+            Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return R * c;
+}
+
+function _actualizarEnlacesNavegacionConOrigen_(uLat, uLng) {
+  if (!_miniMapDestCoords) return;
+  const dLat = _miniMapDestCoords.lat, dLng = _miniMapDestCoords.lng;
+  const btnGoogle = document.getElementById('btnMiniMapLinkGoogle');
+  if (btnGoogle) {
+    btnGoogle.href = `https://www.google.com/maps/dir/?api=1&origin=${uLat},${uLng}&destination=${dLat},${dLng}&travelmode=driving`;
+  }
+  const btnWaze = document.getElementById('btnMiniMapLinkWaze');
+  if (btnWaze) btnWaze.href = `https://waze.com/ul?ll=${dLat},${dLng}&navigate=yes`;
+}
+
+function activarUbicacionTecnicoMiniMapa_(callbackExito) {
+  if (!navigator.geolocation) {
+    if (typeof mostrarToast_ === 'function') mostrarToast_('Tu navegador no soporta geolocalización GPS');
+    else alert('Tu navegador no soporta geolocalización GPS');
+    return;
+  }
+  const lblGps = document.getElementById('labelMiniMapGpsUser');
+  const icoGps = document.getElementById('iconMiniMapGpsUser');
+  if (lblGps) lblGps.innerText = 'Buscando GPS...';
+  if (icoGps) icoGps.innerText = '⏳';
+
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      const uLat = pos.coords.latitude;
+      const uLng = pos.coords.longitude;
+      const acc = pos.coords.accuracy || 15;
+      _miniMapUserCoords = { lat: uLat, lng: uLng, accuracy: acc };
+
+      if (lblGps) lblGps.innerText = 'Mi Ubicación';
+      if (icoGps) icoGps.innerText = '📍';
+
+      _renderizarMarcadorUsuarioMiniMapa_(uLat, uLng, acc);
+      _actualizarEnlacesNavegacionConOrigen_(uLat, uLng);
+
+      if (typeof callbackExito === 'function') {
+        callbackExito();
+      } else {
+        if (_miniMapInstance && _miniMapDestCoords) {
+          const bounds = L.latLngBounds([
+            [uLat, uLng],
+            [_miniMapDestCoords.lat, _miniMapDestCoords.lng]
+          ]);
+          _miniMapInstance.fitBounds(bounds, { padding: [50, 50], maxZoom: 16 });
+        } else if (_miniMapInstance) {
+          _miniMapInstance.flyTo([uLat, uLng], 16, { duration: 0.8 });
+        }
+      }
+    },
+    err => {
+      console.warn('Geolocalización del dispositivo no disponible:', err);
+      if (lblGps) lblGps.innerText = 'Mi Ubicación';
+      if (icoGps) icoGps.innerText = '📍';
+
+      // Fallback inteligente: Usar Base Operativa de la Zona para no bloquear el trazado
+      const zNorm = String((_miniMapDestCoords && _miniMapDestCoords.zona) || '').toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      const basesZonas = {
+        'BARBOSA': { lat: 5.9328, lng: -73.6166, nombre: 'Base Barbosa' },
+        'VELEZ': { lat: 6.0125, lng: -73.6738, nombre: 'Base Vélez' },
+        'MONIQUIRA': { lat: 5.8756, lng: -73.5714, nombre: 'Base Moniquirá' },
+        'GUEIPSA': { lat: 5.9989, lng: -73.5756, nombre: 'Base Güepsa' },
+        'CIMITARRA': { lat: 6.3122, lng: -73.9525, nombre: 'Base Cimitarra' }
+      };
+      const baseSel = basesZonas[zNorm] || { lat: 5.9328, lng: -73.6166, nombre: 'Base Central Barbosa' };
+
+      _miniMapUserCoords = { lat: baseSel.lat, lng: baseSel.lng, accuracy: 200, esBase: true, nombre: baseSel.nombre };
+      _renderizarMarcadorUsuarioMiniMapa_(baseSel.lat, baseSel.lng, 200);
+      _actualizarEnlacesNavegacionConOrigen_(baseSel.lat, baseSel.lng);
+
+      if (typeof mostrarToast_ === 'function') {
+        mostrarToast_(`Ruta trazada desde ${baseSel.nombre}`);
+      }
+
+      if (typeof callbackExito === 'function') {
+        callbackExito();
+      } else if (_miniMapInstance && _miniMapDestCoords) {
+        const bounds = L.latLngBounds([[baseSel.lat, baseSel.lng], [_miniMapDestCoords.lat, _miniMapDestCoords.lng]]);
+        _miniMapInstance.fitBounds(bounds, { padding: [50, 50], maxZoom: 16 });
+      }
+    },
+    { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 }
+  );
+}
+window.activarUbicacionTecnicoMiniMapa_ = activarUbicacionTecnicoMiniMapa_;
+
+function _renderizarMarcadorUsuarioMiniMapa_(uLat, uLng, acc) {
+  if (!_miniMapInstance) return;
+  if (_miniMapUserMarker) {
+    try { _miniMapInstance.removeLayer(_miniMapUserMarker); } catch (_) {}
+  }
+  if (_miniMapUserAccuracyCircle) {
+    try { _miniMapInstance.removeLayer(_miniMapUserAccuracyCircle); } catch (_) {}
+  }
+
+  const esBase = _miniMapUserCoords && _miniMapUserCoords.esBase;
+  const pinTitle = esBase ? `Origen: ${_miniMapUserCoords.nombre}` : 'Tu Ubicación Actual (Técnico)';
+  const pinHaloClass = esBase ? 'bg-amber-500/40' : 'bg-blue-500/40';
+  const pinDotClass = esBase ? 'bg-amber-600' : 'bg-blue-600';
+  const circleColor = esBase ? '#f59e0b' : '#3b82f6';
+  const circleFill = esBase ? '#fbbf24' : '#60a5fa';
+
+  _miniMapUserAccuracyCircle = L.circle([uLat, uLng], {
+    radius: Math.max(acc, 15),
+    color: circleColor,
+    fillColor: circleFill,
+    fillOpacity: 0.15,
+    weight: 1
+  }).addTo(_miniMapInstance);
+
+  const userPinHtml = `
+    <div class="relative flex items-center justify-center w-8 h-8 -ml-4 -mt-4 cursor-pointer" title="${pinTitle}">
+      <div class="absolute w-7 h-7 rounded-full ${pinHaloClass} gps-user-halo"></div>
+      <div class="relative z-10 w-4 h-4 rounded-full ${pinDotClass} border-2 border-white shadow-md"></div>
+    </div>
+  `;
+
+  const userIcon = L.divIcon({
+    className: 'teleops-user-pin-container',
+    html: userPinHtml,
+    iconSize: [16, 16],
+    iconAnchor: [8, 8],
+    popupAnchor: [0, -10]
+  });
+
+  const popupTitle = esBase ? `📍 ${_miniMapUserCoords.nombre}` : '📍 Tu Ubicación Actual';
+  const popupSub = esBase ? 'Punto de partida operativo' : 'Técnico / Dispositivo en Terreno';
+
+  _miniMapUserMarker = L.marker([uLat, uLng], { icon: userIcon }).addTo(_miniMapInstance);
+  _miniMapUserMarker.bindPopup(`
+    <div class="text-xs p-1 font-sans">
+      <div class="font-bold ${esBase ? 'text-amber-800' : 'text-blue-700'}">${popupTitle}</div>
+      <div class="text-[11px] text-slate-500 mt-0.5">${popupSub}</div>
+      <div class="text-[10px] text-slate-600 font-mono mt-1">${uLat.toFixed(6)}, ${uLng.toFixed(6)}</div>
+    </div>
+  `);
+}
+
+async function trazarRutaSugeridaMiniMapa_() {
+  if (!_miniMapInstance || !_miniMapDestCoords) return;
+
+  // Si no se tiene la ubicación del técnico, solicitarla primero
+  if (!_miniMapUserCoords) {
+    activarUbicacionTecnicoMiniMapa_(() => {
+      trazarRutaSugeridaMiniMapa_();
+    });
+    return;
+  }
+
+  const pill = document.getElementById('miniMapTelemetryPill');
+  const card = document.getElementById('miniMapTelemetryCard');
+  const txt = document.getElementById('miniMapTelemetryText');
+  const pTxt = document.getElementById('miniMapTelemetryPillText');
+  if (pill) pill.classList.remove('hidden');
+  if (card) card.classList.remove('hidden');
+  if (txt) txt.innerText = 'Calculando ruta...';
+  if (pTxt) pTxt.innerText = 'Calculando...';
+
+  const uLat = _miniMapUserCoords.lat;
+  const uLng = _miniMapUserCoords.lng;
+  const dLat = _miniMapDestCoords.lat;
+  const dLng = _miniMapDestCoords.lng;
+
+  const distDirectaKm = _calcularDistanciaHaversineKm_(uLat, uLng, dLat, dLng);
+
+  // Intentar cálculo con OSRM (OpenStreetMap Routing)
+  const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${uLng},${uLat};${dLng},${dLat}?overview=full&geometries=geojson`;
+
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 6000); // 6s timeout
+    const res = await fetch(osrmUrl, { signal: ctrl.signal });
+    clearTimeout(timer);
+
+    if (!res.ok) throw new Error('OSRM HTTP ' + res.status);
+    const data = await res.json();
+
+    if (data.code === 'Ok' && Array.isArray(data.routes) && data.routes.length > 0) {
+      const ruta = data.routes[0];
+      const coordsGeoJson = ruta.geometry.coordinates; // [lng, lat]
+      const latLngs = coordsGeoJson.map(c => [c[1], c[0]]);
+
+      if (_miniMapRoutePolyline) {
+        try { _miniMapInstance.removeLayer(_miniMapRoutePolyline); } catch (_) {}
+      }
+
+      _miniMapRoutePolyline = L.polyline(latLngs, {
+        color: '#2563eb',
+        weight: 5,
+        opacity: 0.85,
+        lineJoin: 'round'
+      }).addTo(_miniMapInstance);
+
+      const distKm = (ruta.distance / 1000).toFixed(1);
+      const minTotales = Math.round(ruta.duration / 60);
+      _miniMapLastRouteData = { distKm, minTotales, isFallback: false };
+      _actualizarDisplayTelemetriaRuta_();
+      _miniMapInstance.fitBounds(_miniMapRoutePolyline.getBounds(), { padding: [50, 50] });
+      return;
+    }
+    throw new Error('Respuesta OSRM sin rutas');
+  } catch (err) {
+    console.warn('Fallback a línea directa:', err);
+    if (_miniMapRoutePolyline) {
+      try { _miniMapInstance.removeLayer(_miniMapRoutePolyline); } catch (_) {}
+    }
+    _miniMapRoutePolyline = L.polyline([[uLat, uLng], [dLat, dLng]], {
+      color: '#2563eb', weight: 3.5, opacity: 0.8, dashArray: '6, 8'
+    }).addTo(_miniMapInstance);
+
+    const minDirAprox = Math.round((distDirectaKm / 45) * 60);
+    _miniMapLastRouteData = { distKm: distDirectaKm.toFixed(1), minTotales: minDirAprox, isFallback: true };
+    _actualizarDisplayTelemetriaRuta_();
+    _miniMapInstance.fitBounds(_miniMapRoutePolyline.getBounds(), { padding: [50, 50] });
+  }
+}
+window.trazarRutaSugeridaMiniMapa_ = trazarRutaSugeridaMiniMapa_;
+
+function _actualizarDisplayTelemetriaRuta_() {
+  if (!_miniMapLastRouteData) return;
+  const txt = document.getElementById('miniMapTelemetryText');
+  const pTxt = document.getElementById('miniMapTelemetryPillText');
+  const pill = document.getElementById('miniMapTelemetryPill');
+  const card = document.getElementById('miniMapTelemetryCard');
+  if (pill) pill.classList.remove('hidden');
+  if (card) card.classList.remove('hidden');
+
+  const d = _miniMapLastRouteData;
+  const distKm = d.distKm;
+  // En moto por carreteras intermunicipales y rurales se estima ~15% más ágil frente a curvas y tráfico
+  const minEstimados = Math.max(1, Math.round(d.minTotales * 0.85));
+  const horas = Math.floor(minEstimados / 60);
+  const minsRest = minEstimados % 60;
+  const tiempoFmt = horas > 0 ? (minsRest > 0 ? `${horas}h ${minsRest}m` : `${horas}h`) : `${minEstimados}m`;
+  const sufijo = d.isFallback ? ' (Línea directa)' : '';
+
+  if (txt) txt.innerText = `${distKm} km · ~${tiempoFmt}${sufijo}`;
+  if (pTxt) pTxt.innerText = `${distKm} km · ~${tiempoFmt}`;
+
+  if (_miniMapUserCoords && _miniMapDestCoords) {
+    _actualizarEnlacesNavegacionConOrigen_(_miniMapUserCoords.lat, _miniMapUserCoords.lng);
+  }
+}
+
+function _limpiarRutaYUbicacionMiniMapa_() {
+  if (_miniMapUserMarker && _miniMapInstance) {
+    try { _miniMapInstance.removeLayer(_miniMapUserMarker); } catch (_) {}
+  }
+  if (_miniMapUserAccuracyCircle && _miniMapInstance) {
+    try { _miniMapInstance.removeLayer(_miniMapUserAccuracyCircle); } catch (_) {}
+  }
+  if (_miniMapRoutePolyline && _miniMapInstance) {
+    try { _miniMapInstance.removeLayer(_miniMapRoutePolyline); } catch (_) {}
+  }
+  _miniMapDestMarker = null;
+  _miniMapUserMarker = null;
+  _miniMapUserAccuracyCircle = null;
+  _miniMapRoutePolyline = null;
+  _miniMapUserCoords = null;
+  _miniMapDestCoords = null;
+  _miniMapLastRouteData = null;
+
+  const pill = document.getElementById('miniMapTelemetryPill');
+  const card = document.getElementById('miniMapTelemetryCard');
+  if (pill) pill.classList.add('hidden');
+  if (card) card.classList.add('hidden');
+}
+
+
+function copiarCoordenadasMiniMapa_(coords) {
+  if (typeof copiarTexto_ === 'function') {
+    copiarTexto_(null, coords, 'Coordenadas GPS copiadas');
+  } else {
+    navigator.clipboard?.writeText(coords);
+  }
+  const lbl = document.getElementById('labelCopiarCoords');
+  if (lbl) {
+    const original = lbl.innerText;
+    lbl.innerText = '¡Copiado!';
+    setTimeout(() => { try { lbl.innerText = original; } catch (_) {} }, 1800);
+  }
+}
+window.copiarCoordenadasMiniMapa_ = copiarCoordenadasMiniMapa_;
+
+function copiarTelefonoMiniMapa_(tel) {
+  if (typeof copiarTelefono_ === 'function') {
+    copiarTelefono_(null, tel);
+  } else {
+    navigator.clipboard?.writeText(tel);
+  }
+}
+window.copiarTelefonoMiniMapa_ = copiarTelefonoMiniMapa_;
+
+</script>

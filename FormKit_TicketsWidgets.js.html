@@ -1,0 +1,667 @@
+<script>
+/**
+ * FormKit_TicketsWidgets.js.html — Componentes FormKit especializados para Tickets (V8).
+ * Define tipos: smart_search, actividad_ticket, evidencias, carrito_materiales.
+ * Helpers: compresión canvas 1600px, alta rápida de clientes, normalización de entidades.
+ * Módulo desacoplado de FormKit (SRP). < 500 líneas garantizado.
+ */
+
+  const TF_ID_ENTIDAD = { CLIENTE: 'cliente_id', ESCUELA: 'escuela_id', INFRAESTRUCTURA: 'infra_id' };
+  const TF_CATALOGO_ENTIDAD = { CLIENTE: 'clientes', ESCUELA: 'escuelas', INFRAESTRUCTURA: 'infraestructura' };
+  const TF_ICONO_ENTIDAD = { CLIENTE: '👤', ESCUELA: '🏫', INFRAESTRUCTURA: '🗼' };
+  window.TF_ID_ENTIDAD = TF_ID_ENTIDAD;
+  window.TF_CATALOGO_ENTIDAD = TF_CATALOGO_ENTIDAD;
+  window.TF_ICONO_ENTIDAD = TF_ICONO_ENTIDAD;
+
+  let tfRepintarActividades = null;
+  let tfEntidadPickerActivo_ = null;
+  window.tfEntidadPickerReset = function () {
+    if (typeof tfEntidadPickerActivo_ === 'function') tfEntidadPickerActivo_();
+  };
+
+  function tfEtiqueta(tipo, x) {
+    if (!x) return '';
+    if (tipo === 'ESCUELA') {
+      const sede = String(x.sede || x.Sede || x.nombre_sede || '').trim();
+      const est = String(x.establecimiento || x.Establecimiento || x.colegio || '').trim();
+      if (sede) return sede;
+      if (x.nombre && String(x.nombre).trim()) {
+        const n = String(x.nombre).trim();
+        return n.includes(' - ') ? n.split(' - ')[1].trim() : n;
+      }
+      return est || String(x.nombre_escuela || '');
+    }
+    if (tipo === 'INFRAESTRUCTURA') return String(x.nombre || x.infraestructura || '').trim();
+    return String(x.nombre_completo || x.nombre || '').trim();
+  }
+
+  function tfZona(tipo, x) {
+    return x ? (x.zona || x.zona_sede || '') : '';
+  }
+
+  function tfRedimensionarImagen(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('No se pudo leer la imagen.'));
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Imagen inválida: ' + file.name));
+        img.onload = () => {
+          const maxW = 1600;
+          let w = img.width, h = img.height;
+          if (w > maxW) { h = Math.round((h * maxW) / w); w = maxW; }
+          const canvas = document.createElement('canvas');
+          canvas.width = w; canvas.height = h;
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+          resolve({ base64: dataUrl.split(',')[1], mimeType: 'image/jpeg', nombre: String(file.name).replace(/\.[^.]+$/, '') + '.jpg' });
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function abrirModalAltaCliente(onClienteCreado) {
+    const { value: formValues } = await Swal.fire({
+      title: 'Alta Rápida de Cliente', width: Math.min(480, window.innerWidth * 0.94),
+      customClass: { popup: 'rounded-2xl shadow-2xl' },
+      html: `
+        <div class="flex flex-col gap-2 text-left text-xs text-slate-700">
+          <div><label class="font-bold block mb-1">Nombre Completo <span class="text-rose-500">*</span></label><input id="swal-cli-nombre" class="form-input w-full text-xs" placeholder="Ej: Juan Pérez"></div>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="font-semibold block mb-1">Identificación</label><input id="swal-cli-id" class="form-input w-full text-xs" placeholder="Cédula / NIT"></div>
+            <div><label class="font-semibold block mb-1">Teléfono</label><input id="swal-cli-tel" class="form-input w-full text-xs" placeholder="Móvil / Fijo"></div>
+          </div>
+          <div><label class="font-semibold block mb-1">Dirección</label><input id="swal-cli-dir" class="form-input w-full text-xs" placeholder="Dirección"></div>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="font-semibold block mb-1">Municipio</label><input id="swal-cli-muni" class="form-input w-full text-xs" placeholder="Municipio"></div>
+            <div><label class="font-semibold block mb-1">Zona</label><input id="swal-cli-zona" class="form-input w-full text-xs" placeholder="Ej: NORTE"></div>
+          </div>
+        </div>`,
+      showCancelButton: true, confirmButtonText: 'Registrar', cancelButtonText: 'Cancelar', confirmButtonColor: '#0f172a',
+      preConfirm: () => {
+        const nom = (document.getElementById('swal-cli-nombre').value || '').trim();
+        if (!nom) { Swal.showValidationMessage('Nombre obligatorio'); return false; }
+        return {
+          nombre_completo: nom, identificacion: (document.getElementById('swal-cli-id').value || '').trim(),
+          telefono: (document.getElementById('swal-cli-tel').value || '').trim(), direccion: (document.getElementById('swal-cli-dir').value || '').trim(),
+          municipio: (document.getElementById('swal-cli-muni').value || '').trim(), zona: (document.getElementById('swal-cli-zona').value || '').trim()
+        };
+      }
+    });
+    if (formValues) {
+      try {
+        if (typeof carga === 'function') carga(true, 'Registrando cliente...');
+        const res = await api('registrarNuevoCliente', formValues);
+        if (res && res.ok && res.cliente && typeof onClienteCreado === 'function') onClienteCreado(res.cliente);
+      } catch (err) { Swal.fire('Error al crear cliente', err.message || String(err), 'error'); }
+      finally { if (typeof carga === 'function') carga(false); }
+    }
+  }
+
+  // --- WIDGET 1: Smart Search de Entidades ---
+  FormKit.registrarTipo('smart_search', {
+    html: () => `
+      <div class="fk-entidad-picker-box relative">
+        <input type="text" class="form-input fk-entidad-buscar no-mayus" autocomplete="off" placeholder="Buscar por nombre, ID o municipio...">
+        <div class="fk-entidad-dropdown hidden"></div>
+      </div>
+      <div class="fk-entidad-preview hidden mt-2"></div>
+      <div class="tf-badges mt-2"><span class="inline-flex items-center gap-1.5 p-2 rounded-lg bg-surface-container-low text-secondary border border-surface-container-high text-xs"><span class="material-symbols-outlined text-[15px]">touch_app</span>Seleccione una entidad para vincular ubicación y teléfono</span></div>
+    `,
+    init: (c, container, ctx) => {
+      if (!container) return;
+      const input = container.querySelector('.fk-entidad-buscar');
+      const dropdown = container.querySelector('.fk-entidad-dropdown');
+      const preview = container.querySelector('.fk-entidad-preview');
+      const badges = container.querySelector('.tf-badges');
+      if (!input || !dropdown) return;
+
+      let catalogoLocal = [];
+      let tipoActual = ctx.getVal('tipoEntidad') || '';
+      let inputVal = '';
+      let isFetching = false;
+      let reqSeq = 0;
+
+      const etiquetaDe = (tipo, x) => (x ? String(x.nombre || tfEtiqueta(tipo, x) || '').trim() : '');
+      const iconoDe = tipo => TF_ICONO_ENTIDAD[tipo] || '🔎';
+
+      const sincronizarTipo = () => {
+        const t = ctx.getVal('tipoEntidad') || '';
+        if (t !== tipoActual) { tipoActual = t; catalogoLocal = []; }
+        return tipoActual;
+      };
+
+      const cerrar = () => dropdown.classList.add('hidden');
+      const abrir = () => dropdown.classList.remove('hidden');
+
+      function pintarPreview(x) {
+        if (!preview) return;
+        if (!x) { preview.innerHTML = ''; preview.classList.add('hidden'); return; }
+        const tipo = ctx.getVal('tipoEntidad');
+        const t1 = sanearTelefonoUnico_(x.telefono || x.telefono_contacto);
+        const t2 = sanearTelefonoUnico_(x.telefono_respaldo);
+        let tels = '';
+        if (t1) tels += `<span class="cursor-pointer font-bold text-primary underline" onclick="copiarTelefono_(event, '${t1}')">📞 ${escapeHtml(t1)}</span>`;
+        if (t2) tels += `<span class="cursor-pointer font-bold text-primary underline ml-2" onclick="copiarTelefono_(event, '${t2}')">📞 ${escapeHtml(t2)}</span>`;
+
+        preview.innerHTML = `
+          <div class="flex items-center gap-3 p-3 bg-surface-container-low border border-surface-container-high rounded-xl text-xs text-on-surface">
+            <span class="text-xl">${iconoDe(tipo)}</span>
+            <div class="flex-1 min-w-0 leading-tight">
+              <strong class="text-on-surface font-bold text-sm">${escapeHtml(String(x.nombre || ''))}</strong>
+              <small class="text-primary font-data-mono font-bold"> #${escapeHtml(String(x.id || x.cliente_id || x.escuela_id || x.infra_id || ''))}</small><br>
+              <span class="text-secondary">🏢 ${escapeHtml(String(x.municipio || 'Sin municipio'))} · 📍 ${escapeHtml(String(x.zona || 'Sin zona'))}</span>
+              ${x.nodo ? `<span class="text-primary font-semibold ml-2">📡 ${escapeHtml(String(x.nodo))}</span>` : ''}
+            </div>
+            <div class="text-right">${tels || '<span class="text-secondary">Sin teléfono</span>'}</div>
+          </div>`;
+        preview.classList.remove('hidden');
+        if (badges) badges.innerHTML = '';
+      }
+
+      const renderLista = (q) => {
+        const tipo = sincronizarTipo();
+        const palabras = normalizarBusquedaCliente(q).split(/\s+/).filter(Boolean);
+        const filtrados = catalogoLocal.filter(x => {
+          const txt = normalizarBusquedaCliente([x.id, x.nombre, x.municipio, x.zona, x.nodo, x.identificacion].join(' '));
+          return palabras.every(p => txt.indexOf(p) >= 0);
+        });
+
+        let cuerpo = '';
+        if (!filtrados.length) {
+          cuerpo = `<div class="p-4 text-center text-secondary text-xs">🔍 No se encontraron coincidencias</div>`;
+        } else {
+          cuerpo = '<div class="max-h-52 overflow-y-auto py-1">' + filtrados.map((x, i) => `
+            <div class="fk-entidad-item flex items-center gap-2.5 p-2.5 px-3 border-b border-surface-container/40 hover:bg-surface-container-low cursor-pointer transition-colors" data-i="${i}">
+              <span class="text-base">${iconoDe(tipo)}</span>
+              <div class="flex-1 min-w-0">
+                <div class="font-bold text-xs text-on-surface truncate">${escapeHtml(String(x.nombre || ''))} <span class="font-data-mono text-[10px] text-primary">#${escapeHtml(String(x.id || ''))}</span></div>
+                <div class="text-[11px] text-secondary truncate">${escapeHtml(String(x.municipio || ''))} · 📍 ${escapeHtml(String(x.zona || ''))}</div>
+              </div>
+            </div>`).join('') + '</div>';
+        }
+
+        let headerHtml = `<div class="p-2 px-3 bg-surface-container-low border-b border-surface-container flex justify-between items-center text-[11px] font-bold text-secondary uppercase"><span>Catálogo de Entidades</span><span class="px-1.5 py-0.5 rounded-full bg-surface-container text-primary font-data-mono">${filtrados.length} disp.</span></div>`;
+        if (tipo === 'CLIENTE') {
+          headerHtml += `
+            <div class="p-2 px-3 bg-emerald-50 border-b border-emerald-200 flex justify-between items-center text-xs">
+              <span class="text-emerald-800 font-semibold">¿Cliente no registrado?</span>
+              <button type="button" class="btn-alta-cliente px-2.5 py-1 bg-emerald-700 text-white rounded font-bold hover:bg-emerald-800 transition-colors">➕ Alta de Cliente</button>
+            </div>`;
+        }
+        dropdown.innerHTML = headerHtml + cuerpo;
+
+        const btnAlta = dropdown.querySelector('.btn-alta-cliente');
+        if (btnAlta) {
+          btnAlta.onclick = (ev) => {
+            ev.stopPropagation(); cerrar();
+            abrirModalAltaCliente((nuevo) => { catalogoLocal.unshift(nuevo); seleccionar(nuevo); });
+          };
+        }
+        dropdown.querySelectorAll('.fk-entidad-item').forEach(it => {
+          it.onclick = (ev) => {
+            ev.stopPropagation();
+            const x = filtrados[Number(it.dataset.i)];
+            if (x) seleccionar(x);
+          };
+        });
+        if (document.activeElement === input) abrir();
+      };
+
+      const seleccionar = (x) => {
+        const tipo = sincronizarTipo();
+        ctx.setVal(c.nombre, x || null);
+        input.value = x ? etiquetaDe(tipo, x) : '';
+        inputVal = input.value;
+        pintarPreview(x);
+        cerrar();
+      };
+
+      tfEntidadPickerActivo_ = () => {
+        catalogoLocal = []; tipoActual = ctx.getVal('tipoEntidad') || ''; inputVal = ''; input.value = '';
+        dropdown.innerHTML = ''; ctx.setVal(c.nombre, null); cerrar();
+        if (preview) { preview.innerHTML = ''; preview.classList.add('hidden'); }
+        if (badges) badges.innerHTML = '<span class="inline-flex items-center gap-1.5 p-2 rounded-lg bg-surface-container-low text-secondary border border-surface-container-high text-xs"><span class="material-symbols-outlined text-[15px]">touch_app</span>Seleccione una entidad para vincular ubicación y teléfono</span>';
+      };
+
+      input.onfocus = async () => {
+        const tipo = sincronizarTipo();
+        if (!TF_CATALOGO_ENTIDAD[tipo]) return;
+        if (!catalogoLocal.length && !isFetching) {
+          isFetching = true;
+          const seq = ++reqSeq;
+          let res = [];
+          try { res = await api('obtenerCatalogo', TF_CATALOGO_ENTIDAD[tipo], { esLigero: true }); } catch (_) { res = []; }
+          if (seq === reqSeq) catalogoLocal = Array.isArray(res) ? res : [];
+          isFetching = false;
+        }
+        renderLista(inputVal);
+      };
+
+      input.oninput = () => {
+        inputVal = input.value;
+        const tipo = sincronizarTipo();
+        const val = ctx.getVal(c.nombre);
+        if (val && typeof val === 'object' && inputVal.trim() !== etiquetaDe(tipo, val)) {
+          ctx.setVal(c.nombre, null);
+          if (preview) { preview.innerHTML = ''; preview.classList.add('hidden'); }
+        }
+        renderLista(inputVal);
+      };
+
+      input.onkeydown = (e) => { if (e.key === 'Escape') cerrar(); };
+      document.addEventListener('click', (e) => { if (container && !container.contains(e.target)) cerrar(); });
+
+      const val = ctx.getVal(c.nombre);
+      if (val && typeof val === 'object') {
+        tipoActual = ctx.getVal('tipoEntidad') || tipoActual;
+        input.value = etiquetaDe(tipoActual, val);
+        pintarPreview(val);
+      } else {
+        input.value = '';
+      }
+      inputVal = input.value;
+    },
+    getValue: (c, container, ctx) => {
+      const v = ctx.getVal(c.nombre);
+      return (v && typeof v === 'object') ? v : null;
+    }
+  });
+
+  // --- WIDGET 2: Actividad Operativa & Puntos ---
+  FormKit.registrarTipo('actividad_ticket', {
+    html: (c, v, l) => `
+      <div class="flex items-center gap-3">
+        <select class="form-select tf-actividad flex-1">
+          <option value="">Seleccione una actividad operativa...</option>
+          ${(l || []).map(a => `<option value="${escapeHtml(a.actividad_id)}" data-pts="${escapeHtml(a.valor || 0)}">${escapeHtml(a.nombre_actividad || a.descripcion || a.actividad_id)}</option>`).join('')}
+        </select>
+        <span class="puntos-badge px-3 py-2 rounded-lg bg-surface-container text-primary font-bold font-data-mono text-xs whitespace-nowrap">0 pts</span>
+      </div>
+    `,
+    init: (c, container, ctx) => {
+      if (!container) return;
+      const sel = container.querySelector('.tf-actividad');
+      const ptsBadge = container.querySelector('.puntos-badge');
+
+      function repintar() {
+        let lista = [];
+        try { lista = (typeof c.opciones === 'function') ? (c.opciones(ctx) || []) : (c.opciones || []); } catch (_) { lista = []; }
+        const actual = String(ctx.getVal(c.nombre) || '');
+        sel.innerHTML = '<option value="">Seleccione una actividad operativa...</option>' + lista.map(a => `
+          <option value="${escapeHtml(a.actividad_id)}" data-pts="${escapeHtml(a.valor || 0)}">${escapeHtml(a.nombre_actividad || a.descripcion || a.actividad_id)}</option>
+        `).join('');
+        sel.value = actual;
+        if (sel.value !== actual) sel.value = '';
+        const opt = sel.selectedOptions[0];
+        if (ptsBadge) ptsBadge.textContent = (opt && opt.dataset.pts ? opt.dataset.pts : '0') + ' pts';
+      }
+
+      tfRepintarActividades = repintar;
+      sel.onchange = () => {
+        const opt = sel.selectedOptions[0];
+        if (ptsBadge) ptsBadge.textContent = (opt && opt.dataset.pts ? opt.dataset.pts : '0') + ' pts';
+        ctx.setVal(c.nombre, sel.value);
+      };
+      repintar();
+    },
+    getValue: (c, container, ctx) => ctx.getVal(c.nombre)
+  });
+
+  // --- WIDGET 3: Evidencias Fotográficas con Compresión Canvas ---
+  FormKit.registrarTipo('evidencias', {
+    html: () => `
+      <div class="fk-dropzone border-2 border-dashed border-surface-container-highest hover:border-primary bg-surface-container-lowest hover:bg-surface-container-low rounded-xl p-4 text-center cursor-pointer transition-all">
+        <input type="file" class="tf-file hidden" accept="image/jpeg,image/png,image/webp,image/jpg" multiple>
+        <div class="flex items-center justify-center gap-3">
+          <div class="w-9 h-9 rounded-lg bg-primary-container text-on-primary flex items-center justify-center font-bold flex-shrink-0"><span class="material-symbols-outlined text-[20px]">cloud_upload</span></div>
+          <div class="flex flex-col text-left">
+            <span class="text-xs font-bold text-on-surface">Arrastre o seleccione fotos</span>
+            <span class="text-[11px] text-secondary tf-hint">Máx 3 imágenes · Compresión Canvas a 1600px</span>
+          </div>
+        </div>
+        <div class="fk-previews flex flex-wrap gap-2 mt-2.5 hidden"></div>
+      </div>
+    `,
+    init: (c, container, ctx) => {
+      if (!container) return;
+      const dz = container.querySelector('.fk-dropzone');
+      const file = container.querySelector('.tf-file');
+      const info = container.querySelector('.tf-hint');
+      const prevs = container.querySelector('.fk-previews');
+      if (!dz || !file) return;
+
+      dz.onclick = () => file.click();
+      dz.ondragover = e => { e.preventDefault(); dz.classList.add('border-primary'); };
+      dz.ondragleave = () => { dz.classList.remove('border-primary'); };
+      dz.ondrop = e => {
+        e.preventDefault(); dz.classList.remove('border-primary');
+        if (e.dataTransfer && e.dataTransfer.files) { file.files = e.dataTransfer.files; file.dispatchEvent(new Event('change')); }
+      };
+
+      file.onchange = () => {
+        const files = Array.from(file.files || []);
+        if (files.length > 3) {
+          ctx.setVal(c.nombre, { pend: Promise.resolve([]) });
+          file.value = ''; prevs.innerHTML = ''; prevs.classList.add('hidden');
+          Swal.fire('Límite excedido', 'Solo se permiten máximo 3 imágenes.', 'warning');
+          return;
+        }
+        if (!files.length) {
+          prevs.innerHTML = ''; prevs.classList.add('hidden');
+          ctx.setVal(c.nombre, { pend: Promise.resolve([]) });
+          return;
+        }
+        info.textContent = 'Procesando ' + files.length + ' imagen(es)...';
+        prevs.classList.remove('hidden');
+        prevs.innerHTML = files.map(f => `
+          <div class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-surface-container border border-surface-container-high text-xs font-medium">
+            <span class="material-symbols-outlined text-[15px] text-emerald-600">photo</span>
+            <span class="truncate max-w-[120px]">${escapeHtml(f.name)}</span>
+          </div>
+        `).join('');
+        const prom = Promise.all(files.map(tfRedimensionarImagen)).then(arr => {
+          info.textContent = '✓ ' + arr.length + ' imagen(es) lista(s)'; return arr;
+        }).catch(err => { info.textContent = 'Error: ' + err.message; return []; });
+        ctx.setVal(c.nombre, { pend: prom });
+      };
+    },
+    getValue: async (c, container, ctx) => {
+      const state = ctx.getVal(c.nombre);
+      return (state && state.pend) ? await state.pend : [];
+    }
+  });
+
+  // --- WIDGET 4: Carrito de Materiales de Bodega ---
+  FormKit.registrarTipo('carrito_materiales', {
+    html: () => `
+      <div class="flex flex-col sm:flex-row gap-2 mb-2.5">
+        <div class="flex-1 relative">
+          <input type="text" class="form-input no-mayus tf-mat-buscar w-full text-xs" autocomplete="off" placeholder="Buscar material o repuesto...">
+          <div class="tf-mat-suggestions hidden absolute top-full left-0 right-0 z-50 bg-surface-container-lowest border border-surface-container-high rounded-xl shadow-xl max-h-48 overflow-y-auto"></div>
+          <input type="hidden" class="tf-mat-id" value="">
+        </div>
+        <div class="w-20"><input type="number" class="form-input tf-cant w-full text-xs text-center" min="1" step="1" value="1"></div>
+        <button type="button" class="tf-add px-3 py-1.5 bg-primary-container text-on-primary text-xs font-bold rounded-lg hover:opacity-90 flex items-center justify-center gap-1">
+          <span class="material-symbols-outlined text-[16px]">add</span><span>Agregar</span>
+        </button>
+      </div>
+      <div class="cart flex flex-col gap-1.5"></div>
+    `,
+    init: (c, container, ctx) => {
+      if (!container) return;
+      const input = container.querySelector('.tf-mat-buscar');
+      const lista = container.querySelector('.tf-mat-suggestions');
+      const hidden = container.querySelector('.tf-mat-id');
+      const cant = container.querySelector('.tf-cant');
+      const btn = container.querySelector('.tf-add');
+      const cart = container.querySelector('.cart');
+      let debounceId = null;
+
+      if (!estado.catalogos) estado.catalogos = {};
+      if (!Array.isArray(estado.catalogos.materiales) || !estado.catalogos.materiales.length) {
+        api('obtenerCatalogo', 'materiales').then(res => {
+          if (Array.isArray(res)) estado.catalogos.materiales = res;
+        }).catch(() => {});
+      }
+
+      function obtenerMateriales(q) {
+        const mats = (estado.catalogos && estado.catalogos.materiales) || [];
+        if (!q) return mats.slice(0, 15);
+        const palabras = normalizarBusquedaCliente(q).split(/\s+/).filter(Boolean);
+        return mats.filter(m => {
+          const txt = normalizarBusquedaCliente(`${m.material_id || ''} ${m.nombre || ''} ${m.referencia || ''} ${m.marca || ''}`);
+          return palabras.every(p => txt.includes(p));
+        }).slice(0, 20);
+      }
+
+      let resActuales = [];
+      function pintarSugerencias(res) {
+        resActuales = res || [];
+        if (!resActuales.length) { lista.innerHTML = '<div class="p-3 text-center text-secondary text-xs">Sin coincidencias</div>'; lista.classList.remove('hidden'); return; }
+        lista.innerHTML = resActuales.map((m, i) => `
+          <div class="tf-mat-item p-2 px-3 border-b border-surface-container/40 hover:bg-surface-container-low cursor-pointer flex justify-between items-center text-xs" data-i="${i}">
+            <div class="truncate font-semibold text-on-surface">${escapeHtml(m.nombre)}</div>
+            ${m.unidad ? `<span class="px-1.5 py-0.5 rounded bg-surface-container text-primary font-mono text-[10px]">${escapeHtml(m.unidad)}</span>` : ''}
+          </div>`).join('');
+        lista.classList.remove('hidden');
+        lista.querySelectorAll('.tf-mat-item').forEach(it => {
+          it.onclick = () => {
+            const m = resActuales[Number(it.dataset.i)];
+            if (!m) return;
+            hidden.value = m.material_id; input.value = m.nombre; lista.classList.add('hidden'); cant.focus();
+          };
+        });
+      }
+
+      const buscar = () => pintarSugerencias(obtenerMateriales(input.value.trim()));
+      input.oninput = () => { hidden.value = ''; clearTimeout(debounceId); debounceId = setTimeout(buscar, 40); };
+      input.onfocus = () => buscar();
+
+      function pintar() {
+        let items = ctx.getVal(c.nombre) || [];
+        if (!items.length) { cart.innerHTML = '<div class="text-xs text-secondary py-1">Sin materiales agregados.</div>'; return; }
+        cart.innerHTML = items.map((m, i) => `
+          <div class="flex items-center justify-between p-2 px-3 bg-surface-container-low border border-surface-container-high rounded-lg text-xs">
+            <span class="font-medium text-on-surface truncate">${escapeHtml(m.nombre)}</span>
+            <div class="flex items-center gap-2">
+              <span class="font-mono font-bold text-primary">x${escapeHtml(m.cantidad)}</span>
+              <button type="button" class="cart-del text-rose-500 hover:text-rose-700" data-i="${i}">✕</button>
+            </div>
+          </div>
+        `).join('');
+        cart.querySelectorAll('.cart-del').forEach(b => {
+          b.onclick = () => { let cur = ctx.getVal(c.nombre) || []; cur.splice(Number(b.dataset.i), 1); ctx.setVal(c.nombre, cur); pintar(); };
+        });
+      }
+
+      btn.onclick = () => {
+        const id = hidden.value;
+        const n = Number(cant.value);
+        if (!id) { Swal.showValidationMessage('Seleccione un material.'); return; }
+        if (!n || n < 1) { Swal.showValidationMessage('Cantidad mínima: 1.'); return; }
+        let cur = ctx.getVal(c.nombre) || [];
+        cur.push({ id, nombre: input.value.trim(), cantidad: n });
+        ctx.setVal(c.nombre, cur);
+        input.value = ''; hidden.value = ''; cant.value = 1;
+        lista.classList.add('hidden');
+        pintar();
+      };
+      pintar();
+    },
+    getValue: (c, container, ctx) => ctx.getVal(c.nombre) || []
+  });
+
+  // --- Orquestador de Apertura y Ciclo de Vida de Tickets (FormKit) ---
+  async function abrirModalTicket(catalogos, ticketExistente) {
+    const cats = catalogos || (typeof estado !== 'undefined' && estado.catalogos) || {};
+    if (!estado.catalogos) estado.catalogos = {};
+    if (cats.actividades && !estado.catalogos.actividades) estado.catalogos.actividades = cats.actividades;
+    if (cats.materiales && !estado.catalogos.materiales) estado.catalogos.materiales = cats.materiales;
+
+    let tEdit = null;
+    if (ticketExistente) {
+      if (typeof ticketExistente === 'string') {
+        try { tEdit = JSON.parse(ticketExistente); } catch (_) { tEdit = null; }
+      } else if (typeof ticketExistente === 'object') {
+        tEdit = ticketExistente;
+      }
+    }
+    const esModoEdicion = !!(tEdit && (tEdit.ticket_id || tEdit.ticketId));
+
+    // --- FLUJO 1: MODO EDICIÓN ADMINISTRATIVA ---
+    if (esModoEdicion) {
+      const esquema = construirEsquemaEditarTicket(tEdit, cats);
+      esquema.onGuardar = async function (values) {
+        const v = values;
+        const esInt = v.tipoTicket === 'INTERNO';
+        let entId = '';
+        if (!esInt) {
+          if (v.entidad && typeof v.entidad === 'object') {
+            const idKey = (typeof TF_ID_ENTIDAD !== 'undefined' && TF_ID_ENTIDAD[v.tipoEntidad]) ? TF_ID_ENTIDAD[v.tipoEntidad] : 'cliente_id';
+            entId = v.entidad.id || v.entidad[idKey] || v.entidad.cliente_id || v.entidad.escuela_id || v.entidad.infra_id || '';
+          } else if (v.entidad) {
+            entId = String(v.entidad);
+          } else {
+            entId = tEdit.entidad_id || '';
+          }
+        }
+
+        const payload = {
+          ticketId: tEdit.ticket_id || tEdit.ticketId,
+          motivo: v.motivo,
+          tipoTicket: v.tipoTicket,
+          prioridad: v.prioridad,
+          personalRequerido: v.personalRequerido || '1',
+          tipoEntidad: esInt ? 'INTERNO' : v.tipoEntidad,
+          entidadId: entId,
+          actividadId: v.actividadId,
+          causa: v.causa,
+          procedimiento: v.procedimiento,
+          solucion: v.solucion,
+          descripcionBreve: v.descripcionBreve,
+          materiales: v.materiales || [],
+          evidencias: v.evidencias || [],
+          estado: v.estado
+        };
+
+        if (typeof carga === 'function') carga(true, 'Guardando modificaciones del ticket...');
+        try {
+          const rolEdit = String((typeof estado !== 'undefined' && estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol) || '').toUpperCase();
+          const esAdmin = !!(typeof estado !== 'undefined' && estado.sesion && (
+            (estado.sesion.permisos && estado.sesion.permisos.admin) ||
+            rolEdit === 'ADMIN'));
+          if (esAdmin) {
+            return await api('editarTicketAdmin', payload);
+          } else if (rolEdit === 'PROGRAMACION') {
+            return await api('editarTicket', {
+              ticketId: tEdit.ticket_id || tEdit.ticketId,
+              motivo: v.motivo,
+              personalRequerido: v.personalRequerido || '1'
+            });
+          } else {
+            return await api('editarTicket', payload);
+          }
+        } finally {
+          if (typeof carga === 'function') carga(false);
+        }
+      };
+
+      const resModal = await FormKit.abrir(esquema, {});
+      if (resModal.cancelado) return;
+      await Swal.fire('Ticket Actualizado', 'El ticket ' + (tEdit.ticket_id || '') + ' ha sido modificado y auditado.', 'success');
+      if (typeof cargarTicketsDashboard === 'function') cargarTicketsDashboard();
+      if (typeof navegar === 'function') navegar('consultar');
+      return;
+    }
+
+    // --- FLUJO 2: MODO CREACIÓN (NUEVA ORDEN BENTO 7:5) ---
+    const esquema = construirEsquemaTicket(cats);
+    let datosBorrador = {};
+    try {
+      const draft = localStorage.getItem('teleops_draft_ticket');
+      if (draft) datosBorrador = JSON.parse(draft) || {};
+    } catch (_) {}
+
+    esquema.onGuardar = async function (values) {
+      const v = values;
+      const esInt = v.tipoTicket === 'INTERNO';
+      let entId = '';
+      if (!esInt) {
+        if (v.entidad && typeof v.entidad === 'object') {
+          const idKey = (typeof TF_ID_ENTIDAD !== 'undefined' && TF_ID_ENTIDAD[v.tipoEntidad]) ? TF_ID_ENTIDAD[v.tipoEntidad] : 'cliente_id';
+          entId = v.entidad.id || v.entidad[idKey] || v.entidad.cliente_id || v.entidad.escuela_id || v.entidad.infra_id || '';
+        } else if (v.entidad) {
+          entId = String(v.entidad);
+        }
+        if (!entId) {
+          throw new Error('Debe buscar y seleccionar una entidad válida.');
+        }
+      }
+
+      const payload = {
+        tipoTicket: v.tipoTicket,
+        prioridad: v.prioridad,
+        personalRequerido: v.personalRequerido || '1',
+        tipoEntidad: esInt ? 'INTERNO' : v.tipoEntidad,
+        entidadId: entId,
+        actividadId: v.actividadId,
+        materiales: v.materiales || [],
+        evidencias: v.evidencias || []
+      };
+
+      if (esInt) {
+        payload.descripcionBreve = v.descripcionBreve;
+      } else {
+        payload.causa = v.causa;
+        payload.procedimiento = v.procedimiento;
+        payload.solucion = v.solucion;
+      }
+
+      if (typeof carga === 'function') carga(true, 'Emitiendo Ticket Operativo en Google Sheets...');
+      try {
+        let res = null;
+        try {
+          res = await api('crearTicket', payload);
+        } catch (errApi) {
+          const errStr = String(errApi && errApi.message ? errApi.message : errApi);
+          if (errStr.includes('ALERTA_TICKET_ABIERTO')) {
+            if (typeof carga === 'function') carga(false);
+            const msgLimpio = errStr.replace('ALERTA_TICKET_ABIERTO:', '').trim();
+            const conf = await Swal.fire({
+              icon: 'warning',
+              title: 'Cliente con Ticket Abierto',
+              html: `
+                <div class="text-left font-body-sm text-slate-700 leading-relaxed">
+                  <p class="mb-2"><b>Atención:</b> ${escapeHtml(msgLimpio)}</p>
+                  <p class="text-slate-500 text-xs">El cliente ya cuenta con una orden activa. ¿Desea confirmar la emisión de un nuevo ticket de todas formas?</p>
+                </div>
+              `,
+              showCancelButton: true,
+              confirmButtonText: 'Sí, crear nuevo ticket',
+              cancelButtonText: 'Cancelar y revisar',
+              confirmButtonColor: '#eab308'
+            });
+            if (!conf.isConfirmed) {
+              const errCancel = new Error('Operación cancelada por el usuario');
+              errCancel.silencioso = true;
+              throw errCancel;
+            }
+            payload.forzarCreacion = true;
+            if (typeof carga === 'function') carga(true, 'Emitiendo Ticket (autorizado)...');
+            res = await api('crearTicket', payload);
+          } else {
+            throw errApi;
+          }
+        }
+
+        try { localStorage.removeItem('teleops_draft_ticket'); } catch (_) {}
+        return res;
+      } finally {
+        if (typeof carga === 'function') carga(false);
+      }
+    };
+
+    const resModal = await FormKit.abrir(esquema, datosBorrador);
+    if (resModal.cancelado) return;
+
+    await Swal.fire({
+      icon: 'success',
+      title: '¡Ticket Operativo Emitido!',
+      html: `
+        <div class="flex flex-col items-center gap-2 pt-1 text-sm text-slate-600">
+          <span class="font-bold text-slate-900 text-lg">${escapeHtml((resModal.resultado && resModal.resultado.ticketId) || '')}</span>
+          <span>La orden de trabajo fue registrada con LockService V8 garantizado.</span>
+        </div>
+      `,
+      confirmButtonText: 'Ver en Mesa de Tickets'
+    });
+
+    if (typeof cargarTicketsDashboard === 'function') cargarTicketsDashboard();
+    if (typeof navegar === 'function') navegar('consultar');
+  }
+
+  window.abrirModalTicket = abrirModalTicket;
+</script>

@@ -1,0 +1,389 @@
+<script>
+  /* ============================================================
+     MÓDULO SMARTHUB Y DETALLE DE TICKETS (FASE 5 - ENTERPRISE V2)
+     Google Stitch: Mobile Drawer Operativo, Life Cycle Stepper,
+     Timeline Vertical SVG & Acciones Táctiles para Cuadrillas.
+     ============================================================ */
+
+  /**
+   * Globitos de contacto adaptados para el modal y panel lateral de SmartHub
+   * Delega directamente en el formateador canónico UI_Formatters.
+   */
+  function renderizarGlobitosContactoDetalle_(t) {
+    if (typeof window.renderizarGlobitosContacto_ === 'function') {
+      return window.renderizarGlobitosContacto_(t);
+    }
+    return '';
+  }
+  function renderizarGlobitosContactoSmartHub_(t) {
+    if (typeof window.renderizarGlobitosContacto_ === 'function') {
+      return window.renderizarGlobitosContacto_(t);
+    }
+    return '';
+  }
+
+  /**
+   * Formateador de fallas y diagnósticos técnicos en párrafos estructurados
+   */
+  function formatearDescripcionFallaHtml_(texto) {
+    if (!texto || !String(texto).trim()) {
+      return '<p class="text-slate-400 italic">Sin reporte detallado de falla.</p>';
+    }
+    const str = String(texto).trim();
+    const lineas = str.split('\n').map(l => l.trim()).filter(Boolean);
+    const formatted = lineas.map(l => {
+      const m = l.match(/^([A-ZÁÉÍÓÚÑa-záéíóúñ\s]{3,25}):\s*(.*)$/);
+      if (m) {
+        return '<p><strong class="font-semibold text-slate-900">' + escapeHtml(m[1].toUpperCase()) + ':</strong> ' + escapeHtml(m[2]) + '</p>';
+      }
+      return '<p>' + escapeHtml(l) + '</p>';
+    });
+    return formatted.join('');
+  }
+
+  /**
+   * Renderizador del Stepper Horizontal del Ciclo de Vida del Ticket
+   */
+  function renderizarStepperCicloVida_(estadoActual, estadoVisita) {
+    const estados = ['Creado', 'Programado', 'Pendiente', 'Auditar', 'Cerrado'];
+    const estNorm = String(estadoActual || 'Creado').trim();
+
+    if (estNorm.toUpperCase() === 'CANCELADO') {
+      return [
+        '<nav aria-label="Ciclo de vida del ticket" class="px-4 sm:px-5 py-2.5 bg-rose-50/75 border-b border-rose-100">',
+        '  <div class="flex items-center justify-center gap-2 text-xs font-bold text-rose-600">',
+        '    <span class="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span>',
+        '    <span>🔴 TICKET CANCELADO</span>',
+        '  </div>',
+        '</nav>'
+      ].join('');
+    }
+
+    const idxActual = estados.findIndex(e => e.toUpperCase() === estNorm.toUpperCase());
+    const idxValido = idxActual >= 0 ? idxActual : 0;
+
+    let extraTag = '';
+    let extraTagMobile = '';
+    if (estados[idxValido] === 'Programado') {
+      if (estadoVisita === 'Confirmada') {
+        extraTag = ' <span class="inline-flex px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">✓ Confirmada</span>';
+        extraTagMobile = ' <span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">✓ Confirmada</span>';
+      } else {
+        extraTag = ' <span class="inline-flex px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 animate-pulse">Por Confirmar</span>';
+        extraTagMobile = ' <span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-100 text-amber-800">Por Confirmar</span>';
+      }
+    }
+
+    // Nodos para Mobile (100% de ancho sin recorte)
+    const mobileDotsHtml = estados.map((e, i) => {
+      let dot = '';
+      if (i < idxValido) {
+        dot = '<span class="w-2.5 h-2.5 rounded-full bg-emerald-500 flex-shrink-0" title="' + e + ' (Completado)"></span>';
+      } else if (i === idxValido) {
+        dot = '<span class="w-3.5 h-3.5 rounded-full bg-brand-600 ring-4 ring-blue-100 flex-shrink-0 animate-pulse" title="' + e + ' (Actual)"></span>';
+      } else {
+        dot = '<span class="w-2.5 h-2.5 rounded-full bg-slate-300 flex-shrink-0" title="' + e + ' (Pendiente)"></span>';
+      }
+      const line = (i < estados.length - 1)
+        ? '<div class="flex-1 h-0.5 ' + (i < idxValido ? 'bg-emerald-300' : 'bg-slate-200') + ' mx-1"></div>'
+        : '';
+      return dot + line;
+    }).join('');
+
+    // Nodos para Desktop / Tablet
+    const desktopStepsHtml = estados.map((e, i) => {
+      let stepContent = '';
+      if (i === idxValido) {
+        stepContent = [
+          '<div class="flex items-center gap-1.5 font-semibold text-brand-600 shrink-0">',
+          '  <span class="w-2.5 h-2.5 rounded-full bg-brand-500 ring-4 ring-blue-100 flex-shrink-0 animate-pulse"></span>',
+          '  <span>' + e + '</span>' + extraTag,
+          '</div>'
+        ].join('');
+      } else if (i < idxValido) {
+        stepContent = [
+          '<div class="flex items-center gap-1.5 font-medium text-emerald-600 shrink-0">',
+          '  <span class="w-2 h-2 rounded-full bg-emerald-500 flex-shrink-0"></span>',
+          '  <span>' + e + '</span>',
+          '</div>'
+        ].join('');
+      } else {
+        stepContent = [
+          '<div class="flex items-center gap-1.5 text-slate-400 font-medium shrink-0">',
+          '  <span class="w-2 h-2 rounded-full bg-slate-300 flex-shrink-0"></span>',
+          '  <span>' + e + '</span>',
+          '</div>'
+        ].join('');
+      }
+
+      const divider = (i < estados.length - 1)
+        ? '<div class="flex-1 mx-2 h-0.5 ' + (i < idxValido ? 'bg-emerald-200' : 'bg-slate-200') + '"></div>'
+        : '';
+      return stepContent + divider;
+    }).join('');
+
+    return [
+      '<nav aria-label="Ciclo de vida del ticket" class="px-4 sm:px-5 py-2.5 bg-slate-50/75 border-b border-slate-100">',
+      '  <!-- Vista Móvil (100% contenida sin truncamiento) -->',
+      '  <div class="sm:hidden flex flex-col gap-1.5">',
+      '    <div class="flex items-center justify-between w-full px-1">',
+      '      ' + mobileDotsHtml,
+      '    </div>',
+      '    <div class="flex items-center justify-between text-[11px] pt-1 border-t border-slate-100">',
+      '      <span class="text-slate-400 font-medium">Etapa ' + (idxValido + 1) + ' de 5:</span>',
+      '      <span class="font-bold text-slate-800 flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-brand-500"></span>' + estados[idxValido] + extraTagMobile + '</span>',
+      '    </div>',
+      '  </div>',
+      '  <!-- Vista Tablet/Desktop Expandida -->',
+      '  <div class="hidden sm:flex items-center justify-between text-xs overflow-x-auto custom-scrollbar">',
+      '    ' + desktopStepsHtml,
+      '  </div>',
+      '</nav>'
+    ].join('');
+  }
+
+  /**
+   * Alias de Trazabilidad Unificado: Redirige verDetalle a abrirSmartHub
+   */
+  async function verDetalle(id) {
+    return abrirSmartHub(id);
+  }
+
+  /**
+   * Renderizador de Línea de Tiempo / Bitácora Inmutable de Operaciones (Enterprise Pro)
+   * Formatea el historial de eventos en un timeline visual sin redundancias ni modales superpuestos.
+   */
+  function renderizarTimelineHistorialHtml_(hist, t) {
+    if (!Array.isArray(hist) || !hist.length) {
+      return [
+        '<div class="text-center py-10 px-4 bg-slate-50/70 border border-dashed border-slate-200 rounded-2xl flex flex-col items-center justify-center gap-2">',
+        '  <span class="w-10 h-10 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center text-lg">🕒</span>',
+        '  <h5 class="text-xs font-bold text-slate-700">Sin historial registrado aún</h5>',
+        '  <p class="text-[11px] text-slate-500 max-w-sm">No se han registrado visitas, cambios de estado ni eventos de trazabilidad para esta orden.</p>',
+        '</div>'
+      ].join('');
+    }
+
+    return [
+      '<div class="relative pl-5 sm:pl-7 pb-2 space-y-4">',
+      hist.map((x, idx) => {
+        const evStr = String(x.evento || '').trim().toUpperCase();
+        let bColor = '#2563eb';
+        let bBg = 'bg-blue-50';
+        let bBorder = 'border-blue-200';
+        let bText = 'text-blue-700';
+        let evIcon = '📅';
+        let labelEvento = escapeHtml(x.evento || 'Evento');
+
+        if (evStr === 'RECHAZO_REPROGRAMAR' || evStr === 'RECHAZO_AUDITORIA' || evStr.includes('RECHAZO_ACTIVIDAD')) {
+          bColor = '#ef4444'; bBg = 'bg-rose-50'; bBorder = 'border-rose-200'; bText = 'text-rose-700'; evIcon = '⚠️';
+          labelEvento = 'RECHAZO EN CAMPO';
+        } else if (evStr === 'RECHAZO_EVIDENCIAS' || evStr === 'RECHAZO_DOCUMENTAL') {
+          bColor = '#f59e0b'; bBg = 'bg-amber-50'; bBorder = 'border-amber-200'; bText = 'text-amber-800'; evIcon = '📷';
+          labelEvento = 'FALTA DE EVIDENCIAS';
+        } else if (evStr === 'VISITA_PARCIAL_PENDIENTE' || evStr === 'POSPUESTO' || evStr === 'POSPONER') {
+          bColor = '#0284c7'; bBg = 'bg-sky-50'; bBorder = 'border-sky-200'; bText = 'text-sky-800'; evIcon = '⏸️';
+          labelEvento = 'VISITA PARCIAL / POSPUESTO';
+        } else if (evStr === 'SUBSANACION_EVIDENCIAS') {
+          bColor = '#6366f1'; bBg = 'bg-indigo-50'; bBorder = 'border-indigo-200'; bText = 'text-indigo-700'; evIcon = '📝';
+          labelEvento = 'SUBSANACIÓN SOPORTE';
+        } else if (evStr === 'AUDITORIA_SOLICITADA' || evStr === 'ATENCION_EN_SITIO' || evStr === 'EN_SITIO') {
+          bColor = '#8b5cf6'; bBg = 'bg-purple-50'; bBorder = 'border-purple-200'; bText = 'text-purple-700'; evIcon = '🛠️';
+          labelEvento = 'ATENDIDO EN CAMPO';
+        } else if (evStr === 'CIERRE_AUDITADO' || evStr === 'CIERRE') {
+          bColor = '#10b981'; bBg = 'bg-emerald-50'; bBorder = 'border-emerald-200'; bText = 'text-emerald-800'; evIcon = '✅';
+          labelEvento = 'CIERRE AUDITADO & CERTIFICADO';
+        } else if (evStr === 'VISITA_CONFIRMADA') {
+          bColor = '#10b981'; bBg = 'bg-emerald-50'; bBorder = 'border-emerald-200'; bText = 'text-emerald-800'; evIcon = '🟢';
+          labelEvento = 'VISITA CONFIRMADA';
+        } else if (evStr === 'VISITA_NOVEDAD') {
+          bColor = '#f59e0b'; bBg = 'bg-amber-50'; bBorder = 'border-amber-200'; bText = 'text-amber-800'; evIcon = '🟡';
+          labelEvento = 'NOVEDAD REGISTRADA';
+        } else if (evStr === 'REPROGRAMADO') {
+          bColor = '#8b5cf6'; bBg = 'bg-purple-50'; bBorder = 'border-purple-200'; bText = 'text-purple-700'; evIcon = '🔄';
+          labelEvento = 'REPROGRAMADO';
+        } else if (evStr === 'PROGRAMADO') {
+          bColor = '#3b82f6'; bBg = 'bg-blue-50'; bBorder = 'border-blue-200'; bText = 'text-blue-700'; evIcon = '📅';
+          labelEvento = 'PROGRAMACIÓN INICIAL';
+        } else if (evStr === 'CREADO' || evStr === 'CREACION') {
+          bColor = '#64748b'; bBg = 'bg-slate-100'; bBorder = 'border-slate-200'; bText = 'text-slate-700'; evIcon = '✨';
+          labelEvento = 'TICKET CREADO';
+        }
+        const fnEvSh = window.extraerUrlsEvidencias_ || (typeof extraerUrlsEvidencias_ === 'function' ? extraerUrlsEvidencias_ : null);
+        const evFotos = fnEvSh ? fnEvSh(x) : String(x.evidencias_url || '').split(/[\n,]+/).map(u => u.trim()).filter(u => u.startsWith('http:') || u.startsWith('https:'));
+        let fotosItemHtml = '';
+        if (evFotos.length) {
+          fotosItemHtml = [
+            '<div class="pt-1">',
+            '  <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">Evidencias Adjuntas (' + evFotos.length + '):</span>',
+            '  <div class="flex flex-wrap gap-1.5">',
+            evFotos.map((u, i) => '<a href="' + escapeHtml(u) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-lg text-xs font-semibold hover:bg-emerald-100 transition-colors shadow-2xs">📷 Foto ' + (i + 1) + ' ↗</a>').join(''),
+            '  </div>',
+            '</div>'
+          ].join('');
+        }
+
+        const fhProg = typeof formatearFechaHoraHist_ === 'function' ? formatearFechaHoraHist_(x.fecha_programada, x.hora_programada) : (x.fecha_programada || '');
+        const fhRegistro = x.fecha_registro || x.timestamp || x.fecha || '';
+        const fhDisplay = fhRegistro ? escapeHtml(String(fhRegistro).slice(0, 19).replace('T', ' ')) : (fhProg ? escapeHtml(fhProg) : '—');
+
+        const badgeVisita = x.estado_visita ? (
+          '<span class="badge-visita ' + escapeHtml((x.estado_visita || '').replace(/\s+/g, '_')) + '">' + escapeHtml(x.estado_visita) + '</span>'
+        ) : '';
+
+        const nomOp = (typeof obtenerNombreOperadorHistorial_ === 'function')
+          ? obtenerNombreOperadorHistorial_(x.operador_nombre || x.operador || x.creado_por || x.usuario || x.usuario_email)
+          : (x.operador_nombre || x.operador || x.creado_por || 'Sistema / Bot');
+        const esNovedadEv = (x.evento === 'VISITA_NOVEDAD' || String(x.evento).includes('NOVEDAD') || String(x.observacion || '').toLowerCase().includes('novedad'));
+        const badgeAutor = esNovedadEv
+          ? '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-300 shadow-2xs"><span class="material-symbols-outlined text-[13px] text-amber-700">warning</span> Novedad por: ' + escapeHtml(nomOp) + '</span>'
+          : '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200"><span class="material-symbols-outlined text-[13px] text-slate-500">person</span> ' + escapeHtml(nomOp) + '</span>';
+
+        return [
+          '<div class="relative group pb-4 last:pb-1">',
+          '  <!-- Línea vertical del timeline -->',
+          '  <div class="absolute -left-[17px] sm:-left-[23px] top-4 -bottom-4 w-0.5 bg-slate-200 group-last:hidden"></div>',
+          '  <!-- Nodo circular con color temático -->',
+          '  <div class="absolute -left-[24px] sm:-left-[30px] top-2.5 w-4 h-4 rounded-full border-2 border-white shadow-xs" style="background-color: ' + bColor + ';"></div>',
+          '  <!-- Tarjeta de evento estilo Bitácora -->',
+          '  <div class="bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl p-3.5 sm:p-4 shadow-2xs transition-all space-y-2.5" style="border-left: 4px solid ' + bColor + ';">',
+          '    <!-- Encabezado de la tarjeta -->',
+          '    <div class="flex items-center justify-between gap-2 flex-wrap pb-2 border-b border-slate-100">',
+          '      <div class="flex items-center gap-2 flex-wrap">',
+          '        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-bold font-mono ' + bBg + ' ' + bText + ' border ' + bBorder + '">',
+          '          <span>' + evIcon + '</span>',
+          '          <span>' + labelEvento + '</span>',
+          '        </span>',
+          '        ' + badgeVisita,
+          '        <span class="text-[10px] text-slate-400 font-mono">#' + (idx + 1) + '</span>',
+          '        ' + badgeAutor,
+          '      </div>',
+          '      <div class="text-[11px] font-mono text-slate-500 font-medium flex items-center gap-1">',
+          '        <span>🕒</span>',
+          '        <span>' + fhDisplay + '</span>',
+          '      </div>',
+          '    </div>',
+          '    <!-- Detalles de cuadrilla y agenda -->',
+          '    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">',
+          (x.tecnico_nombre ? (
+            '      <div class="flex items-center gap-1.5 text-slate-700 bg-slate-50 p-2 rounded-lg border border-slate-100">' +
+            '        <span class="material-symbols-outlined text-[16px] text-slate-400">groups</span>' +
+            '        <div><span class="text-[10px] uppercase font-bold text-slate-400 block">Cuadrilla:</span><strong class="text-slate-900">' + escapeHtml(x.tecnico_nombre) + '</strong></div>' +
+            '      </div>'
+          ) : (
+            '      <div class="flex items-center gap-1.5 text-slate-400 bg-slate-50/60 p-2 rounded-lg border border-slate-100">' +
+            '        <span class="material-symbols-outlined text-[16px]">groups</span>' +
+            '        <div><span class="text-[10px] uppercase font-bold text-slate-400 block">Cuadrilla:</span><span class="italic">Sin cuadrilla asignada</span></div>' +
+            '      </div>'
+          )),
+          (fhProg ? (
+            '      <div class="flex items-center gap-1.5 text-slate-700 bg-slate-50 p-2 rounded-lg border border-slate-100">' +
+            '        <span class="material-symbols-outlined text-[16px] text-slate-400">calendar_month</span>' +
+            '        <div><span class="text-[10px] uppercase font-bold text-slate-400 block">Agenda Operativa:</span><span class="font-mono font-bold text-slate-800">' + escapeHtml(fhProg) + '</span></div>' +
+            '      </div>'
+          ) : ''),
+          '    </div>',
+          '    <!-- Observación o Motivo -->',
+          (x.observacion ? (
+            '    <div class="p-2.5 rounded-lg bg-amber-50/70 border-l-3 border-amber-400 text-xs text-slate-800 shadow-2xs font-medium">' +
+            (esNovedadEv ? '<div class="text-[10.5px] font-bold uppercase tracking-wider text-amber-900 mb-1 flex items-center gap-1"><span class="material-symbols-outlined text-[13px] text-amber-700">warning</span> Novedad registrada por: ' + escapeHtml(nomOp) + '</div>' : '') +
+            '      <span class="italic text-slate-800">"' + escapeHtml(x.observacion) + '"</span>' +
+            '    </div>'
+          ) : ''),
+          '    <!-- Fotos -->',
+          fotosItemHtml,
+          '    <!-- Footer con Operador -->',
+          '    <div class="pt-1 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">',
+          '      <span>Registrado por: <strong class="font-semibold text-slate-700">' + escapeHtml(nomOp) + '</strong></span>',
+          '      <span class="text-[10px] text-slate-400 font-mono">' + escapeHtml(x.ticket_id || (t && t.ticket_id) || '') + '</span>',
+          '    </div>',
+          '  </div>',
+          '</div>'
+        ].filter(Boolean).join('');
+      }).join(''),
+      '</div>'
+    ].join('');
+  }
+
+  /**
+   * Conmutador de Pestañas Integrado de SmartHub (Ficha Técnica vs Bitácora de Trazabilidad)
+   * Elimina modales redundantes permitiendo una transición fluida en la misma ventana modal.
+   */
+  window.conmutarTabSmartHub_ = function(tab) {
+    const tabDet = document.getElementById('tabContentSmartHubDetalles');
+    const tabTra = document.getElementById('tabContentSmartHubTrazabilidad');
+    const btnDet = document.getElementById('btnTabSmartHubDetalles');
+    const btnTra = document.getElementById('btnTabSmartHubTrazabilidad');
+    if (!tabDet || !tabTra) return;
+
+    if (tab === 'trazabilidad') {
+      tabDet.classList.add('hidden');
+      tabTra.classList.remove('hidden');
+      if (btnDet) {
+        btnDet.className = 'tab-smarthub-btn text-slate-500 hover:text-slate-800 border-b-2 border-transparent pb-2 px-2.5 sm:px-3 font-medium text-xs flex items-center gap-1.5 transition-all cursor-pointer';
+      }
+      if (btnTra) {
+        btnTra.className = 'tab-smarthub-btn text-brand-600 border-b-2 border-brand-500 pb-2 px-2.5 sm:px-3 font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer';
+      }
+    } else {
+      tabTra.classList.add('hidden');
+      tabDet.classList.remove('hidden');
+      if (btnDet) {
+        btnDet.className = 'tab-smarthub-btn text-brand-600 border-b-2 border-brand-500 pb-2 px-2.5 sm:px-3 font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer';
+      }
+      if (btnTra) {
+        btnTra.className = 'tab-smarthub-btn text-slate-500 hover:text-slate-800 border-b-2 border-transparent pb-2 px-2.5 sm:px-3 font-medium text-xs flex items-center gap-1.5 transition-all cursor-pointer';
+      }
+    }
+  };
+
+  /**
+   * Alias de Trazabilidad Directo (Compatibilidad hacia atrás):
+   * Abre directamente el SmartHub unificado enfocado en la pestaña de Trazabilidad sin modal anidado.
+   */
+  async function verDetalleTimelineModal_(id) {
+    await abrirSmartHub(id);
+    if (typeof conmutarTabSmartHub_ === 'function') {
+      conmutarTabSmartHub_('trazabilidad');
+    }
+  }
+
+
+  /**
+   * SUBSANAR EVIDENCIAS Y REENVIAR A AUDITORÍA (SOPORTE)
+   */
+  async function subsanarEvidenciasTicketUI(ticketId, evidenciasPrevias) {
+    if (typeof FormKit === 'undefined' || typeof construirEsquemaSubsanarEvidencias !== 'function') {
+      Swal.fire('Error', 'El formulario de subsanación no está disponible.', 'error');
+      return;
+    }
+    const esquema = construirEsquemaSubsanarEvidencias(evidenciasPrevias);
+    esquema.onGuardar = async function (values) {
+      carga(true, 'Subsanando evidencias y reenviando a auditoría...');
+      try {
+        return await api('subsanarEvidenciasTicket', ticketId, {
+          evidencias: values.evidencias || [],
+          evidenciasUrl: values.evidenciasUrl || '',
+          notas: values.notas || ''
+        });
+      } finally {
+        carga(false);
+      }
+    };
+
+    const r = await FormKit.abrir(esquema, {});
+    if (r.cancelado) return;
+
+    await Swal.fire('Evidencias Subsanadas', 'El ticket fue actualizado y retornado a Auditoría exitosamente.', 'success');
+    if (typeof cargarTicketsPaginados === 'function' && typeof estado !== 'undefined' && estado && estado.vista === 'consultar') {
+      cargarTicketsPaginados();
+    } else if (typeof vistaProgramar === 'function' && typeof estado !== 'undefined' && estado && estado.vista === 'programar') {
+      vistaProgramar();
+    } else if (typeof vistaAuditoria === 'function' && typeof estado !== 'undefined' && estado && estado.vista === 'auditoria') {
+      vistaAuditoria();
+    } else if (typeof navegar === 'function') {
+      navegar((estado && estado.vista) || 'consultar');
+    }
+  }
+  window.subsanarEvidenciasTicketUI = subsanarEvidenciasTicketUI;
+</script>

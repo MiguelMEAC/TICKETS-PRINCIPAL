@@ -1,0 +1,606 @@
+<script>
+  const estado = { sesion: null, catalogos: null, resumen: null, vista: 'consultar' };
+  window.estado = estado;
+  
+  // Caché de alto rendimiento en RAM cliente (SWR) para navegación a 0 ms
+  const apiCache = {
+    data: new Map(),
+    get(key) {
+      const entry = this.data.get(key);
+      if (!entry) return null;
+      if (Date.now() > entry.exp) {
+        this.data.delete(key);
+        return null;
+      }
+      return entry.val;
+    },
+    set(key, val, ttlSeconds = 30) {
+      try {
+        this.data.set(key, { val: JSON.parse(JSON.stringify(val)), exp: Date.now() + (ttlSeconds * 1000) });
+      } catch (e) {
+        this.data.set(key, { val: val, exp: Date.now() + (ttlSeconds * 1000) });
+      }
+    },
+    clear() {
+      this.data.clear();
+    },
+    invalidate(prefix) {
+      if (!prefix) { this.clear(); return; }
+      for (const k of this.data.keys()) {
+        if (k.startsWith(prefix) || k.includes(prefix)) this.data.delete(k);
+      }
+    }
+  };
+  window.apiCache = apiCache;
+
+  const FUNCIONES_CACHEABLES = {
+    obtenerVersionEstado: 5,
+    listarTicketsPaginado: 25,
+    listarProgramacion: 35,
+    listarEntidadAdminPaginado: 45,
+    obtenerNodosInfraestructura: 120,
+    obtenerResumenNodosFrecuencias: 60,
+    obtenerFrecuenciasPorNodo: 30,
+    obtenerOpcionesSelect: 300,
+    obtenerIndiceEntidadAdmin: 300,
+    reportePuntosTecnicos: 60,
+    detalleLiquidacionTecnico: 60
+  };
+
+  const MUTATING_FUNCTIONS = new Set([
+    'crearTicket', 'editarTicket', 'programarTicket', 'reasignarTicket',
+    'confirmarVisita', 'confirmarVisitaTicket', 'registrarNovedadVisita', 'marcarNovedadVisitaTicket', 'posponerTicket',
+    'aprobarYCerrar', 'rechazarTicket', 'marcarComoAtendido', 'cancelarTicket',
+    'guardarEntidadAdmin', 'desactivarEntidadAdmin', 'guardarFrecuenciaNodo',
+    'reportarFaltaMaterial', 'guardarPreferenciaBodega', 'guardarConfigNotificacionesBodega'
+  ]);
+
+  const api = (funcion, ...args) => {
+    const ttl = FUNCIONES_CACHEABLES[funcion];
+    let cacheKey = null;
+    if (ttl) {
+      try {
+        cacheKey = funcion + ':' + JSON.stringify(args);
+        const hit = apiCache.get(cacheKey);
+        if (hit !== null) {
+          return Promise.resolve(JSON.parse(JSON.stringify(hit)));
+        }
+      } catch (e) {}
+    }
+
+    const ejecutarConReintento = (intento = 1, maxIntentos = 3) => {
+      return new Promise((resolve, reject) => {
+        const authToken = localStorage.getItem('teleops_auth_token') || '';
+        const authEmail = estado.authEmail || localStorage.getItem('teleops_auth_email') || '';
+        const authCred = authToken || authEmail;
+        const runner = google.script.run
+          .withSuccessHandler(res => {
+            if (MUTATING_FUNCTIONS.has(funcion)) {
+              apiCache.clear();
+            } else if (ttl && cacheKey) {
+              apiCache.set(cacheKey, res, ttl);
+            }
+            resolve(res);
+          })
+          .withFailureHandler(e => {
+            const msg = String(e?.message || e || '');
+            const esErrorRed = msg.includes('HTTP -1') || msg.includes('NetworkError') || msg.includes('Failed to fetch') || msg.includes('ScriptError');
+            if (esErrorRed && intento < maxIntentos) {
+              console.warn(`[API] Reintentando ${funcion} (intento ${intento + 1}/${maxIntentos}) tras error:`, msg);
+              setTimeout(() => {
+                ejecutarConReintento(intento + 1, maxIntentos).then(resolve).catch(reject);
+              }, 800 * intento);
+            } else {
+              reject(new Error(e.message || e));
+            }
+          });
+
+        const funcionesNativas = ['ejecutarApi', 'verificarUsuarioEmail', 'listarUsuariosActivosLogin', 'iniciarSesionUsuario', 'solicitarCodigoAcceso', 'verificarSesionToken', 'simularRolAdmin'];
+        if (funcionesNativas.includes(funcion)) {
+          runner[funcion](...args);
+        } else {
+          runner.ejecutarApi(funcion, args, authCred);
+        }
+      });
+    };
+
+    return ejecutarConReintento(1, 3);
+  };
+  window.api = api;
+  const $ = selector => document.querySelector(selector);
+  window.$ = $;
+  const carga = (mostrar, texto = 'Procesando...', forzarModal = false) => {
+    window.carga = carga;
+    // 1. Barra de progreso superior boutique reactiva (siempre activa para feedback sutil inmediato)
+    const bar = $('#topProgressBar');
+    if (bar) {
+      if (mostrar) {
+        bar.style.opacity = '1';
+        bar.style.width = '65%';
+      } else {
+        bar.style.width = '100%';
+        setTimeout(() => {
+          bar.style.opacity = '0';
+          setTimeout(() => { bar.style.width = '0%'; }, 250);
+        }, 200);
+      }
+    }
+
+    // 2. Modal bloqueante flotante (#loadingScreen) para mutaciones críticas
+    const esTransaccionMutante = typeof texto === 'string' && /Guardando|Cancelando|Aprobando|Emitiendo|Subsanando|Iniciando|Confirmando|Registrando|Cerrando/.test(texto);
+
+    const sc = $('#loadingScreen');
+    if (sc) {
+      if (mostrar && (forzarModal || esTransaccionMutante)) {
+        const el = $('#loadingText');
+        if (el) el.textContent = texto;
+        sc.classList.remove('hidden');
+      } else if (!mostrar) {
+        sc.classList.add('hidden');
+      }
+    }
+  };
+  const confirmar = async (titulo, texto) => (await Swal.fire({ title: titulo, text: texto, icon: 'warning', showCancelButton: true, confirmButtonText: 'Confirmar', cancelButtonText: 'Cancelar' })).isConfirmed;
+  window.confirmar = confirmar;
+
+  // Toggle para sidebar móvil y tablet (en escritorio/laptop >= 1024px el CSS lg:translate-x-0 lo mantiene visible permanentemente)
+  function toggleSidebar(abrir) {
+    const sb = $('#mainSidebar');
+    const bd = $('#sidebarBackdrop');
+    if (!sb) return;
+    if (window.innerWidth >= 1024) {
+      if (bd) bd.classList.add('hidden');
+      return;
+    }
+    const mostrar = abrir !== undefined ? abrir : sb.classList.contains('-translate-x-full');
+    if (mostrar) {
+      sb.classList.remove('-translate-x-full');
+      if (bd) bd.classList.remove('hidden');
+    } else {
+      sb.classList.add('-translate-x-full');
+      if (bd) bd.classList.add('hidden');
+    }
+  }
+
+  // Listener responsivo para reajuste dinámico de sidebar entre tablet/móvil y escritorio
+  window.addEventListener('resize', () => {
+    const bd = $('#sidebarBackdrop');
+    const sb = $('#mainSidebar');
+    if (window.innerWidth >= 1024) {
+      if (bd) bd.classList.add('hidden');
+    } else if (sb && !sb.classList.contains('-translate-x-full')) {
+      if (bd && bd.classList.contains('hidden')) {
+        sb.classList.add('-translate-x-full');
+      }
+    }
+  });
+
+  // Copiar número de teléfono al portapapeles con toast flotante
+  async function iniciar() {
+    try {
+      // Hidratación instantánea de catálogos desde almacenamiento local (0 ms)
+      try {
+        const catCache = localStorage.getItem('teleops_catalogos_v1');
+        if (catCache) {
+          estado.catalogos = JSON.parse(catCache);
+        }
+      } catch (_) {}
+
+      const authToken = localStorage.getItem('teleops_auth_token') || '';
+      estado.authEmail = estado.authEmail || localStorage.getItem('teleops_auth_email') || '';
+
+      // Hidratar sesión de caché previa a 0ms para evitar parpadeos en F5
+      try {
+        const sCache = localStorage.getItem('teleops_user_session');
+        if (sCache && authToken) {
+          estado.sesion = JSON.parse(sCache);
+          const un = $('#userNombre');
+          const ur = $('#userRol');
+          const ui = $('#userInfo');
+          if (un && estado.sesion?.usuario?.nombre) un.textContent = estado.sesion.usuario.nombre;
+          if (ur && estado.sesion?.usuario?.rol) ur.textContent = (estado.sesion.usuario.rol || 'Operativo').replace('_', ' ');
+          if (ui && estado.sesion?.usuario?.nombre) ui.textContent = `${estado.sesion.usuario.nombre} · ${estado.sesion.usuario.rol}`;
+          construirNavegacion();
+        }
+      } catch (_) {}
+
+      if (!authToken) {
+        if (typeof window.mostrarSelectorPerfiles_ === 'function') {
+          return await window.mostrarSelectorPerfiles_();
+        }
+      }
+
+      carga(true, 'Iniciando OCA TICS Engine (GAS V8)...');
+      let arranque;
+      try {
+        arranque = await api('obtenerArranque');
+      } catch (errArranque) {
+        carga(false);
+        localStorage.removeItem('teleops_auth_token');
+        localStorage.removeItem('teleops_auth_email');
+        localStorage.removeItem('teleops_user_session');
+        estado.authEmail = '';
+        if (typeof window.mostrarSelectorPerfiles_ === 'function') {
+          return await window.mostrarSelectorPerfiles_(errArranque?.message || 'Sesión expirada o no autorizada.');
+        }
+        $('#viewContainer').innerHTML = `<div class="card p-6 bg-surface-container-lowest rounded-xl shadow-sm max-w-lg mx-auto text-center mt-12"><h2 class="font-headline-sm text-error font-bold">Acceso no disponible</h2><p class="text-body-md text-on-surface-variant mt-2">${escapeHtml(errArranque?.message)}</p></div>`;
+        return;
+      }
+
+      const sb = $('#mainSidebar');
+      const hd = $('header');
+      const bn = $('#mobileBottomNav');
+      if (sb) sb.classList.remove('hidden');
+      if (hd) hd.classList.remove('hidden');
+      if (bn) bn.classList.remove('hidden');
+
+      estado.sesion = arranque.sesion;
+      estado.authEmail = estado.sesion?.usuario?.email || estado.authEmail;
+      if (estado.authEmail) {
+        localStorage.setItem('teleops_auth_email', estado.authEmail);
+      }
+      try {
+        localStorage.setItem('teleops_user_session', JSON.stringify(estado.sesion));
+      } catch (_) {}
+      estado.catalogos = arranque.catalogos || estado.catalogos || { actividades: [], tecnicos: [] };
+      estado.resumen = arranque.resumen;
+      estado.ticketsIniciales = arranque.ticketsIniciales || null;
+      estado.version = arranque.version || null;
+
+      // Persistir catálogos frescos en localStorage para futuros arranques a 0 ms
+      if (arranque.catalogos) {
+        try { localStorage.setItem('teleops_catalogos_v1', JSON.stringify(arranque.catalogos)); } catch (_) {}
+      }
+      if (window.dashboardTicketsState && estado.version) {
+        window.dashboardTicketsState.ultimaVersion = estado.version;
+      }
+      const un = $('#userNombre');
+      const ur = $('#userRol');
+      const ui = $('#userInfo');
+      if (un) un.textContent = estado.sesion.usuario.nombre || 'Usuario';
+      if (ur) ur.textContent = (estado.sesion.usuario.rol || 'Operativo').replace('_', ' ');
+      if (ui) ui.textContent = `${estado.sesion.usuario.nombre} · ${estado.sesion.usuario.rol}`;
+
+      construirNavegacion();
+      actualizarContadoresSidebar_();
+      const rolInicial = (estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol) || '';
+      if (rolInicial === 'TECNICO') {
+        await navegar('smarthub');
+      } else if (rolInicial === 'BODEGA') {
+        await navegar('bodega');
+      } else {
+        await navegar('consultar');
+      }
+      if (typeof window.refrescarNotificacionesInApp_ === 'function') {
+        window.refrescarNotificacionesInApp_(false);
+      }
+    } catch (error) {
+      $('#viewContainer').innerHTML = `<div class="card p-6 bg-surface-container-lowest rounded-xl shadow-sm"><h2 class="font-headline-sm text-error">Acceso no disponible</h2><p class="text-body-md text-on-surface-variant mt-2">${escapeHtml(error.message)}</p></div>`;
+    } finally { carga(false); }
+  }
+
+  function actualizarContadoresSidebar_(r) {
+    const res = r || estado.resumen;
+    if (!res) return;
+    const bt = $('#badgeNavTickets');
+    const bp = $('#badgeNavProg');
+    const bs = $('#badgeNavSmart');
+    const ba = $('#badgeNavAudit');
+    const bb = $('#badgeNavBodega');
+    if (bt) bt.textContent = res.total || 0;
+    if (bp) bp.textContent = res.programados || 0;
+    if (bs) bs.textContent = res.pendientes || 0;
+    if (ba) ba.textContent = res.auditar || res.cerrados || 0;
+    if (bb) bb.textContent = res.programados || 0;
+  }
+
+
+  function abrirDrawerFacultades_() {
+    const s = estado.sesion || {};
+    const u = s.usuario || {};
+    const p = s.permisos || {};
+    const rol = u.rol || 'OPERATIVO';
+
+    const itemsPermisos = [
+      { key: 'crear', label: 'Creación de Tickets', desc: 'Apertura reactiva vía FormKit Bento 7:5' },
+      { key: 'editar', label: 'Modificación de Registros', desc: 'Edición de metadatos del ticket' },
+      { key: 'programar', label: 'Despacho y Agenda', desc: 'Asignación de cuadrillas y franjas' },
+      { key: 'reasignar', label: 'Reasignación de Cuadrillas', desc: 'Cambio dinámico de técnicos' },
+      { key: 'cancelar', label: 'Cancelación Operativa', desc: 'Anulación justificada de órdenes' },
+      { key: 'auditar', label: 'Auditoría & Certificación', desc: 'Aprobación de evidencias y liquidación' },
+      { key: 'cerrar', label: 'Cierre Definitivo de Orden', desc: 'Certificación y liquidación contable' },
+      { key: 'bodega', label: 'Gestión de Despachos (Bodega)', desc: 'Alistamiento de kits y reporte de falta de material' },
+      { key: 'campo', label: 'Operación de Campo (SmartHub)', desc: 'Itinerario técnico y consulta de órdenes asignadas' },
+      { key: 'admin', label: 'Catálogos Maestros (CRUDs)', desc: 'Acceso a infraestructura y usuarios' }
+    ];
+
+    const badgesHtml = itemsPermisos.map(item => {
+      const tiene = !!p[item.key];
+      return `
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:${tiene ? '#ffffff' : '#f8fafc'};border:1px solid ${tiene ? '#cbd5e1' : '#e2e8f0'};border-radius:10px;margin-bottom:6px;">
+          <div>
+            <div style="font-weight:600;font-size:0.83rem;color:${tiene ? '#0f172a' : '#94a3b8'};">${escapeHtml(item.label)}</div>
+            <div style="font-size:0.72rem;color:#64748b;">${escapeHtml(item.desc)}</div>
+          </div>
+          <span class="badge" style="padding:3px 10px;border-radius:9999px;font-size:0.72rem;font-weight:700;font-family:monospace;${tiene ? 'background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;' : 'background:#f1f5f9;color:#94a3b8;border:1px solid #cbd5e1;'}">
+            ${tiene ? '✓ ACTIVO' : '✕ INACTIVO'}
+          </span>
+        </div>
+      `;
+    }).join('');
+
+    Swal.fire({
+      title: '🛡️ Mis Facultades y Permisos Activos',
+      html: `
+        <div style="text-align:left;font-family:Inter,sans-serif;">
+          <!-- User Hero Card -->
+          <div style="display:flex;align-items:center;gap:14px;padding:14px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;margin-bottom:14px;">
+            <div style="width:48px;height:48px;border-radius:12px;background:#2563eb;color:#ffffff;display:flex;align-items:center;justify-content:center;font-size:1.4rem;font-weight:bold;">
+              ${escapeHtml((u.nombre || 'U').charAt(0))}
+            </div>
+            <div style="flex:1;min-width:0;">
+              <div style="font-weight:700;font-size:1rem;color:#0f172a;">${escapeHtml(u.nombre || 'Usuario')}</div>
+              <div style="font-size:0.78rem;color:#475569;font-family:monospace;">${escapeHtml(u.email || 'sesion@teleops.gas')}</div>
+              <div style="display:inline-flex;gap:6px;align-items:center;margin-top:4px;">
+                <span style="background:#dbeafe;color:#1e40af;font-size:0.7rem;font-weight:700;padding:2px 8px;border-radius:9999px;border:1px solid #93c5fd;">
+                  ${escapeHtml(rol)}
+                </span>
+                <span style="font-size:0.7rem;color:#64748b;font-family:monospace;">• Token GAS V8</span>
+              </div>
+            </div>
+          </div>
+
+          <div style="margin-bottom:12px;font-size:0.75rem;font-weight:700;text-transform:uppercase;color:#64748b;letter-spacing:0.04em;">
+            Matriz de Permisos Operativos
+          </div>
+          <div style="max-height:280px;overflow-y:auto;padding-right:2px;">
+            ${badgesHtml}
+          </div>
+
+          <div style="margin-top:14px;padding:10px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;font-size:0.75rem;color:#64748b;display:flex;align-items:center;justify-content:space-between;">
+            <span>Concurrencia: <strong>LockService 30s</strong></span>
+            <span>Seguridad: <strong>Token HMAC</strong></span>
+          </div>
+        </div>
+      `,
+      width: 520,
+      showDenyButton: true,
+      denyButtonText: '🚪 Cerrar Sesión',
+      denyButtonColor: '#dc2626',
+      showCancelButton: true,
+      cancelButtonText: (u.esAdminReal || u.rolReal === 'ADMIN') ? '🔀 Simular Rol' : 'Cerrar',
+      cancelButtonColor: '#475569',
+      confirmButtonText: 'Entendido',
+      confirmButtonColor: '#2563eb'
+    }).then((res) => {
+      if (res.isDenied) {
+        cerrarSesion_();
+      } else if (res.dismiss === Swal.DismissReason.cancel && (u.esAdminReal || u.rolReal === 'ADMIN')) {
+        if (typeof window.abrirModalSimuladorAdmin_ === 'function') {
+          window.abrirModalSimuladorAdmin_();
+        }
+      }
+    });
+  }
+
+  function cambiarPerfil_() {
+    const u = (estado.sesion && estado.sesion.usuario) || {};
+    if (u.esAdminReal || u.rolReal === 'ADMIN') {
+      if (typeof window.abrirModalSimuladorAdmin_ === 'function') {
+        window.abrirModalSimuladorAdmin_();
+        return;
+      }
+    }
+    cerrarSesion_();
+  }
+
+  async function cerrarSesion_() {
+    const seguro = await confirmar('¿Cerrar Sesión?', 'Saldrás de tu cuenta en este dispositivo.');
+    if (!seguro) return;
+    localStorage.removeItem('teleops_auth_token');
+    localStorage.removeItem('teleops_auth_email');
+    localStorage.removeItem('teleops_user_session');
+    estado.sesion = null;
+    estado.authEmail = '';
+    const sb = $('#mainSidebar');
+    const hd = $('header');
+    const bn = $('#mobileBottomNav');
+    if (sb) sb.classList.add('hidden');
+    if (hd) hd.classList.add('hidden');
+    if (bn) bn.classList.add('hidden');
+    if (typeof window.mostrarSelectorPerfiles_ === 'function') {
+      window.mostrarSelectorPerfiles_();
+    } else {
+      window.location.reload();
+    }
+  }
+  window.cambiarPerfil_ = cambiarPerfil_;
+  window.cerrarSesion_ = cerrarSesion_;
+
+  function construirNavegacion() {
+    const p = (estado.sesion && estado.sesion.permisos) || {};
+    const rol = (estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol) || '';
+    const u = (estado.sesion && estado.sesion.usuario) || {};
+    const ok = (sel, cond) => { const el = document.querySelector(sel); if (el) el.classList.toggle('hidden', !cond); };
+
+    // Botón de Simulación de Rol en Header: estrictamente visible SOLO para ADMIN REAL
+    const esAdminReal = !!(u.esAdminReal || u.rolReal === 'ADMIN');
+    ok('#btnCambiarRolHeader', esAdminReal);
+
+    // Acceso a Catálogos & CRUDs (todos los roles operativos salvo TECNICO y BODEGA según contexto_global_de_roles.md §2)
+    const puedeCatalogos = !!p.admin || ['JEFE_SOPORTE', 'JEFE_NOC', 'PROGRAMACION', 'SOPORTE', 'NOC'].includes(rol);
+    const puedeReportes = !!p.admin || ['JEFE_SOPORTE', 'JEFE_NOC', 'PROGRAMACION'].includes(rol);
+    ok('#seccionAdminHeader', puedeCatalogos || puedeReportes);
+    ok('#navAdmin', puedeCatalogos || puedeReportes);
+    ok('a[data-view="admin"]', puedeCatalogos);
+    ok('a[data-view="reportes"]', puedeReportes);
+
+    // Auditoría (Jefaturas, Admin y Programación)
+    const puedeAudit = rol === 'JEFE_SOPORTE' || rol === 'JEFE_NOC' || !!p.admin || rol === 'PROGRAMACION';
+    ok('a[data-view="auditoria"]', puedeAudit);
+    ok('.bottom-nav-item[data-view="auditoria"]', puedeAudit);
+
+    // Programación
+    ok('a[data-view="programar"]', !!p.programar);
+    ok('.bottom-nav-item[data-view="programar"]', !!p.programar);
+
+    // Mesa de Tickets
+    const puedeTickets = rol !== 'TECNICO' && rol !== 'BODEGA';
+    ok('a[data-view="consultar"]', puedeTickets);
+    ok('.bottom-nav-item[data-view="consultar"]', puedeTickets);
+
+    // SmartHub Cuadrillas
+    const puedeSmartHub = rol !== 'BODEGA';
+    ok('a[data-view="smarthub"]', puedeSmartHub);
+    ok('.bottom-nav-item[data-view="smarthub"]', puedeSmartHub);
+
+    // Módulo Bodega (visible para BODEGA y ADMIN según §11 MODULO_BODEGA.md)
+    const puedeBodega = rol === 'BODEGA' || !!p.admin;
+    ok('a[data-view="bodega"]', puedeBodega);
+    ok('.bottom-nav-item[data-view="bodega"]', rol === 'BODEGA');
+
+    // Frecuencias RF Torres: estrictamente para NOC, SOPORTE, sus jefaturas y ADMIN
+    const puedeFrecuencias = ['ADMIN', 'NOC', 'JEFE_NOC', 'SOPORTE', 'JEFE_SOPORTE'].includes(rol);
+    ok('#navItemFrecuencias', puedeFrecuencias);
+
+    // TECNICO: solo SmartHub en el sidebar
+    if (rol === 'TECNICO') {
+      document.querySelectorAll('#navOperaciones .nav-item:not([data-view="smarthub"])').forEach(e => e.classList.add('hidden'));
+    }
+    // BODEGA: solo Despachos Bodega en el sidebar
+    if (rol === 'BODEGA') {
+      document.querySelectorAll('#navOperaciones .nav-item:not([data-view="bodega"])').forEach(e => e.classList.add('hidden'));
+    }
+  }
+
+  function navegarClick(ev, vista) {
+    if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+    toggleSidebar(false);
+    navegar(vista);
+  }
+  window.navegarClick = navegarClick;
+
+  async function navegar(vista) {
+    const rolNav = (estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol) || '';
+    if (rolNav === 'TECNICO' && vista !== 'smarthub') {
+      vista = 'smarthub';
+    } else if (rolNav === 'BODEGA' && vista !== 'bodega') {
+      vista = 'bodega';
+    }
+    estado.vista = vista;
+    try { window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); } catch (e) {}
+    
+    // Actualizar clases de elementos activos en el sidebar preservando visibilidad por rol
+    document.querySelectorAll('.nav-item').forEach(link => {
+      const v = link.dataset.view;
+      const esActivo = (v === vista) || (vista === 'inicio' && v === 'consultar');
+      if (esActivo) {
+        link.className = "nav-item flex items-center justify-between px-space-md py-space-sm rounded-lg bg-primary-container text-on-primary font-semibold shadow-sm transition-all";
+      } else {
+        link.className = "nav-item flex items-center justify-between px-space-md py-space-sm rounded-lg text-on-surface-variant font-label-md text-[13px] hover:bg-surface-container-low hover:text-on-surface transition-all";
+      }
+    });
+    construirNavegacion();
+
+    // Actualizar navegación inferior móvil
+    document.querySelectorAll('.bottom-nav-item').forEach(b => {
+      const v = b.dataset.view;
+      if (v) {
+        b.classList.toggle('active', (v === vista) || (vista === 'inicio' && v === 'consultar'));
+      }
+    });
+
+    carga(true);
+    try {
+      const rutas = {
+        inicio: () => (typeof vistaConsultar === 'function' ? vistaConsultar() : (typeof vistaInicio === 'function' ? vistaInicio() : Promise.reject(new Error('La vista de Inicio no está disponible.')))),
+        consultar: () => (typeof vistaConsultar === 'function' ? vistaConsultar() : Promise.reject(new Error('La vista de Tickets no está disponible.'))),
+        programar: () => (typeof vistaProgramar === 'function' ? vistaProgramar() : Promise.reject(new Error('La vista de Programación no está disponible.'))),
+        cerrados: () => (typeof vistaConsultar === 'function' ? vistaConsultar() : Promise.reject(new Error('La vista de Tickets no está disponible.'))),
+        auditoria: () => (typeof vistaAuditoria === 'function' ? vistaAuditoria() : Promise.reject(new Error('La vista de Auditoría no está disponible.'))),
+        admin: () => {
+          const rol = (estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol) || '';
+          const entDef = ['NOC', 'JEFE_NOC'].includes(rol) ? 'Infraestructura' : 'Clientes';
+          return (typeof vistaAdminDirecta === 'function' ? vistaAdminDirecta(entDef) : (typeof vistaAdminSeccion === 'function' ? vistaAdminSeccion(entDef) : Promise.reject(new Error('La vista de Catálogos no está disponible.'))));
+        },
+        reportes: () => (typeof vistaReportePuntos === 'function' ? vistaReportePuntos() : Promise.reject(new Error('La vista de Reportes no está disponible.'))),
+        smarthub: () => (typeof vistaSmartHub === 'function' ? vistaSmartHub() : Promise.reject(new Error('La vista SmartHub no está disponible.'))),
+        bodega: () => (typeof vistaBodega === 'function' ? vistaBodega() : Promise.reject(new Error('La vista Bodega no está disponible.'))),
+        usuarios: () => vistaAdminDirecta('Usuarios'),
+        clientes: () => vistaAdminDirecta('Clientes'),
+        escuelas: () => vistaAdminDirecta('Escuelas'),
+        actividades: () => vistaAdminDirecta('Actividades'),
+        materiales: () => vistaAdminDirecta('Materiales'),
+        infraestructura: () => vistaAdminDirecta('Infraestructura'),
+        tecnicos: () => (typeof vistaAdminDirecta === 'function' ? vistaAdminDirecta('Tecnicos') : vistaTecnicosGlobal('CRUD'))
+      };
+      const fn = rutas[vista] || rutas.consultar;
+      await fn();
+    }
+    catch (error) { console.error('navegar fallo:', error); Swal.fire('Error', error.message, 'error'); } finally { carga(false); }
+  }
+  window.navegar = navegar;
+
+  // Recarga manual de la vista actual
+  async function recargarVistaActual() {
+    if (window.apiCache) window.apiCache.clear();
+    if (window.dashboardTicketsState) {
+      window.dashboardTicketsState.ultimaVersion = null;
+      window.dashboardTicketsState.ticketsActuales = null;
+    }
+    if (typeof repFilasCache_ !== 'undefined') repFilasCache_ = [];
+    if (typeof drilldownCache_ !== 'undefined' && drilldownCache_.clear) drilldownCache_.clear();
+    const btn = $('#btnHeaderSync');
+    if (btn) {
+      const icon = btn.querySelector('.material-symbols-outlined');
+      if (icon) icon.classList.add('animate-spin');
+    }
+    try {
+      await navegar(estado.vista || 'consultar');
+      if (typeof window.refrescarNotificacionesInApp_ === 'function') {
+        window.refrescarNotificacionesInApp_(false);
+      }
+      mostrarToast_('Datos sincronizados con Sheets (GAS V8)');
+    } finally {
+      if (btn) {
+        const icon = btn.querySelector('.material-symbols-outlined');
+        if (icon) icon.classList.remove('animate-spin');
+      }
+    }
+  }
+
+  // Búsqueda en tiempo real desde el input global superior (M-06)
+  function filtrarVistaActiva_(valor) {
+    const q = String(valor || '').trim().toLowerCase();
+    if (estado.vista === 'consultar' || estado.vista === 'inicio') {
+      const s = $('#filtroBuscarTicket') || $('#dtBuscar');
+      if (s) { s.value = q; s.dispatchEvent(new Event('input')); }
+    } else if (estado.vista === 'admin') {
+      const s = $('#adminBuscar') || $('#auditBuscar') || $('#adminInputBusqueda');
+      if (s) { s.value = q; s.dispatchEvent(new Event('input')); }
+    } else if (estado.vista === 'programar') {
+      const s = $('#progSearchInput') || $('#progSearchTec');
+      if (s) { s.value = q; s.dispatchEvent(new Event('input')); }
+      document.querySelectorAll('#progTbody > div').forEach(c => c.style.display = (!q || c.textContent.toLowerCase().includes(q)) ? '' : 'none');
+    } else if (estado.vista === 'reportes') {
+      const s = $('#repBuscarTecnico');
+      if (s) { s.value = q; s.dispatchEvent(new Event('input')); }
+    } else if (estado.vista === 'smarthub') {
+      document.querySelectorAll('#smarthubLista .card-ticket, #smarthubLista > div, #shContenedor .card-ticket, #shContenedor > div').forEach(c => c.style.display = (!q || c.textContent.toLowerCase().includes(q)) ? '' : 'none');
+    } else if (estado.vista === 'auditoria') {
+      const s = $('#audFiltroBuscar');
+      if (s) { s.value = q; s.dispatchEvent(new Event('input')); }
+      document.querySelectorAll('#audGrid > div, .aud-card').forEach(c => c.style.display = (!q || c.textContent.toLowerCase().includes(q)) ? '' : 'none');
+    } else if (estado.vista === 'bodega') {
+      const s = $('#bodegaBuscador');
+      if (s) { s.value = q; s.dispatchEvent(new Event('input')); }
+    }
+  }
+  window.api = api;
+  window.confirmar = confirmar;
+  window.carga = carga;
+  window.iniciar = iniciar;
+  window.navegar = navegar;
+  window.recargarVistaActual = recargarVistaActual;
+  window.toggleSidebar = toggleSidebar;
+</script>

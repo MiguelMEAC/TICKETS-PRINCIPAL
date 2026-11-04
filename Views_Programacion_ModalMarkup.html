@@ -1,0 +1,424 @@
+<script>
+/**
+ * Views_Programacion_ModalMarkup.html — Plantilla HTML y generadores Bento Grid 7:5 para el modal de despacho.
+ * Basado en las especificaciones oficiales de Stitch (oca_tics_bento_grid_dispatch_modal).
+ * Módulo desacoplado de Views_Programacion (SRP).
+ */
+function generarHtmlMaterialesModal_(ticket) {
+  const fnNormProg = window.normalizarMaterialesArray_ || (typeof normalizarMaterialesArray_ === 'function' ? normalizarMaterialesArray_ : null);
+  const arr = fnNormProg
+    ? fnNormProg(ticket && ticket.materiales)
+    : (Array.isArray(ticket && ticket.materiales) ? ticket.materiales : []);
+  if (Array.isArray(arr) && arr.length) {
+    return `
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        ${arr.map(m => `
+          <div class="flex items-center justify-between p-2 rounded-lg border border-slate-200/90 bg-slate-50/80 hover:bg-slate-100 transition-colors min-w-0">
+            <div class="flex items-center gap-2 min-w-0 flex-1">
+              <span class="w-6 h-6 rounded-md ${m.tipo === 'EQUIPO' ? 'bg-blue-100 text-blue-700' : 'bg-emerald-100 text-emerald-700'} flex items-center justify-center flex-shrink-0 text-xs">
+                <span class="material-symbols-outlined text-[14px]">${m.tipo === 'EQUIPO' ? 'router' : 'inventory_2'}</span>
+              </span>
+              <div class="min-w-0 flex-1">
+                <div class="text-[11.5px] font-bold text-slate-800 truncate" title="${escapeHtml(m.nombre || '')}">${escapeHtml(m.nombre || '')}</div>
+                <div class="text-[10px] font-mono text-slate-400 truncate">${escapeHtml(m.referencia || m.sku || m.tipo || 'Insumo')}</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1 flex-shrink-0 pl-1.5">
+              <span class="px-1.5 py-0.5 rounded font-mono text-[11px] font-bold bg-white text-blue-700 border border-slate-200 shadow-2xs whitespace-nowrap">
+                × ${escapeHtml(m.cantidad || 1)}
+              </span>
+              ${m.unidad ? `<span class="text-[9.5px] text-slate-400 font-medium whitespace-nowrap">${escapeHtml(m.unidad)}</span>` : ''}
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  } else if (typeof ticket.materiales === 'string' && ticket.materiales.trim() && !ticket.materiales.startsWith('[')) {
+    return `
+      <div class="p-2 rounded-lg border border-slate-200 bg-slate-50 font-mono text-xs text-slate-800 truncate">
+        ${escapeHtml(ticket.materiales)}
+      </div>
+    `;
+  }
+  return `
+    <div class="p-2.5 rounded-lg border border-dashed border-slate-200 text-center text-xs text-slate-400 italic">
+      No se registraron materiales ni equipos especiales para este ticket.
+    </div>
+  `;
+}
+
+function generarOpcionesZonasHtml_(listaZonas, zonaRadicado) {
+  return listaZonas.map(z => {
+    const sel = (z.toUpperCase() === String(zonaRadicado || '').toUpperCase()) ? ' selected' : '';
+    return `<option value="${escapeHtml(z)}"${sel}>${escapeHtml(z)}${z === 'BUCARAMANGA' ? ' (Metropolitana)' : ''}</option>`;
+  }).join('');
+}
+
+function renderizarCardTecnicoProgramarHtml_(t, isSelected, esZona, ini, zTec) {
+  const cardCls = isSelected
+    ? 'border-blue-400 bg-blue-50/50 shadow-2xs ring-1 ring-blue-300'
+    : (esZona
+        ? 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/80 shadow-2xs'
+        : 'border-amber-200/90 bg-amber-50/30 hover:bg-amber-50/60');
+
+  const avatarBg = isSelected ? 'bg-blue-600 text-white' : (esZona ? 'bg-slate-800 text-white' : 'bg-amber-700 text-white');
+
+  const badgeZona = esZona
+    ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 flex items-center gap-0.5 whitespace-nowrap shrink-0"><span class="material-symbols-outlined text-[11px]">check_circle</span> En Zona</span>`
+    : `<span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold text-amber-800 bg-amber-100/80 border border-amber-200 flex items-center gap-0.5 whitespace-nowrap shrink-0">⚠️ ${escapeHtml(zTec)}</span>`;
+
+  return `
+    <label class="row-tec-item flex items-center justify-between p-2 rounded-xl border ${cardCls} cursor-pointer select-none transition-all" data-id="${escapeHtml(t.tecnico_id)}">
+      <div class="flex items-center gap-2.5 min-w-0 flex-1">
+        <input type="checkbox" class="chk-tec-item w-4 h-4 rounded text-blue-600 focus:ring-blue-500 border-slate-300 accent-blue-600 shrink-0" ${isSelected ? 'checked' : ''} value="${escapeHtml(t.tecnico_id)}">
+        <div class="w-7 h-7 rounded-lg ${avatarBg} flex items-center justify-center text-[10.5px] font-bold font-mono shrink-0">
+          ${escapeHtml(ini)}
+        </div>
+        <div class="flex flex-col text-left min-w-0 flex-1">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span class="text-xs font-bold text-slate-900 truncate" title="${escapeHtml(t.nombre)}">${escapeHtml(t.nombre)}</span>
+            <span class="font-mono text-[10px] font-semibold text-slate-500 shrink-0">[${escapeHtml(t.tecnico_id)}]</span>
+          </div>
+          <div class="flex items-center gap-1.5 text-[10.5px] text-slate-500 truncate">
+            <span class="font-medium truncate">${escapeHtml(t.especialidad || 'Técnico')}</span>
+            <span>•</span>
+            ${t.telefono ? `
+              <button type="button" onclick="copiarTelefono_(event, '${escapeHtml(t.telefono)}')" class="inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-blue-50 hover:bg-blue-100 text-blue-700 font-mono text-[10.5px] border border-blue-200/80 transition-all cursor-pointer shadow-2xs active:scale-95 shrink-0" title="Click para copiar teléfono">
+                <span>📞 ${escapeHtml(t.telefono)}</span>
+              </button>
+            ` : '<span class="text-slate-400">Disponible</span>'}
+          </div>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0 ml-2">
+        ${badgeZona}
+      </div>
+    </label>
+  `;
+}
+
+function renderizarChipTecnicoHtml_(t, esZona, ini) {
+  return `
+    <div class="inline-flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-200/90 shadow-2xs select-none w-full">
+      <div class="flex items-center gap-2 min-w-0 flex-1">
+        <div class="w-7 h-7 rounded-lg bg-slate-900 text-white flex items-center justify-center text-[10.5px] font-mono font-bold shrink-0 ring-1 ring-emerald-500">
+          ${escapeHtml(ini)}
+        </div>
+        <div class="truncate text-left leading-tight min-w-0 flex-1">
+          <div class="flex items-center gap-1.5 truncate">
+            <span class="text-xs font-bold text-slate-900 truncate">${escapeHtml(t.nombre)}</span>
+            <span class="text-[9px] font-mono px-1 rounded bg-blue-100 text-blue-800 font-semibold uppercase shrink-0">[${escapeHtml(t.tecnico_id)}]</span>
+          </div>
+          <div class="text-[10px] ${esZona ? 'text-emerald-700' : 'text-amber-700'} font-medium truncate flex items-center gap-1 mt-0.5">
+            <span class="material-symbols-outlined text-[11px] shrink-0">${esZona ? 'check' : 'warning'}</span>
+            <span class="truncate">${escapeHtml(t.especialidad || 'Técnico')} · ${esZona ? 'En Zona' : escapeHtml(t.zona_cobertura || t.zona || 'Sin Zona')}</span>
+          </div>
+        </div>
+      </div>
+      <button type="button" class="btn-remove-tec p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors ml-1.5 shrink-0" data-id="${escapeHtml(t.tecnico_id)}" title="Retirar técnico">
+        <span class="material-symbols-outlined text-[15px]">close</span>
+      </button>
+    </div>
+  `;
+}
+
+function renderizarModalProgramarHtml(p) {
+  const {
+    tId, ticket, entidadNombre, actividadNombre, municipio, zonaRadicado, personalReq,
+    antiguedadModal, defaultFecha, defaultHora, opcionesZonasHtml, htmlMaterialesModal,
+    zonaSeleccionada, puntosKPI
+  } = p;
+  const fnNormProg2 = window.normalizarMaterialesArray_ || (typeof normalizarMaterialesArray_ === 'function' ? normalizarMaterialesArray_ : null);
+  const arrMaterialesProg = fnNormProg2
+    ? fnNormProg2(ticket && ticket.materiales)
+    : (Array.isArray(ticket && ticket.materiales) ? ticket.materiales : []);
+
+  const ptsTexto = puntosKPI ? `+${puntosKPI} Pts KPI` : (ticket.puntos_otorgados ? `+${ticket.puntos_otorgados} Pts` : '+3 Pts');
+
+  return `
+    <div class="w-full bg-white rounded-2xl overflow-hidden flex flex-col relative text-slate-800 font-sans text-left max-h-[92vh]">
+      
+      <!-- Top Decorative Brand Gradient Bar -->
+      <div class="h-1.5 w-full bg-gradient-to-r from-[#FF5E14] via-[#00A8E8] to-[#10B981] shrink-0"></div>
+
+      <!-- 1. MODAL SUPER HEADER (Branding & Telemetría) -->
+      <header class="px-5 py-3.5 bg-slate-50/90 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center shadow-md shadow-slate-900/20 flex-shrink-0">
+            <span class="material-symbols-outlined text-[20px] text-[#FF5E14]">calendar_clock</span>
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-bold text-slate-900 text-base tracking-tight">Despacho &amp; Asignación de Cuadrilla</span>
+              <span class="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 font-mono text-xs font-bold border border-blue-200 tracking-wide">${escapeHtml(tId)}</span>
+              <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-50 text-cyan-700 border border-cyan-200">
+                <span class="w-1.5 h-1.5 rounded-full bg-cyan-500 mr-1.5 animate-pulse"></span>
+                TELEMETRÍA ACTIVA
+              </span>
+            </div>
+            <p class="text-[11px] text-slate-500 mt-0.5">Asignación inteligente de recursos y cuadrillas operativas en campo · OCA TICS Suite</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <span class="hidden sm:inline-flex items-center text-[11px] font-mono text-slate-400 bg-white border border-slate-200 px-2 py-1 rounded-md shadow-2xs">
+            Ctrl+Enter ↵
+          </span>
+          <button type="button" class="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 rounded-lg transition-colors" title="Cerrar modal (Esc)" onclick="Swal.close()">
+            <span class="material-symbols-outlined text-[20px]">close</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- 2. MAIN BENTO GRID (7:5 SPLIT -> Left 7 cols / Right 5 cols) -->
+      <div class="grid grid-cols-12 divide-y md:divide-y-0 md:divide-x divide-slate-200 bg-slate-50/40 flex-1 min-h-0 overflow-hidden">
+
+        <!-- ================= LEFT PANEL: 7 COLS (Resumen de Orden & Cronograma) ================= -->
+        <div class="col-span-12 md:col-span-7 p-4 sm:p-5 flex flex-col gap-3.5 bg-white overflow-y-auto max-h-[calc(92vh-125px)] custom-scrollbar">
+          
+          <!-- POD 1: Order Summary Pod -->
+          <div class="rounded-xl border border-slate-200/90 bg-gradient-to-br from-slate-50 to-white p-3.5 shadow-2xs">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="px-2 py-0.5 rounded-md bg-blue-50 text-slate-900 border border-blue-200 font-mono text-xs font-bold">
+                  ${escapeHtml(tId)}
+                </span>
+                ${antiguedadModal.badgeHtml}
+                <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 text-[10.5px] font-semibold">
+                  ${escapeHtml(ticket.prioridad || 'Media')}
+                </span>
+              </div>
+              <span class="font-mono text-xs font-bold text-orange-600 bg-orange-50 px-2 py-0.5 rounded border border-orange-200">
+                ${ptsTexto}
+              </span>
+            </div>
+
+            <h3 class="text-sm font-bold text-slate-900 leading-snug">
+              ${escapeHtml(actividadNombre)}
+            </h3>
+            <div class="text-xs text-slate-600 mt-1 flex items-center gap-1.5 flex-wrap">
+              <span class="text-slate-400">Cliente:</span>
+              <strong class="text-slate-800 font-semibold">${escapeHtml(entidadNombre)}</strong>
+              ${ticket.contacto_telefono ? `
+                <span class="text-slate-300">•</span>
+                <button type="button" onclick="copiarTelefono_(event, '${escapeHtml(ticket.contacto_telefono)}')" class="inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-slate-200/80 font-mono text-[10.5px] transition-all cursor-pointer shadow-2xs active:scale-95" title="Click para copiar contacto">
+                  <span>📞 ${escapeHtml(ticket.contacto_telefono)}</span>
+                </button>
+              ` : ''}
+            </div>
+
+            <!-- Strip Geográfico / Zona -->
+            <div class="mt-2.5 pt-2 border-t border-slate-200/70 flex items-center justify-between text-xs flex-wrap gap-1">
+              <div class="flex items-center gap-1 text-slate-600">
+                <span class="material-symbols-outlined text-[15px] text-blue-600 shrink-0">location_on</span>
+                <span class="font-semibold text-slate-800">${escapeHtml(municipio)}</span>
+                <span class="text-slate-400">· Zona ${escapeHtml(zonaRadicado)}</span>
+              </div>
+              <span class="font-mono text-[10.5px] text-slate-500 bg-white px-2 py-0.5 rounded border border-slate-200 shrink-0">
+                Dotación: ${personalReq} Técnico${personalReq > 1 ? 's' : ''}
+              </span>
+            </div>
+          </div>
+
+          <!-- POD 2: Cronograma & Turnos Bento -->
+          <div class="rounded-xl border border-slate-200/90 p-3.5 bg-white shadow-2xs">
+            <div class="flex items-center justify-between mb-2.5">
+              <label class="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-[16px] text-blue-600">schedule</span>
+                Programación de Turno &amp; Horario
+              </label>
+              <span class="text-[10.5px] text-slate-400 font-mono">COT (GMT-5)</span>
+            </div>
+
+            <!-- Pastillas Rápidas de Turno -->
+            <div class="grid grid-cols-3 gap-2 mb-3">
+              <button type="button" data-hora="08:00" class="btn-slot-hora flex flex-col items-center justify-center p-2 rounded-xl border border-slate-200 hover:border-blue-300 bg-slate-50/70 hover:bg-blue-50/50 transition-all cursor-pointer">
+                <span class="text-xs font-semibold text-slate-700 flex items-center gap-1">🌅 Mañana</span>
+                <span class="font-mono text-[10.5px] text-slate-500 mt-0.5">08:00 AM</span>
+              </button>
+              <button type="button" data-hora="14:00" class="btn-slot-hora flex flex-col items-center justify-center p-2 rounded-xl border border-slate-200 hover:border-blue-300 bg-slate-50/70 hover:bg-blue-50/50 transition-all cursor-pointer">
+                <span class="text-xs font-semibold text-slate-700 flex items-center gap-1">☀️ Tarde</span>
+                <span class="font-mono text-[10.5px] text-slate-500 mt-0.5">02:00 PM</span>
+              </button>
+              <button type="button" data-hora="inmediato" class="btn-slot-hora flex flex-col items-center justify-center p-2 rounded-xl border border-orange-200 hover:border-orange-400 bg-orange-50/60 transition-all cursor-pointer relative">
+                <span class="text-xs font-bold text-orange-900 flex items-center gap-1">⚡ Emergencia</span>
+                <span class="font-mono text-[10px] font-bold text-orange-600 mt-0.5">Inmediato</span>
+              </button>
+            </div>
+
+            <!-- Inputs de Fecha, Hora & Zona -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div>
+                <label class="block text-[10.5px] font-semibold text-slate-600 uppercase tracking-wider mb-1" for="progFecha">
+                  Fecha <span class="text-rose-500">*</span>
+                </label>
+                <input id="progFecha" type="date" value="${defaultFecha}" class="w-full h-8.5 px-2.5 text-xs font-mono font-medium text-slate-900 bg-slate-50/70 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600">
+              </div>
+              <div>
+                <label class="block text-[10.5px] font-semibold text-slate-600 uppercase tracking-wider mb-1" for="progHora">
+                  Hora <span class="text-rose-500">*</span>
+                </label>
+                <input id="progHora" type="time" value="${defaultHora}" class="w-full h-8.5 px-2.5 text-xs font-mono font-semibold text-slate-900 bg-slate-50/70 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600">
+              </div>
+              <div>
+                <label class="block text-[10.5px] font-semibold text-slate-600 uppercase tracking-wider mb-1" for="progZona">
+                  Zona Operativa
+                </label>
+                <select id="progZona" class="w-full h-8.5 px-2 text-xs font-semibold text-slate-800 bg-slate-50/70 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600">
+                  ${opcionesZonasHtml}
+                </select>
+              </div>
+            </div>
+            <div id="progZonaHelper" class="text-[10px] text-emerald-600 mt-1.5 flex items-center gap-1 font-medium">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span> Coincide con radicado
+            </div>
+          </div>
+
+          <!-- POD 3: Instrucciones & Notas de Coordinación -->
+          <div class="rounded-xl border border-slate-200/90 p-3.5 bg-white shadow-2xs">
+            <div class="flex items-center justify-between mb-2">
+              <label class="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-[16px] text-slate-500">edit_note</span>
+                Instrucciones &amp; Notas de Campo
+              </label>
+              <button id="progBtnVoz" type="button" class="text-xs text-orange-600 hover:text-orange-700 flex items-center gap-1 font-semibold transition-colors px-2 py-0.5 rounded bg-orange-50 border border-orange-200 shadow-2xs">
+                <span class="material-symbols-outlined text-[14px]">mic</span> <span id="progBtnVozTxt">Dictar por voz</span>
+              </button>
+            </div>
+
+            <textarea id="progObservaciones" rows="2" maxlength="500" class="w-full p-2.5 text-xs text-slate-800 bg-slate-50/60 border border-slate-200 rounded-lg placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 leading-relaxed" placeholder="Instrucciones para la cuadrilla (llaves en portería, requerimiento de escalera, precauciones)..."></textarea>
+            
+            <div class="flex items-center justify-between mt-1.5 flex-wrap gap-1">
+              <div class="flex items-center gap-1 flex-wrap">
+                <span class="text-[9.5px] text-slate-400 font-semibold uppercase">Atajos:</span>
+                <button type="button" class="btn-quick-obs px-1.5 py-0.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 text-[10px] border border-slate-200 transition-colors">+ Llaves en portería</button>
+                <button type="button" class="btn-quick-obs px-1.5 py-0.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 text-[10px] border border-slate-200 transition-colors">+ Confirmar con rectora</button>
+                <button type="button" class="btn-quick-obs px-1.5 py-0.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 text-[10px] border border-slate-200 transition-colors">+ Requiere escalera 7m</button>
+              </div>
+              <span id="progCharCount" class="text-[9.5px] font-mono text-slate-400 shrink-0">0 / 500 car.</span>
+            </div>
+          </div>
+
+          <!-- POD 4: Materiales & Equipos Pre-Asignados -->
+          <div class="rounded-xl border border-slate-200/90 p-3 bg-slate-50/70 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1">
+                <span class="material-symbols-outlined text-[14px] text-slate-500">inventory_2</span>
+                Materiales &amp; Equipos Pre-Asignados
+              </span>
+              <span class="text-[10.5px] font-mono font-bold text-blue-700 bg-blue-50 px-2 py-0.2 rounded border border-blue-200 shrink-0">
+                ${arrMaterialesProg.length} item${arrMaterialesProg.length !== 1 ? 's' : ''}
+              </span>
+            </div>
+            ${htmlMaterialesModal}
+          </div>
+
+        </div>
+
+        <!-- ================= RIGHT PANEL: 5 COLS (Interactive Crew Staffing Engine) ================= -->
+        <div class="col-span-12 md:col-span-5 p-4 sm:p-5 flex flex-col gap-3 bg-slate-50/70 max-h-[calc(92vh-125px)] overflow-hidden">
+          
+          <!-- POD A: Staffing Counter & Progress Header (Fixed at top) -->
+          <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs shrink-0">
+            <div class="flex items-center justify-between mb-2">
+              <div class="flex items-center gap-2">
+                <div class="w-7 h-7 rounded-lg bg-slate-900/5 text-slate-900 flex items-center justify-center text-xs shrink-0">
+                  👥
+                </div>
+                <div>
+                  <h4 class="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 leading-tight">Dotación Requerida</h4>
+                  <span class="text-xs font-bold text-slate-900">${personalReq} Técnico${personalReq > 1 ? 's Especialistas' : ' Especialista'}</span>
+                </div>
+              </div>
+              <span id="progDotacionBadge" class="inline-flex items-center px-2 py-0.5 rounded-full font-mono text-xs font-bold transition-all shrink-0"></span>
+            </div>
+
+            <!-- Progress Bar -->
+            <div class="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden border border-slate-200/80">
+              <div id="progStaffProgressBar" class="h-full rounded-full transition-all duration-300 bg-amber-500" style="width: 0%;"></div>
+            </div>
+            <div class="flex justify-between items-center mt-1 text-[10px] font-mono text-slate-500">
+              <span id="progStaffGoalText">Seleccione técnicos</span>
+              <span class="font-semibold text-slate-700">OCA TICS Dispatch</span>
+            </div>
+          </div>
+
+          <!-- POD B: Selected Crew Tray (Fixed) -->
+          <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs shrink-0">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-[10.5px] font-bold text-slate-600 uppercase tracking-wider">
+                Cuadrilla Asignada
+              </span>
+              <span class="text-[10px] font-mono text-slate-400">Cupos: ${personalReq} Max</span>
+            </div>
+            <div id="progChipsContainer" class="flex flex-col gap-1.5 max-h-32 overflow-y-auto custom-scrollbar"></div>
+          </div>
+
+          <!-- POD C: Live Search & Zone Matching Tabs (Fixed) -->
+          <div class="bg-white p-2.5 rounded-xl border border-slate-200 shadow-2xs space-y-2 shrink-0">
+            
+            <!-- Quick Search Input -->
+            <div class="relative">
+              <span class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400">
+                <span class="material-symbols-outlined text-[15px]">search</span>
+              </span>
+              <input id="progSearchTec" type="text" placeholder="Buscar por nombre, TEC o especialidad..." class="w-full h-8 pl-8 pr-2.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600">
+            </div>
+
+            <!-- Tabs Segmentados con Protección Anti-Wrap -->
+            <div class="grid grid-cols-3 gap-1 p-1 bg-slate-200/70 rounded-xl text-xs font-semibold" id="progTabsWrap">
+              <button type="button" data-tab="zona" class="tab-prog-btn py-1.5 px-2 rounded-lg font-bold text-slate-900 bg-white shadow-2xs flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap min-w-0" title="Técnicos en zona de atención">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
+                <span id="progTabZonaLabel" class="truncate">En Zona</span>
+                <span id="progTabZonaCount" class="font-mono text-[10px] bg-emerald-50 text-emerald-700 px-1.5 py-0.2 rounded-full font-bold border border-emerald-200 shrink-0">0</span>
+              </button>
+              <button type="button" data-tab="otros" class="tab-prog-btn py-1.5 px-2 rounded-lg font-medium text-slate-600 hover:text-slate-900 transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap min-w-0" title="Técnicos de otras zonas">
+                <span class="truncate">Otras</span>
+                <span id="progTabOtrosCount" class="font-mono text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded-full shrink-0">0</span>
+              </button>
+              <button type="button" data-tab="todos" class="tab-prog-btn py-1.5 px-2 rounded-lg font-medium text-slate-600 hover:text-slate-900 transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap min-w-0" title="Todos los técnicos">
+                <span class="truncate">Todos</span>
+                <span id="progTabTodosCount" class="font-mono text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded-full shrink-0">0</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- POD D: Dynamic Technician List (ONLY this block scrolls!) -->
+          <div id="progListaTecnicos" class="flex-1 overflow-y-auto min-h-[140px] max-h-56 pr-1 space-y-1.5 custom-scrollbar"></div>
+
+        </div>
+
+      </div>
+
+      <!-- 3. FOOTER OPERATIVO TIER-1 (Sticky CTA Dock) -->
+      <footer class="px-5 py-3 bg-white border-t border-slate-200 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 shrink-0">
+        <div class="flex items-center justify-between sm:justify-start gap-3">
+          <button type="button" class="px-3.5 py-1.5 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 text-xs font-semibold transition-colors" onclick="Swal.close()">
+            Cancelar
+          </button>
+          <span class="hidden sm:inline text-slate-300">|</span>
+          <div id="progFooterStatus" class="flex items-center gap-1.5 text-xs text-slate-500">
+            <span id="progFooterDot" class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span>
+            <span id="progFooterStatusText">Seleccione cuadrilla</span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button type="button" id="progBtnSubmit" class="w-full sm:w-auto px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-all shadow-md flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
+            <span class="w-2 h-2 rounded-full bg-[#FF5E14] animate-pulse shrink-0"></span>
+            <span id="progBtnSubmitText">Confirmar Despacho y Notificar Cuadrilla</span>
+            <span class="material-symbols-outlined text-[16px] text-[#FF5E14] shrink-0">send</span>
+          </button>
+        </div>
+      </footer>
+
+    </div>
+  `;
+}
+
+window.generarHtmlMaterialesModal_ = generarHtmlMaterialesModal_;
+window.generarOpcionesZonasHtml_ = generarOpcionesZonasHtml_;
+window.renderizarCardTecnicoProgramarHtml_ = renderizarCardTecnicoProgramarHtml_;
+window.renderizarChipTecnicoHtml_ = renderizarChipTecnicoHtml_;
+window.renderizarModalProgramarHtml = renderizarModalProgramarHtml;
+</script>

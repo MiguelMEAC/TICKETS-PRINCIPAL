@@ -1,0 +1,7 @@
+# Archivos ignorados por Clasp para el despliegue en Google Apps Script
+**/*
+!*.gs
+!*.html
+scratch*
+scratch_*
+!appsscript.json

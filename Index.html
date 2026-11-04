@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OCA TICS · Sistema de Gestión de Tickets</title>
+
+  <!-- FAVICON OFICIAL OCA TICS (TRIPLE ARCO TELECOM) -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230B132B'/%3E%3Cpath d='M23 7 A11 11 0 1 0 23 25' fill='none' stroke='%23FF5E14' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M20 11 A7 7 0 1 0 20 21' fill='none' stroke='%23FFFFFF' stroke-width='2.5' stroke-linecap='round'/%3E%3Cpath d='M17 14 A3.5 3.5 0 1 0 17 18' fill='none' stroke='%23FF5E14' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
+
+  <!-- FUENTES: Space Grotesk (Brand/Headlines) + Inter (Cuerpo) + JetBrains Mono (Datos/Mono) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet">
+
+  <!-- ASSETS Y LOGOS OFICIALES OCA TICS -->
+  <?!= include('Brand_Assets'); ?>
+
+  <!-- TAILWIND CSS CDN + CONFIGURACIÓN DEL SISTEMA DE DISEÑO OCA TICS (DESIGN.md) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "primary": "#0B132B", /* Deep Midnight Navy */
+            "primary-container": "#131A33",
+            "on-primary": "#ffffff",
+            "on-primary-container": "#bec5e5",
+            "primary-fixed": "#dbe1ff",
+            "primary-fixed-dim": "#bec5e5",
+            "on-primary-fixed": "#131a33",
+            "on-primary-fixed-variant": "#3e4660",
+            "inverse-primary": "#bec5e5",
+
+            "secondary": "#FF5E14", /* Kinetic Telecom Orange OCA TICS */
+            "secondary-container": "#FF5E14",
+            "on-secondary": "#ffffff",
+            "on-secondary-container": "#541800",
+            "secondary-fixed": "#ffdbcf",
+            "secondary-fixed-dim": "#ffb59b",
+            "on-secondary-fixed": "#380d00",
+            "on-secondary-fixed-variant": "#812900",
+
+            "tertiary": "#00A8E8", /* Signal Cyan */
+            "tertiary-container": "#001e2d",
+            "on-tertiary": "#ffffff",
+            "on-tertiary-container": "#008dc3",
+            "tertiary-fixed": "#c6e7ff",
+            "tertiary-fixed-dim": "#83cfff",
+            "on-tertiary-fixed": "#001e2d",
+            "on-tertiary-fixed-variant": "#004c6b",
+
+            "surface": "#f9f9ff",
+            "surface-bright": "#f9f9ff",
+            "surface-dim": "#cfdaf1",
+            "surface-variant": "#d8e3fa",
+            "surface-tint": "#0B132B",
+            "surface-container-lowest": "#ffffff",
+            "surface-container-low": "#f0f3ff",
+            "surface-container": "#e7eeff",
+            "surface-container-high": "#dee8ff",
+            "surface-container-highest": "#d8e3fa",
+
+            "background": "#f4f6f9",
+            "on-background": "#111c2c",
+            "on-surface": "#111c2c",
+            "on-surface-variant": "#45464d",
+
+            "inverse-surface": "#263142",
+            "inverse-on-surface": "#ebf1ff",
+
+            "outline": "#76767e",
+            "outline-variant": "#c6c6ce",
+
+            "error": "#ba1a1a",
+            "error-container": "#ffdad6",
+            "on-error": "#ffffff",
+            "on-error-container": "#93000a",
+
+            "brand": {
+              50: '#fff7ed',
+              100: '#ffedd5',
+              200: '#fed7aa',
+              500: '#ff5e14',
+              600: '#ea580c',
+              700: '#c2410c',
+              900: '#7c2d12',
+            },
+            "navy": {
+              50: '#f0f3ff',
+              500: '#1b284f',
+              800: '#131a33',
+              900: '#0b132b',
+            }
+          },
+          boxShadow: {
+            'modal': '0 20px 40px -15px rgba(11, 19, 43, 0.16), 0 0 1px 1px rgba(11, 19, 43, 0.05)',
+          },
+          borderRadius: {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          spacing: {
+            "space-xs": "0.25rem",
+            "space-sm": "0.5rem",
+            "space-md": "0.75rem",
+            "space-lg": "1rem",
+            "space-xl": "1.5rem",
+            "gutter": "1rem",
+            "gutter-dense": "0.5rem",
+            "margin": "1.5rem",
+            "margin-mobile": "0.75rem"
+          },
+          fontFamily: {
+            "brand": ["Space Grotesk", "sans-serif"],
+            "body-md": ["Inter", "sans-serif"],
+            "body-sm": ["Inter", "sans-serif"],
+            "body-xs": ["Inter", "sans-serif"],
+            "body-lg": ["Inter", "sans-serif"],
+            "headline-sm": ["Space Grotesk", "Inter", "sans-serif"],
+            "headline-lg": ["Space Grotesk", "Inter", "sans-serif"],
+            "headline-xl": ["Space Grotesk", "Inter", "sans-serif"],
+            "label-code": ["JetBrains Mono", "monospace"],
+            "label-table": ["JetBrains Mono", "monospace"],
+            "label-metric": ["JetBrains Mono", "monospace"],
+            "data-mono": ["JetBrains Mono", "monospace"]
+          },
+          fontSize: {
+            "body-sm": ["0.8125rem", { "lineHeight": "1.125rem", "letterSpacing": "0em", "fontWeight": "400" }],
+            "body-xs": ["0.75rem", { "lineHeight": "1rem", "letterSpacing": "0.01em", "fontWeight": "500" }],
+            "body-md": ["0.875rem", { "lineHeight": "1.25rem", "letterSpacing": "0em", "fontWeight": "400" }],
+            "headline-sm": ["1.125rem", { "lineHeight": "1.5rem", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "headline-lg": ["1.375rem", { "lineHeight": "1.75rem", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "headline-xl": ["1.75rem", { "lineHeight": "2.25rem", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "label-code": ["0.8125rem", { "lineHeight": "1rem", "letterSpacing": "-0.01em", "fontWeight": "500" }],
+            "label-table": ["0.75rem", { "lineHeight": "1rem", "letterSpacing": "0em", "fontWeight": "400" }],
+            "label-metric": ["1.25rem", { "lineHeight": "1.5rem", "letterSpacing": "-0.02em", "fontWeight": "700" }]
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- MODALES SWEETALERT2 -->
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+  <!-- LEAFLET MAPS ENGINE (INTERACTIVO IN-APP) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+  <!-- ESTILOS COMPLEMENTARIOS Y COMPONENTES OPERATIVOS CONSOLIDADOS (< 800 LÍNEAS) -->
+  <?!= include('CSS_Tokens'); ?>
+  <?!= include('CSS_Components'); ?>
+</head>
+<body class="bg-background font-body-md text-on-surface antialiased">
+
+  <!-- TOP LINEAR PROGRESS BAR BOUTIQUE -->
+  <div id="topProgressBar" class="fixed top-0 left-0 h-[3px] bg-gradient-to-r from-blue-600 via-indigo-600 to-emerald-500 z-[99999] pointer-events-none transition-all duration-300 w-0 opacity-0"></div>
+
+  <!-- OVERLAY MÓVIL Y TABLET PARA SIDEBAR -->
+  <div id="sidebarBackdrop" class="fixed inset-0 bg-black/40 z-40 hidden lg:hidden transition-opacity" onclick="toggleSidebar(false)"></div>
+
+  <!-- SIDEBAR LATERAL OCA TICS (OFF-CANVAS EN MÓVIL Y TABLET, FIJO EN LAPTOPS Y ESCRITORIO >=1024px) -->
+  <aside id="mainSidebar" class="fixed left-0 top-0 h-screen w-64 bg-surface-container-lowest shadow-[0_1px_8px_rgba(0,0,0,0.04)] border-r border-slate-200/80 z-50 flex flex-col justify-between select-none -translate-x-full lg:translate-x-0 transition-transform duration-300 overflow-y-auto">
+    <div class="flex flex-col">
+      <!-- HEADER DEL SIDEBAR OCA TICS -->
+      <div class="h-16 px-space-md flex items-center justify-between border-b border-surface-container-high/60 bg-white">
+        <div class="flex items-center gap-2 cursor-pointer" onclick="navegar('inicio')">
+          <img id="sidebarLogoImg" src="" alt="OCA TICS S.A.S." class="h-9 w-auto max-w-[145px] object-contain" />
+          <span class="font-data-mono text-[9px] bg-orange-50 text-orange-700 border border-orange-200 px-1 py-0.2 rounded font-bold uppercase tracking-wider">v4.5</span>
+        </div>
+        <button class="lg:hidden p-space-xs text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low rounded-lg transition-colors" onclick="toggleSidebar(false)" title="Cerrar Menú">
+          <span class="material-symbols-outlined text-[18px]">close</span>
+        </button>
+      </div>
+
+      <!-- SECCIÓN: OPERACIONES -->
+      <div class="px-space-md pt-space-md">
+        <div class="px-space-sm py-space-xs text-on-surface-variant font-label-sm text-[11px] font-semibold uppercase tracking-wider">Operaciones</div>
+      </div>
+      <nav id="navOperaciones" class="flex flex-col gap-1 px-space-md py-space-xs">
+        <a href="#" class="nav-item flex items-center justify-between px-space-md py-space-sm rounded-lg bg-primary-container text-on-primary font-semibold shadow-sm transition-all" data-view="consultar" onclick="navegarClick(event, 'consultar')">
+          <div class="flex items-center gap-space-md min-w-0">
+            <span class="material-symbols-outlined text-[20px] flex-shrink-0 w-6 text-center">confirmation_number</span>
+            <span class="text-[13px] truncate">Mesa de Tickets</span>
+          </div>
+          <span id="badgeNavTickets" class="font-data-mono text-[11px] bg-surface-container-high text-primary px-1.5 py-0.5 rounded font-semibold [font-variant-numeric:tabular-nums] flex-shrink-0">...</span>
+        </a>
+        <a href="#" class="nav-item flex items-center justify-between px-space-md py-space-sm rounded-lg text-on-surface-variant font-label-md text-[13px] hover:bg-surface-container-low hover:text-on-surface transition-all" data-view="programar" onclick="navegarClick(event, 'programar')">
+          <div class="flex items-center gap-space-md min-w-0">
+            <span class="material-symbols-outlined text-[20px] flex-shrink-0 w-6 text-center">calendar_month</span>
+            <span class="text-[13px] truncate">Programación &amp; Agenda</span>
+          </div>
+          <span id="badgeNavProg" class="font-data-mono text-[11px] bg-surface-container-high text-primary px-1.5 py-0.5 rounded font-semibold [font-variant-numeric:tabular-nums] flex-shrink-0">...</span>
+        </a>
+        <a href="#" class="nav-item flex items-center justify-between px-space-md py-space-sm rounded-lg text-on-surface-variant font-label-md text-[13px] hover:bg-surface-container-low hover:text-on-surface transition-all" data-view="smarthub" onclick="navegarClick(event, 'smarthub')">
+          <div class="flex items-center gap-space-md min-w-0">
+            <span class="material-symbols-outlined text-[20px] flex-shrink-0 w-6 text-center">engineering</span>
+            <span class="text-[13px] truncate">SmartHub Cuadrillas</span>
+          </div>
+          <span id="badgeNavSmart" class="font-data-mono text-[11px] bg-surface-container-high text-primary px-1.5 py-0.5 rounded font-semibold [font-variant-numeric:tabular-nums] flex-shrink-0">...</span>
+        </a>
+        <a href="#" class="nav-item flex items-center justify-between px-space-md py-space-sm rounded-lg text-on-surface-variant font-label-md text-[13px] hover:bg-surface-container-low hover:text-on-surface transition-all" data-view="auditoria" onclick="navegarClick(event, 'auditoria')">
+          <div class="flex items-center gap-space-md min-w-0">
+            <span class="material-symbols-outlined text-[20px] flex-shrink-0 w-6 text-center">verified</span>
+            <span class="text-[13px] truncate">Auditoría &amp; Cierres</span>
+          </div>
+          <span id="badgeNavAudit" class="font-data-mono text-[11px] bg-surface-container-high text-primary px-1.5 py-0.5 rounded font-semibold [font-variant-numeric:tabular-nums] flex-shrink-0">...</span>
+        </a>
+        <a href="#" class="nav-item flex items-center justify-between px-space-md py-space-sm rounded-lg text-on-surface-variant font-label-md text-[13px] hover:bg-surface-container-low hover:text-on-surface transition-all hidden" data-view="bodega" onclick="navegarClick(event, 'bodega')">
+          <div class="flex items-center gap-space-md min-w-0">
+            <span class="material-symbols-outlined text-[20px] flex-shrink-0 w-6 text-center">inventory_2</span>
+            <span class="text-[13px] truncate">Despachos Bodega</span>
+          </div>
+          <span id="badgeNavBodega" class="font-data-mono text-[11px] bg-surface-container-high text-primary px-1.5 py-0.5 rounded font-semibold [font-variant-numeric:tabular-nums] flex-shrink-0">...</span>
+        </a>
+        <a href="#" id="navItemFrecuencias" class="nav-item flex items-center justify-between px-space-md py-space-sm rounded-lg text-on-surface-variant font-label-md text-[13px] hover:bg-surface-container-low hover:text-on-surface transition-all" onclick="event.preventDefault(); abrirModalFrecuenciasNodo();">
+          <div class="flex items-center gap-space-md min-w-0">
+            <span class="material-symbols-outlined text-[20px] flex-shrink-0 w-6 text-center text-indigo-600">sensors</span>
+            <span class="text-[13px] truncate">Frecuencias RF</span>
+          </div>
+          <span class="font-data-mono text-[10px] bg-indigo-50 text-indigo-700 border border-indigo-200 px-1.5 py-0.5 rounded font-bold flex-shrink-0">Torres</span>
+        </a>
+      </nav>
+
+      <!-- SECCIÓN: ADMINISTRACIÓN -->
+      <div id="seccionAdminHeader" class="px-space-md pt-space-md">
+        <div class="px-space-sm py-space-xs text-on-surface-variant font-label-sm text-[11px] font-semibold uppercase tracking-wider">Administración</div>
+      </div>
+      <nav id="navAdmin" class="flex flex-col gap-1 px-space-md py-space-xs">
+        <a href="#" class="nav-item flex items-center justify-between px-space-md py-space-sm rounded-lg text-on-surface-variant font-label-md text-[13px] hover:bg-surface-container-low hover:text-on-surface transition-all" data-view="admin" onclick="navegarClick(event, 'admin')">
+          <div class="flex items-center gap-space-md min-w-0">
+            <span class="material-symbols-outlined text-[20px] flex-shrink-0 w-6 text-center">dataset</span>
+            <span class="text-[13px] truncate">Catálogos &amp; CRUDs</span>
+          </div>
+        </a>
+        <a href="#" class="nav-item flex items-center justify-between px-space-md py-space-sm rounded-lg text-on-surface-variant font-label-md text-[13px] hover:bg-surface-container-low hover:text-on-surface transition-all" data-view="reportes" onclick="navegarClick(event, 'reportes')">
+          <div class="flex items-center gap-space-md min-w-0">
+            <span class="material-symbols-outlined text-[20px] flex-shrink-0 w-6 text-center">monetization_on</span>
+            <span class="text-[13px] truncate">Reporte Bonificaciones</span>
+          </div>
+          <span class="font-data-mono text-[10px] bg-tertiary-fixed text-on-tertiary-fixed-variant px-1.5 py-0.5 rounded font-bold flex-shrink-0">Admin</span>
+        </a>
+      </nav>
+    </div>
+  </aside>
+
+  <!-- CONTENEDOR PRINCIPAL CON OFFSET PARA SIDEBAR (ANCHO COMPLETO EN MÓVIL Y TABLET, MARGEN IZQUIERDO EN >=LG) -->
+  <div class="lg:pl-64 flex flex-col min-h-screen">
+    <!-- TOPBAR INSTITUCIONAL ELEVADO GLASSMORPHISM -->
+    <header class="fixed top-0 left-0 lg:left-64 right-0 h-16 bg-surface/90 backdrop-blur-md shadow-[0_1px_8px_rgba(0,0,0,0.03)] border-b border-slate-200/80 z-30 px-3 sm:px-4 md:px-space-lg flex items-center justify-between gap-2 sm:gap-space-md">
+      <div class="flex items-center gap-2 sm:gap-space-md">
+        <!-- BOTÓN HAMBURGUESA MÓVIL Y TABLET -->
+        <button class="lg:hidden p-2 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low rounded-lg transition-colors" onclick="toggleSidebar(true)" title="Abrir Menú">
+          <span class="material-symbols-outlined text-[22px]">menu</span>
+        </button>
+
+      </div>
+
+      <!-- BUSCADOR GLOBAL Y PERFIL DE USUARIO -->
+      <div class="flex items-center gap-space-md">
+
+        <!-- BOTÓN DE SINCRONIZACIÓN MANUAL -->
+        <button id="btnHeaderSync" class="p-2 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low rounded-lg transition-colors" title="Sincronizar y Recargar Vista" onclick="recargarVistaActual()">
+          <span class="material-symbols-outlined text-[20px] text-emerald-600">sync</span>
+        </button>
+
+        <!-- BOTÓN CENTRO DE NOTIFICACIONES IN-APP -->
+        <button id="btnHeaderNotificaciones" class="relative p-2 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low rounded-lg transition-colors" title="Centro de Notificaciones Operativas" onclick="toggleCentroNotificaciones_()">
+          <span class="material-symbols-outlined text-[21px] text-slate-700">notifications</span>
+          <span id="badgeNotificacionesCount" class="hidden absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white font-mono text-[10px] font-bold flex items-center justify-center shadow-sm border border-white">0</span>
+        </button>
+
+        <div class="h-6 w-px bg-surface-container-high hidden sm:block"></div>
+
+        <!-- CHIP DE PERFIL DE USUARIO CON INTERACCIÓN (DRAWER DE FACULTADES) -->
+        <div class="flex items-center gap-2.5 cursor-pointer select-none pl-1" onclick="abrirDrawerFacultades_()" title="Ver Mis Facultades & Permisos">
+          <div class="hidden sm:flex flex-col text-right mr-0.5">
+            <span id="userNombre" class="font-label-md text-[13px] text-on-surface leading-tight font-semibold whitespace-nowrap">Cargando...</span>
+            <span id="userRol" class="font-data-mono text-[10px] text-on-surface-variant leading-tight mt-0.5">Sesión</span>
+          </div>
+          <div class="w-8 h-8 shrink-0 rounded-full bg-primary flex items-center justify-center text-on-primary shadow-sm hover:scale-105 transition-transform">
+            <span class="material-symbols-outlined text-[18px]">person</span>
+          </div>
+          <span class="material-symbols-outlined text-outline text-base">expand_more</span>
+        </div>
+
+        <!-- BOTÓN CAMBIAR ROL / PERFIL (EXCLUSIVO ADMINISTRADOR) -->
+        <button id="btnCambiarRolHeader" onclick="cambiarPerfil_()" class="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors flex items-center hidden" title="Simular Rol (Solo Administrador)">
+          <span class="material-symbols-outlined text-[20px]">switch_account</span>
+        </button>
+        <script>
+          try {
+            var _rawS = localStorage.getItem('teleops_user_session');
+            if (_rawS) {
+              var _sObj = JSON.parse(_rawS);
+              if (_sObj && _sObj.usuario && _sObj.usuario.nombre) {
+                var _un = document.getElementById('userNombre');
+                var _ur = document.getElementById('userRol');
+                if (_un) _un.textContent = _sObj.usuario.nombre;
+                if (_ur) _ur.textContent = (_sObj.usuario.rol || 'Operativo').replace('_', ' ');
+              }
+            }
+          } catch (_) {}
+        </script>
+      </div>
+    </header>
+
+    <!-- MAIN CANVAS CON MICRO-DOTS -->
+    <main class="relative pt-16 w-full min-h-screen bg-canvas-dots pb-24 md:pb-8">
+      <!-- FLOATING COPY TOAST FEEDBACK -->
+      <div id="copy-toast" class="fixed bottom-6 right-8 z-[99999] flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-slate-900/95 text-white shadow-2xl border border-slate-700/80 backdrop-blur-md transition-all duration-300 opacity-0 pointer-events-none translate-y-3">
+        <span class="material-symbols-outlined text-[18px] text-emerald-400">check_circle</span>
+        <span id="toast-message" class="font-sans font-semibold text-[13px]">Copiado al portapapeles</span>
+      </div>
+
+      <!-- POPOVER FLOTANTE PORTAL GLOBAL (DESCRIPCIÓN / DIAGNÓSTICO SIN RECORTE) -->
+      <div id="floatingTicketPopover" class="fixed z-[99999] opacity-0 pointer-events-none transition-all duration-150 shadow-2xl rounded-2xl border border-slate-200/90 bg-white/98 backdrop-blur-md p-3.5 w-[360px] max-w-[92vw] text-slate-800"></div>
+
+      <!-- PANTALLA DE CARGA (OVERLAY MODAL PARA TRANSACCIONES BLOQUEANTES) -->
+      <div id="loadingScreen" class="fixed inset-0 z-[99999] bg-slate-900/40 backdrop-blur-[2px] flex items-center justify-center hidden transition-opacity duration-200">
+        <div class="loading-content p-6 rounded-2xl bg-white/95 backdrop-blur-md shadow-2xl flex flex-col items-center gap-3 border border-slate-200 min-w-[260px]">
+          <div class="spinner"></div>
+          <p id="loadingText" class="font-label-md text-[13px] text-slate-800 font-semibold tracking-tight">Procesando...</p>
+        </div>
+      </div>
+
+      <!-- MENSAJE GLOBAL DE ALERTA -->
+      <div id="mensajeGlobal" class="mensaje-global hidden mx-margin-desktop mt-4"></div>
+
+      <!-- CONTENEDOR REACTIVO DE VISTAS CON ESPACIADO PRO -->
+      <section id="viewContainer" class="w-full px-3 sm:px-6 lg:px-8 py-4 sm:py-6 max-w-[1600px] mx-auto">
+        <!-- SKELETON INICIAL INSTANTÁNEO 0ms (EVITA PANTALLA EN BLANCO EN F5/RECARGA) -->
+        <div id="initialAppSkeleton" class="space-y-6 animate-pulse">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-surface-container-high/60">
+            <div class="space-y-2">
+              <div class="h-7 w-64 bg-slate-200/80 rounded-lg"></div>
+              <div class="h-4 w-96 max-w-full bg-slate-200/60 rounded"></div>
+            </div>
+            <div class="flex items-center gap-2">
+              <div class="h-9 w-28 bg-slate-200/80 rounded-lg"></div>
+              <div class="h-9 w-32 bg-slate-300 rounded-lg"></div>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div class="h-24 bg-white/70 border border-slate-200/80 rounded-2xl p-4 shadow-sm"></div>
+            <div class="h-24 bg-white/70 border border-slate-200/80 rounded-2xl p-4 shadow-sm"></div>
+            <div class="h-24 bg-white/70 border border-slate-200/80 rounded-2xl p-4 shadow-sm"></div>
+            <div class="h-24 bg-white/70 border border-slate-200/80 rounded-2xl p-4 shadow-sm"></div>
+          </div>
+          <div class="h-14 bg-white/70 border border-slate-200/80 rounded-2xl shadow-sm"></div>
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div class="h-56 bg-white/70 border border-slate-200/80 rounded-2xl p-4 shadow-sm"></div>
+            <div class="h-56 bg-white/70 border border-slate-200/80 rounded-2xl p-4 shadow-sm"></div>
+            <div class="h-56 bg-white/70 border border-slate-200/80 rounded-2xl p-4 shadow-sm"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- BARRA DE NAVEGACIÓN INFERIOR MÓVIL (TÁCTIL PRO) -->
+  <nav id="mobileBottomNav" class="bottom-nav-mobile md:hidden">
+    <button class="bottom-nav-item active" data-view="consultar" onclick="navegarClick(event, 'consultar')">
+      <span class="material-symbols-outlined text-[20px]">confirmation_number</span>
+      <span>Tickets</span>
+    </button>
+    <button class="bottom-nav-item" data-view="programar" onclick="navegarClick(event, 'programar')">
+      <span class="material-symbols-outlined text-[20px]">calendar_month</span>
+      <span>Agenda</span>
+    </button>
+    <button class="bottom-nav-item" data-view="smarthub" onclick="navegarClick(event, 'smarthub')">
+      <span class="material-symbols-outlined text-[20px]">engineering</span>
+      <span>SmartHub</span>
+    </button>
+    <button class="bottom-nav-item" data-view="auditoria" onclick="navegarClick(event, 'auditoria')">
+      <span class="material-symbols-outlined text-[20px]">verified</span>
+      <span>Auditoría</span>
+    </button>
+    <button class="bottom-nav-item hidden" data-view="bodega" onclick="navegarClick(event, 'bodega')">
+      <span class="material-symbols-outlined text-[20px]">inventory_2</span>
+      <span>Bodega</span>
+    </button>
+    <button class="bottom-nav-item" onclick="abrirDrawerFacultades_()">
+      <span class="material-symbols-outlined text-[20px]">person</span>
+      <span>Perfil</span>
+    </button>
+  </nav>
+
+  <script>window._INITIAL_AUTH_USER_ = '<?!= urlUser ?>';</script>
+  <!-- SCRIPTS JS MODULARES (ORDEN DE DEPENDENCIAS ESTRICTO) -->
+  <?!= include('App_Utils.js'); ?>
+  <?!= include('UI_Formatters.js'); ?>
+  <?!= include('UI_MiniMapa'); ?>
+  <?!= include('UI_TicketCard'); ?>
+  <?!= include('Views_Auth_Perfiles'); ?>
+  <?!= include('App.js'); ?>
+  <?!= include('FormKit.js'); ?>
+  <?!= include('FormKit_Widgets.js'); ?>
+  <?!= include('FormKit_TicketsWidgets.js'); ?>
+  <?!= include('FormEsquemas_Tickets.js'); ?>
+  <?!= include('Views_Dashboard_Shell'); ?>
+  <?!= include('Views_Dashboard_Markup'); ?>
+  <?!= include('Views_Dashboard_Filtros'); ?>
+  <?!= include('Views_Programacion_Base'); ?>
+  <?!= include('Views_Programacion_Filtros'); ?>
+  <?!= include('Views_Programacion_ModalMarkup'); ?>
+  <?!= include('Views_Programacion_ModalAsignar'); ?>
+  <?!= include('Views_Programacion_Bitacora'); ?>
+  <?!= include('Views_Auditoria_Vista'); ?>
+  <?!= include('Views_Auditoria_Acciones'); ?>
+  <?!= include('Views_Reportes_Bonificaciones'); ?>
+  <?!= include('Views_Reportes_Drilldown'); ?>
+  <?!= include('Views_Admin_Filtros'); ?>
+  <?!= include('Views_Admin_Tabla'); ?>
+  <?!= include('Views_Admin_Vistas'); ?>
+  <?!= include('Views_Admin_CRUD'); ?>
+  <?!= include('Views_SmartHub_Detalles'); ?>
+  <?!= include('Views_SmartHub_ModalMarkup'); ?>
+  <?!= include('Views_SmartHub_ModalControlador'); ?>
+  <?!= include('Views_Bodega_Vista'); ?>
+  <?!= include('UI_CentroNotificaciones'); ?>
+  <?!= include('Views_Frecuencias_Nodos'); ?>
+
+  <!-- BOOTSTRAP DETERMINÍSTICO TRAS LA CARGA COMPLETA DE TODOS LOS MÓDULOS -->
+  <script>
+    (function () {
+      function iniciarApp() {
+        if (typeof window.iniciar === 'function') {
+          window.iniciar();
+        } else {
+          console.error('[Bootstrap] window.iniciar no está disponible.');
+        }
+      }
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', iniciarApp);
+      } else {
+        iniciarApp();
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,416 @@
+<script>
+/**
+ * Views_Admin_Vistas.html — Shell de navegación, vista directa, vista por sección y modal de detalle.
+ * Módulo desacoplado de Views_Admin (SRP).
+ */
+  function verModalAdmin(entidad, jsonStr) {
+    const r = JSON.parse(decodeURIComponent(jsonStr));
+    const cfg = ADMIN_CONFIG[entidad];
+    const meta = ENTIDAD_META[entidad] || { icono: 'badge', singular: entidad.slice(0, -1) };
+
+    let html = `<div class="text-left grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 font-sans text-xs">`;
+    html += `<div class="sm:col-span-2 bg-slate-50 dark:bg-slate-800/80 p-3 rounded-lg border-l-4 border-primary">
+      <span class="text-slate-400 text-[10px] font-bold uppercase tracking-wider block">Identificador Clave</span>
+      <strong class="font-mono text-slate-800 dark:text-slate-100 text-sm">${escapeHtml(String(r[cfg.clave] || ''))}</strong>
+    </div>`;
+
+    cfg.campos.forEach(c => {
+      const etiqueta = LABELS_COLUMNAS[c[0]] || c[0];
+      const val = formatearCeldaAdmin(c[0], r[c[0]]);
+      html += `<div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-2.5 rounded-lg">
+        <span class="text-slate-400 text-[10px] font-bold uppercase tracking-wider block">${escapeHtml(etiqueta)}</span>
+        <div class="mt-1 font-medium text-slate-700 dark:text-slate-200">${val}</div>
+      </div>`;
+    });
+    html += `</div>`;
+    Swal.fire({
+      title: `Detalle de ${meta.singular}`,
+      html,
+      width: 680,
+      confirmButtonText: 'Cerrar',
+      confirmButtonColor: '#1E58F6',
+      customClass: {
+        popup: 'rounded-2xl',
+        title: 'text-base font-bold text-slate-900'
+      }
+    });
+  }
+
+  async function vistaAdminDirecta(entidad) {
+    const vc = $('#viewContainer');
+    if (vc) vc.innerHTML = `<div id="adminContent"></div>`;
+    await vistaAdminSeccion(entidad);
+  }
+
+  async function vistaAdminSeccion(entidad) {
+    if (entidad === 'Tickets') return vistaAdminTickets();
+    let cont = $('#adminContent');
+    if (!cont) {
+      const vc = $('#viewContainer');
+      if (vc) {
+        vc.innerHTML = `<div id="adminContent"></div>`;
+        cont = $('#adminContent');
+      }
+    }
+    if (!cont) return;
+
+    adminState.entidad = entidad;
+    adminState.busqueda = '';
+    adminState.inactivos = false;
+    adminState.pagina = 1;
+    adminState.zona = '';
+    adminState.municipio = '';
+    adminState.especifico = '';
+    adminState.indice = [];
+    adminState.indiceListo = false;
+    adminState.zonas = [];
+    adminState.municipios = [];
+    adminState.especificos = [];
+
+    const rolActual = (typeof estado !== 'undefined' && estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol) || '';
+    const tabsPermitidasPorRol = {
+      'ADMIN': ['Clientes', 'Escuelas', 'Infraestructura', 'Actividades', 'Materiales', 'Tecnicos', 'Usuarios'],
+      'JEFE_SOPORTE': ['Clientes', 'Escuelas', 'Infraestructura', 'Actividades', 'Materiales', 'Tecnicos'],
+      'JEFE_NOC': ['Clientes', 'Escuelas', 'Infraestructura', 'Actividades', 'Materiales', 'Tecnicos'],
+      'PROGRAMACION': ['Clientes', 'Escuelas', 'Infraestructura', 'Actividades', 'Materiales', 'Tecnicos'],
+      'NOC': ['Clientes', 'Escuelas', 'Infraestructura', 'Materiales'],
+      'SOPORTE': ['Clientes', 'Escuelas', 'Materiales']
+    };
+    const permitidas = tabsPermitidasPorRol[rolActual] || ['Clientes'];
+    if (!permitidas.includes(entidad)) {
+      const def = ['NOC', 'JEFE_NOC'].includes(rolActual) ? 'Infraestructura' : permitidas[0];
+      return vistaAdminSeccion(def);
+    }
+
+    const tabs = [
+      { id: 'Clientes', label: 'Clientes', icono: 'badge' },
+      { id: 'Escuelas', label: 'Escuelas', icono: 'school' },
+      { id: 'Infraestructura', label: 'Infraestructura', icono: 'cell_tower' },
+      { id: 'Actividades', label: 'Actividades', icono: 'checklist' },
+      { id: 'Materiales', label: 'Materiales', icono: 'inventory_2' },
+      { id: 'Tecnicos', label: 'Técnicos', icono: 'groups' },
+      { id: 'Usuarios', label: 'Usuarios', icono: 'manage_accounts' }
+    ];
+
+    const meta = ENTIDAD_META[entidad] || { icono: 'dataset', tabIcon: 'dataset', singular: entidad.slice(0, -1), titulo: 'Gestión de ' + entidad };
+
+    const tabsHtml = `
+      <div class="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs select-none mb-4">
+        ${tabs.map(t => {
+          const habilitada = permitidas.includes(t.id);
+          const esActivo = t.id === entidad;
+          if (!habilitada) {
+            return `
+              <button type="button" disabled class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md font-medium text-slate-400 bg-slate-100 border border-slate-200/80 whitespace-nowrap cursor-not-allowed opacity-60" title="Catálogo restringido para el rol ${escapeHtml(rolActual)} (requiere rol superior)">
+                <span class="material-symbols-outlined text-slate-400 text-sm">lock</span>
+                <span>${t.label}</span>
+              </button>
+            `;
+          }
+          if (esActivo) {
+            return `
+              <button type="button" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-md font-semibold bg-primary text-white shadow-sm shadow-blue-500/20 whitespace-nowrap" onclick="vistaAdminSeccion('${t.id}')">
+                <span class="material-symbols-outlined text-base">${t.icono}</span>
+                <span>${t.label}</span>
+              </button>
+            `;
+          }
+          return `
+            <button type="button" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-md font-medium text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 shadow-2xs whitespace-nowrap transition-colors" onclick="vistaAdminSeccion('${t.id}')">
+              <span class="material-symbols-outlined text-slate-400 text-base">${t.icono}</span>
+              <span>${t.label}</span>
+            </button>
+          `;
+        }).join('')}
+      </div>
+    `;
+
+    cont.innerHTML = `
+      <!-- 7 PESTAÑAS CANÓNICAS CON ESTILO PRO -->
+      ${tabsHtml}
+
+      <!-- TARJETA HEADER HERO & FILTROS AVANZADOS -->
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-subtle space-y-4 mb-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-lg bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800/80 flex items-center justify-center text-primary">
+              <span class="material-symbols-outlined text-2xl">${meta.icono}</span>
+            </div>
+            <div>
+              <div class="flex items-center gap-2.5">
+                <h1 class="text-lg font-bold text-slate-900 dark:text-white tracking-tight">${escapeHtml(meta.titulo)}</h1>
+                <span id="adminBadgeEstado" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                  ${adminState.limite || 20} registros más recientes
+                </span>
+              </div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            ${rolActual === 'ADMIN' ? `
+              <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-orange-50 text-orange-800 border border-orange-200 hover:bg-orange-100 transition-colors shadow-2xs" onclick="if(typeof abrirModalConfigDestinatariosBodega_==='function') abrirModalConfigDestinatariosBodega_()" title="Configurar roles destinatarios de alertas de ausencia de material">
+                <span class="material-symbols-outlined text-base text-orange-600">notifications_active</span>
+                <span>Alertas Bodega</span>
+              </button>
+            ` : ''}
+            <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/80 transition-colors shadow-2xs" onclick="vistaAdminSeccion('${entidad}')" title="Refrescar catálogo">
+              <span class="material-symbols-outlined text-base">refresh</span>
+              <span>Refrescar</span>
+            </button>
+            <button type="button" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-primary text-white hover:bg-primary-hover shadow-sm shadow-blue-500/20 transition-all" id="btnCrearAdmin">
+              <span class="material-symbols-outlined text-base">add</span>
+              <span>Crear ${escapeHtml(meta.singular)}</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- PROTOCOLO DE BAJAS LÓGICAS V3.6 BANNER -->
+        <div class="flex items-center gap-2.5 px-3.5 py-2 rounded-lg bg-blue-50/70 dark:bg-blue-950/40 border border-blue-200/70 dark:border-blue-800/40 text-blue-900 dark:text-blue-200 text-xs">
+          <span class="material-symbols-outlined text-primary text-lg flex-shrink-0">verified_user</span>
+          <div class="leading-relaxed">
+            <strong class="font-semibold text-primary dark:text-blue-400">Protocolo de Bajas Lógicas v3.6:</strong>
+            <span class="text-slate-600 dark:text-slate-300">Registros protegidos con trazabilidad criptográfica y auditoría inmutable en <code class="font-mono text-[11px] bg-blue-100/70 dark:bg-blue-900/60 text-blue-800 dark:text-blue-200 px-1 py-0.5 rounded">Registro_Cambios</code>.</span>
+          </div>
+        </div>
+
+        <!-- 3. BARRA BOUTIQUE DE FILTROS DE CATÁLOGO & CRUD -->
+        <section class="w-full bg-white rounded-2xl border border-slate-200/80 shadow-[0_4px_20px_-4px_rgba(15,23,42,0.04)] p-3.5 sm:p-4 mb-4">
+          <!-- Fila Superior: Buscador amplio + Toggle Inactivos + Botón Filtros Minimalista -->
+          <div class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 sm:gap-4">
+            <!-- Buscador Amplio con Icono Sutil y Atajo ⌘K -->
+            <div class="relative flex-1 group">
+              <span class="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-blue-600 transition-colors text-[20px] pointer-events-none">
+                search
+              </span>
+              <input class="w-full h-11 pl-11 pr-24 bg-slate-50/70 border border-slate-200/70 rounded-xl text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-100 transition-all font-normal outline-none no-mayus" 
+                     id="adminBuscar" 
+                     placeholder="${escapeHtml(PLACEHOLDER_ADMIN_BUSQUEDA[entidad] || 'Buscar en toda la base de datos...')}" 
+                     value="${escapeHtml(adminState.busqueda)}" 
+                     type="text"/>
+              <div class="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
+                <button type="button" id="btnAdminSearchClear" class="text-slate-400 hover:text-slate-600 w-5 h-5 rounded-full hover:bg-slate-200/60 flex items-center justify-center text-xs hidden cursor-pointer font-bold transition-colors" title="Limpiar búsqueda">✕</button>
+                <kbd class="hidden sm:inline-block px-1.5 py-0.5 rounded-md bg-white border border-slate-200 text-slate-400 font-mono text-[10px] shadow-xs pointer-events-none">
+                  ⌘K
+                </kbd>
+              </div>
+              <div id="adminLiveBadge" class="hidden text-[11px] font-medium text-primary mt-1.5 flex items-center gap-1.5"></div>
+            </div>
+
+            <!-- Acciones Derecha: Toggle Inactivos y Botón Filtros Minimalista -->
+            <div class="flex items-center gap-2.5 shrink-0 justify-between sm:justify-end">
+              <!-- Switch Inactivos Boutique -->
+              <label class="h-11 px-3 sm:px-4 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/70 flex items-center gap-2 cursor-pointer transition-all select-none text-xs font-medium text-slate-700" title="Activa para consultar también registros dados de baja">
+                <input class="sr-only peer" type="checkbox" id="adminInactivos" ${adminState.inactivos ? 'checked' : ''} onchange="toggleInactivosAdmin_(this.checked)"/>
+                <div class="w-7 h-4 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-blue-600 relative"></div>
+                <span class="hidden sm:inline">Mostrar inactivos</span>
+                <span class="sm:hidden">Inactivos</span>
+              </label>
+
+              <!-- Botón Filtros Minimalista con Badge Circular -->
+              <button type="button" class="h-11 px-4 sm:px-4.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium flex items-center gap-2.5 transition-all shadow-sm active:scale-[0.98] cursor-pointer" id="btnAbrirFiltrosAdmin" onclick="toggleDrawerFiltrosAdmin_(true)">
+                <span class="material-symbols-outlined text-[18px] text-slate-200">tune</span>
+                <span class="tracking-tight font-medium">Filtros</span>
+                <span id="badgeFiltrosActivosAdmin" class="hidden min-w-[20px] h-5 px-1.5 rounded-full bg-blue-500 text-white font-mono text-[11px] flex items-center justify-center font-semibold">
+                  0
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Fila Inferior: Filtros de Catálogo Aplicados y Contador -->
+          <div class="mt-3.5 pt-3 border-t border-slate-100 flex items-center justify-between gap-3 overflow-x-auto no-scrollbar">
+            <div class="flex items-center gap-1.5 min-w-max" id="adminQuickFiltersPills">
+              <button type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-2 transition-colors quick-view-pill active filter-tab-btn cursor-pointer" id="tabAdminTodos" onclick="resetearTodosFiltrosAdmin_()">
+                <span>Todos los registros</span>
+                <span id="adminTotalPillBadge" class="px-1.5 py-0.5 rounded bg-blue-100/70 text-blue-900 font-mono text-[10px] font-semibold">${adminState.total || 20}</span>
+              </button>
+              <div id="adminActiveFilterPillsContainer" class="flex items-center gap-1.5"></div>
+            </div>
+
+            <!-- Contador de Registros y Reset -->
+            <div class="flex items-center gap-3 shrink-0">
+              <span class="text-xs text-slate-500 font-mono" id="adminFooterCountLabel">
+                Mostrando <strong id="adminCountVisible" class="text-slate-800 font-bold">${adminState.total || 20}</strong> registros
+              </span>
+              <button type="button" id="btnResetFiltrosAdmin" class="text-xs text-blue-600 hover:text-blue-800 font-semibold underline underline-offset-2 hidden cursor-pointer" onclick="resetearTodosFiltrosAdmin_()">
+                Restablecer
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- CAJÓN LATERAL (SLIDE-OUT DRAWER) DE FILTROS CATÁLOGOS & CRUDS -->
+        <div id="backdropFiltrosAdmin" class="filter-drawer-backdrop" onclick="toggleDrawerFiltrosAdmin_(false)"></div>
+
+        <aside id="drawerFiltrosAdmin" class="filter-drawer-panel border-l border-slate-100">
+          <div class="p-6 pb-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/60">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-primary text-[20px]">tune</span>
+                <h2 class="text-base sm:text-lg font-bold text-slate-900 tracking-tight">Filtros de Catálogo</h2>
+              </div>
+              <p class="text-xs text-slate-400 mt-0.5">${escapeHtml(meta.nombre)} · Segmentación avanzada</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" class="text-xs text-slate-400 hover:text-slate-900 font-medium underline underline-offset-4 decoration-slate-200 hover:decoration-slate-500 transition-colors cursor-pointer" onclick="resetearTodosFiltrosAdmin_()">
+                Restablecer
+              </button>
+              <button type="button" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition-colors cursor-pointer" onclick="toggleDrawerFiltrosAdmin_(false)">
+                <span class="material-symbols-outlined text-[18px]">close</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="flex-1 overflow-y-auto p-6 space-y-6">
+            <!-- Hidden selects for 100% backward compatibility with backend API -->
+            <div class="hidden">
+              <select id="adminFiltroZona"></select>
+              <select id="adminFiltroMunicipio"></select>
+              <select id="adminFiltroEspecifico"></select>
+            </div>
+
+            <!-- SECCIÓN: ZONA GEOGRÁFICA -->
+            <div class="space-y-2.5 filter-col-wrap" id="wrapFiltroZona">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-[15px] text-red-500">location_on</span>
+                  Zona
+                </span>
+                <span id="lblDrawerAdminZonaSeleccionada" class="text-[11px] text-blue-600 font-semibold font-mono">Todas</span>
+              </div>
+              <div id="drawerAdminZonasContainer" class="grid grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-1">
+                <button type="button" data-zona="" class="chip-filter-btn active col-span-2 w-full" onclick="seleccionarZonaAdminDrawer_('')">
+                  <span class="material-symbols-outlined text-[16px] text-blue-600">travel_explore</span>
+                  <span class="flex-1 text-left font-medium">Todas las zonas</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- SECCIÓN: MUNICIPIO -->
+            <div class="space-y-2.5 filter-col-wrap" id="wrapFiltroMunicipio">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-[15px] text-slate-400">location_city</span>
+                  Municipio
+                </span>
+                <span id="lblDrawerAdminMunSeleccionado" class="text-[11px] text-blue-600 font-semibold font-mono">Todos</span>
+              </div>
+              <div id="drawerAdminMunicipiosContainer" class="grid grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-1">
+                <button type="button" data-mun="" class="chip-filter-btn active col-span-2 w-full" onclick="seleccionarMunicipioAdminDrawer_('')">
+                  <span class="material-symbols-outlined text-[16px] text-blue-600">domain</span>
+                  <span class="flex-1 text-left font-medium">Todos los municipios</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- SECCIÓN: CRITERIO ESPECÍFICO -->
+            <div class="space-y-2.5 filter-col-wrap" id="wrapFiltroEspecifico">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-[15px] text-slate-400">tune</span>
+                  <span id="lblDrawerAdminEspecTitulo">Criterio del Catálogo</span>
+                </span>
+                <span id="lblDrawerAdminEspecSeleccionado" class="text-[11px] text-blue-600 font-semibold font-mono">Todos</span>
+              </div>
+              <div id="drawerAdminEspecContainer" class="grid grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-1">
+                <button type="button" data-espec="" class="chip-filter-btn active col-span-2 w-full" onclick="seleccionarEspecAdminDrawer_('')">
+                  <span class="material-symbols-outlined text-[16px] text-blue-600">category</span>
+                  <span class="flex-1 text-left font-medium">Todos los criterios</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="p-5 border-t border-slate-100 bg-slate-50/70 flex items-center justify-between gap-3">
+            <button type="button" class="h-11 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-medium transition-colors cursor-pointer" onclick="toggleDrawerFiltrosAdmin_(false)">
+              Cancelar
+            </button>
+            <button type="button" class="h-11 flex-1 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-sm transition-all flex items-center justify-center gap-2 active:scale-[0.99] cursor-pointer" onclick="aplicarFiltrosDesdeDrawerAdmin_()">
+              <span>Aplicar Filtros</span>
+              <span id="drawerBadgeTotalFiltradoAdmin" class="font-mono text-[11px] font-normal px-2 py-0.5 rounded-md bg-slate-800 text-slate-200">
+                0
+              </span>
+            </button>
+          </div>
+        </aside>
+      </div>
+
+      <!-- CONTENEDOR PRINCIPAL DE TARJETAS Y PAGINACIÓN -->
+      <div id="adminTableContainer" class="relative min-h-[220px]"></div>
+      <div id="adminPagination"></div>
+    `;
+
+    $('#btnCrearAdmin').onclick = () => abrirModalEntidad(entidad);
+
+    const dispararFiltroEstructurado_ = () => {
+      adminState.busqueda = valorBusquedaAdmin_();
+      adminState.pagina = 1;
+      actualizarBadgesFiltrosAdmin_();
+      pintarContadorLocalAdmin_(valorBusquedaAdmin_());
+      cargarPaginaAdmin(1);
+    };
+
+    const selZona = $('#adminFiltroZona');
+    if (selZona) {
+      selZona.onchange = (e) => { adminState.zona = e.target.value; dispararFiltroEstructurado_(); };
+    }
+
+    const selMunicipio = $('#adminFiltroMunicipio');
+    if (selMunicipio) {
+      selMunicipio.onchange = (e) => { adminState.municipio = e.target.value; dispararFiltroEstructurado_(); };
+    }
+
+    const selEspecifico = $('#adminFiltroEspecifico');
+    if (selEspecifico) {
+      selEspecifico.onchange = (e) => { adminState.especifico = e.target.value; dispararFiltroEstructurado_(); };
+    }
+
+    // Buscador: cálculo LOCAL inmediato en cada tecla + debounce de red de 300 ms
+    let dbId = null;
+    const inpBusq = $('#adminBuscar');
+    const btnClear = $('#btnAdminSearchClear');
+
+    const toggleClear = (val) => {
+      if (btnClear) btnClear.classList.toggle('hidden', !val);
+    };
+
+    if (inpBusq) {
+      toggleClear(inpBusq.value);
+      inpBusq.oninput = (e) => {
+        const v = e.target.value;
+        toggleClear(v);
+        pintarContadorLocalAdmin_(v);
+        clearTimeout(dbId);
+        dbId = setTimeout(() => {
+          adminState.busqueda = v;
+          adminState.pagina = 1;
+          cargarPaginaAdmin(1);
+        }, 300);
+      };
+    }
+
+    if (btnClear && inpBusq) {
+      btnClear.onclick = () => {
+        inpBusq.value = '';
+        toggleClear('');
+        restablecerFiltrosAdmin_();
+      };
+    }
+
+    $('#adminInactivos').onchange = (e) => {
+      adminState.inactivos = e.target.checked;
+      adminState.busqueda = valorBusquedaAdmin_();
+      adminState.pagina = 1;
+      pintarContadorLocalAdmin_(valorBusquedaAdmin_());
+      cargarPaginaAdmin(1);
+    };
+
+    await cargarIndiceAdmin();
+    await cargarPaginaAdmin(1);
+    pintarContadorLocalAdmin_(valorBusquedaAdmin_());
+  }
+
+window.verModalAdmin = verModalAdmin;
+window.vistaAdminDirecta = vistaAdminDirecta;
+window.vistaAdminSeccion = vistaAdminSeccion;
+</script>

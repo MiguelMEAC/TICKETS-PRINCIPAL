@@ -1,0 +1,662 @@
+<script>
+/**
+ * Views_Auditoria_Vista.html — Mesa de Auditoría de Calidad & Liquidación de Cuadrillas
+ * Filtros interactivos, selección por lotes, exportación CSV y renderizado de tarjetas universales.
+ */
+
+  var auditoriaTicketsCache_ = [];
+  var auditoriaSeleccionados_ = new Set();
+  var auditoriaTicketActivoId_ = null;
+  var auditoriaModoVista_ = (function() {
+    try { return localStorage.getItem('teleops_auditoria_view_mode') || 'tarjetas'; } catch (e) { return 'tarjetas'; }
+  })();
+  window.auditoriaTicketsCache_ = auditoriaTicketsCache_;
+  window.auditoriaSeleccionados_ = auditoriaSeleccionados_;
+  window.auditoriaTicketActivoId_ = auditoriaTicketActivoId_;
+  window.auditoriaModoVista_ = auditoriaModoVista_;
+
+  /**
+   * Cambiar modo de vista: Split Master-Detail (60:40) / Tarjetas / Tabla
+   */
+  function cambiarModoVistaAuditoria_(modo) {
+    auditoriaModoVista_ = modo;
+    window.auditoriaModoVista_ = modo;
+    try { localStorage.setItem('teleops_auditoria_view_mode', modo); } catch (e) {}
+    document.querySelectorAll('.btn-aud-view-mode').forEach(btn => {
+      const act = btn.dataset.mode === modo;
+      btn.classList.toggle('active', act);
+      btn.classList.toggle('bg-white', act);
+      btn.classList.toggle('text-purple-700', act);
+      btn.classList.toggle('shadow-2xs', act);
+      btn.classList.toggle('text-slate-500', !act);
+    });
+    if (typeof renderizarWorkspaceAuditoria_ === 'function') {
+      renderizarWorkspaceAuditoria_();
+    }
+  }
+
+  /**
+   * Modal visor directo de evidencias fotográficas en alta resolución
+   */
+  function verEvidenciaAuditoria_(url, ticketId = '') {
+    if (!url) return;
+    if (typeof mostrarEvidenciasModal === 'function') {
+      mostrarEvidenciasModal(ticketId || 'Auditoría', [url], 0);
+    } else {
+      window.open(url, '_blank');
+    }
+  }
+
+  /**
+   * Helper para renderizar contactos telefónicos sin enlaces tel: (usa copiarTelefono_)
+   */
+  var renderizarContactoAuditoria_ = typeof renderizarGlobitosContacto_ === 'function' ? renderizarGlobitosContacto_ : (window.renderizarGlobitosContacto_ || (() => ''));
+  window.renderizarContactoAuditoria_ = renderizarContactoAuditoria_;
+
+  /**
+   * Alternar selección de un ticket en la bandeja de auditoría
+   */
+  function toggleSeleccionAuditoria_(id, checked) {
+    if (checked) {
+      auditoriaSeleccionados_.add(id);
+    } else {
+      auditoriaSeleccionados_.delete(id);
+    }
+    document.querySelectorAll(`.aud-ticket-check[data-id="${id}"], .aud-row-check[data-id="${id}"]`).forEach(chk => {
+      chk.checked = checked;
+    });
+    actualizarToolbarLoteAuditoria_();
+  }
+
+  /**
+   * Alternar selección de todos los tickets
+   */
+  function toggleSelectAllAuditoria_(checked) {
+    auditoriaSeleccionados_.clear();
+    if (checked) {
+      auditoriaTicketsCache_.forEach(t => auditoriaSeleccionados_.add(t.ticket_id));
+    }
+    document.querySelectorAll('.aud-ticket-check, .aud-row-check').forEach(chk => {
+      chk.checked = checked;
+    });
+    actualizarToolbarLoteAuditoria_();
+  }
+
+  /**
+   * Inserta un preset rápido en el área de notas del inspector
+   */
+  function insertarNotaRapidaAuditoria_(texto) {
+    const area = document.getElementById('audInspectorFeedback');
+    if (!area) return;
+    const current = area.value.trim();
+    if (!current) {
+      area.value = texto;
+    } else if (!current.includes(texto)) {
+      area.value = current + ' • ' + texto;
+    }
+    area.focus();
+  }
+
+  function actualizarToolbarLoteAuditoria_() {
+    const badge = $('#audSelectedBadge');
+    const btnLote = $('#btnAudAprobarLote');
+    const checkAll = $('#audCheckAll');
+    const n = auditoriaSeleccionados_.size;
+
+    if (badge) {
+      badge.textContent = `${n} seleccionado${n !== 1 ? 's' : ''}`;
+      badge.style.display = n > 0 ? 'inline-flex' : 'none';
+    }
+    if (btnLote) {
+      btnLote.disabled = n === 0;
+      if (n > 0) {
+        btnLote.classList.remove('opacity-60', 'cursor-not-allowed');
+      } else {
+        btnLote.classList.add('opacity-60', 'cursor-not-allowed');
+      }
+    }
+    if (checkAll && auditoriaTicketsCache_.length > 0) {
+      checkAll.checked = (n === auditoriaTicketsCache_.length);
+      checkAll.indeterminate = (n > 0 && n < auditoriaTicketsCache_.length);
+    }
+  }
+
+  var audFiltroTab_ = 'todos';
+  var audFiltroFoto_ = 'todas';
+  var audFiltroOrden_ = 'sla';
+
+  function limpiarBuscarAuditoria_() {
+    const inp = $('#audFiltroBuscar');
+    if (inp) inp.value = '';
+    filtrarTarjetasAuditoria_();
+  }
+
+  function toggleDrawerFiltrosAuditoria_(abrir) {
+    const drawer = $('#drawerFiltrosAuditoria');
+    const backdrop = $('#backdropFiltrosAuditoria');
+    if (!drawer || !backdrop) return;
+    if (abrir) {
+      backdrop.classList.add('active');
+      drawer.classList.add('open');
+      actualizarTotalDrawerAuditoria_();
+    } else {
+      drawer.classList.remove('open');
+      backdrop.classList.remove('active');
+    }
+  }
+
+  function poblarZonasAuditoriaDrawer_(zonas) {
+    const cont = $('#drawerAudZonasContainer');
+    if (!cont) return;
+    const currentZ = ($('#audFiltroZona')?.value || '');
+    let html = `
+      <button type="button" data-zona="" class="chip-drawer-aud-zona chip-filter-btn ${!currentZ ? 'active' : ''} col-span-2 w-full" onclick="seleccionarZonaAudDrawer_('')">
+        <span class="material-symbols-outlined text-[16px] text-purple-600">travel_explore</span>
+        <span class="flex-1 text-left font-medium">Todas las zonas</span>
+      </button>
+    `;
+    zonas.forEach(z => {
+      const act = (currentZ === z) ? 'active' : '';
+      html += `
+        <button type="button" data-zona="${escapeHtml(z)}" class="chip-drawer-aud-zona chip-filter-btn ${act} w-full truncate" onclick="seleccionarZonaAudDrawer_('${escapeHtml(z)}')">
+          <span class="material-symbols-outlined text-[15px] text-red-500">location_on</span>
+          <span class="truncate text-left">${escapeHtml(z)}</span>
+        </button>
+      `;
+    });
+    cont.innerHTML = html;
+  }
+
+  function seleccionarZonaAudDrawer_(zona) {
+    const sel = $('#audFiltroZona');
+    if (sel) sel.value = zona;
+    document.querySelectorAll('.chip-drawer-aud-zona').forEach(btn => {
+      btn.classList.toggle('active', (btn.dataset.zona || '') === zona);
+    });
+    const lbl = $('#lblDrawerAudZonaSeleccionada');
+    if (lbl) lbl.textContent = zona || 'Todas';
+    actualizarTotalDrawerAuditoria_();
+  }
+
+  function seleccionarFotoAudDrawer_(foto) {
+    audFiltroFoto_ = foto;
+    document.querySelectorAll('.chip-drawer-aud-foto').forEach(btn => {
+      btn.classList.toggle('active', (btn.dataset.foto || '') === foto);
+    });
+    actualizarTotalDrawerAuditoria_();
+  }
+
+  function aplicarTabFiltroAuditoria_(tab) {
+    audFiltroTab_ = tab;
+    document.querySelectorAll('.aud-tab-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.tab === tab);
+    });
+    filtrarTarjetasAuditoria_();
+  }
+
+  function cambiarOrdenAuditoria_(orden) {
+    audFiltroOrden_ = orden;
+    filtrarTarjetasAuditoria_();
+  }
+
+  function resetearTodosFiltrosAuditoria_() {
+    const inp = $('#audFiltroBuscar'); if (inp) inp.value = '';
+    const selZ = $('#audFiltroZona'); if (selZ) selZ.value = '';
+    audFiltroTab_ = 'todos';
+    audFiltroFoto_ = 'todas';
+    audFiltroOrden_ = 'sla';
+    const selOrd = $('#selectOrdenarAuditoria'); if (selOrd) selOrd.value = 'sla';
+    seleccionarZonaAudDrawer_('');
+    seleccionarFotoAudDrawer_('todas');
+    document.querySelectorAll('.aud-tab-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.tab === 'todos');
+    });
+    filtrarTarjetasAuditoria_();
+    toggleDrawerFiltrosAuditoria_(false);
+  }
+
+  function actualizarTotalDrawerAuditoria_() {
+    const q = ($('#audFiltroBuscar')?.value || '').trim().toLowerCase();
+    const z = ($('#audFiltroZona')?.value || '').trim();
+    const cards = document.querySelectorAll('.aud-ticket-card');
+    let total = 0;
+    cards.forEach(card => {
+      const matchQ = !q || (card.dataset.search || '').includes(q);
+      const matchZ = !z || (card.dataset.zona || '') === z;
+      const hasFotos = card.dataset.hasfotos === '1';
+      let matchF = true;
+      if (audFiltroFoto_ === 'con_fotos') matchF = hasFotos;
+      else if (audFiltroFoto_ === 'sin_fotos') matchF = !hasFotos;
+      if (matchQ && matchZ && matchF) total++;
+    });
+    const b = $('#drawerBadgeTotalFiltradoAud');
+    if (b) b.textContent = `${total} tickets`;
+  }
+
+  function aplicarFiltrosDesdeDrawerAuditoria_() {
+    filtrarTarjetasAuditoria_();
+    toggleDrawerFiltrosAuditoria_(false);
+  }
+
+  function filtrarTarjetasAuditoria_() {
+    const q = ($('#audFiltroBuscar')?.value || '').trim().toLowerCase();
+    const z = ($('#audFiltroZona')?.value || '').trim();
+    const btnClr = $('#btnAudClearSearch');
+    if (btnClr) btnClr.classList.toggle('hidden', !q);
+
+    // Contar filtros activos
+    let filtrosActivos = 0;
+    if (z) filtrosActivos++;
+    if (audFiltroFoto_ !== 'todas') filtrosActivos++;
+    if (audFiltroTab_ !== 'todos') filtrosActivos++;
+
+    const badgeFiltros = $('#badgeFiltrosActivosAuditoria');
+    if (badgeFiltros) {
+      if (filtrosActivos > 0) {
+        badgeFiltros.textContent = filtrosActivos;
+        badgeFiltros.classList.remove('hidden');
+      } else {
+        badgeFiltros.classList.add('hidden');
+      }
+    }
+
+    const btnReset = $('#btnResetFiltrosAuditoria');
+    if (btnReset) {
+      btnReset.classList.toggle('hidden', !q && filtrosActivos === 0);
+    }
+
+    const items = Array.from(document.querySelectorAll('.aud-ticket-card'));
+    let visibles = 0;
+
+    items.forEach(item => {
+      const itemText = item.dataset.search || '';
+      const itemZona = item.dataset.zona || '';
+      const hasFotos = item.dataset.hasfotos === '1';
+      const pts = Number(item.dataset.puntos || 0);
+
+      const matchQ = !q || itemText.includes(q);
+      const matchZ = !z || itemZona === z;
+
+      // Filtro por tab rápida
+      let matchTab = true;
+      if (audFiltroTab_ === 'fotos') matchTab = hasFotos;
+      else if (audFiltroTab_ === 'sin_fotos') matchTab = !hasFotos;
+      else if (audFiltroTab_ === 'alta_bonif') matchTab = pts >= 1.0;
+
+      // Filtro por foto del drawer
+      let matchFoto = true;
+      if (audFiltroFoto_ === 'con_fotos') matchFoto = hasFotos;
+      else if (audFiltroFoto_ === 'sin_fotos') matchFoto = !hasFotos;
+
+      const ok = matchQ && matchZ && matchTab && matchFoto;
+      item.style.display = ok ? '' : 'none';
+      if (ok) visibles++;
+    });
+
+    // Ordenamiento en el DOM de tarjetas
+    const contCards = $('#audTbody');
+    const orden = audFiltroOrden_ || 'sla';
+
+    const sortFn = (a, b) => {
+      if (orden === 'puntos') return Number(b.dataset.puntos || 0) - Number(a.dataset.puntos || 0);
+      if (orden === 'recientes') return String(b.dataset.fecha || '').localeCompare(String(a.dataset.fecha || ''));
+      if (orden === 'antiguos') return String(a.dataset.fecha || '').localeCompare(String(b.dataset.fecha || ''));
+      return 0; // orden natural
+    };
+
+    if (contCards) {
+      const cards = Array.from(contCards.querySelectorAll('.aud-ticket-card'));
+      cards.sort(sortFn).forEach(c => contCards.appendChild(c));
+    }
+
+    const badgeTxt = $('#audContadorTexto');
+    if (badgeTxt) badgeTxt.textContent = visibles;
+    const badgeTxtVis = $('#audContadorTextoVisible');
+    if (badgeTxtVis) badgeTxtVis.textContent = `${visibles} de ${items.length}`;
+    const tabTodos = $('#tabBadgeAudTodos');
+    if (tabTodos) tabTodos.textContent = items.length;
+  }
+
+  /**
+   * Aprobación masiva por lote de los tickets seleccionados
+   */
+  async function aprobarSeleccionadosLoteUI_() {
+    const ids = Array.from(auditoriaSeleccionados_);
+    if (!ids.length) return;
+
+    const res = await Swal.fire({
+      title: 'Aprobación Masiva por Lote',
+      html: `
+        <div style="text-align:left;font-family:var(--font-sans);font-size:0.85rem;">
+          <p style="margin-bottom:12px;color:var(--color-text-secondary);">
+            Se certificarán y cerrarán <strong class="data-mono text-primary font-bold">${ids.length} ticket(s)</strong> seleccionados.
+          </p>
+          <div style="background:#ecfdf5;border:1px solid #a7f3d0;border-left:4px solid #10b981;padding:8px 12px;border-radius:6px;margin-bottom:12px;font-size:0.8rem;color:#065f46;">
+            <strong>Puntos Oficiales:</strong> Cada ticket liquidará automáticamente los puntos correspondientes a su tipificación de actividad registrada, sin alteración manual.
+          </div>
+          <label class="form-label" for="audLoteFeedback" style="font-weight:600;display:block;margin-bottom:4px;">Feedback / Nota de Calidad Institucional (opcional)</label>
+          <textarea id="audLoteFeedback" class="form-textarea" placeholder="Aprobación masiva certificada por Jefatura de Soporte..." style="width:100%;min-height:60px;box-sizing:border-box;"></textarea>
+        </div>`,
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonText: `Aprobar ${ids.length} tickets`,
+      confirmButtonColor: 'var(--color-purple, #8b5cf6)',
+      cancelButtonText: 'Cancelar'
+    });
+
+    if (!res.isConfirmed) return;
+    const feedback = (document.getElementById('audLoteFeedback')?.value || '').trim();
+
+    carga(true, `Aprobando ${ids.length} tickets en lote...`);
+    let exitosos = 0;
+    let fallidos = 0;
+
+    for (const id of ids) {
+      try {
+        await api('aprobarTicketJefe', id, undefined, feedback || 'Aprobación masiva en lote');
+        exitosos++;
+      } catch (err) {
+        console.error(`Error aprobando ticket ${id}:`, err);
+        fallidos++;
+      }
+    }
+
+    carga(false);
+    auditoriaSeleccionados_.clear();
+    await Swal.fire(
+      exitosos > 0 ? 'Proceso Finalizado' : 'Error',
+      `Se aprobaron con éxito <strong>${exitosos}</strong> tickets.${fallidos > 0 ? ` Fallaron ${fallidos}.` : ''}`,
+      exitosos > 0 ? 'success' : 'error'
+    );
+    vistaAuditoria();
+  }
+
+  /**
+   * Exporta la bitácora de tickets en estado Auditar a formato CSV
+   */
+  function exportarBitacoraAuditoria_() {
+    if (!auditoriaTicketsCache_.length) {
+      Swal.fire('Sin datos', 'No hay tickets en auditoría para exportar.', 'info');
+      return;
+    }
+    const datos = auditoriaTicketsCache_.map(t => ({
+      'ID Ticket': t.ticket_id || '',
+      'Tipo': t.tipo_ticket || '',
+      'Entidad': t.entidad_nombre || '',
+      'Actividad': t.actividad_nombre || '',
+      'Zona': t.zona || '',
+      'Técnicos': t.tecnico_asignado || '',
+      'Fecha Cierre': t.fecha_visita || t.fecha_creacion || ''
+    }));
+    generarDescargaCSV_(datos, `Bitacora_Auditoria_OCATICS_${new Date().toISOString().slice(0, 10)}.csv`);
+  }
+
+  window.auditoriaAsignacionesCache_ = {};
+
+  async function vistaAuditoria() {
+    auditoriaSeleccionados_.clear();
+    window.auditoriaTicketActivoId_ = null;
+    const rolAud_ = (typeof estado !== 'undefined' && estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol) || '';
+    const esAdminAud_ = rolAud_ === 'ADMIN';
+
+    $('#viewContainer').innerHTML = `
+      <div class="card bg-canvas-dots p-3 sm:p-5">
+        <!-- HEADER MAESTRO CON RESUMEN Y CONTADORES -->
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-4 pb-3.5 border-b border-surface-container">
+          <div>
+            <div class="flex items-center gap-2 mb-1">
+              <span class="p-1.5 rounded-lg bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300">
+                <span class="material-symbols-outlined text-[20px]">verified</span>
+              </span>
+              <h2 class="section-title m-0 text-xl font-bold tracking-tight">Auditoría de Calidad & Liquidación de Cuadrillas</h2>
+            </div>
+            <p class="admin-help m-0 text-xs text-secondary">
+              Inspección técnica de evidencias de campo, certificación de parámetros ópticos y liquidación de puntos. Cola compartida de <strong>Jefaturas</strong>, <strong>Programación</strong> y <strong>Administrador</strong>.
+            </p>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span id="audContador" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-purple-50 text-purple-700 border border-purple-200 shadow-sm" style="display:none;">
+              <span class="status-dot dot-purple pulse"></span> <span id="audContadorTexto" class="data-mono font-bold">0</span> por auditar
+            </span>
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-sm">
+              <span class="material-symbols-outlined text-[15px]">verified</span> Meta: ≥98.5%
+            </span>
+            <button class="btn-op btn-op-secondary btn-op-sm flex items-center gap-1" onclick="exportarBitacoraAuditoria_()" title="Descargar bitácora en CSV">
+              <span class="material-symbols-outlined text-[16px]">download</span> Bitácora CSV
+            </button>
+            <button class="btn-op btn-op-secondary btn-op-sm flex items-center gap-1" onclick="vistaAuditoria()" title="Actualizar bandeja">
+              <span class="material-symbols-outlined text-[16px]">sync</span> Refrescar
+            </button>
+          </div>
+        </div>
+
+        <!-- TOOLBAR DE AUDITORÍA & TRIAGE DE CALIDAD -->
+        <section class="w-full bg-white rounded-2xl border border-slate-200/80 shadow-[0_4px_20px_-4px_rgba(15,23,42,0.04)] p-3 sm:p-4 mb-4">
+          <!-- Fila Superior: Selección masiva + Buscador amplio + Ordenar + Modo de Vista + Filtros -->
+          <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+            <!-- Bloque Selección Masiva y Acción de Lote (Exclusivo ADMIN según rol_jefe_soporte.md / rol_jefe_noc.md) -->
+            ${esAdminAud_ ? `
+            <div class="flex items-center gap-2 flex-shrink-0">
+              <label class="h-10 px-3 rounded-xl bg-slate-50 hover:bg-slate-100/80 border border-slate-200/70 text-slate-700 text-xs font-semibold cursor-pointer select-none transition-all flex items-center gap-2">
+                <input type="checkbox" id="audCheckAll" class="w-4 h-4 rounded text-purple-600 focus:ring-purple-500 border-slate-300 bg-white cursor-pointer" onchange="toggleSelectAllAuditoria_(this.checked)">
+                <span class="hidden sm:inline">Seleccionar todos</span>
+                <span class="sm:hidden">Todos</span>
+              </label>
+              <span id="audSelectedBadge" class="hidden font-mono text-[11px] bg-purple-50 text-purple-700 px-2.5 py-1 rounded-xl font-bold border border-purple-200">
+                0 seleccionados
+              </span>
+              <button id="btnAudAprobarLote" class="h-10 px-3.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white flex items-center gap-1.5 opacity-50 cursor-not-allowed transition-all shadow-xs active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed" disabled onclick="aprobarSeleccionadosLoteUI_()" title="Aprobar todos los tickets seleccionados en lote">
+                <span class="material-symbols-outlined text-[17px] text-amber-300">bolt</span>
+                <span class="tracking-tight">Aprobar Lote</span>
+              </button>
+            </div>
+            ` : ''}
+
+            <!-- Buscador Amplio con Icono y Atajo ⌘K -->
+            <div class="relative flex-1 group min-w-0">
+              <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-purple-600 transition-colors text-[18px] pointer-events-none">
+                search
+              </span>
+              <input class="w-full h-10 pl-9 pr-16 bg-slate-50/70 border border-slate-200/70 rounded-xl text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:bg-white focus:border-purple-600 focus:ring-2 focus:ring-purple-100 transition-all font-normal outline-none no-mayus" 
+                     id="audFiltroBuscar" 
+                     placeholder="Buscar por ID, abonado, actividad, técnico..." 
+                     type="text"
+                     oninput="filtrarTarjetasAuditoria_()">
+              <div class="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                <button id="btnAudClearSearch" type="button" class="text-slate-400 hover:text-slate-600 w-5 h-5 rounded-full hover:bg-slate-200/60 flex items-center justify-center text-xs hidden cursor-pointer font-bold transition-colors" onclick="limpiarBuscarAuditoria_()" title="Borrar búsqueda">✕</button>
+                <kbd class="hidden sm:inline-block px-1.5 py-0.5 rounded-md bg-white border border-slate-200 text-slate-400 font-mono text-[9px] shadow-xs pointer-events-none">⌘K</kbd>
+              </div>
+            </div>
+
+            <!-- Selector de Ordenamiento, Switcher de Vista y Botón Filtros -->
+            <div class="flex items-center gap-2 shrink-0 justify-between sm:justify-end flex-wrap">
+              <select id="selectOrdenarAuditoria" onchange="cambiarOrdenAuditoria_(this.value)" class="h-10 px-3 rounded-xl bg-slate-50 hover:bg-slate-100/80 border border-slate-200/70 text-slate-700 text-xs font-medium cursor-pointer outline-none focus:ring-2 focus:ring-purple-100">
+                <option value="sla">Ordenar: SLA Próximo</option>
+                <option value="recientes">Ordenar: Más recientes</option>
+                <option value="puntos">Ordenar: Mayor bonificación</option>
+                <option value="antiguos">Ordenar: Más antiguos</option>
+              </select>
+
+              <!-- Botón Filtros Drawer -->
+              <button type="button" class="h-10 px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium flex items-center gap-2 transition-all shadow-sm active:scale-[0.98] cursor-pointer" id="btnAbrirFiltrosAuditoria" onclick="toggleDrawerFiltrosAuditoria_(true)">
+                <span class="material-symbols-outlined text-[17px] text-slate-200">tune</span>
+                <span class="tracking-tight font-medium">Filtros</span>
+                <span id="badgeFiltrosActivosAuditoria" class="hidden min-w-[18px] h-4.5 px-1 rounded-full bg-purple-500 text-white font-mono text-[10px] flex items-center justify-center font-bold">
+                  0
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Fila Inferior: Pestañas rápidas + Contador -->
+          <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-3 overflow-x-auto no-scrollbar">
+            <div class="flex items-center gap-1.5 min-w-max">
+              <button type="button" class="px-3 py-1 rounded-lg text-xs font-medium flex items-center gap-2 transition-colors quick-view-pill active aud-tab-btn cursor-pointer" data-tab="todos" onclick="aplicarTabFiltroAuditoria_('todos')">
+                <span>Todos en Auditoría</span>
+                <span id="tabBadgeAudTodos" class="px-1.5 py-0.5 rounded bg-purple-100/70 text-purple-900 font-mono text-[10px] font-semibold">0</span>
+              </button>
+              <button type="button" class="px-3 py-1 rounded-lg text-xs font-medium flex items-center gap-2 transition-colors quick-view-pill aud-tab-btn cursor-pointer" data-tab="fotos" onclick="aplicarTabFiltroAuditoria_('fotos')">
+                <span class="material-symbols-outlined text-[15px] text-emerald-600">photo_library</span>
+                <span>Con Evidencias</span>
+              </button>
+              <button type="button" class="px-3 py-1 rounded-lg text-xs font-medium flex items-center gap-2 transition-colors quick-view-pill aud-tab-btn cursor-pointer" data-tab="sin_fotos" onclick="aplicarTabFiltroAuditoria_('sin_fotos')">
+                <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                <span>Sin Evidencias</span>
+              </button>
+              <button type="button" class="px-3 py-1 rounded-lg text-xs font-medium flex items-center gap-2 transition-colors quick-view-pill aud-tab-btn cursor-pointer" data-tab="alta_bonif" onclick="aplicarTabFiltroAuditoria_('alta_bonif')">
+                <span class="material-symbols-outlined text-[15px] text-purple-600">military_tech</span>
+                <span>Alta Bonificación (+1 pt)</span>
+              </button>
+            </div>
+            <div class="flex items-center gap-3 shrink-0">
+              <span class="text-xs text-slate-500 font-mono">
+                Mostrando <strong id="audContadorTextoVisible" class="text-slate-800 font-bold">0</strong> tickets
+              </span>
+              <button type="button" id="btnResetFiltrosAuditoria" class="text-xs text-purple-600 hover:text-purple-800 font-semibold underline underline-offset-2 hidden cursor-pointer" onclick="resetearTodosFiltrosAuditoria_()">
+                Restablecer
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- CAJÓN LATERAL DE FILTROS -->
+        <div id="backdropFiltrosAuditoria" class="filter-drawer-backdrop" onclick="toggleDrawerFiltrosAuditoria_(false)"></div>
+        <aside id="drawerFiltrosAuditoria" class="filter-drawer-panel border-l border-slate-100">
+          <div class="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/60">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-purple-600 text-[20px]">tune</span>
+                <h2 class="text-base font-bold text-slate-900 tracking-tight">Filtros de Auditoría</h2>
+              </div>
+              <p class="text-xs text-slate-400 mt-0.5">Control de calidad y certificación por zonas</p>
+            </div>
+            <button type="button" class="w-7 h-7 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center cursor-pointer" onclick="toggleDrawerFiltrosAuditoria_(false)">
+              <span class="material-symbols-outlined text-[17px]">close</span>
+            </button>
+          </div>
+          <div class="flex-1 overflow-y-auto p-5 space-y-5">
+            <select id="audFiltroZona" class="hidden"><option value="">Zona: Todas</option></select>
+            <div class="space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Zona Operativa</span>
+                <span id="lblDrawerAudZonaSeleccionada" class="text-[11px] text-purple-600 font-semibold font-mono">Todas</span>
+              </div>
+              <div id="drawerAudZonasContainer" class="grid grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-1"></div>
+            </div>
+            <div class="space-y-2">
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Evidencias de Campo</span>
+              <div class="grid grid-cols-2 gap-2" id="drawerGroupAudFotos">
+                <button type="button" data-foto="todas" class="chip-drawer-aud-foto chip-filter-btn active w-full" onclick="seleccionarFotoAudDrawer_('todas')">Cualquiera</button>
+                <button type="button" data-foto="con_fotos" class="chip-drawer-aud-foto chip-filter-btn w-full" onclick="seleccionarFotoAudDrawer_('con_fotos')">Con Fotos</button>
+                <button type="button" data-foto="sin_fotos" class="chip-drawer-aud-foto chip-filter-btn col-span-2 w-full" onclick="seleccionarFotoAudDrawer_('sin_fotos')">Sin Evidencias</button>
+              </div>
+            </div>
+          </div>
+          <div class="p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-between gap-3">
+            <button type="button" class="h-10 px-4 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-medium cursor-pointer" onclick="toggleDrawerFiltrosAuditoria_(false)">Cancelar</button>
+            <button type="button" class="h-10 flex-1 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-sm flex items-center justify-center gap-2 cursor-pointer" onclick="aplicarFiltrosDesdeDrawerAuditoria_()">
+              <span>Aplicar Filtros</span>
+              <span id="drawerBadgeTotalFiltradoAud" class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-200">0</span>
+            </button>
+          </div>
+        </aside>
+
+        <!-- ESPACIO DE TRABAJO PRINCIPAL (SPLIT-SCREEN 60:40 O TARJETAS O TABLA) -->
+        <div id="audWorkspaceContainer" class="w-full">
+          <div class="text-center py-12 text-slate-400">
+            <div class="spinner mx-auto mb-2"></div>
+            Cargando bandeja de auditoría...
+          </div>
+        </div>
+      </div>
+    `;
+
+    try {
+      const res = await Promise.all([
+        api('listarTicketsPaginado', { estado: 'Auditar', pagina: 1, limite: 100 }),
+        api('listarProgramacion').catch(() => null)
+      ]);
+      const rr = res[0] || {};
+      auditoriaTicketsCache_ = rr.tickets || [];
+      window.auditoriaAsignacionesCache_ = (res[1] && res[1].asignaciones) || {};
+
+      const selZona = $('#audFiltroZona');
+      if (selZona) {
+        const zonas = Array.from(new Set(auditoriaTicketsCache_.map(t => t.zona).filter(Boolean))).sort();
+        selZona.innerHTML = '<option value="">Zona: Todas</option>' + zonas.map(z => `<option value="${escapeHtml(z)}">${escapeHtml(z)}</option>`).join('');
+        poblarZonasAuditoriaDrawer_(zonas);
+      }
+
+      const badgeCont = $('#audContador');
+      const badgeTxt = $('#audContadorTexto');
+      if (badgeCont && badgeTxt) {
+        badgeCont.style.display = 'inline-flex';
+        badgeTxt.textContent = auditoriaTicketsCache_.length;
+      }
+
+      renderizarWorkspaceAuditoria_();
+    } catch (error) {
+      const cont = $('#audWorkspaceContainer');
+      if (cont) cont.innerHTML = `<div class="p-6 text-center text-rose-600 font-semibold bg-rose-50 rounded-2xl border border-rose-200">Error: ${escapeHtml(error.message)}</div>`;
+    }
+  }
+
+  /**
+   * Renderiza el workspace según el modo activo (split | tarjetas | tabla)
+   */
+  function renderizarWorkspaceAuditoria_() {
+    const cont = $('#audWorkspaceContainer');
+    if (!cont) return;
+
+    if (!auditoriaTicketsCache_.length) {
+      cont.innerHTML = `
+        <div class="text-center py-12 px-6 bg-white rounded-2xl border border-dashed border-slate-200 text-slate-500">
+          <div class="text-4xl mb-3">✅</div>
+          <strong class="text-slate-800 text-base block">Bandeja al día</strong>
+          <p class="text-xs text-slate-400 mt-1">No hay tickets pendientes de auditoría o revisión técnica en este momento.</p>
+        </div>
+      `;
+      return;
+    }
+
+    cont.innerHTML = `
+      <div id="audTbody" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 mb-3">
+        ${auditoriaTicketsCache_.map(t => {
+          const asig = window.auditoriaAsignacionesCache_[t.ticket_id] || {};
+          return (typeof renderizarTicketCardUniversal_ === 'function')
+            ? renderizarTicketCardUniversal_(t, { asig, contexto: 'auditoria' })
+            : '';
+        }).join('')}
+      </div>
+    `;
+
+    filtrarTarjetasAuditoria_();
+  }
+
+window.auditoriaTicketsCache_ = auditoriaTicketsCache_;
+window.auditoriaSeleccionados_ = auditoriaSeleccionados_;
+window.audFiltroTab_ = audFiltroTab_;
+window.audFiltroFoto_ = audFiltroFoto_;
+window.audFiltroOrden_ = audFiltroOrden_;
+window.verEvidenciaAuditoria_ = verEvidenciaAuditoria_;
+window.toggleSeleccionAuditoria_ = toggleSeleccionAuditoria_;
+window.toggleSelectAllAuditoria_ = toggleSelectAllAuditoria_;
+window.actualizarToolbarLoteAuditoria_ = actualizarToolbarLoteAuditoria_;
+window.limpiarBuscarAuditoria_ = limpiarBuscarAuditoria_;
+window.toggleDrawerFiltrosAuditoria_ = toggleDrawerFiltrosAuditoria_;
+window.poblarZonasAuditoriaDrawer_ = poblarZonasAuditoriaDrawer_;
+window.seleccionarZonaAudDrawer_ = seleccionarZonaAudDrawer_;
+window.seleccionarFotoAudDrawer_ = seleccionarFotoAudDrawer_;
+window.aplicarTabFiltroAuditoria_ = aplicarTabFiltroAuditoria_;
+window.cambiarOrdenAuditoria_ = cambiarOrdenAuditoria_;
+window.resetearTodosFiltrosAuditoria_ = resetearTodosFiltrosAuditoria_;
+window.actualizarTotalDrawerAuditoria_ = actualizarTotalDrawerAuditoria_;
+window.aplicarFiltrosDesdeDrawerAuditoria_ = aplicarFiltrosDesdeDrawerAuditoria_;
+window.filtrarTarjetasAuditoria_ = filtrarTarjetasAuditoria_;
+window.aprobarSeleccionadosLoteUI_ = aprobarSeleccionadosLoteUI_;
+window.exportarBitacoraAuditoria_ = exportarBitacoraAuditoria_;
+window.cambiarModoVistaAuditoria_ = cambiarModoVistaAuditoria_;
+window.insertarNotaRapidaAuditoria_ = insertarNotaRapidaAuditoria_;
+window.vistaAuditoria = vistaAuditoria;
+window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
+</script>

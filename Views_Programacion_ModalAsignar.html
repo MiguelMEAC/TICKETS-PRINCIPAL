@@ -1,0 +1,412 @@
+<script>
+/**
+ * Views_Programacion_ModalAsignar.html — Controlador del modal de asignación y despacho operativo Bento 7:5.
+ * Basado en las especificaciones oficiales de Stitch (oca_tics_bento_grid_dispatch_modal).
+ * Módulo desacoplado de Views_Programacion (SRP).
+ */
+async function abrirModalProgramar(ticketParam) {
+  let ticket = null;
+  let tId = '';
+  let dHistorial = [];
+
+  if (ticketParam && typeof ticketParam === 'object') {
+    ticket = ticketParam;
+    tId = ticket.ticket_id;
+  } else if (typeof ticketParam === 'string') {
+    tId = ticketParam;
+    if (typeof dashboardTicketsState !== 'undefined' && Array.isArray(dashboardTicketsState.ticketsActuales)) {
+      ticket = dashboardTicketsState.ticketsActuales.find(x => String(x.ticket_id) === String(tId));
+    }
+  }
+
+  if (!ticket || !ticket.actividad_nombre || !ticket.entidad_nombre) {
+    carga(true, 'Consultando orden y cuadrillas...');
+    try {
+      const d = await api('detalleTicket', tId);
+      if (d && d.ticket) {
+        ticket = d.ticket;
+        dHistorial = d.historial || [];
+      }
+    } catch (e) {
+      console.error('Error cargando ticket:', e);
+    } finally {
+      carga(false);
+    }
+  }
+
+  if (!ticket) {
+    Swal.fire('Error', 'No se pudo cargar la información de la orden.', 'error');
+    return;
+  }
+
+  // Asegurar catálogo de técnicos en memoria
+  let tecs = (typeof estado !== 'undefined' && estado.catalogos?.tecnicos?.length) ? estado.catalogos.tecnicos : null;
+  if (!tecs) {
+    try {
+      const resTecs = await api('obtenerCatalogo', 'tecnicos');
+      if (Array.isArray(resTecs) && resTecs.length) {
+        if (!estado.catalogos) estado.catalogos = {};
+        estado.catalogos.tecnicos = resTecs;
+        tecs = resTecs;
+      }
+    } catch (e) {
+      console.error('Error cargando técnicos:', e);
+    }
+  }
+  tecs = Array.isArray(tecs) ? tecs : [];
+
+  const rawEntNom = String(ticket.entidad_nombre || ticket.nombre_entidad || 'Entidad sin nombre').trim();
+  const entidadNombre = typeof sanearNombreEntidad_ === 'function' ? sanearNombreEntidad_(rawEntNom, ticket) : rawEntNom;
+  const actividadNombre = String(ticket.actividad_nombre || ticket.nombre_actividad || 'Actividad General').trim();
+  const municipio = String(ticket.direccion_servicio || ticket.municipio || 'Sin municipio').trim();
+  const zonaRadicado = String(ticket.zona || ticket.zona_sede || 'BUCARAMANGA').trim();
+  const personalReq = Math.max(1, Number(ticket.personal_requerido || ticket.tecnicos_requeridos || 1));
+  const puntosKPI = ticket.puntos_otorgados || ticket.puntos || 3;
+
+  const antiguedadModal = (typeof calcularAntiguedadTicket_ === 'function')
+    ? calcularAntiguedadTicket_(ticket.fecha_creacion)
+    : { badgeHtml: '', textoTiempo: '' };
+
+  const manana = (typeof mananaLocalISO === 'function') ? mananaLocalISO() : new Date(Date.now() + 86400000).toISOString().split('T')[0];
+  const fnSF = window.sanearFechaProgUI_ || window.sanearFechaUI_ || (f => String(f || ''));
+  const fnSH = window.sanearHoraProgUI_ || window.sanearHoraUI_ || (h => String(h || ''));
+  const defaultFecha = fnSF(ticket.fecha_programada) || manana;
+  const defaultHora = fnSH(ticket.hora_programada) || '08:00';
+
+  // Zonas únicas
+  const zonasSet = new Set(['BUCARAMANGA', 'FLORIDABLANCA', 'PIEDECUESTA', 'BARBOSA', 'SAN GIL', 'CIMITARRA', 'MALAGA', 'NORTE', 'SUR', 'CENTRO']);
+  if (zonaRadicado && zonaRadicado !== 'Sin Zona') zonasSet.add(zonaRadicado.toUpperCase());
+  tecs.forEach(t => {
+    const z = String(t.zona_cobertura || t.zona || '').trim().toUpperCase();
+    if (z) zonasSet.add(z);
+  });
+  const listaZonas = Array.from(zonasSet).sort();
+  const htmlMaterialesModal = generarHtmlMaterialesModal_(ticket);
+  const opcionesZonasHtml = generarOpcionesZonasHtml_(listaZonas, zonaRadicado);
+
+  // Técnicos preseleccionados
+  const selectedTecIds = new Set();
+  if (ticket.tecnico_id) {
+    String(ticket.tecnico_id).split(/[\n,;]+/).forEach(id => { if (id.trim()) selectedTecIds.add(id.trim()); });
+  }
+  if (Array.isArray(dHistorial)) {
+    dHistorial.forEach(h => {
+      if (h.tecnico_id && h.estado_visita !== 'Cancelado') selectedTecIds.add(String(h.tecnico_id).trim());
+    });
+  }
+
+  let tabActiva = 'zona';
+  let queryBusqueda = '';
+  let zonaSeleccionada = zonaRadicado || 'BUCARAMANGA';
+
+  const normZ = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const esTecEnZona = (t, zSel) => {
+    const zsNorm = normZ(zSel);
+    if (!zsNorm || zsNorm === 'sin zona' || zsNorm === 'general' || zsNorm === 'interna') return true;
+    const ztNorm = normZ(t.zona_cobertura || t.zona);
+    return ztNorm ? (ztNorm.includes(zsNorm) || zsNorm.includes(ztNorm)) : false;
+  };
+  const obtenerIniciales = (nom) => {
+    const p = String(nom || '').trim().split(/\s+/).filter(Boolean);
+    return !p.length ? 'TC' : (p.length === 1 ? p[0].slice(0, 2).toUpperCase() : (p[0][0] + p[1][0]).toUpperCase());
+  };
+
+  const modalHtml = renderizarModalProgramarHtml({
+    tId, ticket, entidadNombre, actividadNombre, municipio, zonaRadicado, personalReq,
+    antiguedadModal, defaultFecha, defaultHora, opcionesZonasHtml, htmlMaterialesModal,
+    zonaSeleccionada, puntosKPI
+  });
+
+  await Swal.fire({
+    html: modalHtml,
+    width: 'min(96vw, 1040px)',
+    padding: 0,
+    background: '#ffffff',
+    showConfirmButton: false,
+    showCancelButton: false,
+    customClass: {
+      popup: 'teleops-bento-dispatch-modal !p-0 !rounded-2xl !border-0 !shadow-2xl overflow-hidden w-full max-w-5xl mx-auto',
+      htmlContainer: '!m-0 !p-0 w-full'
+    },
+    didOpen: (popup) => {
+      const inputFecha = popup.querySelector('#progFecha');
+      const inputHora = popup.querySelector('#progHora');
+      const selectZona = popup.querySelector('#progZona');
+      const zonaHelper = popup.querySelector('#progZonaHelper');
+      const textareaObs = popup.querySelector('#progObservaciones');
+      const charCountEl = popup.querySelector('#progCharCount');
+      const btnVoz = popup.querySelector('#progBtnVoz');
+      const btnVozTxt = popup.querySelector('#progBtnVozTxt');
+      const chipsContainer = popup.querySelector('#progChipsContainer');
+      const dotacionBadge = popup.querySelector('#progDotacionBadge');
+      const progressBar = popup.querySelector('#progStaffProgressBar');
+      const goalText = popup.querySelector('#progStaffGoalText');
+      const inputSearchTec = popup.querySelector('#progSearchTec');
+      const btnZonaTab = popup.querySelector('.tab-prog-btn[data-tab="zona"]');
+      const tabZonaLabel = popup.querySelector('#progTabZonaLabel');
+      const tabZonaCount = popup.querySelector('#progTabZonaCount');
+      const tabOtrosCount = popup.querySelector('#progTabOtrosCount');
+      const tabTodosCount = popup.querySelector('#progTabTodosCount');
+      const listaTecsEl = popup.querySelector('#progListaTecnicos');
+      const footerDot = popup.querySelector('#progFooterDot');
+      const footerStatusText = popup.querySelector('#progFooterStatusText');
+      const btnSubmit = popup.querySelector('#progBtnSubmit');
+      const btnSubmitText = popup.querySelector('#progBtnSubmitText');
+
+      // Pastillas rápidas de turno
+      popup.querySelectorAll('.btn-slot-hora').forEach(btn => {
+        btn.onclick = () => {
+          const slot = btn.dataset.hora;
+          if (slot === 'inmediato') {
+            const now = new Date();
+            inputHora.value = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+          } else {
+            inputHora.value = slot;
+          }
+          popup.querySelectorAll('.btn-slot-hora').forEach(b => b.classList.remove('ring-2', 'ring-blue-500', 'bg-blue-50', 'border-blue-300'));
+          btn.classList.add('ring-2', 'ring-blue-500', 'bg-blue-50', 'border-blue-300');
+        };
+      });
+
+      // Atajos de notas
+      popup.querySelectorAll('.btn-quick-obs').forEach(btn => {
+        btn.onclick = () => {
+          const txt = btn.textContent.replace(/^\+\s*/, '').trim();
+          const prev = textareaObs.value.trim();
+          textareaObs.value = !prev ? txt : (prev.includes(txt) ? prev : prev + ' · ' + txt);
+          charCountEl.textContent = `${textareaObs.value.length} / 500 car.`;
+          textareaObs.focus();
+        };
+      });
+      textareaObs.oninput = () => { charCountEl.textContent = `${textareaObs.value.length} / 500 car.`; };
+
+      // Dictado por voz
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (SpeechRec) {
+        btnVoz.onclick = () => {
+          try {
+            const rec = new SpeechRec();
+            rec.lang = 'es-CO';
+            btnVozTxt.textContent = 'Escuchando...';
+            btnVoz.classList.add('text-rose-600');
+            rec.onresult = ev => {
+              const res = ev.results[0][0].transcript;
+              const prev = textareaObs.value.trim();
+              textareaObs.value = prev ? (prev + ' ' + res) : res;
+              charCountEl.textContent = `${textareaObs.value.length} / 500 car.`;
+            };
+            rec.onend = () => { btnVozTxt.textContent = 'Dictar por voz'; btnVoz.classList.remove('text-rose-600'); };
+            rec.onerror = () => { btnVozTxt.textContent = 'Dictar por voz'; btnVoz.classList.remove('text-rose-600'); };
+            rec.start();
+          } catch (e) { console.warn('Voice error:', e); }
+        };
+      } else { btnVoz.style.display = 'none'; }
+
+      // Actualizar dotación y progreso
+      function actualizarDotacionYProgress() {
+        const c = selectedTecIds.size;
+        const pct = Math.min(100, Math.round((c / personalReq) * 100));
+        if (progressBar) progressBar.style.width = `${pct}%`;
+
+        let bCls, bTxt, barCls, gTxt, dCls, fTxt, disSubmit;
+        if (c === personalReq) {
+          bCls = 'bg-emerald-50 text-emerald-700 border-emerald-200';
+          bTxt = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1"></span> ${c} de ${personalReq} Asignados`;
+          barCls = 'bg-emerald-500'; gTxt = '✓ Cuadrilla Completa'; dCls = 'bg-emerald-500';
+          fTxt = `Cuadrilla lista (${c}/${personalReq})`; disSubmit = false;
+        } else if (c > personalReq) {
+          bCls = 'bg-indigo-50 text-indigo-700 border-indigo-200';
+          bTxt = `<span class="w-1.5 h-1.5 rounded-full bg-indigo-500 mr-1"></span> ${c} de ${personalReq} (Refuerzo)`;
+          barCls = 'bg-indigo-500'; gTxt = `Refuerzo adicional (+${c - personalReq})`; dCls = 'bg-indigo-500';
+          fTxt = `Cuadrilla reforzada (${c}/${personalReq})`; disSubmit = false;
+        } else if (c === 0) {
+          bCls = 'bg-rose-50 text-rose-700 border-rose-200';
+          bTxt = `<span class="w-1.5 h-1.5 rounded-full bg-rose-500 mr-1"></span> 0 de ${personalReq} Asignados`;
+          barCls = 'bg-rose-500'; gTxt = `Faltan ${personalReq} técnicos`; dCls = 'bg-rose-500';
+          fTxt = 'Seleccione al menos 1 técnico'; disSubmit = true;
+        } else {
+          bCls = 'bg-amber-50 text-amber-700 border-amber-200';
+          bTxt = `<span class="w-1.5 h-1.5 rounded-full bg-amber-500 mr-1"></span> ${c} de ${personalReq} Asignados`;
+          barCls = 'bg-amber-500'; gTxt = `Faltan ${personalReq - c} técnico${(personalReq - c) > 1 ? 's' : ''}`; dCls = 'bg-amber-500';
+          fTxt = `Dotación parcial (${c}/${personalReq})`; disSubmit = false;
+        }
+
+        dotacionBadge.className = `inline-flex items-center px-2 py-0.5 rounded-full font-mono text-xs font-bold border ${bCls}`;
+        dotacionBadge.innerHTML = bTxt;
+        if (progressBar) progressBar.className = `h-full rounded-full transition-all duration-300 ${barCls}`;
+        if (goalText) goalText.textContent = gTxt;
+        footerDot.className = `w-2 h-2 rounded-full ${dCls}`;
+        footerStatusText.textContent = fTxt;
+        btnSubmit.disabled = disSubmit;
+      }
+
+      // Bandeja de chips activos
+      function actualizarChips() {
+        if (!selectedTecIds.size) {
+          chipsContainer.innerHTML = '<div class="p-2 text-center text-[11px] text-slate-400 italic border border-dashed border-slate-200 rounded-lg">Ningún técnico asignado todavía.</div>';
+          return;
+        }
+        chipsContainer.innerHTML = Array.from(selectedTecIds).map(id => {
+          const t = tecs.find(x => String(x.tecnico_id) === String(id));
+          return t ? renderizarChipTecnicoHtml_(t, esTecEnZona(t, zonaSeleccionada), obtenerIniciales(t.nombre)) : '';
+        }).join('');
+
+        chipsContainer.querySelectorAll('.btn-remove-tec').forEach(b => {
+          b.onclick = e => {
+            e.stopPropagation();
+            selectedTecIds.delete(b.dataset.id);
+            actualizarChips();
+            actualizarListaTecnicos();
+            actualizarDotacionYProgress();
+          };
+        });
+      }
+
+      // Lista dinámica de técnicos
+      function actualizarListaTecnicos() {
+        const q = normZ(queryBusqueda);
+        const palabras = q.split(/\s+/).filter(Boolean);
+        const tecsFiltrados = tecs.filter(t => {
+          if (!palabras.length) return true;
+          const texto = normZ(`${t.tecnico_id} ${t.nombre} ${t.especialidad || ''} ${t.zona_cobertura || t.zona || ''}`);
+          return palabras.every(p => texto.includes(p));
+        });
+
+        const tecsZona = tecsFiltrados.filter(t => esTecEnZona(t, zonaSeleccionada));
+        const tecsOtros = tecsFiltrados.filter(t => !esTecEnZona(t, zonaSeleccionada));
+
+        tabZonaCount.textContent = tecsZona.length;
+        tabOtrosCount.textContent = tecsOtros.length;
+        tabTodosCount.textContent = tecsFiltrados.length;
+        if (btnZonaTab) btnZonaTab.title = `Técnicos asignados a zona ${zonaSeleccionada} (${tecsZona.length})`;
+
+        const listaMostrar = tabActiva === 'zona' ? tecsZona : (tabActiva === 'otros' ? tecsOtros : tecsFiltrados);
+        if (!listaMostrar.length) {
+          listaTecsEl.innerHTML = '<div class="p-3 text-center text-xs text-slate-400 italic bg-white rounded-xl border border-dashed border-slate-200">No se encontraron técnicos para este filtro.</div>';
+          return;
+        }
+
+        listaTecsEl.innerHTML = listaMostrar.map(t => renderizarCardTecnicoProgramarHtml_(
+          t,
+          selectedTecIds.has(String(t.tecnico_id)),
+          esTecEnZona(t, zonaSeleccionada),
+          obtenerIniciales(t.nombre),
+          String(t.zona_cobertura || t.zona || 'Sin Zona').trim()
+        )).join('');
+
+        listaTecsEl.querySelectorAll('.row-tec-item').forEach(row => {
+          row.onclick = e => {
+            const chk = row.querySelector('.chk-tec-item');
+            if (e.target !== chk) chk.checked = !chk.checked;
+            const id = String(row.dataset.id);
+            chk.checked ? selectedTecIds.add(id) : selectedTecIds.delete(id);
+            actualizarChips();
+            actualizarDotacionYProgress();
+            actualizarListaTecnicos();
+          };
+        });
+      }
+
+      // Tabs
+      popup.querySelectorAll('.tab-prog-btn').forEach(btn => {
+        btn.onclick = () => {
+          tabActiva = btn.dataset.tab;
+          popup.querySelectorAll('.tab-prog-btn').forEach(b => {
+            b.classList.remove('font-bold', 'text-slate-900', 'bg-white', 'shadow-2xs');
+            b.classList.add('font-medium', 'text-slate-600', 'hover:text-slate-900');
+          });
+          btn.classList.add('font-bold', 'text-slate-900', 'bg-white', 'shadow-2xs');
+          btn.classList.remove('font-medium', 'text-slate-600', 'hover:text-slate-900');
+          actualizarListaTecnicos();
+        };
+      });
+
+      // Búsqueda
+      inputSearchTec.oninput = () => { queryBusqueda = inputSearchTec.value.trim(); actualizarListaTecnicos(); };
+
+      // Zona
+      selectZona.onchange = () => {
+        zonaSeleccionada = selectZona.value;
+        if (btnZonaTab) btnZonaTab.title = `Técnicos asignados a zona ${zonaSeleccionada}`;
+        const esMisma = normZ(zonaSeleccionada) === normZ(zonaRadicado);
+        zonaHelper.innerHTML = esMisma
+          ? '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Coincide con radicado'
+          : '<span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span> Zona operativa seleccionada';
+        actualizarChips();
+        actualizarListaTecnicos();
+      };
+
+      // Atajo Ctrl+Enter
+      popup.addEventListener('keydown', e => {
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+          e.preventDefault();
+          if (!btnSubmit.disabled) btnSubmit.click();
+        }
+      });
+
+      // Submit
+      btnSubmit.onclick = async () => {
+        const fecha = inputFecha.value;
+        const hora = inputHora.value;
+        const observacion = textareaObs.value.trim();
+        const zona = selectZona.value;
+
+        if (!fecha || !hora || !selectedTecIds.size) {
+          Swal.showValidationMessage('Fecha, hora y al menos un técnico son obligatorios.');
+          return;
+        }
+
+        btnSubmit.disabled = true;
+        btnSubmitText.textContent = 'Guardando Despacho...';
+
+        try {
+          const payload = {
+            ticketId: ticket.ticket_id,
+            fecha,
+            hora,
+            observacion,
+            zona,
+            tecnicoIds: Array.from(selectedTecIds)
+          };
+          const res = await api('programarTicket', payload);
+          Swal.close();
+
+          if (res?.advertenciasFueraZona?.length > 0) {
+            await Swal.fire({
+              icon: 'info',
+              title: 'Programación Guardada con Nota de Zona',
+              html: `<div class="text-left text-xs text-slate-700 bg-amber-50 p-3 rounded-lg border border-amber-200">${res.advertenciasFueraZona.map(a => `<div>⚠️ ${escapeHtml(a)}</div>`).join('')}</div>`,
+              confirmButtonText: 'Entendido'
+            });
+          } else {
+            await Swal.fire({
+              icon: 'success',
+              title: '¡Despacho Programado!',
+              text: 'La orden ha sido asignada y programada correctamente.',
+              timer: 2000,
+              showConfirmButton: false
+            });
+          }
+
+          if (typeof vistaProgramar === 'function' && estado?.vista === 'programar') {
+            vistaProgramar();
+          } else if (typeof navegar === 'function') {
+            navegar(estado.vista || 'programar');
+          }
+        } catch (err) {
+          console.error('Error al programar ticket:', err);
+          btnSubmit.disabled = false;
+          btnSubmitText.textContent = 'Confirmar Despacho y Notificar Cuadrilla';
+          Swal.showValidationMessage('Error: ' + (err.message || 'No se pudo guardar la programación.'));
+        }
+      };
+
+      if (btnZonaTab) btnZonaTab.title = `Técnicos asignados a zona ${zonaSeleccionada}`;
+      actualizarChips();
+      actualizarDotacionYProgress();
+      actualizarListaTecnicos();
+    }
+  });
+}
+window.abrirModalProgramar = abrirModalProgramar;
+</script>

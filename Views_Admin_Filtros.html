@@ -1,0 +1,477 @@
+<script>
+  /* ============================================================
+     MÓDULO DE ADMINISTRACIÓN · CATÁLOGOS MAESTROS Y CONFIGURACIÓN
+     Fase 6 - Rediseño Profesional Stitch Enterprise (Tailwind CSS)
+     - Pestañas superiores estilizadas con iconos canónicos Material Symbols
+     - Tarjeta Header profesional con estado en vivo, refresco y botón de alta
+     - Banner de integridad: Protocolo de Bajas Lógicas v3.6
+     - Barra de filtros responsiva en grid de 12 columnas con toggle iOS
+     - Grid responsivo de micro-tarjetas (1 col móvil, 2 tablet, 4 desktop)
+     - Botón de llamada click-to-copy (0 enlaces tel:) y acciones rápidas
+     - Paginación interactiva completa con selector de registros (20/50/100/250)
+     ============================================================ */
+
+  // ============================================================
+  // COPIA ESPEJO de normalizarBusqueda_() (Admin.gs) — BLOQUE A4.
+  // Utilizada también de forma global por TicketForm.js.html.
+  // ============================================================
+  function normalizarBusquedaCliente(texto) {
+    return String(texto == null ? '' : texto).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+  }
+
+  const ADMIN_CONFIG = {
+    Usuarios: { clave: 'email', campos: [['email', 'email', true], ['nombre', 'text', true], ['rol', 'select', true], ['activo', 'select', true]] },
+    Clientes: { clave: 'cliente_id', campos: [['nombre_completo', 'text', true], ['telefono', 'text', false], ['ancho_banda', 'text', true], ['tecnologia', 'select', true], ['municipio', 'text', true], ['zona', 'select', true], ['latitud', 'text', false], ['longitud', 'text', false], ['nodo', 'nodo_infraestructura', false], ['fallas', 'number', false], ['telefono_respaldo', 'text', false], ['contacto_respaldo_nombre', 'text', false], ['contacto_respaldo_cargo', 'text', false], ['activo', 'select', false]] },
+    Escuelas: { clave: 'escuela_id', campos: [['sede', 'text', true], ['municipio', 'text', true], ['zona', 'select', true], ['latitud', 'text', false], ['longitud', 'text', false], ['contacto_docente', 'text', true], ['telefono', 'text', false], ['ancho_banda', 'text', true], ['codigo_dane', 'text', false], ['establecimiento', 'text', false], ['tecnologia', 'select', false], ['nodo', 'nodo_infraestructura', false], ['zona_sede', 'select', false], ['fallas', 'number', false], ['telefono_respaldo', 'text', false], ['contacto_respaldo_nombre', 'text', false], ['contacto_respaldo_cargo', 'text', false], ['activo', 'select', false]] },
+    Actividades: { clave: 'actividad_id', campos: [['nombre_actividad', 'text', true], ['valor', 'number', true], ['horas', 'number', false], ['descripcion', 'text', true], ['tipo_entidad', 'select', true], ['activo', 'select', false]] },
+    Materiales: { clave: 'material_id', campos: [['nombre', 'text', true], ['tipo', 'text', false], ['referencia', 'text', true], ['marca', 'text', false], ['tecnologia', 'select', false], ['unidad', 'text', true], ['activo', 'select', false]] },
+    Infraestructura: { clave: 'infra_id', campos: [['nombre', 'text', true], ['municipio', 'text', true], ['zona', 'text', true], ['nombre_contacto', 'text', true], ['telefono_contacto', 'text', false], ['latitud', 'text', false], ['longitud', 'text', false], ['depende_de', 'nodo_infraestructura', false], ['infraestructura', 'text', false], ['contratista', 'text', false], ['tipo_sistema_energia', 'text', false], ['altura', 'text', false], ['fallas', 'number', false], ['telefono_respaldo', 'text', false], ['contacto_respaldo_nombre', 'text', false], ['contacto_respaldo_cargo', 'text', false], ['activo', 'select', false]] },
+    Tecnicos: { clave: 'tecnico_id', campos: [['cedula', 'text', false], ['nombre', 'text', true], ['email', 'email', false], ['celular', 'text', true], ['zona_cobertura', 'select', true], ['puntaje_actual', 'number', true], ['especialidad', 'select', false], ['activo', 'select', false]] }
+  };
+
+  const OPCIONES_SELECT = {
+    tecnologia: ['FTTH', 'GPON', 'RADIOENLACE', 'HFC', 'COBRE', 'SATELITAL', 'N/A'],
+    zona: ['NORTE', 'SUR', 'ESTE', 'OESTE', 'CENTRO', 'URBANA', 'RURAL', 'N/A'],
+    zona_sede: ['NORTE', 'SUR', 'ESTE', 'OESTE', 'CENTRO', 'URBANA', 'RURAL', 'N/A'],
+    zona_cobertura: ['NORTE', 'SUR', 'ESTE', 'OESTE', 'CENTRO', 'URBANA', 'RURAL', 'TODAS', 'N/A'],
+    especialidad: ['FIBRA OPTICA', 'RADIOENLACE', 'SOPORTE', 'INSTALACION', 'GENERAL', 'N/A'],
+    tipo_entidad: ['CLIENTE', 'ESCUELA', 'INFRAESTRUCTURA', 'INTERNO', 'TODAS']
+  };
+
+  let adminState = { entidad: '', pagina: 1, paginas: 1, total: 0, limite: 20, busqueda: '', zona: '', municipio: '', especifico: '', inactivos: false, registros: [], zonas: [], municipios: [], especificos: [], esRecientes: true, indice: [], indiceListo: false };
+  let adminReqSeq = 0;
+
+  // Placeholder dinámico del buscador por entidad (BLOQUE A5.8)
+  const PLACEHOLDER_ADMIN_BUSQUEDA = {
+    Clientes: 'Buscar por ID o nombre del cliente...',
+    Escuelas: 'Buscar por ID, sede o establecimiento...',
+    Tecnicos: 'Buscar por ID, nombre o cédula...',
+    Usuarios: 'Buscar por correo o nombre...',
+    Actividades: 'Buscar por ID o actividad...',
+    Materiales: 'Buscar por ID o material...',
+    Infraestructura: 'Buscar por ID o nodo...'
+  };
+
+  const ENTIDAD_META = {
+    Clientes: { icono: 'supervisor_account', tabIcon: 'badge', singular: 'Cliente', titulo: 'Gestión de Clientes' },
+    Escuelas: { icono: 'school', tabIcon: 'school', singular: 'Escuela', titulo: 'Gestión de Sedes Educativas' },
+    Infraestructura: { icono: 'cell_tower', tabIcon: 'cell_tower', singular: 'Infraestructura', titulo: 'Infraestructura y Nodos' },
+    Usuarios: { icono: 'manage_accounts', tabIcon: 'manage_accounts', singular: 'Usuario', titulo: 'Usuarios y Roles' },
+    Actividades: { icono: 'checklist', tabIcon: 'checklist', singular: 'Actividad', titulo: 'Catálogo de Actividades' },
+    Materiales: { icono: 'inventory_2', tabIcon: 'inventory_2', singular: 'Material', titulo: 'Inventario de Materiales' },
+    Tecnicos: { icono: 'groups', tabIcon: 'groups', singular: 'Técnico', titulo: 'Padrón de Técnicos en Campo' }
+  };
+
+  const LABELS_COLUMNAS = {
+    nombre_completo: 'Cliente / Razón Social',
+    municipio: 'Municipio',
+    tecnologia: 'Tecnología',
+    ancho_banda: 'Ancho de Banda',
+    telefono: 'Teléfono',
+    telefono_respaldo: 'Teléfono Respaldo',
+    contacto_respaldo_nombre: 'Contacto Respaldo',
+    contacto_respaldo_cargo: 'Cargo Respaldo',
+    zona: 'Zona',
+    activo: 'Estado',
+    codigo_dane: 'Cód. DANE',
+    establecimiento: 'Institución',
+    sede: 'Sede Educativa',
+    contacto_docente: 'Contacto Docente',
+    nombre: 'Nombre / Identificador',
+    nombre_actividad: 'Actividad',
+    valor: 'Puntos Otorgados',
+    horas: 'Duración (Hrs)',
+    tipo_entidad: 'Aplica a',
+    referencia: 'Referencia',
+    marca: 'Marca',
+    unidad: 'Unidad Medida',
+    infraestructura: 'Tipo Estructura',
+    contratista: 'Contratista',
+    cedula: 'Cédula',
+    celular: 'Celular',
+    zona_cobertura: 'Cobertura',
+    latitud: 'Latitud',
+    longitud: 'Longitud',
+    nombre_contacto: 'Nombre de Contacto',
+    telefono_contacto: 'Número de Contacto',
+    puntaje_actual: 'Puntos Acumulados',
+    especialidad: 'Especialidad',
+    rol: 'Rol de Sistema',
+    email: 'Correo Electrónico',
+    fallas: 'Fallas Reportadas',
+    altura: 'Altura (m)',
+    tipo_sistema_energia: 'Sistema Energía',
+    depende_de: 'Depende de / Nodo padre',
+    nodo: 'Nodo / Rebote de Conexión',
+    zona_sede: 'Zona Sede'
+  };
+
+  // Spinner profesional dentro del contenedor de tarjetas
+  function mostrarSpinnerTablaAdmin_(mostrar) {
+    const contenedor = $('#adminTableContainer');
+    if (!contenedor) return;
+    const previo = document.getElementById('adminTableLoading');
+    if (previo) previo.remove();
+    if (!mostrar) return;
+    const overlay = document.createElement('div');
+    overlay.id = 'adminTableLoading';
+    overlay.className = 'absolute inset-0 bg-white/80 dark:bg-slate-900/80 backdrop-blur-[2px] z-10 flex flex-col items-center justify-center gap-2 rounded-xl text-center min-h-[160px]';
+    overlay.innerHTML = '<div class="spinner"></div><span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Consultando registros...</span>';
+    contenedor.appendChild(overlay);
+  }
+
+  async function cargarPaginaAdmin(pagina) {
+    const seq = ++adminReqSeq;
+    const p = Math.max(1, Number(pagina) || 1);
+    const contenedor = $('#adminTableContainer');
+    if (contenedor && (!adminState.registros || !adminState.registros.length)) {
+      contenedor.innerHTML = '<div class="col-span-full text-center py-12 text-slate-400"><div class="spinner mx-auto mb-3"></div><span class="text-xs font-semibold">Consultando registros optimizados...</span></div>';
+    } else {
+      mostrarSpinnerTablaAdmin_(true);
+    }
+    try {
+      const r = await api('listarEntidadAdminPaginado', adminState.entidad, {
+        pagina: p,
+        limite: adminState.limite || 20,
+        buscar: adminState.busqueda,
+        zona: adminState.zona,
+        municipio: adminState.municipio,
+        especifico: adminState.especifico,
+        inactivos: adminState.inactivos
+      });
+      if (seq !== adminReqSeq) return;
+      adminState.registros = (r && r.registros) || [];
+      adminState.total = (r && r.total) || 0;
+      adminState.pagina = (r && r.pagina) || 1;
+      adminState.paginas = (r && r.paginas) || 1;
+      adminState.esRecientes = Boolean(r && r.esRecientes);
+      if (r && Array.isArray(r.zonas)) adminState.zonas = r.zonas;
+      if (r && Array.isArray(r.municipios)) adminState.municipios = r.municipios;
+      if (r && Array.isArray(r.especificos)) adminState.especificos = r.especificos;
+      actualizarSelectorZonas();
+      actualizarSelectorMunicipio();
+      actualizarSelectorEspecifico();
+      actualizarBadgeEstado();
+      renderizarTablaAdmin();
+    } catch (err) {
+      if (contenedor) contenedor.innerHTML = `<div class="col-span-full text-center py-10 text-rose-500 font-semibold text-xs">Error cargando datos: ${escapeHtml(err.message)}</div>`;
+    }
+  }
+
+  // Carga el índice ligero de la entidad (BLOQUE A5.2)
+  async function cargarIndiceAdmin() {
+    const seq = ++adminReqSeq;
+    adminState.indice = [];
+    adminState.indiceListo = false;
+    try {
+      const idx = await api('obtenerIndiceEntidadAdmin', adminState.entidad);
+      if (seq !== adminReqSeq) return;
+      adminState.indice = (idx && idx.indices) || [];
+      adminState.indiceListo = true;
+      const md = (idx && idx.metadatos) || {};
+      if (Array.isArray(md.zonas)) adminState.zonas = md.zonas;
+      if (Array.isArray(md.municipios)) adminState.municipios = md.municipios;
+      if (Array.isArray(md.especificos)) adminState.especificos = md.especificos;
+      actualizarSelectorZonas();
+      actualizarSelectorMunicipio();
+      actualizarSelectorEspecifico();
+    } catch (err) {
+      if (seq !== adminReqSeq) return;
+      adminState.indiceListo = false;
+      console.error('Índice de entidad no disponible:', err);
+    }
+  }
+
+  function actualizarBadgeEstado() {
+    const badge = $('#adminBadgeEstado');
+    if (!badge) return;
+    if (adminState.esRecientes) {
+      badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800';
+      badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> ${adminState.limite || 20} registros más recientes`;
+    } else {
+      badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800';
+      const cant = adminState.total;
+      badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span> Filtro activo: ${cant} coincidencia${cant !== 1 ? 's' : ''}`;
+    }
+  }
+
+  // Pobla un select estructurado y gestiona la visibilidad de su columna envolvente y chips del drawer
+  function poblarSelectorAdmin_(sel, arr, valor, textoVacio, prefijo) {
+    if (!sel) return;
+    const wrap = sel.closest('.filter-col-wrap');
+    if (!arr || !arr.length) {
+      if (wrap) wrap.classList.add('hidden');
+      sel.innerHTML = '';
+      sincronizarChipsDrawerAdmin_(sel.id, [], valor, textoVacio);
+      return;
+    }
+    if (wrap) wrap.classList.remove('hidden');
+    let opcionesHtml = `<option value="">${escapeHtml(textoVacio)}</option>`;
+    arr.forEach(v => {
+      const selAttr = (String(v) === String(valor || '')) ? ' selected' : '';
+      opcionesHtml += `<option value="${escapeHtml(v)}"${selAttr}>${escapeHtml(prefijo || '')}${escapeHtml(v)}</option>`;
+    });
+    sel.innerHTML = opcionesHtml;
+    if (valor && sel.value !== valor) sel.value = valor;
+    sincronizarChipsDrawerAdmin_(sel.id, arr, valor, textoVacio);
+  }
+
+  function sincronizarChipsDrawerAdmin_(selId, arr, valorActual, textoVacio) {
+    let contId = '';
+    let fnClick = '';
+    let icono = 'category';
+    let dataAttr = 'data-item';
+
+    if (selId === 'adminFiltroZona') {
+      contId = '#drawerAdminZonasContainer';
+      fnClick = 'seleccionarZonaAdminDrawer_';
+      icono = 'location_on';
+      dataAttr = 'data-zona';
+    } else if (selId === 'adminFiltroMunicipio') {
+      contId = '#drawerAdminMunicipiosContainer';
+      fnClick = 'seleccionarMunicipioAdminDrawer_';
+      icono = 'location_city';
+      dataAttr = 'data-mun';
+    } else if (selId === 'adminFiltroEspecifico') {
+      contId = '#drawerAdminEspecContainer';
+      fnClick = 'seleccionarEspecAdminDrawer_';
+      icono = 'tune';
+      dataAttr = 'data-espec';
+    }
+
+    const cont = $(contId);
+    if (!cont) return;
+
+    if (!arr || !arr.length) {
+      cont.innerHTML = `<p class="text-xs text-slate-400 italic py-1">Sin opciones adicionales para este catálogo</p>`;
+      return;
+    }
+
+    const val = String(valorActual || '');
+    let html = `
+      <button type="button" ${dataAttr}="" class="chip-filter-btn ${!val ? 'active' : ''} col-span-2 w-full" onclick="${fnClick}('')">
+        <span class="material-symbols-outlined text-[16px] text-blue-600">travel_explore</span>
+        <span class="flex-1 text-left font-medium">${escapeHtml(textoVacio || 'Todos')}</span>
+      </button>
+    `;
+    arr.forEach(item => {
+      const sItem = String(item);
+      const act = (sItem === val) ? 'active' : '';
+      html += `
+        <button type="button" ${dataAttr}="${escapeHtml(sItem)}" class="chip-filter-btn ${act} w-full truncate" onclick="${fnClick}('${escapeHtml(sItem)}')">
+          <span class="material-symbols-outlined text-[15px] text-blue-500">${icono}</span>
+          <span class="truncate text-left">${escapeHtml(sItem)}</span>
+        </button>
+      `;
+    });
+    cont.innerHTML = html;
+  }
+
+  function toggleDrawerFiltrosAdmin_(abrir) {
+    const drawer = $('#drawerFiltrosAdmin');
+    const backdrop = $('#backdropFiltrosAdmin');
+    if (!drawer || !backdrop) return;
+    if (abrir) {
+      backdrop.classList.add('active');
+      drawer.classList.add('open');
+      actualizarTotalDrawerAdmin_();
+    } else {
+      drawer.classList.remove('open');
+      backdrop.classList.remove('active');
+    }
+  }
+
+  function seleccionarZonaAdminDrawer_(zona) {
+    adminState.zona = zona;
+    const sel = $('#adminFiltroZona');
+    if (sel) sel.value = zona;
+    const cont = $('#drawerAdminZonasContainer');
+    if (cont) {
+      cont.querySelectorAll('.chip-filter-btn').forEach(btn => {
+        btn.classList.toggle('active', (btn.getAttribute('data-zona') || '') === String(zona));
+      });
+    }
+    const lbl = $('#lblDrawerAdminZonaSeleccionada');
+    if (lbl) lbl.textContent = zona || 'Todas';
+    actualizarSelectorMunicipio();
+    actualizarTotalDrawerAdmin_();
+  }
+
+  function seleccionarMunicipioAdminDrawer_(mun) {
+    adminState.municipio = mun;
+    const sel = $('#adminFiltroMunicipio');
+    if (sel) sel.value = mun;
+    const cont = $('#drawerAdminMunicipiosContainer');
+    if (cont) {
+      cont.querySelectorAll('.chip-filter-btn').forEach(btn => {
+        btn.classList.toggle('active', (btn.getAttribute('data-mun') || '') === String(mun));
+      });
+    }
+    const lbl = $('#lblDrawerAdminMunSeleccionado');
+    if (lbl) lbl.textContent = mun || 'Todos';
+    actualizarTotalDrawerAdmin_();
+  }
+
+  function seleccionarEspecAdminDrawer_(espec) {
+    adminState.especifico = espec;
+    const sel = $('#adminFiltroEspecifico');
+    if (sel) sel.value = espec;
+    const cont = $('#drawerAdminEspecContainer');
+    if (cont) {
+      cont.querySelectorAll('.chip-filter-btn').forEach(btn => {
+        btn.classList.toggle('active', (btn.getAttribute('data-espec') || '') === String(espec));
+      });
+    }
+    const lbl = $('#lblDrawerAdminEspecSeleccionado');
+    if (lbl) lbl.textContent = espec || 'Todos';
+    actualizarTotalDrawerAdmin_();
+  }
+
+  function actualizarTotalDrawerAdmin_() {
+    const q = valorBusquedaAdmin_();
+    const count = contarLocalAdmin_(q);
+    const badge = $('#drawerBadgeTotalFiltradoAdmin');
+    if (badge) {
+      badge.textContent = `${count != null ? count : (adminState.total || 0)} registros`;
+    }
+  }
+
+  function actualizarBadgesFiltrosAdmin_() {
+    let activos = 0;
+    if (adminState.zona) activos++;
+    if (adminState.municipio) activos++;
+    if (adminState.especifico) activos++;
+    if (adminState.inactivos) activos++;
+
+    const badgeBtn = $('#badgeFiltrosActivosAdmin');
+    if (badgeBtn) {
+      if (activos > 0) {
+        badgeBtn.textContent = activos;
+        badgeBtn.classList.remove('hidden');
+      } else {
+        badgeBtn.classList.add('hidden');
+      }
+    }
+
+    const btnReset = $('#btnResetFiltrosAdmin');
+    if (btnReset) {
+      btnReset.classList.toggle('hidden', activos === 0 && !adminState.busqueda);
+    }
+
+    // Pills de filtros activos debajo de la barra
+    const pillsCont = $('#adminActiveFilterPillsContainer');
+    if (pillsCont) {
+      let pillsHtml = '';
+      if (adminState.zona) {
+        pillsHtml += `
+          <button type="button" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-blue-50 text-blue-800 border border-blue-200 flex items-center gap-1.5 transition-all hover:bg-blue-100" onclick="seleccionarZonaAdminDrawer_(''); dispararFiltroEstructurado_();">
+            <span>📍 ${escapeHtml(adminState.zona)}</span>
+            <span class="text-blue-500 font-bold">✕</span>
+          </button>
+        `;
+      }
+      if (adminState.municipio) {
+        pillsHtml += `
+          <button type="button" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-blue-50 text-blue-800 border border-blue-200 flex items-center gap-1.5 transition-all hover:bg-blue-100" onclick="seleccionarMunicipioAdminDrawer_(''); dispararFiltroEstructurado_();">
+            <span>🏙️ ${escapeHtml(adminState.municipio)}</span>
+            <span class="text-blue-500 font-bold">✕</span>
+          </button>
+        `;
+      }
+      if (adminState.especifico) {
+        pillsHtml += `
+          <button type="button" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-blue-50 text-blue-800 border border-blue-200 flex items-center gap-1.5 transition-all hover:bg-blue-100" onclick="seleccionarEspecAdminDrawer_(''); dispararFiltroEstructurado_();">
+            <span>⚙️ ${escapeHtml(adminState.especifico)}</span>
+            <span class="text-blue-500 font-bold">✕</span>
+          </button>
+        `;
+      }
+      if (adminState.inactivos) {
+        pillsHtml += `
+          <button type="button" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-rose-50 text-rose-800 border border-rose-200 flex items-center gap-1.5 transition-all hover:bg-rose-100" onclick="toggleInactivosAdmin_(false);">
+            <span>🚫 Incluyendo inactivos</span>
+            <span class="text-rose-500 font-bold">✕</span>
+          </button>
+        `;
+      }
+      pillsCont.innerHTML = pillsHtml;
+    }
+  }
+
+  function resetearTodosFiltrosAdmin_() {
+    adminState.busqueda = '';
+    adminState.zona = '';
+    adminState.municipio = '';
+    adminState.especifico = '';
+    adminState.inactivos = false;
+    adminState.pagina = 1;
+
+    const inp = $('#adminBuscar'); if (inp) inp.value = '';
+    const chk = $('#adminInactivos'); if (chk) chk.checked = false;
+    const btnClr = $('#btnAdminSearchClear'); if (btnClr) btnClr.classList.add('hidden');
+
+    seleccionarZonaAdminDrawer_('');
+    seleccionarMunicipioAdminDrawer_('');
+    seleccionarEspecAdminDrawer_('');
+
+    toggleDrawerFiltrosAdmin_(false);
+    actualizarBadgesFiltrosAdmin_();
+    pintarContadorLocalAdmin_('');
+    cargarPaginaAdmin(1);
+  }
+
+  function aplicarFiltrosDesdeDrawerAdmin_() {
+    toggleDrawerFiltrosAdmin_(false);
+    adminState.busqueda = valorBusquedaAdmin_();
+    adminState.pagina = 1;
+    actualizarBadgesFiltrosAdmin_();
+    pintarContadorLocalAdmin_(valorBusquedaAdmin_());
+    cargarPaginaAdmin(1);
+  }
+
+  function toggleInactivosAdmin_(val) {
+    adminState.inactivos = !!val;
+    const chk = $('#adminInactivos');
+    if (chk) chk.checked = adminState.inactivos;
+    adminState.pagina = 1;
+    actualizarBadgesFiltrosAdmin_();
+    pintarContadorLocalAdmin_(valorBusquedaAdmin_());
+    cargarPaginaAdmin(1);
+  }
+
+  function actualizarSelectorZonas() {
+    poblarSelectorAdmin_($('#adminFiltroZona'), adminState.zonas, adminState.zona, 'Todas las Zonas', '');
+  }
+
+  function actualizarSelectorMunicipio() {
+    poblarSelectorAdmin_($('#adminFiltroMunicipio'), adminState.municipios, adminState.municipio, 'Todos los municipios', '');
+  }
+
+  function actualizarSelectorEspecifico() {
+    poblarSelectorAdmin_($('#adminFiltroEspecifico'), adminState.especificos, adminState.especifico, 'Todos los criterios', '');
+  }
+
+window.ADMIN_CONFIG = ADMIN_CONFIG;
+window.ENTIDAD_META = ENTIDAD_META;
+window.LABELS_COLUMNAS = LABELS_COLUMNAS;
+window.adminState = adminState;
+window.normalizarBusquedaCliente = normalizarBusquedaCliente;
+window.mostrarSpinnerTablaAdmin_ = mostrarSpinnerTablaAdmin_;
+window.cargarPaginaAdmin = cargarPaginaAdmin;
+window.cargarIndiceAdmin = cargarIndiceAdmin;
+window.actualizarBadgeEstado = actualizarBadgeEstado;
+window.poblarSelectorAdmin_ = poblarSelectorAdmin_;
+window.sincronizarChipsDrawerAdmin_ = sincronizarChipsDrawerAdmin_;
+window.toggleDrawerFiltrosAdmin_ = toggleDrawerFiltrosAdmin_;
+window.seleccionarZonaAdminDrawer_ = seleccionarZonaAdminDrawer_;
+window.seleccionarMunicipioAdminDrawer_ = seleccionarMunicipioAdminDrawer_;
+window.seleccionarEspecAdminDrawer_ = seleccionarEspecAdminDrawer_;
+window.actualizarTotalDrawerAdmin_ = actualizarTotalDrawerAdmin_;
+window.actualizarBadgesFiltrosAdmin_ = actualizarBadgesFiltrosAdmin_;
+window.resetearTodosFiltrosAdmin_ = resetearTodosFiltrosAdmin_;
+window.aplicarFiltrosDesdeDrawerAdmin_ = aplicarFiltrosDesdeDrawerAdmin_;
+window.toggleInactivosAdmin_ = toggleInactivosAdmin_;
+window.actualizarSelectorZonas = actualizarSelectorZonas;
+window.actualizarSelectorMunicipio = actualizarSelectorMunicipio;
+window.actualizarSelectorEspecifico = actualizarSelectorEspecifico;
+</script>

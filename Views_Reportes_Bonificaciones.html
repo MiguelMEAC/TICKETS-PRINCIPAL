@@ -1,0 +1,444 @@
+<script>
+  /* ============================================================
+     MÓDULO DE REPORTES & BONIFICACIONES (FASE 6 - STITCH ENTERPRISE)
+     Tipografía: Inter + JetBrains Mono (tnum)
+     Componentes: Ledger Tiles (Top 3 Medallas), Tabla Densa 44px, Exportación CSV
+     ============================================================ */
+
+  let repStateSeq = 0;
+  let repFilasCache_ = [];
+  let repState_ = {
+    desde: '',
+    hasta: '',
+    preset: 'historico',
+    busqueda: '',
+    dataCache: null
+  };
+  const drilldownCache_ = new Map();
+
+  /**
+   * Exporta la liquidación activa de bonificaciones a formato CSV
+   */
+  function exportarLiquidacionCSV_() {
+    if (!repFilasCache_.length) {
+      Swal.fire('Sin datos', 'No hay registros de liquidación para exportar.', 'info');
+      return;
+    }
+    const datos = repFilasCache_.map((x, i) => ({
+      Ranking: i + 1,
+      'Técnico Responsable': x.tecnico || '',
+      'Tickets Cerrados': x.ticketsCerrados || 0,
+      'Puntos Acumulados': x.puntos || 0,
+      'Promedio Pts/Ticket': x.ticketsCerrados > 0 ? (x.puntos / x.ticketsCerrados).toFixed(1) : '0'
+    }));
+    generarDescargaCSV_(datos, `Liquidacion_Bonificaciones_OCATICS_${new Date().toISOString().slice(0, 10)}.csv`);
+  }
+
+  /**
+   * VISTA REPORTE PUNTOS: Ledger Tiles y Tabla Densa de Bonificaciones
+   */
+  async function vistaReportePuntos(contenedorSelector = null) {
+    const contenedor = contenedorSelector ? $(contenedorSelector) : $('#viewContainer');
+    if (!contenedor) return;
+
+    contenedor.innerHTML = `
+      <div class="card bg-canvas-dots">
+        <!-- HEADER MAESTRO CON CONTROLES Y EXPORTACIÓN -->
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-5 pb-4 border-b border-surface-container">
+          <div>
+            <div class="flex items-center gap-2 mb-1">
+              <span class="p-1.5 rounded-lg bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
+                <span class="material-symbols-outlined text-[20px]">monetization_on</span>
+              </span>
+              <h2 class="section-title m-0 text-xl font-bold tracking-tight">Reporte de Bonificaciones por Cuadrilla</h2>
+            </div>
+            <p class="admin-help m-0 text-xs text-secondary">
+              Cálculo y liquidación de puntos acumulados por labor operativa realizada en órdenes cerradas validadas.
+            </p>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <button class="btn-op btn-op-secondary btn-op-sm flex items-center gap-1.5" onclick="exportarLiquidacionCSV_()" title="Descargar planilla CSV para nómina">
+              <span class="material-symbols-outlined text-[16px]">download</span> Exportar Planilla CSV
+            </button>
+            <button class="btn-op btn-op-secondary btn-op-sm flex items-center gap-1.5" id="btnRepRefrescar" title="Recalcular liquidación">
+              <span class="material-symbols-outlined text-[16px]">sync</span> Actualizar
+            </button>
+          </div>
+        </div>
+
+        <div style="background:var(--color-surface-container-low, #ecfdf5);border-left:4px solid var(--color-emerald, #10b981);padding:10px 14px;border-radius:var(--radius-sm);margin-bottom:var(--space-md);font-size:0.82rem;color:var(--color-emerald-text, #065f46);">
+          <strong>Criterio de Bonificación:</strong> Se acumulan los puntos de órdenes en estado <strong>Cerrado</strong> con evento <strong>CIERRE</strong> validadas por Auditoría de Calidad.
+        </div>
+
+        <!-- 3. BARRA BOUTIQUE DE FILTROS & PRESETS DE LIQUIDACIÓN -->
+        <section class="w-full bg-white rounded-2xl border border-slate-200/80 shadow-[0_4px_20px_-4px_rgba(15,23,42,0.04)] p-3.5 sm:p-4 mb-5">
+          <!-- Fila Superior: Rango de fechas unificado + Buscador por Técnico + Botones de Acción -->
+          <div class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 sm:gap-4">
+            <!-- Selector Unificado de Rango de Fechas -->
+            <div class="flex flex-wrap sm:flex-nowrap items-center justify-between sm:justify-start gap-1.5 sm:gap-2 p-1.5 bg-slate-50/90 border border-slate-200/80 rounded-xl w-full sm:w-auto">
+              <div class="flex items-center gap-1.5 flex-1 sm:flex-none">
+                <span class="material-symbols-outlined text-emerald-600 text-[18px] ml-1">calendar_month</span>
+                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Desde</span>
+                <input type="date" id="repDesde" class="h-8 sm:h-9 w-full sm:w-auto px-1.5 sm:px-2 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-800 outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-200 transition-all cursor-pointer" title="Fecha inicial">
+              </div>
+              <span class="text-slate-300 font-bold px-0.5 hidden sm:inline">→</span>
+              <div class="flex items-center gap-1.5 flex-1 sm:flex-none mr-1">
+                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Hasta</span>
+                <input type="date" id="repHasta" class="h-8 sm:h-9 w-full sm:w-auto px-1.5 sm:px-2 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-800 outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-200 transition-all cursor-pointer" title="Fecha final">
+              </div>
+            </div>
+
+            <!-- Buscador Rápido de Técnico en Tiempo Real -->
+            <div class="relative flex-1 group min-w-[200px]">
+              <span class="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-emerald-600 transition-colors text-[20px] pointer-events-none">
+                search
+              </span>
+              <input class="w-full h-11 pl-11 pr-20 bg-slate-50/70 border border-slate-200/70 rounded-xl text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:bg-white focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 transition-all font-normal outline-none no-mayus" 
+                     id="repBuscarTecnico" 
+                     placeholder="Filtrar por técnico o cuadrilla..." 
+                     type="text"
+                     oninput="filtrarTecnicosLocalReporte_(this.value)">
+              <div class="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
+                <button id="btnRepClearSearch" type="button" class="text-slate-400 hover:text-slate-600 w-5 h-5 rounded-full hover:bg-slate-200/60 flex items-center justify-center text-xs hidden cursor-pointer font-bold transition-colors" onclick="limpiarBuscarReporte_()" title="Borrar filtro">✕</button>
+                <kbd class="hidden sm:inline-block px-1.5 py-0.5 rounded-md bg-white border border-slate-200 text-slate-400 font-mono text-[10px] shadow-xs pointer-events-none">⌘K</kbd>
+              </div>
+            </div>
+
+            <!-- Botones de Acción: Liquidar Período & Limpiar -->
+            <div class="flex items-center gap-2 shrink-0 justify-between sm:justify-end">
+              <button type="button" class="h-11 px-4 sm:px-5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-2 transition-all shadow-sm active:scale-[0.98] cursor-pointer" id="btnRepFiltrar">
+                <span class="material-symbols-outlined text-[18px] text-emerald-400">bolt</span>
+                <span class="tracking-tight">Liquidar Período</span>
+              </button>
+              <button type="button" class="h-11 px-3 sm:px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer" id="btnRepLimpiar" title="Restablecer fechas a histórico">
+                <span class="material-symbols-outlined text-[16px]">clear_all</span>
+                <span class="hidden sm:inline">Limpiar</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Fila Inferior: Presets Rápidos de Período de 1 Clic + Resumen en Vivo -->
+          <div class="mt-3.5 pt-3 border-t border-slate-100 flex items-center justify-between gap-3 overflow-x-auto no-scrollbar">
+            <div class="flex items-center gap-1.5 min-w-max" id="repPresetsContainer">
+              <button type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-2 transition-colors quick-view-pill rep-preset-btn cursor-pointer" data-preset="este_mes" onclick="aplicarPresetReporte_('este_mes')">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                <span>📅 Este Mes</span>
+              </button>
+              <button type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-2 transition-colors quick-view-pill rep-preset-btn cursor-pointer" data-preset="mes_anterior" onclick="aplicarPresetReporte_('mes_anterior')">
+                <span>Mes Anterior</span>
+              </button>
+              <button type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-2 transition-colors quick-view-pill rep-preset-btn cursor-pointer" data-preset="15_dias" onclick="aplicarPresetReporte_('15_dias')">
+                <span>Últimos 15 días</span>
+              </button>
+              <button type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-2 transition-colors quick-view-pill rep-preset-btn cursor-pointer" data-preset="ano_actual" onclick="aplicarPresetReporte_('ano_actual')">
+                <span>Todo el Año</span>
+              </button>
+              <button type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-2 transition-colors quick-view-pill rep-preset-btn active cursor-pointer" data-preset="historico" onclick="aplicarPresetReporte_('historico')">
+                <span>Histórico Completo</span>
+              </button>
+            </div>
+
+            <!-- Resumen en Vivo a la Derecha -->
+            <div class="flex items-center gap-2.5 shrink-0">
+              <span id="repContador" class="font-data-mono text-xs text-slate-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-xl font-semibold flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span>Calculando liquidación...</span>
+              </span>
+            </div>
+          </div>
+        </section>
+
+        <!-- RESUMEN LEDGER TILES (DESTACADOS DEL SHOWCASE) -->
+        <div id="repLedgerTiles" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(260px, 1fr));gap:var(--space-md);margin-bottom:var(--space-lg);"></div>
+
+        <!-- TABLA DENSA OPERATIVA (44px) -->
+        <div class="table-wrap" id="repTabla" style="position:relative;background:var(--color-surface);border:1px solid var(--color-border-default);border-radius:var(--radius-lg);overflow:hidden;box-shadow:var(--shadow-card);"></div>
+      </div>
+    `;
+
+    // Renderiza Ledger Tiles y Tabla Densa a partir de una lista filtrada de filas
+    window.renderizarReporteFilas_ = function(filas) {
+      const contTabla = $('#repTabla');
+      const contTiles = $('#repLedgerTiles');
+      const cnt = $('#repContador');
+
+      let sumaTickets = 0;
+      let sumaPuntos = 0;
+      filas.forEach(f => {
+        sumaTickets += Number(f.ticketsCerrados || 0);
+        sumaPuntos += Number(f.puntos || 0);
+      });
+
+      if (cnt) {
+        cnt.classList.remove('hidden');
+        cnt.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span> 🏆 ${filas.length} técnico${filas.length !== 1 ? 's' : ''} &bull; <strong class="text-emerald-700 font-bold">${sumaPuntos} pts</strong>`;
+      }
+
+      // 1. RENDERIZAR LEDGER TILES (Top 3 técnicos destacados con medallas)
+      // 1. RENDERIZAR LEDGER TILES (Top 3 técnicos destacados con medallas y trigger a drill-down)
+      if (contTiles) {
+        if (filas.length > 0) {
+          const topFilas = filas.slice(0, 3);
+          contTiles.innerHTML = topFilas.map((x, idx) => {
+            const medallas = ['🥇', '🥈', '🥉'];
+            const medalla = medallas[idx] || '⭐';
+            const promPuntos = x.ticketsCerrados > 0 ? (x.puntos / x.ticketsCerrados).toFixed(1) : '0';
+            return `
+              <div class="ledger-tile approved transition-all hover:shadow-lg cursor-pointer hover:-translate-y-0.5 group" 
+                   onclick="abrirDrilldownTecnico_('${escapeHtml(x.tecnicoId || '')}', '${escapeHtml(x.tecnico)}', ${idx + 1})"
+                   title="Clic para auditar desglose de tickets y bonificaciones de ${escapeHtml(x.tecnico)}"
+                   style="border-left:4px solid var(--color-emerald, #10b981);">
+                <div class="ledger-tile-header flex items-center justify-between">
+                  <span class="ledger-tile-title font-semibold text-slate-900 group-hover:text-emerald-700 transition-colors">${medalla} ${escapeHtml(x.tecnico)}</span>
+                  <span class="ledger-tile-points data-mono font-bold text-emerald-700 dark:text-emerald-300">+${x.puntos} pts</span>
+                </div>
+                <div class="ledger-tile-calc data-mono text-xs text-secondary mt-1 flex items-center justify-between">
+                  <span>🎫 ${x.ticketsCerrados} tickets cerrados &bull; ø ${promPuntos} pts/ticket</span>
+                  <span class="text-[11px] font-semibold text-emerald-600 group-hover:underline flex items-center gap-0.5">Auditar ↗</span>
+                </div>
+              </div>
+            `;
+          }).join('');
+        } else {
+          contTiles.innerHTML = '';
+        }
+      }
+
+      // 2. RENDERIZAR TABLA DENSA (44px con filas interactivas y botón de auditoría)
+      if (contTabla) {
+        if (!filas.length) {
+          contTabla.innerHTML = `
+            <div style="text-align:center;padding:48px 24px;color:var(--color-text-secondary);">
+              <div style="font-size:2rem;margin-bottom:8px;">📊</div>
+              <strong>Sin registros para el criterio seleccionado</strong>
+              <p style="margin:4px 0 0 0;font-size:0.85rem;">No se encontraron técnicos que coincidan con la búsqueda o fechas indicadas.</p>
+            </div>
+          `;
+          return;
+        }
+
+        contTabla.innerHTML = `
+          <table class="table-dense">
+            <thead>
+              <tr>
+                <th style="width:50px;text-align:center;">#</th>
+                <th>Técnico Responsable</th>
+                <th style="text-align:right;">Tickets Cerrados</th>
+                <th style="text-align:right;">Puntos Acumulados</th>
+                <th style="text-align:right;">Promedio</th>
+                <th style="width:110px;text-align:center;">Acción</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${filas.map((x, i) => {
+                const prom = x.ticketsCerrados > 0 ? (x.puntos / x.ticketsCerrados).toFixed(1) : '0';
+                return `
+                  <tr class="hover:bg-emerald-50/50 transition-colors cursor-pointer group" 
+                      onclick="abrirDrilldownTecnico_('${escapeHtml(x.tecnicoId || '')}', '${escapeHtml(x.tecnico)}', ${i + 1})"
+                      title="Clic para auditar desglose de actividades de ${escapeHtml(x.tecnico)}">
+                    <td style="text-align:center;" class="data-mono font-semibold">${i + 1}</td>
+                    <td>
+                      <div class="flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center text-[10px] font-bold font-mono group-hover:bg-emerald-100 group-hover:text-emerald-800 transition-colors">
+                          ${escapeHtml((x.tecnico || '').split(' ').map(w => w[0]).slice(0, 2).join(''))}
+                        </span>
+                        <strong style="color:var(--color-text-primary);" class="group-hover:text-emerald-800 transition-colors">${escapeHtml(x.tecnico)}</strong>
+                      </div>
+                    </td>
+                    <td style="text-align:right;" class="data-mono font-medium">${x.ticketsCerrados}</td>
+                    <td style="text-align:right;" class="data-mono"><strong style="color:var(--color-emerald-text, #065f46);font-size:1.05em;">+${x.puntos} pts</strong></td>
+                    <td style="text-align:right;color:var(--color-text-secondary);" class="data-mono font-medium">${prom} pts/tk</td>
+                    <td style="text-align:center;">
+                      <button type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 transition-all shadow-2xs group-hover:bg-emerald-600 group-hover:text-white cursor-pointer"
+                              onclick="event.stopPropagation(); abrirDrilldownTecnico_('${escapeHtml(x.tecnicoId || '')}', '${escapeHtml(x.tecnico)}', ${i + 1})">
+                        <span>Auditar</span>
+                        <span class="material-symbols-outlined text-[13px]">arrow_forward</span>
+                      </button>
+                    </td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+            <tfoot>
+              <tr style="background:var(--color-canvas);font-weight:700;border-top:2px solid var(--color-border-default);">
+                <td colspan="2" style="padding:10px 14px;">TOTAL GENERAL (${filas.length} técnicos)</td>
+                <td style="text-align:right;padding:10px 14px;" class="data-mono font-bold">${sumaTickets}</td>
+                <td style="text-align:right;padding:10px 14px;color:var(--color-emerald-text, #065f46);" class="data-mono font-bold">${sumaPuntos} pts</td>
+                <td style="text-align:right;padding:10px 14px;" class="data-mono font-bold">${sumaTickets > 0 ? (sumaPuntos / sumaTickets).toFixed(1) : 0} pts/tk</td>
+                <td></td>
+              </tr>
+            </tfoot>
+          </table>
+        `;
+      }
+    };
+
+    window.filtrarTecnicosLocalReporte_ = function(q) {
+      repState_.busqueda = q || '';
+      const qNorm = (typeof normalizarBusquedaCliente === 'function')
+        ? normalizarBusquedaCliente(q)
+        : String(q || '').trim().toLowerCase();
+      const btnClr = $('#btnRepClearSearch');
+      if (btnClr) btnClr.classList.toggle('hidden', !qNorm);
+
+      if (!qNorm) {
+        window.renderizarReporteFilas_(repFilasCache_);
+        return;
+      }
+      const filtrados = repFilasCache_.filter(x => {
+        const nom = (typeof normalizarBusquedaCliente === 'function')
+          ? normalizarBusquedaCliente(x.tecnico || '')
+          : String(x.tecnico || '').toLowerCase();
+        return nom.includes(qNorm);
+      });
+      window.renderizarReporteFilas_(filtrados);
+    };
+
+    window.limpiarBuscarReporte_ = function() {
+      const inp = $('#repBuscarTecnico');
+      if (inp) inp.value = '';
+      repState_.busqueda = '';
+      window.filtrarTecnicosLocalReporte_('');
+    };
+
+    window.aplicarPresetReporte_ = function(preset) {
+      repState_.preset = preset;
+      document.querySelectorAll('.rep-preset-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.preset === preset);
+      });
+
+      const pad = (n) => String(n).padStart(2, '0');
+      const hoy = new Date();
+      let desde = '';
+      let hasta = '';
+
+      if (preset === 'este_mes') {
+        const y = hoy.getFullYear();
+        const m = hoy.getMonth();
+        desde = `${y}-${pad(m + 1)}-01`;
+        hasta = `${y}-${pad(m + 1)}-${pad(new Date(y, m + 1, 0).getDate())}`;
+      } else if (preset === 'mes_anterior') {
+        const y = hoy.getMonth() === 0 ? hoy.getFullYear() - 1 : hoy.getFullYear();
+        const m = hoy.getMonth() === 0 ? 11 : hoy.getMonth() - 1;
+        desde = `${y}-${pad(m + 1)}-01`;
+        hasta = `${y}-${pad(m + 1)}-${pad(new Date(y, m + 1, 0).getDate())}`;
+      } else if (preset === '15_dias') {
+        const d15 = new Date(hoy.getTime() - (15 * 86400000));
+        desde = `${d15.getFullYear()}-${pad(d15.getMonth() + 1)}-${pad(d15.getDate())}`;
+        hasta = `${hoy.getFullYear()}-${pad(hoy.getMonth() + 1)}-${pad(hoy.getDate())}`;
+      } else if (preset === 'ano_actual') {
+        desde = `${hoy.getFullYear()}-01-01`;
+        hasta = `${hoy.getFullYear()}-${pad(hoy.getMonth() + 1)}-${pad(hoy.getDate())}`;
+      } else if (preset === 'historico') {
+        desde = '';
+        hasta = '';
+      }
+
+      repState_.desde = desde;
+      repState_.hasta = hasta;
+      if ($('#repDesde')) $('#repDesde').value = desde;
+      if ($('#repHasta')) $('#repHasta').value = hasta;
+      cargarReporte();
+    };
+
+    const cargarReporte = async () => {
+      const seq = ++repStateSeq;
+      const elD = $('#repDesde');
+      const elH = $('#repHasta');
+      const desde = elD ? elD.value : '';
+      const hasta = elH ? elH.value : '';
+      repState_.desde = desde;
+      repState_.hasta = hasta;
+
+      const contTabla = $('#repTabla');
+      const contTiles = $('#repLedgerTiles');
+      const tieneDatosPrevios = repFilasCache_ && repFilasCache_.length > 0;
+
+      if (!tieneDatosPrevios) {
+        if (contTabla) {
+          contTabla.innerHTML = `
+            <div style="text-align:center;padding:36px;color:var(--color-text-secondary);">
+              <div class="spinner" style="margin:0 auto 10px auto;"></div>
+              <span style="font-size:0.85rem;font-weight:600;">Calculando liquidación de bonificaciones...</span>
+            </div>
+          `;
+        }
+        if (contTiles) contTiles.innerHTML = '';
+      } else {
+        const cnt = $('#repContador');
+        if (cnt) {
+          cnt.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span> <span class="text-slate-600 font-medium">Sincronizando...</span>`;
+        }
+      }
+
+      try {
+        const filtros = {};
+        if (desde) filtros.desde = desde;
+        if (hasta) filtros.hasta = hasta;
+
+        const reporte = await api('reportePuntosTecnicos', filtros);
+        if (seq !== repStateSeq) return;
+
+        const filas = Array.isArray(reporte) ? reporte : [];
+        repFilasCache_ = filas;
+        repState_.dataCache = filas;
+
+        const q = ($('#repBuscarTecnico')?.value || repState_.busqueda || '').trim();
+        if (q) {
+          window.filtrarTecnicosLocalReporte_(q);
+        } else {
+          window.renderizarReporteFilas_(filas);
+        }
+      } catch (e) {
+        if (seq !== repStateSeq) return;
+        if (contTabla && !tieneDatosPrevios) {
+          contTabla.innerHTML = `<div style="padding:24px;color:var(--color-rose);font-weight:600;">Error: ${escapeHtml(e.message)}</div>`;
+        }
+      }
+    };
+
+    if ($('#btnRepFiltrar')) $('#btnRepFiltrar').onclick = () => cargarReporte();
+    if ($('#btnRepRefrescar')) {
+      $('#btnRepRefrescar').onclick = () => {
+        if (window.apiCache) window.apiCache.invalidate('reportePuntosTecnicos');
+        cargarReporte();
+      };
+    }
+    if ($('#btnRepLimpiar')) {
+      $('#btnRepLimpiar').onclick = () => {
+        window.aplicarPresetReporte_('historico');
+      };
+    }
+
+    // Restaurar filtros activos en interfaz
+    if (repState_.desde && $('#repDesde')) $('#repDesde').value = repState_.desde;
+    if (repState_.hasta && $('#repHasta')) $('#repHasta').value = repState_.hasta;
+    if (repState_.busqueda && $('#repBuscarTecnico')) {
+      $('#repBuscarTecnico').value = repState_.busqueda;
+      const btnClr = $('#btnRepClearSearch');
+      if (btnClr) btnClr.classList.remove('hidden');
+    }
+    if (repState_.preset) {
+      document.querySelectorAll('.rep-preset-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.preset === repState_.preset);
+      });
+    }
+
+    // RENDERIZADO INMEDIATO A 0 MS (SWR RAM Cache): si ya hay datos en memoria se muestran ya
+    if (repFilasCache_ && repFilasCache_.length > 0) {
+      if (repState_.busqueda) {
+        window.filtrarTecnicosLocalReporte_(repState_.busqueda);
+      } else {
+        window.renderizarReporteFilas_(repFilasCache_);
+      }
+    }
+
+    await cargarReporte();
+  }
+
+window.repFilasCache_ = repFilasCache_;
+window.repState_ = repState_;
+window.drilldownCache_ = drilldownCache_;
+window.exportarLiquidacionCSV_ = exportarLiquidacionCSV_;
+window.vistaReportePuntos = vistaReportePuntos;
+</script>
