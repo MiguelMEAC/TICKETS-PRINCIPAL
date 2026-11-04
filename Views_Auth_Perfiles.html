@@ -367,12 +367,7 @@ async function ejecutarCambioRolAdmin_(rolDestino) {
     }
   } catch (err) {
     if (typeof carga === 'function') carga(false);
-    Swal.fire({
-      icon: 'error',
-      title: 'Error de Simulación',
-      text: err.message || String(err),
-      confirmButtonColor: '#2563eb'
-    });
+    alertaBoutique('Error de Simulación', err.message || String(err), 'error');
   }
 }
 

@@ -708,17 +708,14 @@
     const resModal = await FormKit.abrir(esquema, datosBorrador);
     if (resModal.cancelado) return;
 
-    await Swal.fire({
-      icon: 'success',
-      title: '¡Ticket Operativo Emitido!',
-      html: `
-        <div class="flex flex-col items-center gap-2 pt-1 text-sm text-slate-600">
-          <span class="font-bold text-slate-900 text-lg">${escapeHtml((resModal.resultado && resModal.resultado.ticketId) || '')}</span>
-          <span>La orden de trabajo fue registrada con LockService V8 garantizado.</span>
-        </div>
-      `,
-      confirmButtonText: 'Ver en Mesa de Tickets'
-    });
+    await alertaBoutique(
+      '¡Ticket Operativo Emitido!',
+      `<div class="flex flex-col items-center gap-2 pt-1 text-sm text-slate-600 text-center font-sans">
+        <span class="font-bold text-blue-700 text-lg tracking-tight font-mono">${escapeHtml((resModal.resultado && resModal.resultado.ticketId) || '')}</span>
+        <span>La orden de trabajo fue registrada con LockService V8 garantizado.</span>
+      </div>`,
+      'success'
+    );
 
     if (typeof cargarTicketsDashboard === 'function') cargarTicketsDashboard();
     if (typeof navegar === 'function') navegar('consultar');
