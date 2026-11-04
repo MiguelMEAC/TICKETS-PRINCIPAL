@@ -119,7 +119,7 @@ function cancelarTicketAdmin(ticketId, motivo, evidencias) {
 // 2.1 El técnico marca el ticket como atendido y lo envía a auditoría.
 function marcarComoAuditar(ticketId, datos) {
   return conLock_(() => {
-    const u = permitir_(['ADMIN','SOPORTE','NOC','JEFE_SOPORTE','JEFE_NOC']);
+    const u = permitir_(['ADMIN','SOPORTE','NOC','JEFE_SOPORTE','JEFE_NOC','PROGRAMACION']);
     // Retrocompatible: string = comentario (firma antigua); objeto = payload del
     // formulario de cierre-para-auditar (fechaActividad, horaLlegada, horaFin,
     // observacionCierre, evidencias).
@@ -270,7 +270,7 @@ function aprobarTicketJefe(ticketId, puntos, feedback) {
 //   Al reprogramar, se genera un NUEVO registro de asignación sin sobreescribir ni borrar los anteriores.
 function rechazarTicketJefe(ticketId, motivo, evidenciasUrl, tipoRechazo) {
   return conLock_(() => {
-    const u = permitir_(['ADMIN','JEFE_SOPORTE','JEFE_NOC']);
+    const u = permitir_(['ADMIN','JEFE_SOPORTE','JEFE_NOC','PROGRAMACION']);
     const ticket = rows_('Tickets').find(x => x.ticket_id === ticketId);
     if (!ticket) throw new Error('Ticket no encontrado: ' + ticketId);
 

@@ -267,11 +267,14 @@ function update_(n, row, o) {
 
 function conLock_(fn) {
   const l = LockService.getScriptLock();
-  l.waitLock(30000);
+  const obtenido = l.tryLock(30000);
+  if (!obtenido) {
+    throw Error('El sistema se encuentra procesando otra transacción concurrente. Por favor, reintente en unos momentos.');
+  }
   try {
     return fn();
   } finally {
-    l.releaseLock();
+    try { l.releaseLock(); } catch (_) {}
   }
 }
 
