@@ -321,21 +321,47 @@ function abrirModalSimuladorAdmin_() {
   `).join('');
 
   Swal.fire({
-    title: 'Simulador de Roles de Usuario',
+    showConfirmButton: false,
+    showCloseButton: false,
+    padding: 0,
+    customClass: { popup: 'fk-modal-bento' },
+    width: 520,
     html: `
-      <div class="text-left font-sans">
-        <p class="text-xs text-slate-500 mb-4">
-          Como <strong>Administrador</strong>, puedes adoptar temporalmente la vista de cualquier rol para auditar permisos, flujos y tableros.
-        </p>
-        <div class="space-y-2 max-h-[55vh] overflow-y-auto pr-1">
-          ${botonesHtml}
+      <div class="flex flex-col text-left font-sans select-none overflow-hidden rounded-2xl">
+        <!-- Topbar Boutique -->
+        <div class="fk-bento-topbar flex items-center justify-between p-3.5 px-4 sm:px-5 bg-white border-b border-slate-200 sticky top-0 z-10">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-xl bg-purple-50 text-purple-700 border border-purple-200 flex items-center justify-center shadow-2xs">
+              <span class="material-symbols-outlined text-[20px]">switch_account</span>
+            </div>
+            <div>
+              <h3 class="text-sm font-bold text-slate-900 leading-tight">Simulador de Roles de Usuario</h3>
+              <p class="text-[11px] font-mono text-slate-500 leading-tight">Modo Auditoría · Acceso Exclusivo Administrador</p>
+            </div>
+          </div>
+          <button type="button" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer" onclick="Swal.close()" title="Cerrar">
+            <span class="material-symbols-outlined text-[20px]">close</span>
+          </button>
+        </div>
+
+        <!-- Body -->
+        <div class="p-4 sm:p-5 flex flex-col gap-3 bg-slate-50/50 max-h-[70vh] overflow-y-auto">
+          <p class="text-xs text-slate-600 leading-relaxed bg-white p-3 rounded-xl border border-slate-200/80 shadow-2xs">
+            Selecciona un rol para adoptar temporalmente su perspectiva de interfaz, filtros y tableros. Podrás retornar a tu perfil de Administrador en cualquier momento.
+          </p>
+          <div class="space-y-2 max-h-[50vh] overflow-y-auto pr-1">
+            ${botonesHtml}
+          </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="p-3 px-4 sm:px-5 bg-white border-t border-slate-200 flex items-center justify-end">
+          <button type="button" class="btn-op bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-xs font-semibold px-4 py-2 rounded-xl transition-all cursor-pointer" onclick="Swal.close()">
+            Cerrar
+          </button>
         </div>
       </div>
-    `,
-    showCancelButton: true,
-    cancelButtonText: 'Cerrar',
-    showConfirmButton: false,
-    cancelButtonColor: '#64748b'
+    `
   });
 }
 

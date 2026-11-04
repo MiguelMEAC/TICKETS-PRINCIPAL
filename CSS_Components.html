@@ -476,6 +476,14 @@
   box-shadow: 0 -4px 6px -1px rgba(15, 23, 42, 0.03);
 }
 @media (min-width: 768px) { .fk-bento-footer { flex-direction: row; align-items: center; justify-content: space-between; } }
+@media (max-width: 640px) {
+  .swal2-popup.fk-modal-bento { border-radius: 16px !important; width: 98vw !important; max-height: 94vh !important; }
+  .fk-bento-topbar { padding: 12px 14px; gap: 8px; }
+  .fk-bento-body { padding: 12px 10px; gap: 12px; }
+  .fk-bento-footer { padding: 12px 14px; gap: 10px; }
+  .fk-card { padding: 14px 12px; border-radius: 12px; gap: 12px; }
+  .fk-card-title { font-size: 14px; }
+}
 
 /* --- COMPONENTES INTERNOS BENTO FORMKIT (.fk-card, .fk-dropzone, etc.) --- */
 .fk-card {
@@ -703,5 +711,9 @@
   background: #e11d48;
   border-color: #be123c;
   color: #ffffff;
+}
+@media (max-width: 640px) {
+  .pill { flex: 1 1 calc(50% - 6px); min-height: 38px; justify-content: center; }
+  .pill[data-value="Baja"], .pill[data-value="Media"], .pill[data-value="Alta"] { flex: 1 1 calc(33.3% - 6px); }
 }
 </style>

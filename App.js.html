@@ -302,84 +302,126 @@
     const rol = u.rol || 'OPERATIVO';
 
     const itemsPermisos = [
-      { key: 'crear', label: 'Creación de Tickets', desc: 'Apertura reactiva vía FormKit Bento 7:5' },
-      { key: 'editar', label: 'Modificación de Registros', desc: 'Edición de metadatos del ticket' },
-      { key: 'programar', label: 'Despacho y Agenda', desc: 'Asignación de cuadrillas y franjas' },
-      { key: 'reasignar', label: 'Reasignación de Cuadrillas', desc: 'Cambio dinámico de técnicos' },
-      { key: 'cancelar', label: 'Cancelación Operativa', desc: 'Anulación justificada de órdenes' },
-      { key: 'auditar', label: 'Auditoría & Certificación', desc: 'Aprobación de evidencias y liquidación' },
-      { key: 'cerrar', label: 'Cierre Definitivo de Orden', desc: 'Certificación y liquidación contable' },
-      { key: 'bodega', label: 'Gestión de Despachos (Bodega)', desc: 'Alistamiento de kits y reporte de falta de material' },
-      { key: 'campo', label: 'Operación de Campo (SmartHub)', desc: 'Itinerario técnico y consulta de órdenes asignadas' },
-      { key: 'admin', label: 'Catálogos Maestros (CRUDs)', desc: 'Acceso a infraestructura y usuarios' }
+      { key: 'crear', icon: 'add_circle', label: 'Creación de Tickets', desc: 'Apertura reactiva vía FormKit Bento 7:5' },
+      { key: 'editar', icon: 'edit_square', label: 'Modificación de Registros', desc: 'Edición de metadatos del ticket' },
+      { key: 'programar', icon: 'calendar_month', label: 'Despacho y Agenda', desc: 'Asignación de cuadrillas y franjas' },
+      { key: 'reasignar', icon: 'group_add', label: 'Reasignación de Cuadrillas', desc: 'Cambio dinámico de técnicos' },
+      { key: 'cancelar', icon: 'cancel', label: 'Cancelación Operativa', desc: 'Anulación justificada de órdenes' },
+      { key: 'auditar', icon: 'verified', label: 'Auditoría & Certificación', desc: 'Aprobación de evidencias y liquidación' },
+      { key: 'cerrar', icon: 'task_alt', label: 'Cierre Definitivo de Orden', desc: 'Certificación y liquidación contable' },
+      { key: 'bodega', icon: 'inventory_2', label: 'Gestión de Despachos (Bodega)', desc: 'Alistamiento de kits y reporte de faltas' },
+      { key: 'campo', icon: 'engineering', label: 'Operación de Campo (SmartHub)', desc: 'Itinerario técnico y órdenes asignadas' },
+      { key: 'admin', icon: 'admin_panel_settings', label: 'Catálogos Maestros (CRUDs)', desc: 'Acceso a infraestructura y usuarios' }
     ];
 
     const badgesHtml = itemsPermisos.map(item => {
       const tiene = !!p[item.key];
       return `
-        <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:${tiene ? '#ffffff' : '#f8fafc'};border:1px solid ${tiene ? '#cbd5e1' : '#e2e8f0'};border-radius:10px;margin-bottom:6px;">
-          <div>
-            <div style="font-weight:600;font-size:0.83rem;color:${tiene ? '#0f172a' : '#94a3b8'};">${escapeHtml(item.label)}</div>
-            <div style="font-size:0.72rem;color:#64748b;">${escapeHtml(item.desc)}</div>
+        <div class="flex items-center justify-between p-2 px-3 rounded-xl border transition-all ${tiene ? 'bg-white border-slate-200/90 hover:border-blue-300 shadow-2xs' : 'bg-slate-50/70 border-slate-200/60 opacity-60'}">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${tiene ? 'bg-blue-50 text-blue-600 border border-blue-200/70' : 'bg-slate-100 text-slate-400'}">
+              <span class="material-symbols-outlined text-[16px]">${item.icon}</span>
+            </div>
+            <div class="min-w-0">
+              <div class="font-semibold text-xs text-slate-900 leading-snug">${escapeHtml(item.label)}</div>
+              <div class="text-[10.5px] text-slate-500 leading-none truncate">${escapeHtml(item.desc)}</div>
+            </div>
           </div>
-          <span class="badge" style="padding:3px 10px;border-radius:9999px;font-size:0.72rem;font-weight:700;font-family:monospace;${tiene ? 'background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;' : 'background:#f1f5f9;color:#94a3b8;border:1px solid #cbd5e1;'}">
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-mono text-[10px] font-bold shrink-0 ${tiene ? 'bg-emerald-50 text-emerald-800 border border-emerald-300' : 'bg-slate-100 text-slate-400 border border-slate-200'}">
+            <span class="w-1.5 h-1.5 rounded-full ${tiene ? 'bg-emerald-500' : 'bg-slate-400'}"></span>
             ${tiene ? 'ACTIVO' : 'INACTIVO'}
           </span>
         </div>
       `;
     }).join('');
 
+    const esAdmin_ = (u.esAdminReal || u.rolReal === 'ADMIN' || rol === 'ADMIN');
+
     Swal.fire({
-      title: 'Mis Facultades y Permisos Activos',
+      showConfirmButton: false,
+      showCloseButton: false,
+      padding: 0,
+      customClass: { popup: 'fk-modal-bento' },
+      width: 520,
       html: `
-        <div style="text-align:left;font-family:Inter,sans-serif;">
-          <!-- User Hero Card -->
-          <div style="display:flex;align-items:center;gap:14px;padding:14px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;margin-bottom:14px;">
-            <div style="width:48px;height:48px;border-radius:12px;background:#2563eb;color:#ffffff;display:flex;align-items:center;justify-content:center;font-size:1.4rem;font-weight:bold;">
-              ${escapeHtml((u.nombre || 'U').charAt(0))}
-            </div>
-            <div style="flex:1;min-width:0;">
-              <div style="font-weight:700;font-size:1rem;color:#0f172a;">${escapeHtml(u.nombre || 'Usuario')}</div>
-              <div style="font-size:0.78rem;color:#475569;font-family:monospace;">${escapeHtml(u.email || 'sesion@teleops.gas')}</div>
-              <div style="display:inline-flex;gap:6px;align-items:center;margin-top:4px;">
-                <span style="background:#dbeafe;color:#1e40af;font-size:0.7rem;font-weight:700;padding:2px 8px;border-radius:9999px;border:1px solid #93c5fd;">
-                  ${escapeHtml(rol)}
-                </span>
-                <span style="font-size:0.7rem;color:#64748b;font-family:monospace;">• Token GAS V8</span>
+        <div class="flex flex-col text-left font-sans select-none overflow-hidden rounded-2xl">
+          <!-- Topbar Boutique -->
+          <div class="fk-bento-topbar flex items-center justify-between p-3.5 px-4 sm:px-5 bg-white border-b border-slate-200 sticky top-0 z-10">
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 border border-blue-200 flex items-center justify-center shadow-2xs">
+                <span class="material-symbols-outlined text-[20px]">manage_accounts</span>
+              </div>
+              <div>
+                <h3 class="text-sm font-bold text-slate-900 leading-tight">Mis Facultades y Permisos</h3>
+                <p class="text-[11px] font-mono text-slate-500 leading-tight">OCA TICS Suite · Sesión Activa GAS V8</p>
               </div>
             </div>
+            <button type="button" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer" onclick="Swal.close()" title="Cerrar">
+              <span class="material-symbols-outlined text-[20px]">close</span>
+            </button>
           </div>
 
-          <div style="margin-bottom:12px;font-size:0.75rem;font-weight:700;text-transform:uppercase;color:#64748b;letter-spacing:0.04em;">
-            Matriz de Permisos Operativos
-          </div>
-          <div style="max-height:280px;overflow-y:auto;padding-right:2px;">
-            ${badgesHtml}
+          <!-- Body -->
+          <div class="p-4 sm:p-5 flex flex-col gap-3 bg-slate-50/50 max-h-[70vh] overflow-y-auto">
+            <!-- User Hero Card -->
+            <div class="bg-white border border-slate-200 rounded-xl p-3 shadow-2xs flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center text-base font-bold font-mono shadow-xs shrink-0">
+                  ${escapeHtml((u.nombre || 'U').charAt(0))}
+                </div>
+                <div class="min-w-0">
+                  <div class="font-bold text-xs text-slate-900 leading-snug truncate">${escapeHtml(u.nombre || 'Usuario')}</div>
+                  <div class="text-[11px] font-mono text-slate-500 leading-snug truncate">${escapeHtml(u.email || 'sesion@teleops.gas')}</div>
+                </div>
+              </div>
+              <div class="flex flex-col items-end gap-1 shrink-0">
+                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-mono text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200 shadow-2xs">
+                  <span class="material-symbols-outlined text-[12px] text-blue-600">verified_user</span>
+                  ${escapeHtml(rol)}
+                </span>
+                <span class="text-[9.5px] font-mono text-slate-400">Token HMAC V8</span>
+              </div>
+            </div>
+
+            <!-- Matriz de Permisos -->
+            <div>
+              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5 flex items-center justify-between">
+                <span>Matriz de Permisos Operativos</span>
+                <span class="font-mono text-[9.5px] text-slate-400">RBAC Seguro</span>
+              </div>
+              <div class="flex flex-col gap-1.5 max-h-[250px] overflow-y-auto pr-1">
+                ${badgesHtml}
+              </div>
+            </div>
+
+            <!-- Concurrencia y Seguridad -->
+            <div class="flex items-center justify-between gap-2 p-2 px-3 rounded-lg bg-white border border-slate-200/80 text-[10.5px] font-mono text-slate-500">
+              <span class="inline-flex items-center gap-1"><span class="material-symbols-outlined text-[13px] text-slate-400">lock_clock</span> LockService: <strong>30s</strong></span>
+              <span class="inline-flex items-center gap-1"><span class="material-symbols-outlined text-[13px] text-emerald-600">security</span> Firma: <strong>HMAC SHA-256</strong></span>
+            </div>
           </div>
 
-          <div style="margin-top:14px;padding:10px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;font-size:0.75rem;color:#64748b;display:flex;align-items:center;justify-content:space-between;">
-            <span>Concurrencia: <strong>LockService 30s</strong></span>
-            <span>Seguridad: <strong>Token HMAC</strong></span>
+          <!-- Sticky Footer Actions -->
+          <div class="p-3 px-4 sm:px-5 bg-white border-t border-slate-200 flex items-center justify-between gap-2 flex-wrap">
+            <button type="button" class="btn-op bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold px-3 py-2 rounded-xl inline-flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer" onclick="Swal.close(); cerrarSesion_();">
+              <span class="material-symbols-outlined text-[15px]">logout</span>
+              <span>Cerrar Sesión</span>
+            </button>
+            <div class="flex items-center gap-2">
+              ${esAdmin_ ? `
+                <button type="button" class="btn-op bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-xs font-semibold px-3 py-2 rounded-xl inline-flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer" onclick="Swal.close(); if (typeof window.abrirModalSimuladorAdmin_ === 'function') window.abrirModalSimuladorAdmin_();">
+                  <span class="material-symbols-outlined text-[15px]">switch_account</span>
+                  <span>Simular Rol</span>
+                </button>
+              ` : ''}
+              <button type="button" class="btn-op bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-4 py-2 rounded-xl inline-flex items-center gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer" onclick="Swal.close()">
+                <span class="material-symbols-outlined text-[15px]">check</span>
+                <span>Entendido</span>
+              </button>
+            </div>
           </div>
         </div>
-      `,
-      width: 520,
-      showDenyButton: true,
-      denyButtonText: 'Cerrar Sesión',
-      denyButtonColor: '#dc2626',
-      showCancelButton: true,
-      cancelButtonText: (u.esAdminReal || u.rolReal === 'ADMIN') ? 'Simular Rol' : 'Cerrar',
-      cancelButtonColor: '#475569',
-      confirmButtonText: 'Entendido',
-      confirmButtonColor: '#2563eb'
-    }).then((res) => {
-      if (res.isDenied) {
-        cerrarSesion_();
-      } else if (res.dismiss === Swal.DismissReason.cancel && (u.esAdminReal || u.rolReal === 'ADMIN')) {
-        if (typeof window.abrirModalSimuladorAdmin_ === 'function') {
-          window.abrirModalSimuladorAdmin_();
-        }
-      }
+      `
     });
   }
 
