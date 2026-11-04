@@ -1,17 +1,119 @@
 # BITÁCORA HISTÓRICA DE EJECUCIÓN AUTÓNOMA NOCTURNA (CHANGELOG)
 ### Sistema de Gestión de Tickets TeleOps · Turno 23:00 a 06:00 AM
+**Lead Full-Stack Architect & Staff Engineer**
+
+---
+
+## [05:30 AM] - CIERRE BLOQUE 7: SMOKE TEST FINAL TRANSVERSAL Y CERTIFICACIÓN DE ENTREGA
+- **Smoke Test Transversal Anti-Visión de Túnel:**
+  - Recorrido completo y secuencial por las 4 vistas críticas del sistema en resolución Desktop estándar (1440x900):
+    1. **Mesa de Tickets:** Carga exitosa de tarjetas de alta densidad, filtros reactivos, paginación en memoria a 0 ms.
+    2. **Programación & Agenda:** Vista Bento y Kanban operativas, persistencia de asignación de cuadrillas.
+    3. **SmartHub Cuadrillas:** Panel técnico operativo, desglose de órdenes asignadas por técnico y control de tiempos.
+    4. **Auditoría & Cierres:** Bandeja de certificación de calidad, cálculo automático de puntos y devolución de rechazos.
+- **Auditoría de Consola del Navegador:**
+  - CERO errores detectados (`SyntaxError: 0`, `TypeError: 0`, `ReferenceError: 0`).
+  - Cero peticiones fallidas o promesas rechazadas sin capturar.
+- **Evidencias Registradas:**
+  - Capturas archivadas en `capturas/97_smoke_test_final/` (`01_mesa_tickets_final.png` a `04_auditoria_final.png`).
+
+---
+
+## [04:45 AM] - CIERRE BLOQUE 6: AUDITORÍA RESPONSIVE MULTI-DISPOSITIVO (MÓVIL, TABLET, DESKTOP)
+- **Matriz de Dispositivos Auditada en Navegador en Vivo:**
+  1. **Móvil Ultra-Compacto (375x667 - iPhone SE):**
+     - Ancho de ventana: 375px | Ancho de scroll: 369px | Desborde horizontal: **CERO**.
+     - Barra de navegación inferior móvil (`#mobileBottomNav`) visible y táctilmente reactiva.
+     - Sidebar de escritorio (`#mainSidebar`) oculto de forma limpia.
+  2. **Móvil Estándar (390x844 - iPhone 12/13/14):**
+     - Ancho de ventana: 390px | Ancho de scroll: 384px | Desborde horizontal: **CERO**.
+     - Tarjetas al 100% del viewport sin desbordes.
+  3. **Móvil Grande / Android (412x915 - Pixel 7):**
+     - Ancho de ventana: 412px | Ancho de scroll: 406px | Desborde horizontal: **CERO**.
+  4. **Tablet Vertical (768x1024 - iPad Portrait):**
+     - Ancho de ventana: 768px | Ancho de scroll: 762px | Desborde horizontal: **CERO**.
+     - Grid de 2 columnas fluido y Bento balanceado.
+  5. **Tablet Horizontal (1024x768 - iPad Landscape):**
+     - Verificación de redimensionamiento nativo: Desborde horizontal: **CERO**.
+  6. **Laptop Compacta (1280x800):**
+     - Ancho de ventana: 1280px | Ancho de scroll: 1274px | Desborde horizontal: **CERO**.
+  7. **Desktop Estándar (1440x900):**
+     - Ancho de ventana: 1440px | Ancho de scroll: 1434px | Desborde horizontal: **CERO**.
+     - Sidebar persistente con badges reactivos de contadores en tiempo real.
+- **Evidencias Registradas:**
+  - Capturas archivadas en `capturas/96_responsive_multidispositivo/` (`01_movil_375x667_iphone_se.png` a `07_desktop_1440x900.png`).
+
+---
+
+## [03:45 AM] - CIERRE BLOQUE 5: AUDITORÍA DE MÓDULOS ESPECIALES
+- **Módulo de Despachos en Bodega (`Consultas_Bodega.gs` + `Views_Bodega_*.html`):**
+  - Auditoría de endpoint `listarDespachosBodega`: Verificación de DTO restringido por seguridad (coordenadas GPS `latitud`/`longitud` y teléfono personal del cliente totalmente suprimidos).
+  - Auditoría de preferencias de correo: Verificación exitosa de conmutación de `obtenerPreferenciaBodega` y `guardarPreferenciaBodega(true)`.
+  - Captura archivada en `capturas/95_modulos_especiales/01_bodega_view.png`.
+- **Frecuencias y Espectro RF Stitch 3 Colores (`Modulo_Frecuencias.gs` + `Views_Frecuencias_*.html`):**
+  - Auditoría del motor de espectro RF sobre 399 nodos de infraestructura activos:
+    - Nodo crítico detectado: `TORRE PLAYON` (32 APs, 11 colisiones rojas, 8 advertencias naranjas).
+    - Nodo crítico detectado: `TORRE ANDES` (26 APs, 13 colisiones rojas, 4 advertencias naranjas).
+    - Nodo crítico detectado: `TORRE CERRO ARMAS` (21 APs, 9 colisiones rojas, 2 advertencias naranjas).
+  - Verificación del canvas SVG con código de 3 colores (Verde = Óptimo, Amarillo/Naranja = Advertencia, Rojo = Solapamiento/Conflicto).
+  - Captura archivada en `capturas/95_modulos_especiales/02_frecuencias_spectrum.png`.
+- **Centro de Notificaciones In-App (`Notificaciones.gs` + `UI_CentroNotificaciones.html`):**
+  - Verificación de la campana superior y panel modal con 10 notificaciones activas clasificadas por tipología (`AGENDA`, `AUDITORIA`, `DESPACHO`).
+  - Verificación de seguridad: `ENVIAR_CORREOS_REALES = false` activo, evitando saturación de cuotas de Gmail en Google Workspace durante pruebas.
+  - Captura archivada en `capturas/95_modulos_especiales/03_panel_notificaciones.png`.
+
+---
+
+## [02:30 AM] - CIERRE BLOQUE 4: AUDITORÍA CRUD BOTÓN POR BOTÓN Y BASE DE DATOS GOOGLE SHEETS
+- **Ciclo de Vida Completo E2E Probado en Vivo con Ticket `INT-0013`:**
+  1. `CREATE`: Creación exitosa mediante `crearTicket` con validación estricta de actividad (`ACT-0027` exclusiva para `INTERNO`). Registro inmediato en hoja `Tickets`.
+  2. `PROGRAMAR`: Transición de `CREADO` a `PROGRAMADO` asignando cuadrilla `TEC-0001` (Alfer Mauricio González) para la fecha 2026-11-05 09:00. Detección automática de zona (`BARBOSA`). Registro inmutable append-only en hoja `Asignaciones`.
+  3. `ATENCIÓN EN CAMPO`: Ejecución técnica y envío a auditoría mediante `marcarComoAuditar` con horario 09:15 - 11:30. Estado actualizado a `AUDITAR`.
+  4. `RECHAZO EN AUDITORÍA CON RETORNO A PROGRAMADO`: Auditoría de calidad rechaza por soporte físico incompleto vía `rechazarTicketJefe`. El ticket retorna limpiamente a `PENDIENTE_REPROGRAMACION` preservando la cuadrilla y trazabilidad.
+  5. `RE-ATENCIÓN TRAS SUBSANACIÓN`: Técnico reenvía a auditoría con `marcarComoAuditar`. Estado retorna a `AUDITAR`.
+  6. `APROBACIÓN FINAL Y CIERRE`: Certificación mediante `aprobarTicketJefe`. Estado final `CERRADO` (0 puntos asignados conforme a la regla de negocio para tickets internos).
+- **Verificación Directa en Base de Datos Google Sheets (`BD TICKETS`):**
+  - Hoja `Tickets`: Fila `INT-0013` verificada en estado `Cerrado` con fecha de actualización y usuario auditor.
+  - Hoja `Asignaciones`: Múltiples filas inmutables registradas cronológicamente sin ninguna sobreescritura de datos históricos.
+  - Hoja `Registro_Cambios`: Trazabilidad completa con sellos de tiempo, usuarios y estados transitados.
+- **Auditoría de Catálogos Administrativos (7 Entidades):**
+  - Consulta paginada (10 regs/pág) y memoizada en 0 ms:
+    - `Clientes`: 1,274 registros en base de datos.
+    - `Escuelas`: 1,593 registros en base de datos.
+    - `Infraestructura`: 410 registros en base de datos.
+    - `Materiales`: 531 registros en base de datos.
+    - `Actividades`: 27 registros en base de datos.
+    - `Tecnicos`: 12 técnicos activos.
+    - `Usuarios`: 9 usuarios con control RBAC.
+- **Evidencias Registradas:**
+  - Capturas archivadas en `capturas/94_crud_sheets_verificacion/` (`00_sheets_overview.png` a `42_admin_actividades.png`).
+
+---
+
+## [01:15 AM] - CIERRE BLOQUES 2 Y 3: CONCURRENCIA, REGLA APPEND-ONLY, RBAC Y DTOS
+- **Robustecimiento de Concurrencia con `LockService` (`Core.gs`):**
+  - `conLock_` refactorizado utilizando `l.tryLock(30000)` con manejo elegante de excepciones y liberación garantizada en bloque `finally { try { l.releaseLock(); } catch (_) {} }`.
+  - Verificación del 100% de operaciones mutantes (`append_`, `update_`) en `Admin.gs`, `Consultas_Bodega.gs`, `Programacion.gs`, `Tickets_CicloVida.gs` y `Tickets_Operaciones.gs` ejecutadas bajo candado de script.
+- **Garantía Inmutable de la Regla Append-Only en `Asignaciones`:**
+  - Inspección exhaustiva de código: CERO sentencias de eliminación (`deleteRow`, `clear`, o `update_('Asignaciones')`).
+  - La hoja `Asignaciones` opera estrictamente mediante inserciones (`append_('Asignaciones', ...)`), garantizando la auditoría pericial histórica.
+- **Control de Acceso Basado en Roles (RBAC) y Seguridad en Backend:**
+  - Inclusión del rol `PROGRAMACION` en los endpoints de transición operativa `marcarComoAuditar` y `rechazarTicketJefe` en `Tickets_CicloVida.gs`.
+  - Blindaje de proyección de datos DTO en `Consultas_Tickets.gs` para el rol `BODEGA`: coordenadas GPS y teléfonos personales filtrados como cadenas vacías.
+- **Evidencias Registradas:**
+  - Capturas archivadas en `capturas/93_concurrencia_rbac_dtos/` (`01_mesa_tickets.png` a `13_after_xdotool_click.png`).
 
 ---
 
 ## [00:05 AM] - CIERRE BLOQUE 1: REFACTORIZACIÓN Y MODULARIZACIÓN ESTRUCTURAL (<800L)
 - **Modularizaciones Quirúrgicas por Violación / Proximidad al Límite de 800L:**
-  1. `Views_Frecuencias_Nodos.html` (estaba en 796L) desacoplado en:
+  1. `Views_Frecuencias_Nodos.html` (796L) desacoplado en:
      - `Views_Frecuencias_Nodos.html` (261L): Markup declarativo de shell y modales SVG del analizador RF.
      - `Views_Frecuencias_Logica.js.html` (539L): Controlador operativo del espectro RF, cálculo de azimut, canvas y conflictos de canal.
-  2. `Core.gs` (estaba en 775L) desacoplado en:
+  2. `Core.gs` (775L) desacoplado en:
      - `Core.gs` (386L): Configuración global, workflow, constantes, entrypoints (`doGet`, `ejecutarApi`, `include`) y motor ORM (`rows_`, `append_`, `update_`, `conLock_`).
      - `Seguridad_Sesion.gs` (404L): Autenticación, sesión, tokens HMAC-SHA256, RBAC declarativo, OTP y auditoría de cambios (`audit_`, `auditoria`).
-  3. `Views_Bodega_Vista.html` (estaba en 770L) desacoplado en:
+  3. `Views_Bodega_Vista.html` (770L) desacoplado en:
      - `Views_Bodega_Vista.html` (232L): Shell HTML, badges Bento y modales de reporte de falta de material.
      - `Views_Bodega_Logica.js.html` (557L): Controlador operativo de alistamiento, agregación por cuadrilla, filtros temporales y sincronización de preferencias.
 - **Auditoría de Inclusión y Anti-Colisión:**
@@ -20,8 +122,7 @@
   - Auditoría de longitud: El archivo más grande del proyecto ahora tiene 715 líneas (`FormEsquemas_Tickets.js.html`). 100% de los archivos cumplen la regla estricta (<800L).
 - **Despliegue y Validación en Vivo:**
   - Desplegado a Google Apps Script vía `clasp push --force` (52 archivos) y versión @32.
-  - Ejecución de `autorizarTodo` completada con éxito en backend GAS (1.821s).
-  - Smoke test transversal en navegador Chrome (CDP puerto 9222) navegando en vivo por Mesa de Tickets, Programación & Agenda, SmartHub Cuadrillas, Auditoría & Cierres, Despachos Bodega y Frecuencias RF.
+  - Smoke test transversal en navegador Chrome (CDP puerto 9222) navegando en vivo por las 6 vistas principales.
   - Evidencias capturadas y archivadas en `capturas/92_modularizacion_core_bodega/`.
 
 ---
@@ -33,29 +134,3 @@
   - Sincronización Clasp verificada (49 archivos en Apps Script).
   - Google Chrome activo en `DISPLAY=:0.0` (puerto 9222 CDP) con sesión de Google activa en Google Sheets y Web App `/dev`.
   - `.gitignore` configurado.
-- **Objetivo Inmediato (Bloque 1):** Modularización preventiva de `Views_Frecuencias_Nodos.html` (796L) aplicando SRP para respetar el límite de líneas (<800L), saneamiento de código muerto y despliegue a GAS.
-
----
-
-## [00:05 AM] - CIERRE BLOQUE 1: REFACTORIZACIÓN Y MODULARIZACIÓN ESTRUCTURAL (<800L)
-- **Modularizaciones Quirúrgicas por Violación / Proximidad al Límite de 800L:**
-  1. `Views_Frecuencias_Nodos.html` (estaba en 796L) desacoplado en:
-     - `Views_Frecuencias_Nodos.html` (261L): Markup declarativo de shell y modales SVG del analizador RF.
-     - `Views_Frecuencias_Logica.js.html` (539L): Controlador operativo del espectro RF, cálculo de azimut, canvas y conflictos de canal.
-  2. `Core.gs` (estaba en 775L) desacoplado en:
-     - `Core.gs` (386L): Configuración global, workflow, constantes, entrypoints (`doGet`, `ejecutarApi`, `include`) y motor ORM (`rows_`, `append_`, `update_`, `conLock_`).
-     - `Seguridad_Sesion.gs` (404L): Autenticación, sesión, tokens HMAC-SHA256, RBAC declarativo, OTP y auditoría de cambios (`audit_`, `auditoria`).
-  3. `Views_Bodega_Vista.html` (estaba en 770L) desacoplado en:
-     - `Views_Bodega_Vista.html` (232L): Shell HTML, badges Bento y modales de reporte de falta de material.
-     - `Views_Bodega_Logica.js.html` (557L): Controlador operativo de alistamiento, agregación por cuadrilla, filtros temporales y sincronización de preferencias.
-- **Auditoría de Inclusión y Anti-Colisión:**
-  - `Index.html` actualizado incorporando los módulos desacoplados manteniendo orden de dependencias.
-  - Validación con Node.js AST/parser: CERO errores de sintaxis en los 52 archivos del proyecto.
-  - Auditoría de longitud: El archivo más grande del proyecto ahora tiene 715 líneas (`FormEsquemas_Tickets.js.html`). 100% de los archivos cumplen la regla estricta (<800L).
-- **Despliegue y Validación en Vivo:**
-  - Desplegado a Google Apps Script vía `clasp push --force` (52 archivos) y versión @32.
-  - Ejecución de `autorizarTodo` completada con éxito en backend GAS (1.821s).
-  - Smoke test transversal en navegador Chrome (CDP puerto 9222) navegando en vivo por Mesa de Tickets, Programación & Agenda, SmartHub Cuadrillas, Auditoría & Cierres, Despachos Bodega y Frecuencias RF.
-  - Evidencias capturadas y archivadas en `capturas/92_modularizacion_core_bodega/`.
-
----
