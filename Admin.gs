@@ -1,7 +1,9 @@
 function autorizarTodo() {
   SpreadsheetApp.openById(SPREADSHEET_ID);
   try { MailApp.getRemainingDailyQuota(); } catch (_) {}
-  Logger.log('Autorizado con éxito!');
+  try { DriveApp.getRootFolder(); } catch (_) {}
+  try { ScriptApp.getProjectTriggers(); } catch (_) {}
+  Logger.log('Autorizado con éxito total!');
 }
 
 /**
