@@ -339,14 +339,85 @@ window.vistaInicio = vistaInicio;
   async function accionLotePrioridad_() {
     const ids = Array.from(dashboardTicketsState.seleccionados);
     if (!ids.length) return;
+
+    let prioSeleccionada = 'Media';
+
     const { value: nuevaPrio } = await Swal.fire({
-      title: 'Cambiar Prioridad en Lote',
-      input: 'select',
-      inputOptions: { 'Alta': 'Alta', 'Media': 'Media', 'Baja': 'Baja' },
-      inputPlaceholder: 'Seleccione nueva prioridad',
-      showCancelButton: true,
-      confirmButtonText: 'Actualizar ' + ids.length + ' tickets',
-      cancelButtonText: 'Cancelar'
+      width: Math.min(460, window.innerWidth * 0.96),
+      showConfirmButton: false,
+      showCloseButton: false,
+      padding: 0,
+      customClass: { popup: 'fk-modal-bento' },
+      html: `
+        <div class="flex flex-col text-left font-sans select-none overflow-hidden rounded-2xl">
+          <!-- Topbar Boutique -->
+          <div class="fk-bento-topbar flex items-center justify-between p-3.5 px-4 sm:px-5 bg-white border-b border-slate-200 sticky top-0 z-10">
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-xl bg-amber-50 text-amber-700 border border-amber-200 flex items-center justify-center shadow-2xs">
+                <span class="material-symbols-outlined text-[20px]">low_priority</span>
+              </div>
+              <div>
+                <h3 class="text-sm font-bold text-slate-900 leading-tight">Cambiar Prioridad en Lote</h3>
+                <p class="text-[11px] font-mono text-slate-500 leading-tight">${ids.length} ticket(s) seleccionados</p>
+              </div>
+            </div>
+            <button type="button" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer" onclick="Swal.close()" title="Cerrar">
+              <span class="material-symbols-outlined text-[20px]">close</span>
+            </button>
+          </div>
+
+          <!-- Body -->
+          <div class="p-4 sm:p-5 flex flex-col gap-3.5 bg-slate-50/50">
+            <p class="text-xs text-slate-600 leading-relaxed bg-white p-3 rounded-xl border border-slate-200/80 shadow-2xs">
+              Selecciona el nuevo nivel de prioridad operativa que se asignará simultáneamente a todas las órdenes seleccionadas:
+            </p>
+
+            <div class="pill-group" id="lotePrioGroup">
+              <button type="button" class="pill flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 rounded-lg border text-xs font-semibold" data-prio="Baja" onclick="
+                document.querySelectorAll('#lotePrioGroup .pill').forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+                window._lotePrioVal_ = 'Baja';
+              ">
+                <span class="material-symbols-outlined text-[16px] text-sky-600">arrow_downward</span>
+                <span>Baja</span>
+              </button>
+              <button type="button" class="pill active flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 rounded-lg border text-xs font-semibold" data-prio="Media" onclick="
+                document.querySelectorAll('#lotePrioGroup .pill').forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+                window._lotePrioVal_ = 'Media';
+              ">
+                <span class="material-symbols-outlined text-[16px] text-amber-600">drag_handle</span>
+                <span>Media</span>
+              </button>
+              <button type="button" class="pill flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 rounded-lg border text-xs font-semibold" data-prio="Alta" onclick="
+                document.querySelectorAll('#lotePrioGroup .pill').forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+                window._lotePrioVal_ = 'Alta';
+              ">
+                <span class="material-symbols-outlined text-[16px] text-rose-600">arrow_upward</span>
+                <span>Alta</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Footer Actions -->
+          <div class="p-3 px-4 sm:px-5 bg-white border-t border-slate-200 flex items-center justify-end gap-2">
+            <button type="button" class="btn-op btn-op-secondary text-xs px-3 py-2 rounded-xl" onclick="Swal.close()">
+              Cancelar
+            </button>
+            <button type="button" class="btn-op bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-4 py-2 rounded-xl inline-flex items-center gap-1.5 shadow-xs transition-all active:scale-95" onclick="Swal.clickConfirm()">
+              <span class="material-symbols-outlined text-[15px]">check</span>
+              <span>Actualizar ${ids.length} Tickets</span>
+            </button>
+          </div>
+        </div>
+      `,
+      didOpen: () => {
+        window._lotePrioVal_ = 'Media';
+      },
+      preConfirm: () => {
+        return window._lotePrioVal_ || 'Media';
+      }
     });
     if (!nuevaPrio) return;
 

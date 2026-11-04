@@ -325,23 +325,58 @@
     if (!ids.length) return;
 
     const res = await Swal.fire({
-      title: 'Aprobación Masiva por Lote',
+      width: Math.min(520, window.innerWidth * 0.96),
+      showConfirmButton: false,
+      showCloseButton: false,
+      padding: 0,
+      customClass: { popup: 'fk-modal-bento' },
       html: `
-        <div style="text-align:left;font-family:var(--font-sans);font-size:0.85rem;">
-          <p style="margin-bottom:12px;color:var(--color-text-secondary);">
-            Se certificarán y cerrarán <strong class="data-mono text-primary font-bold">${ids.length} ticket(s)</strong> seleccionados.
-          </p>
-          <div style="background:#ecfdf5;border:1px solid #a7f3d0;border-left:4px solid #10b981;padding:8px 12px;border-radius:6px;margin-bottom:12px;font-size:0.8rem;color:#065f46;">
-            <strong>Puntos Oficiales:</strong> Cada ticket liquidará automáticamente los puntos correspondientes a su tipificación de actividad registrada, sin alteración manual.
+        <div class="flex flex-col text-left font-sans select-none overflow-hidden rounded-2xl">
+          <!-- Topbar Boutique -->
+          <div class="fk-bento-topbar flex items-center justify-between p-3.5 px-4 sm:px-5 bg-white border-b border-slate-200 sticky top-0 z-10">
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-xl bg-purple-50 text-purple-700 border border-purple-200 flex items-center justify-center shadow-2xs">
+                <span class="material-symbols-outlined text-[20px]">verified</span>
+              </div>
+              <div>
+                <h3 class="text-sm font-bold text-slate-900 leading-tight">Aprobación Masiva por Lote</h3>
+                <p class="text-[11px] font-mono text-slate-500 leading-tight">${ids.length} orden(es) para certificación</p>
+              </div>
+            </div>
+            <button type="button" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer" onclick="Swal.close()" title="Cerrar">
+              <span class="material-symbols-outlined text-[20px]">close</span>
+            </button>
           </div>
-          <label class="form-label" for="audLoteFeedback" style="font-weight:600;display:block;margin-bottom:4px;">Feedback / Nota de Calidad Institucional (opcional)</label>
-          <textarea id="audLoteFeedback" class="form-textarea" placeholder="Aprobación masiva certificada por Jefatura de Soporte..." style="width:100%;min-height:60px;box-sizing:border-box;"></textarea>
-        </div>`,
-      icon: 'question',
-      showCancelButton: true,
-      confirmButtonText: `Aprobar ${ids.length} tickets`,
-      confirmButtonColor: 'var(--color-purple, #8b5cf6)',
-      cancelButtonText: 'Cancelar'
+
+          <!-- Body -->
+          <div class="p-4 sm:p-5 flex flex-col gap-3.5 bg-slate-50/50">
+            <div class="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-900 text-xs flex items-start gap-2 leading-relaxed">
+              <span class="material-symbols-outlined text-[18px] text-emerald-600 shrink-0 mt-0.5">check_circle</span>
+              <div>
+                <strong>Liquidación Automática de Puntos:</strong> Cada orden liquidará los puntos correspondientes a su baremo oficial y pasará al estado <span class="font-mono font-bold">Cerrado</span>.
+              </div>
+            </div>
+
+            <div>
+              <label class="form-label text-[11px] font-bold text-slate-700 uppercase tracking-wider block mb-1">
+                Nota de Calidad Institucional (Opcional)
+              </label>
+              <textarea id="audLoteFeedback" class="form-textarea w-full text-xs p-2.5 rounded-xl border border-slate-200 focus:bg-white" placeholder="Aprobación masiva certificada por Jefatura de Soporte..." rows="3"></textarea>
+            </div>
+          </div>
+
+          <!-- Footer Actions -->
+          <div class="p-3 px-4 sm:px-5 bg-white border-t border-slate-200 flex items-center justify-end gap-2">
+            <button type="button" class="btn-op btn-op-secondary text-xs px-3 py-2 rounded-xl" onclick="Swal.close()">
+              Cancelar
+            </button>
+            <button type="button" class="btn-op bg-purple-700 hover:bg-purple-800 text-white text-xs font-bold px-4 py-2 rounded-xl inline-flex items-center gap-1.5 shadow-xs transition-all active:scale-95" onclick="Swal.clickConfirm()">
+              <span class="material-symbols-outlined text-[15px]">verified</span>
+              <span>Aprobar ${ids.length} Tickets</span>
+            </button>
+          </div>
+        </div>
+      `
     });
 
     if (!res.isConfirmed) return;
