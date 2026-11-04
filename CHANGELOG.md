@@ -4,6 +4,36 @@
 
 ---
 
+## [04:05 PM] - REDISEÑO RESPONSIVE AUTOMÁTICO DE FRECUENCIAS RF (TAILWIND FLEX & CSS GRID) Y AUDITORÍA INTEGRAL DE SCROLL MÓVIL
+- **1. Diagnóstico de Causa Raíz en Pantallas Móviles:**
+  - `Views_Frecuencias_Nodos.html` fue concebido como un panel de monitor de NOC ultra-ancho con un canvas de 32 pistas de 1.500px de alto y una tabla fija de 8 columnas que obligaba a scrolling horizontal.
+  - Al abrirse en viewport móvil (390×844), los KPIs masivos y el bloque negro del espectro empujaban los radios fuera de la vista, obligando a un desplazamiento kilométrico y dificultando la visualización de los enlaces y colisiones.
+- **2. Rediseño con Flexbox y CSS Grid Nativo de Tailwind:**
+  - **Modal Fullscreen Adaptable:** En móviles toma `h-full rounded-none` para aprovechar el 100% de la pantalla sin márgenes muertos (`sm:rounded-2xl sm:max-h-[92vh] sm:max-w-6xl`).
+  - **Header Compacto Flexbox:** Alineación con `flex items-center justify-between` con título de nodo limpio, cero solapamiento y botones de acción rápida.
+  - **Micro-KPIs Automáticos:** Cuadrícula CSS Grid de 4 columnas (`grid grid-cols-4 gap-1.5`) compacta y de alta densidad que toma apenas 38px de alto en lugar de 180px.
+  - **Pestañas Segmentadas Móviles (`sm:hidden flex`):**
+    - `[📡 Radios AP (32)]` (Por defecto): Muestra de inmediato la lista de tarjetas de alta densidad con ON/OFF, frecuencia, ancho de canal, hardware y estado de colisión.
+    - `[📈 Espectro 5GHz]`: Visor gráfico del espectro UNII solo cuando el ingeniero lo consulta.
+    - `[⚠️ Alertas (11)]`: Diagnóstico enfocado de solapamiento y colisiones críticas apiladas con legibilidad perfecta.
+- **3. Auditoría Exhaustiva de Scroll Móvil (Top, Mid y Bottom) en todo el Proyecto:**
+  - Recorrido completo con Playwright CDP en 390×844 verificando clearance inferior con `#mobileBottomNav`:
+    - Mesa de Tickets (2.523px alto, paginación despejada).
+    - Programación & Agenda (2.607px alto, tarjetas Bento limpias).
+    - SmartHub Cuadrillas (1.296px alto, tareas y botones de atención).
+    - Auditoría & Cierres (1.184px alto, acciones de aprobación/rechazo).
+    - Despachos Bodega (1.317px alto, estado de materiales).
+    - Catálogos Admin (6.437px alto, tarjetas de clientes y paginación).
+    - Reportes de Liquidación (1.692px alto, resumen y tabla de bonificaciones).
+    - FormKit Emisión de Tickets (1.150px alto, formulario en 3 pasos con scroll en `.fk-bento-body`).
+- **4. Evidencias Visuales Organizadas en Subcarpetas:**
+  - `capturas/110_frecuencias_movil_corregido/`
+  - `capturas/111_auditoria_movil_scroll_completa/`
+  - `capturas/112_auditoria_frecuencias_y_formkit_scroll/`
+  - `capturas/113_redesign_frecuencias_movil_flex_grid/`
+
+---
+
 ## [02:55 PM] - AUDITORÍA VISUAL TRANSVERSAL COMPLETA: CREACIÓN EN FORMKIT Y REVISIÓN DE LOS 8 ROLES OPERATIVOS (29 CAPTURAS)
 - **1. Auditoría y Validación Visual del Flujo de Creación ("TU CREAR"):**
   - Validación completa en vivo del modal de emisión de órdenes `FormKit` (`bento-7-5`) sobre la Mesa de Tickets.
