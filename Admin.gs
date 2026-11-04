@@ -1,3 +1,9 @@
+function autorizarTodo() {
+  SpreadsheetApp.openById(SPREADSHEET_ID);
+  try { MailApp.getRemainingDailyQuota(); } catch (_) {}
+  Logger.log('Autorizado con éxito!');
+}
+
 /**
  * Normalización de textos de búsqueda (BLOQUE A1).
  * DEBE ser idéntica, byte a byte, a normalizarBusquedaCliente() de Admin.js.html:

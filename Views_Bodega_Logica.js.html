@@ -1,0 +1,558 @@
+<script>
+/**
+ * Views_Bodega_Logica.js.html — Controlador y Lógica Operativa de Bodega & Despachos
+ * Sistema de Gestión de Tickets · OCA TICS
+ * Manejo de estado, filtros, agrupaciones, renderizado de pods y modales.
+ */
+
+/**
+ * Consulta los despachos desde el backend GAS
+ */
+async function cargarDatosBodega_() {
+  const cont = document.getElementById('contenedorDespachosBodega');
+  if (cont) {
+    cont.innerHTML = `
+      <div class="py-12 text-center text-slate-400">
+        <div class="spinner mx-auto mb-3"></div>
+        <p class="text-xs font-medium">Consultando despachos agendados...</p>
+      </div>
+    `;
+  }
+
+  try {
+    const params = {
+      modo: _bodegaModoFiltro_,
+      fechaInicio: _bodegaFechaInicio_,
+      fechaFin: _bodegaFechaFin_
+    };
+    const res = await api('listarDespachosBodega', params);
+    if (!res || !res.exito) {
+      throw new Error((res && res.error) || 'Error al obtener despachos.');
+    }
+
+    _bodegaDespachosCache_ = res.despachos || [];
+    window._bodegaDespachosCache_ = _bodegaDespachosCache_;
+
+    // Sincronizar toggle personal de correos (RF-08)
+    const chkCorreo = document.getElementById('chkPreferenciaCorreoBodega');
+    if (chkCorreo) {
+      const pref = res.alerta_material_email !== undefined
+        ? !!res.alerta_material_email
+        : !!(typeof estado !== 'undefined' && estado.sesion && estado.sesion.usuario && estado.sesion.usuario.alerta_material_email);
+      chkCorreo.checked = pref;
+    }
+
+    // Actualizar KPIs
+    actualizarKpisBodega_(res);
+    renderizarContenidoBodega_();
+  } catch (err) {
+    console.error('Error cargando bodega:', err);
+    if (cont) {
+      cont.innerHTML = `
+        <div class="bg-rose-50 border border-rose-200 rounded-2xl p-6 text-center text-rose-700">
+          <span class="material-symbols-outlined text-[32px] text-rose-500 mb-1">error</span>
+          <p class="font-bold text-sm">No se pudieron cargar los despachos de bodega</p>
+          <p class="text-xs text-rose-600 mt-1">${escapeHtml_(err.message || String(err))}</p>
+          <button onclick="cargarDatosBodega_()" class="mt-3 px-3.5 py-1.5 bg-rose-600 text-white rounded-xl text-xs font-semibold hover:bg-rose-700 transition-colors">
+            Reintentar
+          </button>
+        </div>
+      `;
+    }
+  }
+}
+window.cargarDatosBodega_ = cargarDatosBodega_;
+
+/**
+ * Actualiza los contadores Bento en el encabezado
+ */
+function actualizarKpisBodega_(data) {
+  const kpiTickets = document.getElementById('kpiBodegaTickets');
+  const kpiTecnicos = document.getElementById('kpiBodegaTecnicos');
+  const kpiUnidades = document.getElementById('kpiBodegaUnidades');
+  const kpiBadge = document.getElementById('kpiBodegaFechaBadge');
+
+  const despachos = data.despachos || [];
+  if (kpiTickets) kpiTickets.textContent = despachos.length;
+
+  const tecnicosSet = new Set(despachos.map(d => d.tecnico_nombre).filter(Boolean));
+  if (kpiTecnicos) kpiTecnicos.textContent = tecnicosSet.size;
+
+  let totalUnd = 0;
+  despachos.forEach(d => {
+    (d.materiales || []).forEach(m => {
+      totalUnd += (Number(m.cantidad) || 0);
+    });
+  });
+  if (kpiUnidades) kpiUnidades.textContent = totalUnd;
+
+  if (kpiBadge) {
+    if (data.fecha_filtro_inicio === data.fecha_filtro_fin) {
+      kpiBadge.textContent = data.fecha_filtro_inicio;
+    } else {
+      kpiBadge.textContent = `${data.fecha_filtro_inicio} al ${data.fecha_filtro_fin}`;
+    }
+  }
+}
+
+/**
+ * Conmuta entre filtro de Hoy, Mañana o Rango
+ */
+function cambiarFiltroFechaBodega_(modo) {
+  _bodegaModoFiltro_ = modo;
+  const btnHoy = document.getElementById('btnBodegaHoy');
+  const btnManana = document.getElementById('btnBodegaManana');
+  const btnRango = document.getElementById('btnBodegaRango');
+  const contRango = document.getElementById('contenedorRangoBodega');
+
+  const activeClasses = ['bg-white', 'text-orange-700', 'shadow-2xs', 'border', 'border-orange-200'];
+  const inactiveClasses = ['text-slate-600'];
+
+  [btnHoy, btnManana, btnRango].forEach(b => {
+    if (!b) return;
+    b.classList.remove(...activeClasses);
+    b.classList.add(...inactiveClasses);
+  });
+
+  const activo = modo === 'hoy' ? btnHoy : (modo === 'manana' ? btnManana : btnRango);
+  if (activo) {
+    activo.classList.remove(...inactiveClasses);
+    activo.classList.add(...activeClasses);
+  }
+
+  if (contRango) {
+    contRango.classList.toggle('hidden', modo !== 'rango');
+  }
+
+  if (modo !== 'rango') {
+    _bodegaFechaInicio_ = '';
+    _bodegaFechaFin_ = '';
+    cargarDatosBodega_();
+  }
+}
+window.cambiarFiltroFechaBodega_ = cambiarFiltroFechaBodega_;
+
+function aplicarRangoFechasBodega_() {
+  const fIni = document.getElementById('bodegaFechaIni');
+  const fFin = document.getElementById('bodegaFechaFin');
+  if (fIni && fIni.value) _bodegaFechaInicio_ = fIni.value;
+  if (fFin && fFin.value) _bodegaFechaFin_ = fFin.value;
+
+  if (_bodegaFechaInicio_ && _bodegaFechaFin_) {
+    cargarDatosBodega_();
+  }
+}
+window.aplicarRangoFechasBodega_ = aplicarRangoFechasBodega_;
+
+/**
+ * Conmuta el modo de visualización: Por Técnico o Por Ticket
+ */
+function cambiarAgrupacionBodega_(modo) {
+  _bodegaModoAgrupacion_ = modo;
+  try { localStorage.setItem('teleops_bodega_group_mode', modo); } catch (e) {}
+  actualizarEstadoBotonesAgrupacion_();
+  renderizarContenidoBodega_();
+}
+window.cambiarAgrupacionBodega_ = cambiarAgrupacionBodega_;
+
+function actualizarEstadoBotonesAgrupacion_() {
+  const btnTec = document.getElementById('btnBodegaAgrupTecnico');
+  const btnTick = document.getElementById('btnBodegaAgrupTicket');
+  if (!btnTec || !btnTick) return;
+
+  const esTec = _bodegaModoAgrupacion_ === 'tecnico';
+  const act = ['bg-white', 'text-orange-700', 'shadow-2xs', 'border', 'border-orange-200'];
+  const inact = ['text-slate-600'];
+
+  btnTec.classList.toggle('bg-white', esTec);
+  btnTec.classList.toggle('text-orange-700', esTec);
+  btnTec.classList.toggle('shadow-2xs', esTec);
+  btnTec.classList.toggle('border', esTec);
+  btnTec.classList.toggle('border-orange-200', esTec);
+  btnTec.classList.toggle('text-slate-600', !esTec);
+
+  btnTick.classList.toggle('bg-white', !esTec);
+  btnTick.classList.toggle('text-orange-700', !esTec);
+  btnTick.classList.toggle('shadow-2xs', !esTec);
+  btnTick.classList.toggle('border', !esTec);
+  btnTick.classList.toggle('border-orange-200', !esTec);
+  btnTick.classList.toggle('text-slate-600', esTec);
+}
+window.actualizarEstadoBotonesAgrupacion_ = actualizarEstadoBotonesAgrupacion_;
+
+/**
+ * Renderiza los despachos según el modo de agrupación actual
+ */
+function renderizarContenidoBodega_() {
+  const cont = document.getElementById('contenedorDespachosBodega');
+  if (!cont) return;
+
+  const query = (document.getElementById('bodegaBuscador')?.value || '').toLowerCase().trim();
+  const despachos = _bodegaDespachosCache_.filter(d => {
+    if (!query) return true;
+    const tec = String(d.tecnico_nombre || '').toLowerCase();
+    const id = String(d.ticket_id || '').toLowerCase();
+    const act = String(d.actividad_nombre || '').toLowerCase();
+    const mats = (d.materiales || []).map(m => String(m.nombre || '').toLowerCase()).join(' ');
+    return tec.includes(query) || id.includes(query) || act.includes(query) || mats.includes(query);
+  });
+
+  if (despachos.length === 0) {
+    cont.innerHTML = `
+      <div class="py-12 text-center text-slate-400 bg-white border border-slate-200 rounded-2xl p-6">
+        <span class="material-symbols-outlined text-[40px] text-slate-300 mb-2">inventory</span>
+        <p class="font-semibold text-slate-600 text-sm">No hay despachos de material registrados para esta fecha</p>
+        <p class="text-xs text-slate-400 mt-1">Verifica el filtro de fechas o comprueba que los tickets tengan materiales solicitados.</p>
+      </div>
+    `;
+    return;
+  }
+
+  if (_bodegaModoAgrupacion_ === 'tecnico') {
+    renderizarPorTecnicoBodega_(cont, despachos);
+  } else {
+    renderizarPorTicketBodega_(cont, despachos);
+  }
+}
+window.renderizarContenidoBodega_ = renderizarContenidoBodega_;
+
+function filtrarDespachosBodegaUI_() {
+  renderizarContenidoBodega_();
+}
+window.filtrarDespachosBodegaUI_ = filtrarDespachosBodegaUI_;
+
+/**
+ * Renderiza los despachos agrupados por técnico (Vista Consolidada)
+ */
+function renderizarPorTecnicoBodega_(cont, despachos) {
+  // Agrupar por técnico
+  const grupos = {};
+  despachos.forEach(d => {
+    const k = d.tecnico_nombre || 'Sin Asignar';
+    if (!grupos[k]) {
+      grupos[k] = {
+        tecnico_nombre: k,
+        tecnico_id: d.tecnico_id || '',
+        tickets: [],
+        materialesConsolidados: {}
+      };
+    }
+    grupos[k].tickets.push(d);
+
+    (d.materiales || []).forEach(m => {
+      const nom = m.nombre || 'Material';
+      const und = m.unidad || 'und';
+      const cant = Number(m.cantidad) || 0;
+      const mk = nom.toLowerCase();
+      if (!grupos[k].materialesConsolidados[mk]) {
+        grupos[k].materialesConsolidados[mk] = { nombre: nom, unidad: und, cantidad: 0 };
+      }
+      grupos[k].materialesConsolidados[mk].cantidad += cant;
+    });
+  });
+
+  const listaGrupos = Object.values(grupos).sort((a, b) => a.tecnico_nombre.localeCompare(b.tecnico_nombre));
+
+  cont.innerHTML = `
+    <div class="space-y-4">
+      ${listaGrupos.map(g => {
+        const matList = Object.values(g.materialesConsolidados);
+        const totalCant = matList.reduce((acc, m) => acc + m.cantidad, 0);
+
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+            <!-- Header del Pod Técnico -->
+            <div class="p-4 bg-slate-50/70 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-orange-100 text-orange-800 flex items-center justify-center font-bold text-xs">
+                  <span class="material-symbols-outlined text-[20px]">engineering</span>
+                </div>
+                <div>
+                  <h3 class="font-bold text-slate-800 text-sm">${escapeHtml_(g.tecnico_nombre)}</h3>
+                  <p class="text-[11px] text-slate-400 font-mono">${g.tecnico_id ? 'ID: ' + escapeHtml_(g.tecnico_id) : 'Cuadrilla'}</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700">
+                  <span class="material-symbols-outlined text-[15px] text-slate-400">confirmation_number</span>
+                  <span>${g.tickets.length} ${g.tickets.length === 1 ? 'ticket' : 'tickets'}</span>
+                </span>
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-orange-50 border border-orange-200 text-orange-800">
+                  <span class="material-symbols-outlined text-[15px] text-orange-500">inventory_2</span>
+                  <span>${totalCant} ítems totales</span>
+                </span>
+              </div>
+            </div>
+
+            <!-- Tabla/Cards de Materiales Consolidados para este Técnico -->
+            <div class="p-4 space-y-3">
+              <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1">
+                <span class="material-symbols-outlined text-[15px] text-orange-600">checklist</span>
+                Consolidado de Materiales para Despacho
+              </h4>
+              ${matList.length > 0 ? `
+                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+                  ${matList.map(m => `
+                    <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                      <span class="text-xs font-medium text-slate-700 truncate pr-2" title="${escapeHtml_(m.nombre)}">${escapeHtml_(m.nombre)}</span>
+                      <span class="font-mono text-xs font-bold text-orange-800 bg-orange-100/80 px-2 py-0.5 rounded-md whitespace-nowrap">
+                        ${m.cantidad} ${escapeHtml_(m.unidad)}
+                      </span>
+                    </div>
+                  `).join('')}
+                </div>
+              ` : `
+                <p class="text-xs text-slate-400 italic">No se especificaron materiales para las órdenes de este técnico.</p>
+              `}
+
+              <!-- Desglose de Tickets del Técnico -->
+              <details class="group mt-3 pt-3 border-t border-slate-100">
+                <summary class="text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer list-none flex items-center justify-between">
+                  <span>Ver ${g.tickets.length} órdenes asociadas</span>
+                  <span class="material-symbols-outlined text-[18px] transition-transform group-open:rotate-180">expand_more</span>
+                </summary>
+                <div class="mt-3 space-y-2 pt-1">
+                  ${g.tickets.map(t => renderizarCardTicketBodega_(t)).join('')}
+                </div>
+              </details>
+            </div>
+          </div>
+        `;
+      }).join('')}
+    </div>
+  `;
+}
+
+/**
+ * Renderiza los despachos en lista por ticket (Vista Trazabilidad)
+ */
+function renderizarPorTicketBodega_(cont, despachos) {
+  cont.innerHTML = `
+    <div class="space-y-3">
+      ${despachos.map(t => renderizarCardTicketBodega_(t)).join('')}
+    </div>
+  `;
+}
+
+/**
+ * Helper de sanitización HTML para vistas de Bodega
+ */
+function escapeHtml_(str) {
+  if (str === null || str === undefined) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/**
+ * Renderiza una tarjeta individual de despacho de Bodega delegando en la Tarjeta Universal (RF-05)
+ */
+function renderizarCardTicketBodega_(t) {
+  if (typeof window.renderizarTicketCardUniversal_ === 'function') {
+    return window.renderizarTicketCardUniversal_(t, { contexto: 'bodega' });
+  }
+  return '';
+}
+
+/**
+ * RF-08: Actualiza la preferencia personal de recepción de correos de despacho
+ */
+async function cambiarPreferenciaCorreoBodega_(checked) {
+  try {
+    const res = await api('guardarPreferenciaBodega', !!checked);
+    if (typeof estado !== 'undefined' && estado.sesion && estado.sesion.usuario) {
+      estado.sesion.usuario.alerta_material_email = !!checked;
+    }
+    if (typeof mostrarToast_ === 'function') {
+      mostrarToast_(checked ? 'Correos de despacho activados (SI)' : 'Correos de despacho desactivados (NO)');
+    }
+  } catch (err) {
+    console.error('Error guardando preferencia de correo:', err);
+    const chk = document.getElementById('chkPreferenciaCorreoBodega');
+    if (chk) chk.checked = !checked;
+    if (typeof Swal !== 'undefined') {
+      Swal.fire('Error', err.message || 'No se pudo actualizar la preferencia de correo.', 'error');
+    }
+  }
+}
+window.cambiarPreferenciaCorreoBodega_ = cambiarPreferenciaCorreoBodega_;
+
+/**
+ * RF-10 / §7.4: Modal de Administración para delegar qué roles reciben la alerta de falta de material
+ */
+async function abrirModalConfigDestinatariosBodega_() {
+  try {
+    carga(true, 'Consultando configuración de notificaciones...');
+    const cfg = await api('obtenerConfigNotificacionesBodega');
+    carga(false);
+
+    const rolesSeleccionados = new Set((cfg && cfg.roles) || ['PROGRAMACION', 'ADMIN', 'JEFE_SOPORTE', 'JEFE_NOC']);
+    const activa = cfg ? cfg.activa !== false : true;
+    const rolesDisponibles = [
+      { id: 'PROGRAMACION', label: 'Programación & Logística', desc: 'Reagenda la orden afectada' },
+      { id: 'ADMIN', label: 'Administración (ADMIN)', desc: 'Supervisión global del sistema' },
+      { id: 'JEFE_SOPORTE', label: 'Jefe de Soporte', desc: 'Supervisión de órdenes de clientes/escuelas' },
+      { id: 'JEFE_NOC', label: 'Jefe NOC', desc: 'Supervisión de infraestructura y nodos' },
+      { id: 'SOPORTE', label: 'Soporte 1ª Línea', desc: 'Atención y contacto con clientes' },
+      { id: 'NOC', label: 'Ingeniería NOC', desc: 'Monitoreo de red y torres' },
+      { id: 'BODEGA', label: 'Bodega (Copia)', desc: 'Confirmación de alerta emitida' }
+    ];
+
+    const checksHtml = rolesDisponibles.map(r => {
+      const checked = rolesSeleccionados.has(r.id) ? 'checked' : '';
+      return `
+        <label class="flex items-start gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer transition-colors text-left">
+          <input type="checkbox" class="chk-rol-notif-bodega mt-0.5 w-4 h-4 rounded accent-orange-600" value="${r.id}" ${checked}>
+          <div class="text-xs">
+            <div class="font-bold text-slate-800">${escapeHtml_(r.label)} <span class="font-mono text-[10px] text-slate-400">(${r.id})</span></div>
+            <div class="text-[11px] text-slate-500">${escapeHtml_(r.desc)}</div>
+          </div>
+        </label>
+      `;
+    }).join('');
+
+    const { value: formValues } = await Swal.fire({
+      title: '🔔 Destinatarios de Alerta de Falta de Material',
+      html: `
+        <div class="text-left space-y-3 font-sans pt-1">
+          <p class="text-xs text-slate-500">
+            Selecciona qué roles activos recibirán notificación inmediata cuando Bodega reporte ausencia de material (RF-10 · <code class="font-mono text-[11px] bg-slate-100 px-1 rounded">Config_Notificaciones</code>):
+          </p>
+          <label class="flex items-center justify-between p-2.5 rounded-xl bg-orange-50 border border-orange-200 cursor-pointer">
+            <span class="text-xs font-bold text-orange-900">Notificación de falta de material activa</span>
+            <input type="checkbox" id="swalNotifBodegaActiva" class="w-4 h-4 accent-orange-600" ${activa ? 'checked' : ''}>
+          </label>
+          <div class="space-y-1.5 max-h-64 overflow-y-auto pr-1">
+            ${checksHtml}
+          </div>
+        </div>
+      `,
+      width: 520,
+      showCancelButton: true,
+      confirmButtonText: 'Guardar Configuración',
+      cancelButtonText: 'Cancelar',
+      confirmButtonColor: '#ea580c',
+      preConfirm: () => {
+        const seleccionados = Array.from(document.querySelectorAll('.chk-rol-notif-bodega:checked')).map(el => el.value);
+        const act = !!document.getElementById('swalNotifBodegaActiva')?.checked;
+        if (act && seleccionados.length === 0) {
+          Swal.showValidationMessage('Selecciona al menos un rol destinatario.');
+          return false;
+        }
+        return { roles: seleccionados, activa: act };
+      }
+    });
+
+    if (formValues) {
+      carga(true, 'Guardando configuración en Config_Notificaciones...', true);
+      await api('guardarConfigNotificacionesBodega', formValues);
+      carga(false);
+      if (typeof mostrarToast_ === 'function') {
+        mostrarToast_('Roles destinatarios actualizados correctamente');
+      }
+    }
+  } catch (err) {
+    carga(false);
+    if (typeof Swal !== 'undefined') {
+      Swal.fire('Error', err.message || String(err), 'error');
+    }
+  }
+}
+window.abrirModalConfigDestinatariosBodega_ = abrirModalConfigDestinatariosBodega_;
+
+/**
+ * Gestión del modal de reporte de falta de material
+ */
+function abrirModalFaltaMaterial_(ticketId) {
+  const t = _bodegaDespachosCache_.find(d => String(d.ticket_id).trim() === String(ticketId).trim());
+  if (!t) return;
+
+  _bodegaTicketReporteActivo_ = t;
+  const dlg = document.getElementById('modalFaltaMaterialBodega');
+  const elTid = document.getElementById('modalFaltaTicketId');
+  const elTec = document.getElementById('modalFaltaTecnico');
+  const elMats = document.getElementById('modalFaltaMaterialesLista');
+  const elMotivo = document.getElementById('modalFaltaMotivoInput');
+
+  if (elTid) elTid.textContent = '#' + (t.codigo || t.ticket_id);
+  if (elTec) elTec.textContent = t.tecnico_nombre || 'Sin asignar';
+  if (elMotivo) elMotivo.value = '';
+
+  if (elMats) {
+    const mats = t.materiales || [];
+    if (mats.length === 0) {
+      elMats.innerHTML = '<span class="text-slate-400 italic">No hay materiales en el ticket.</span>';
+    } else {
+      elMats.innerHTML = mats.map(m => `
+        <div class="flex items-center justify-between text-xs py-0.5 border-b border-slate-100 last:border-0">
+          <span>${escapeHtml_(m.nombre)}</span>
+          <span class="font-mono font-bold text-orange-700">${m.cantidad} ${escapeHtml_(m.unidad)}</span>
+        </div>
+      `).join('');
+    }
+  }
+
+  if (dlg && typeof dlg.showModal === 'function') {
+    dlg.showModal();
+  }
+}
+window.abrirModalFaltaMaterial_ = abrirModalFaltaMaterial_;
+
+function cerrarModalFaltaMaterial_() {
+  const dlg = document.getElementById('modalFaltaMaterialBodega');
+  if (dlg && typeof dlg.close === 'function') {
+    dlg.close();
+  }
+  _bodegaTicketReporteActivo_ = null;
+}
+window.cerrarModalFaltaMaterial_ = cerrarModalFaltaMaterial_;
+
+/**
+ * Confirmación y llamada al endpoint reportarFaltaMaterial
+ */
+async function confirmarFaltaMaterial_() {
+  if (!_bodegaTicketReporteActivo_) return;
+  const motivo = (document.getElementById('modalFaltaMotivoInput')?.value || '').trim();
+  if (!motivo) {
+    alert('Por favor escribe el motivo o justificación de la falta de material.');
+    return;
+  }
+
+  const btn = document.getElementById('btnConfirmarFaltaMaterial');
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<div class="spinner w-4 h-4 mr-1"></div><span>Enviando...</span>';
+  }
+
+  try {
+    const res = await api('reportarFaltaMaterial', _bodegaTicketReporteActivo_.ticket_id, motivo);
+    if (!res || !res.exito) {
+      throw new Error((res && res.error) || 'No fue posible registrar la falta de material.');
+    }
+
+    cerrarModalFaltaMaterial_();
+    if (typeof mostrarToast === 'function') {
+      mostrarToast('Falta de material reportada. El ticket pasó a PENDIENTE_REPROGRAMACION.', 'success');
+    } else {
+      alert('Falta de material reportada con éxito.');
+    }
+
+    // Refrescar datos y centro de notificaciones
+    await cargarDatosBodega_();
+    if (typeof window.refrescarNotificacionesInApp_ === 'function') {
+      window.refrescarNotificacionesInApp_(false);
+    }
+  } catch (err) {
+    alert('Error al reportar falta de material: ' + (err.message || String(err)));
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<span class="material-symbols-outlined text-[16px]">send</span><span>Confirmar y Reportar</span>';
+    }
+  }
+}
+window.confirmarFaltaMaterial_ = confirmarFaltaMaterial_;
+</script>
