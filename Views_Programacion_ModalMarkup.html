@@ -65,7 +65,7 @@ function renderizarCardTecnicoProgramarHtml_(t, isSelected, esZona, ini, zTec) {
 
   const badgeZona = esZona
     ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 flex items-center gap-0.5 whitespace-nowrap shrink-0"><span class="material-symbols-outlined text-[11px]">check_circle</span> En Zona</span>`
-    : `<span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold text-amber-800 bg-amber-100/80 border border-amber-200 flex items-center gap-0.5 whitespace-nowrap shrink-0">⚠️ ${escapeHtml(zTec)}</span>`;
+    : `<span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold text-amber-800 bg-amber-100/80 border border-amber-200 flex items-center gap-0.5 whitespace-nowrap shrink-0"><span class="material-symbols-outlined text-[11px]">warning</span> ${escapeHtml(zTec)}</span>`;
 
   return `
     <label class="row-tec-item flex items-center justify-between p-2 rounded-xl border ${cardCls} cursor-pointer select-none transition-all" data-id="${escapeHtml(t.tecnico_id)}">
@@ -84,7 +84,7 @@ function renderizarCardTecnicoProgramarHtml_(t, isSelected, esZona, ini, zTec) {
             <span>•</span>
             ${t.telefono ? `
               <button type="button" onclick="copiarTelefono_(event, '${escapeHtml(t.telefono)}')" class="inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-blue-50 hover:bg-blue-100 text-blue-700 font-mono text-[10.5px] border border-blue-200/80 transition-all cursor-pointer shadow-2xs active:scale-95 shrink-0" title="Click para copiar teléfono">
-                <span>📞 ${escapeHtml(t.telefono)}</span>
+                <span class="material-symbols-outlined text-[12px]">call</span><span>${escapeHtml(t.telefono)}</span>
               </button>
             ` : '<span class="text-slate-400">Disponible</span>'}
           </div>
@@ -202,7 +202,7 @@ function renderizarModalProgramarHtml(p) {
               ${ticket.contacto_telefono ? `
                 <span class="text-slate-300">•</span>
                 <button type="button" onclick="copiarTelefono_(event, '${escapeHtml(ticket.contacto_telefono)}')" class="inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-slate-200/80 font-mono text-[10.5px] transition-all cursor-pointer shadow-2xs active:scale-95" title="Click para copiar contacto">
-                  <span>📞 ${escapeHtml(ticket.contacto_telefono)}</span>
+                  <span class="material-symbols-outlined text-[12px]">call</span><span>${escapeHtml(ticket.contacto_telefono)}</span>
                 </button>
               ` : ''}
             </div>
@@ -233,15 +233,15 @@ function renderizarModalProgramarHtml(p) {
             <!-- Pastillas Rápidas de Turno -->
             <div class="grid grid-cols-3 gap-2 mb-3">
               <button type="button" data-hora="08:00" class="btn-slot-hora flex flex-col items-center justify-center p-2 rounded-xl border border-slate-200 hover:border-blue-300 bg-slate-50/70 hover:bg-blue-50/50 transition-all cursor-pointer">
-                <span class="text-xs font-semibold text-slate-700 flex items-center gap-1">🌅 Mañana</span>
+                <span class="text-xs font-semibold text-slate-700 flex items-center gap-1"><span class="material-symbols-outlined text-[15px] text-amber-500">wb_twilight</span> Mañana</span>
                 <span class="font-mono text-[10.5px] text-slate-500 mt-0.5">08:00 AM</span>
               </button>
               <button type="button" data-hora="14:00" class="btn-slot-hora flex flex-col items-center justify-center p-2 rounded-xl border border-slate-200 hover:border-blue-300 bg-slate-50/70 hover:bg-blue-50/50 transition-all cursor-pointer">
-                <span class="text-xs font-semibold text-slate-700 flex items-center gap-1">☀️ Tarde</span>
+                <span class="text-xs font-semibold text-slate-700 flex items-center gap-1"><span class="material-symbols-outlined text-[15px] text-amber-600">wb_sunny</span> Tarde</span>
                 <span class="font-mono text-[10.5px] text-slate-500 mt-0.5">02:00 PM</span>
               </button>
               <button type="button" data-hora="inmediato" class="btn-slot-hora flex flex-col items-center justify-center p-2 rounded-xl border border-orange-200 hover:border-orange-400 bg-orange-50/60 transition-all cursor-pointer relative">
-                <span class="text-xs font-bold text-orange-900 flex items-center gap-1">⚡ Emergencia</span>
+                <span class="text-xs font-bold text-orange-900 flex items-center gap-1"><span class="material-symbols-outlined text-[15px] text-orange-600">bolt</span> Emergencia</span>
                 <span class="font-mono text-[10px] font-bold text-orange-600 mt-0.5">Inmediato</span>
               </button>
             </div>
@@ -323,7 +323,7 @@ function renderizarModalProgramarHtml(p) {
             <div class="flex items-center justify-between mb-2">
               <div class="flex items-center gap-2">
                 <div class="w-7 h-7 rounded-lg bg-slate-900/5 text-slate-900 flex items-center justify-center text-xs shrink-0">
-                  👥
+                  <span class="material-symbols-outlined text-[16px] text-slate-700">groups</span>
                 </div>
                 <div>
                   <h4 class="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 leading-tight">Dotación Requerida</h4>

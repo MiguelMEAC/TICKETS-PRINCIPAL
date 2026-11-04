@@ -222,11 +222,11 @@ function renderizarVisualizadorRF_(data) {
       enConflicto.forEach(f => {
         (f.colisiones || []).forEach(c => {
           const esRojo = c.severidad === 'ROJO';
-          const icon = esRojo ? '🔴 [CRÍTICO]' : '🟠 [LEVE]';
+          const icon = esRojo ? '[CRÍTICO]' : '[LEVE]';
           const colorClase = esRojo ? 'text-rose-700 bg-rose-50 border-rose-200' : 'text-amber-800 bg-amber-50 border-amber-200';
           items.push(`
             <div class="p-1.5 px-2.5 rounded-lg border text-xs font-mono flex items-center justify-between ${colorClase}">
-              <div><strong>${icon} ${escRF_(f.ap_nombre)}</strong> (${f.frecuencia_mhz} MHz) se cruza con <strong>${escRF_(c.ap_objetivo)}</strong> (${c.frecuencia_objetivo} MHz).</div>
+              <div class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full ${esRojo ? 'bg-rose-600' : 'bg-amber-500'}"></span><strong>${icon} ${escRF_(f.ap_nombre)}</strong> (${f.frecuencia_mhz} MHz) se cruza con <strong>${escRF_(c.ap_objetivo)}</strong> (${c.frecuencia_objetivo} MHz).</div>
               <div class="font-bold shrink-0 ml-2">Solapamiento: ${c.solapamiento_mhz} MHz (${c.severidad === 'ROJO' ? '> 50% canal' : '≤ 50% canal'})</div>
             </div>
           `);
@@ -261,7 +261,7 @@ function renderizarPistasYTablaRF_() {
   const contenedorPistas = document.getElementById('contenedorPistasEspectro');
   if (contenedorPistas) {
     if (todos.length === 0) {
-      contenedorPistas.innerHTML = '<div class="text-center text-xs text-slate-400 py-8 flex flex-col items-center justify-center gap-2"><span class="text-2xl">📡</span><span>Esta infraestructura aún no tiene radios asignados en la base de datos.</span>' + (puedeEditar ? '<button type="button" onclick="abrirModalNuevoAP_()" class="mt-1 text-cyan-400 font-semibold text-xs hover:underline cursor-pointer">+ Agregar el primer radio AP/PTP a esta torre</button>' : '') + '</div>';
+      contenedorPistas.innerHTML = '<div class="text-center text-xs text-slate-400 py-8 flex flex-col items-center justify-center gap-2"><span class="material-symbols-outlined text-3xl text-cyan-400">settings_input_antenna</span><span>Esta infraestructura aún no tiene radios asignados en la base de datos.</span>' + (puedeEditar ? '<button type="button" onclick="abrirModalNuevoAP_()" class="mt-1 text-cyan-400 font-semibold text-xs hover:underline cursor-pointer">+ Agregar el primer radio AP/PTP a esta torre</button>' : '') + '</div>';
     } else if (filtrados.length === 0) {
       contenedorPistas.innerHTML = '<div class="text-center text-xs text-slate-500 py-6">No hay APs que coincidan con el filtro seleccionado.</div>';
     } else {
@@ -305,9 +305,9 @@ function renderizarPistasYTablaRF_() {
               ${puedeEditar ? `
                 <button type="button" onclick="conmutarEstadoRadioUI_('${escRF_(f.frecuencia_id)}', ${!f.esta_activo})"
                         class="w-5 h-5 rounded flex items-center justify-center transition-colors border font-bold text-[10px] ${switchColor}" title="${switchTitle}">
-                  ${f.esta_activo ? '⚡' : '⭘'}
+                  <span class="material-symbols-outlined text-[12px]">${f.esta_activo ? 'bolt' : 'power_settings_new'}</span>
                 </button>
-              ` : `<span class="text-xs">${f.esta_activo ? '⚡' : '⭘'}</span>`}
+              ` : `<span class="text-xs flex items-center justify-center"><span class="material-symbols-outlined text-[12px]">${f.esta_activo ? 'bolt' : 'power_settings_new'}</span></span>`}
               <span class="text-[10px] font-mono font-semibold text-slate-300 truncate" title="${escRF_(f.ap_nombre)}">${escRF_(f.ap_nombre)}</span>
             </div>
 
@@ -347,13 +347,13 @@ function renderizarPistasYTablaRF_() {
         const ini = f.ini_mhz != null ? f.ini_mhz : (frec - (canal / 2));
         const fin = f.fin_mhz != null ? f.fin_mhz : (frec + (canal / 2));
 
-        let badgeDiagnostico = '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">🟢 Limpio</span>';
+        let badgeDiagnostico = '<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Limpio</span>';
         if (!f.esta_activo) {
-          badgeDiagnostico = '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">⭘ Apagado / Retirado</span>';
+          badgeDiagnostico = '<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200"><span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>Apagado / Retirado</span>';
         } else if (f.nivel_alerta === 'ROJO') {
-          badgeDiagnostico = '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200 animate-pulse">🔴 Colisión Crítica</span>';
+          badgeDiagnostico = '<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200 animate-pulse"><span class="w-1.5 h-1.5 rounded-full bg-rose-600"></span>Colisión Crítica</span>';
         } else if (f.nivel_alerta === 'NARANJA') {
-          badgeDiagnostico = '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">🟠 Solapamiento Leve</span>';
+          badgeDiagnostico = '<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>Solapamiento Leve</span>';
         }
 
         const badgePoder = f.esta_activo 

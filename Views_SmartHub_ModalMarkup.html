@@ -41,7 +41,7 @@ function renderizarSmartHubModalHtml_(p) {
       bannerDespachoHtml = [
         '<div class="mx-5 mt-3 p-3 rounded-xl bg-amber-50 border border-amber-300 flex items-center justify-between gap-3 text-xs text-amber-950 shadow-2xs">',
         '  <div class="flex items-center gap-2.5 min-w-0">',
-        '    <span class="w-8 h-8 rounded-lg bg-amber-500 text-white flex items-center justify-center font-bold text-sm shrink-0 shadow-xs animate-pulse">📷</span>',
+        '    <span class="w-8 h-8 rounded-lg bg-amber-500 text-white flex items-center justify-center font-bold text-sm shrink-0 shadow-xs animate-pulse"><span class="material-symbols-outlined text-[18px]">photo_camera</span></span>',
         '    <div class="min-w-0">',
         '      <div class="font-bold text-amber-950 flex items-center gap-1.5 flex-wrap">',
         '        <span>RECHAZO DOCUMENTAL — FALTA DE EVIDENCIAS EN PLATAFORMA</span>',
@@ -52,14 +52,14 @@ function renderizarSmartHubModalHtml_(p) {
         '      </div>',
         '    </div>',
         '  </div>',
-        (puedeSubsanarBanner ? '  <button class="px-3 py-1.5 rounded-lg text-[11px] font-bold text-white bg-amber-600 hover:bg-amber-700 shadow-xs transition-colors shrink-0 flex items-center gap-1" onclick=\'Swal.close(); subsanarEvidenciasTicketUI("' + tId + '", "' + escapeHtml(t.evidencias_url || '') + '")\' type="button"><span>📝 Subsanar y Enviar a Auditar</span></button>' : ''),
+        (puedeSubsanarBanner ? '  <button class="px-3 py-1.5 rounded-lg text-[11px] font-bold text-white bg-amber-600 hover:bg-amber-700 shadow-xs transition-colors shrink-0 flex items-center gap-1" onclick=\'Swal.close(); subsanarEvidenciasTicketUI("' + tId + '", "' + escapeHtml(t.evidencias_url || '') + '")\' type="button"><span class="material-symbols-outlined text-[14px]">edit_note</span><span>Subsanar y Enviar a Auditar</span></button>' : ''),
         '</div>'
       ].join('');
     } else if (esRechazoCampo) {
       bannerDespachoHtml = [
         '<div class="mx-5 mt-3 p-3 rounded-xl bg-rose-50 border border-rose-300 flex items-center justify-between gap-3 text-xs text-rose-950 shadow-2xs">',
         '  <div class="flex items-center gap-2.5 min-w-0">',
-        '    <span class="w-8 h-8 rounded-lg bg-rose-600 text-white flex items-center justify-center font-bold text-sm shrink-0 shadow-xs animate-pulse">✕</span>',
+        '    <span class="w-8 h-8 rounded-lg bg-rose-600 text-white flex items-center justify-center font-bold text-sm shrink-0 shadow-xs animate-pulse"><span class="material-symbols-outlined text-[18px]">close</span></span>',
         '    <div class="min-w-0">',
         '      <div class="font-bold text-rose-950 flex items-center gap-1.5 flex-wrap">',
         '        <span>ACTIVIDAD INCOMPLETA EN TERRENO — REQUIERE REPROGRAMACIÓN</span>',
@@ -70,14 +70,14 @@ function renderizarSmartHubModalHtml_(p) {
         '      </div>',
         '    </div>',
         '  </div>',
-        (puedeProgramarBanner ? '  <button class="px-3 py-1.5 rounded-lg text-[11px] font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-xs transition-colors shrink-0 flex items-center gap-1" onclick=\'Swal.close(); abrirModalProgramar("' + tId + '")\' type="button"><span>📅 Reprogramar Visita</span></button>' : ''),
+        (puedeProgramarBanner ? '  <button class="px-3 py-1.5 rounded-lg text-[11px] font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-xs transition-colors shrink-0 flex items-center gap-1" onclick=\'Swal.close(); abrirModalProgramar("' + tId + '")\' type="button"><span class="material-symbols-outlined text-[14px]">calendar_month</span><span>Reprogramar Visita</span></button>' : ''),
         '</div>'
       ].join('');
     } else if (esVisitaParcial) {
       bannerDespachoHtml = [
         '<div class="mx-5 mt-3 p-3 rounded-xl bg-sky-50 border border-sky-300 flex items-center justify-between gap-3 text-xs text-sky-950 shadow-2xs">',
         '  <div class="flex items-center gap-2.5 min-w-0">',
-        '    <span class="w-8 h-8 rounded-lg bg-sky-600 text-white flex items-center justify-center font-bold text-sm shrink-0 shadow-xs">⏸️</span>',
+        '    <span class="w-8 h-8 rounded-lg bg-sky-600 text-white flex items-center justify-center font-bold text-sm shrink-0 shadow-xs"><span class="material-symbols-outlined text-[18px]">pause_circle</span></span>',
         '    <div class="min-w-0">',
         '      <div class="font-bold text-sky-950 flex items-center gap-1.5 flex-wrap">',
         '        <span>VISITA PARCIAL EN TERRENO — PENDIENTE DE REPROGRAMACIÓN</span>',
@@ -88,7 +88,7 @@ function renderizarSmartHubModalHtml_(p) {
         '      </div>',
         '    </div>',
         '  </div>',
-        (puedeProgramarBanner ? '  <button class="px-3 py-1.5 rounded-lg text-[11px] font-bold text-white bg-sky-700 hover:bg-sky-800 shadow-xs transition-colors shrink-0 flex items-center gap-1" onclick=\'Swal.close(); abrirModalProgramar("' + tId + '")\' type="button"><span>📅 Reagendar Visita</span></button>' : ''),
+        (puedeProgramarBanner ? '  <button class="px-3 py-1.5 rounded-lg text-[11px] font-bold text-white bg-sky-700 hover:bg-sky-800 shadow-xs transition-colors shrink-0 flex items-center gap-1" onclick=\'Swal.close(); abrirModalProgramar("' + tId + '")\' type="button"><span class="material-symbols-outlined text-[14px]">calendar_month</span><span>Reagendar Visita</span></button>' : ''),
         '</div>'
       ].join('');
     } else if (t.estado === 'Programado') {
@@ -98,17 +98,17 @@ function renderizarSmartHubModalHtml_(p) {
         bannerDespachoHtml = [
           '<div class="mx-4 sm:mx-5 mt-2.5 p-2.5 sm:p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-3 text-xs text-emerald-950 shadow-2xs">',
           '  <div class="flex items-center gap-2.5 min-w-0">',
-          '    <span class="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs">✓</span>',
+          '    <span class="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>',
           '    <div class="min-w-0">',
           '      <div class="font-bold text-emerald-950 flex items-center gap-1.5 flex-wrap">',
           '        <span>VISITA CONFIRMADA</span>',
-          (nomOpVisita ? '        <span class="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-mono bg-emerald-100 text-emerald-900 border border-emerald-200">👤 ' + nomOpVisita + '</span>' : ''),
-          (t.fecha_programada ? '        <span class="font-mono text-[11px] text-emerald-900 font-medium">📅 ' + escapeHtml(typeof formatearFechaHoraHist_ === 'function' ? formatearFechaHoraHist_(t.fecha_programada, t.hora_programada) : (t.fecha_programada + ' ' + (t.hora_programada || ''))) + '</span>' : ''),
+          (nomOpVisita ? '        <span class="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-mono bg-emerald-100 text-emerald-900 border border-emerald-200"><span class="material-symbols-outlined text-[12px]">person</span> ' + nomOpVisita + '</span>' : ''),
+          (t.fecha_programada ? '        <span class="font-mono text-[11px] text-emerald-900 font-medium inline-flex items-center gap-1"><span class="material-symbols-outlined text-[13px]">calendar_month</span> ' + escapeHtml(typeof formatearFechaHoraHist_ === 'function' ? formatearFechaHoraHist_(t.fecha_programada, t.hora_programada) : (t.fecha_programada + ' ' + (t.hora_programada || ''))) + '</span>' : ''),
           '      </div>',
           (t.ultima_observacion_visita ? '      <div class="text-[11.5px] text-emerald-800 mt-0.5 truncate"><span class="italic">"' + escapeHtml(t.ultima_observacion_visita) + '"</span></div>' : ''),
           '    </div>',
           '  </div>',
-          (puedeOperarVisitaBanner ? '  <div class="flex items-center gap-1.5 shrink-0"><button class="px-3 py-1.5 rounded-lg text-[11px] font-semibold text-amber-900 bg-amber-100 hover:bg-amber-200 border border-amber-300 transition-colors cursor-pointer active:scale-95 shadow-2xs" onclick=\'Swal.close(); registrarNovedadVisitaUI("' + tId + '")\' type="button" title="Registrar novedad si surge algún inconveniente o cambio">🟡 Novedad</button></div>' : ''),
+          (puedeOperarVisitaBanner ? '  <div class="flex items-center gap-1.5 shrink-0"><button class="px-3 py-1.5 rounded-lg text-[11px] font-semibold text-amber-900 bg-amber-100 hover:bg-amber-200 border border-amber-300 transition-colors cursor-pointer active:scale-95 shadow-2xs inline-flex items-center gap-1" onclick=\'Swal.close(); registrarNovedadVisitaUI("' + tId + '")\' type="button" title="Registrar novedad si surge algún inconveniente o cambio"><span class="material-symbols-outlined text-[13px] text-amber-700">warning</span><span>Novedad</span></button></div>' : ''),
           '</div>'
         ].join('');
       } else {
@@ -116,11 +116,11 @@ function renderizarSmartHubModalHtml_(p) {
         bannerDespachoHtml = [
           '<div class="mx-4 sm:mx-5 mt-2.5 p-2.5 sm:p-3 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-3 text-xs text-amber-950 shadow-2xs">',
           '  <div class="flex items-center gap-2.5 min-w-0">',
-          '    <span class="w-7 h-7 rounded-lg bg-amber-500 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs animate-pulse">!</span>',
+          '    <span class="w-7 h-7 rounded-lg bg-amber-500 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs animate-pulse"><span class="material-symbols-outlined text-[16px]">priority_high</span></span>',
           '    <div class="min-w-0">',
           '      <div class="font-bold text-amber-950 flex items-center gap-1.5 flex-wrap">',
           '        <span>VISITA POR CONFIRMAR</span>',
-          (nomOpVisita ? '        <span class="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-mono bg-amber-100 text-amber-900 border border-amber-200">👤 ' + nomOpVisita + '</span>' : ''),
+          (nomOpVisita ? '        <span class="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-mono bg-amber-100 text-amber-900 border border-amber-200"><span class="material-symbols-outlined text-[12px]">person</span> ' + nomOpVisita + '</span>' : ''),
           '      </div>',
           '      <div class="text-[11.5px] text-amber-800 mt-0.5">',
           (t.ultima_observacion_visita ? '<strong class="text-amber-950 italic">"' + escapeHtml(t.ultima_observacion_visita) + '"</strong><br>' : ''),
@@ -128,7 +128,7 @@ function renderizarSmartHubModalHtml_(p) {
           '      </div>',
           '    </div>',
           '  </div>',
-          (puedeOperarVisitaBanner ? '  <button class="px-3.5 py-1.5 rounded-lg text-[11px] font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow-xs transition-colors shrink-0 flex items-center gap-1 cursor-pointer active:scale-95" onclick=\'Swal.close(); confirmarVisitaUI("' + tId + '")\' type="button"><span>✓ Confirmar Visita</span></button>' : ''),
+          (puedeOperarVisitaBanner ? '  <button class="px-3.5 py-1.5 rounded-lg text-[11px] font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow-xs transition-colors shrink-0 flex items-center gap-1 cursor-pointer active:scale-95" onclick=\'Swal.close(); confirmarVisitaUI("' + tId + '")\' type="button"><span class="material-symbols-outlined text-[14px]">check</span><span>Confirmar Visita</span></button>' : ''),
           '</div>'
         ].join('');
       }
@@ -142,7 +142,7 @@ function renderizarSmartHubModalHtml_(p) {
     if (tieneCoords) {
       linkMapsHtml = [
         '<button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-blue-700 bg-blue-50/90 hover:bg-blue-100 border border-blue-200/80 transition-all cursor-pointer active:scale-95 shadow-2xs shrink-0" onclick="mostrarMiniMapaModalParaTicket_(\'' + tId + '\')" title="Ver en Mini-Mapa interactivo in-app y navegación GPS">',
-        '  <span>🗺️ Ver Mapa / Navegar GPS</span>',
+        '  <span class="material-symbols-outlined text-[16px]">map</span><span>Ver Mapa / Navegar GPS</span>',
         '</button>'
       ].join('');
     }
@@ -199,7 +199,7 @@ function renderizarSmartHubModalHtml_(p) {
     const esRechazoEvid = (t.ultimo_evento === 'RECHAZO_EVIDENCIAS' || t.ultimo_evento === 'RECHAZO_DOCUMENTAL' || t.estado === 'REVISOR_SOPORTE' || t.estado === 'DEBUILT_PENDIENTE');
     let btnSubsanar = '';
     if (esRechazoEvid && ['ADMIN', 'SOPORTE', 'NOC', 'JEFE_SOPORTE', 'JEFE_NOC'].includes(rol)) {
-      btnSubsanar = '<button class="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-white bg-amber-600 hover:bg-amber-700 shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-amber-500 cursor-pointer active:scale-95" onclick=\'Swal.close(); subsanarEvidenciasTicketUI("' + tId + '", "' + escapeHtml(t.evidencias_url || '') + '")\' type="button"><span>📝 Subsanar Evidencias</span></button>';
+      btnSubsanar = '<button class="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-white bg-amber-600 hover:bg-amber-700 shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-amber-500 cursor-pointer active:scale-95" onclick=\'Swal.close(); subsanarEvidenciasTicketUI("' + tId + '", "' + escapeHtml(t.evidencias_url || '') + '")\' type="button"><span class="material-symbols-outlined text-[15px]">edit_note</span><span>Subsanar Evidencias</span></button>';
     }
 
     const esProgramableHub = ['Creado', 'Pendiente', 'PENDIENTE_REPROGRAMACION', 'EN_ESPERA', 'POSPONER'].includes(t.estado);
@@ -211,31 +211,31 @@ function renderizarSmartHubModalHtml_(p) {
       ].filter(Boolean).join('');
     } else if (t.estado === 'Programado') {
       const puedeEnviarAuditar = ['ADMIN', 'SOPORTE', 'NOC', 'JEFE_SOPORTE', 'JEFE_NOC'].includes(rol);
-      const btnAtender = puedeEnviarAuditar ? '<button class="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-xs sm:text-[13px] font-bold text-white bg-orange-600 hover:bg-orange-700 shadow-md shadow-orange-500/20 transition-all focus:outline-none focus:ring-2 focus:ring-orange-500 active:scale-[0.99] cursor-pointer" onclick=\'Swal.close(); marcarComoAtendidoUI("' + tId + '")\' type="button"><span>🛠️ Marcar como Atendido</span></button>' : '';
+      const btnAtender = puedeEnviarAuditar ? '<button class="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-xs sm:text-[13px] font-bold text-white bg-orange-600 hover:bg-orange-700 shadow-md shadow-orange-500/20 transition-all focus:outline-none focus:ring-2 focus:ring-orange-500 active:scale-[0.99] cursor-pointer" onclick=\'Swal.close(); marcarComoAtendidoUI("' + tId + '")\' type="button"><span class="material-symbols-outlined text-[16px]">construction</span><span>Marcar como Atendido</span></button>' : '';
       const esConf = (t.estado_visita === 'Confirmada');
       btnPrincipal = [
         btnSubsanar,
         btnAtender,
-        !esConf ? '<button class="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer active:scale-95" onclick=\'Swal.close(); confirmarVisitaUI("' + tId + '")\' type="button"><span>🟢 Confirmar Visita</span></button>' : '',
-        '<button class="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 transition-colors cursor-pointer active:scale-95" onclick=\'Swal.close(); registrarNovedadVisitaUI("' + tId + '")\' type="button"><span>🟡 Registrar Novedad</span></button>',
-        '<button class="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 transition-colors cursor-pointer active:scale-95" onclick=\'Swal.close(); posponerTicketUI("' + tId + '")\' type="button"><span>⏸️ Posponer a Pendiente</span></button>'
+        !esConf ? '<button class="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer active:scale-95" onclick=\'Swal.close(); confirmarVisitaUI("' + tId + '")\' type="button"><span class="material-symbols-outlined text-[15px]">check_circle</span><span>Confirmar Visita</span></button>' : '',
+        '<button class="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 transition-colors cursor-pointer active:scale-95" onclick=\'Swal.close(); registrarNovedadVisitaUI("' + tId + '")\' type="button"><span class="material-symbols-outlined text-[15px]">report_problem</span><span>Registrar Novedad</span></button>',
+        '<button class="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 transition-colors cursor-pointer active:scale-95" onclick=\'Swal.close(); posponerTicketUI("' + tId + '")\' type="button"><span class="material-symbols-outlined text-[15px]">pause_circle</span><span>Posponer a Pendiente</span></button>'
       ].filter(Boolean).join('');
     } else if (t.estado === 'Auditar') {
       if (['ADMIN', 'SOPORTE', 'NOC', 'JEFE_SOPORTE', 'JEFE_NOC', 'PROGRAMACION'].includes(rol)) {
         btnPrincipal = [
           btnSubsanar,
-          '<button class="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm transition-all cursor-pointer active:scale-95" onclick=\'Swal.close(); abrirModalCerrar("' + tId + '")\' type="button"><span>✅ Cerrar y Liquidar Puntos</span></button>'
+          '<button class="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm transition-all cursor-pointer active:scale-95" onclick=\'Swal.close(); abrirModalCerrar("' + tId + '")\' type="button"><span class="material-symbols-outlined text-[15px]">task_alt</span><span>Cerrar y Liquidar Puntos</span></button>'
         ].filter(Boolean).join('');
       } else {
-        btnPrincipal = '<div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-center text-xs text-amber-900 shadow-2xs"><div class="font-bold flex items-center justify-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>⏳ En Revisión por Auditoría</div><div class="text-[11px] text-amber-700 mt-1">Intervención registrada en campo. Auditoría validará los puntos.</div></div>';
+        btnPrincipal = '<div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-center text-xs text-amber-900 shadow-2xs"><div class="font-bold flex items-center justify-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span><span class="material-symbols-outlined text-[15px] text-amber-600">hourglass_top</span><span>En Revisión por Auditoría</span></div><div class="text-[11px] text-amber-700 mt-1">Intervención registrada en campo. Auditoría validará los puntos.</div></div>';
       }
     } else if (estadoNormModal === 'REVISOR_SOPORTE' || estadoNormModal === 'DEBUILT_PENDIENTE') {
       btnPrincipal = [
         btnSubsanar,
-        '<div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-center text-xs text-amber-900 shadow-2xs"><div class="font-bold flex items-center justify-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>📷 Pendiente de Subsanación Documental</div><div class="text-[11px] text-amber-700 mt-1">Soporte técnico debe completar las evidencias requeridas por auditoría para retornar el ticket a certificación.</div></div>'
+        '<div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-center text-xs text-amber-900 shadow-2xs"><div class="font-bold flex items-center justify-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span><span class="material-symbols-outlined text-[15px] text-amber-600">photo_camera</span><span>Pendiente de Subsanación Documental</span></div><div class="text-[11px] text-amber-700 mt-1">Soporte técnico debe completar las evidencias requeridas por auditoría para retornar el ticket a certificación.</div></div>'
       ].filter(Boolean).join('');
     } else if (t.estado === 'Cerrado') {
-      btnPrincipal = '<div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-center text-xs text-emerald-900 shadow-2xs"><div class="font-bold flex items-center justify-center gap-1.5"><span>✅ Ticket Finalizado y Liquidado</span></div><div class="text-[11px] text-emerald-700 mt-1 font-bold">+' + puntos + ' pts otorgados</div></div>';
+      btnPrincipal = '<div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-center text-xs text-emerald-900 shadow-2xs"><div class="font-bold flex items-center justify-center gap-1.5"><span class="material-symbols-outlined text-[15px] text-emerald-600">task_alt</span><span>Ticket Finalizado y Liquidado</span></div><div class="text-[11px] text-emerald-700 mt-1 font-bold">+' + puntos + ' pts otorgados</div></div>';
     }
 
     const jsonTicketEncoded = encodeURIComponent(JSON.stringify(t)).replace(/'/g, '%27');
@@ -386,7 +386,7 @@ function renderizarSmartHubModalHtml_(p) {
       '            </div>',
       '          </div>',
       '          <span class="inline-flex items-center gap-1 text-[11px] font-medium text-purple-700 bg-purple-50 px-2 py-0.5 rounded-full border border-purple-200 shrink-0">',
-      '            👥 ' + tecReq + ' Requerido',
+      '            <span class="material-symbols-outlined text-[14px]">groups</span><span>' + tecReq + ' Requerido</span>',
       '          </span>',
       '        </div>',
       '        <!-- Botonera Táctica -->',

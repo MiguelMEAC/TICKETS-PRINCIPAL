@@ -99,7 +99,7 @@
                      type="text"
                      oninput="filtrarTecnicosLocalReporte_(this.value)">
               <div class="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
-                <button id="btnRepClearSearch" type="button" class="text-slate-400 hover:text-slate-600 w-5 h-5 rounded-full hover:bg-slate-200/60 flex items-center justify-center text-xs hidden cursor-pointer font-bold transition-colors" onclick="limpiarBuscarReporte_()" title="Borrar filtro">✕</button>
+                <button id="btnRepClearSearch" type="button" class="text-slate-400 hover:text-slate-600 w-5 h-5 rounded-full hover:bg-slate-200/60 flex items-center justify-center text-xs hidden cursor-pointer font-bold transition-colors" onclick="limpiarBuscarReporte_()" title="Borrar filtro"><span class="material-symbols-outlined text-[13px]">close</span></button>
                 <kbd class="hidden sm:inline-block px-1.5 py-0.5 rounded-md bg-white border border-slate-200 text-slate-400 font-mono text-[10px] shadow-xs pointer-events-none">⌘K</kbd>
               </div>
             </div>
@@ -122,7 +122,7 @@
             <div class="flex items-center gap-1.5 min-w-max" id="repPresetsContainer">
               <button type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-2 transition-colors quick-view-pill rep-preset-btn cursor-pointer" data-preset="este_mes" onclick="aplicarPresetReporte_('este_mes')">
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                <span>📅 Este Mes</span>
+                <span class="inline-flex items-center gap-1"><span class="material-symbols-outlined text-[13px]">calendar_month</span><span>Este Mes</span></span>
               </button>
               <button type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-2 transition-colors quick-view-pill rep-preset-btn cursor-pointer" data-preset="mes_anterior" onclick="aplicarPresetReporte_('mes_anterior')">
                 <span>Mes Anterior</span>
@@ -171,28 +171,31 @@
 
       if (cnt) {
         cnt.classList.remove('hidden');
-        cnt.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span> 🏆 ${filas.length} técnico${filas.length !== 1 ? 's' : ''} &bull; <strong class="text-emerald-700 font-bold">${sumaPuntos} pts</strong>`;
+        cnt.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span> <span class="material-symbols-outlined text-[15px] text-amber-500 align-middle">emoji_events</span> ${filas.length} técnico${filas.length !== 1 ? 's' : ''} &bull; <strong class="text-emerald-700 font-bold">${sumaPuntos} pts</strong>`;
       }
 
-      // 1. RENDERIZAR LEDGER TILES (Top 3 técnicos destacados con medallas)
-      // 1. RENDERIZAR LEDGER TILES (Top 3 técnicos destacados con medallas y trigger a drill-down)
+      // 1. RENDERIZAR LEDGER TILES (Top 3 técnicos destacados con badges y trigger a drill-down)
       if (contTiles) {
         if (filas.length > 0) {
           const topFilas = filas.slice(0, 3);
+          const medallaBadges = [
+            '<span class="w-5 h-5 rounded-full bg-amber-400 text-amber-950 font-bold text-[10px] inline-flex items-center justify-center font-mono shrink-0 shadow-2xs">1</span>',
+            '<span class="w-5 h-5 rounded-full bg-slate-300 text-slate-800 font-bold text-[10px] inline-flex items-center justify-center font-mono shrink-0 shadow-2xs">2</span>',
+            '<span class="w-5 h-5 rounded-full bg-amber-700 text-white font-bold text-[10px] inline-flex items-center justify-center font-mono shrink-0 shadow-2xs">3</span>'
+          ];
           contTiles.innerHTML = topFilas.map((x, idx) => {
-            const medallas = ['🥇', '🥈', '🥉'];
-            const medalla = medallas[idx] || '⭐';
+            const medalla = medallaBadges[idx] || '<span class="w-5 h-5 rounded-full bg-slate-100 text-slate-700 font-bold text-[10px] inline-flex items-center justify-center font-mono shrink-0">•</span>';
             const promPuntos = x.ticketsCerrados > 0 ? (x.puntos / x.ticketsCerrados).toFixed(1) : '0';
             return `
               <div class="ledger-tile approved transition-all hover:shadow-lg cursor-pointer hover:-translate-y-0.5 group border-l-4 border-l-emerald-500" 
                    onclick="abrirDrilldownTecnico_('${escapeHtml(x.tecnicoId || '')}', '${escapeHtml(x.tecnico)}', ${idx + 1})"
                    title="Clic para auditar desglose de tickets y bonificaciones de ${escapeHtml(x.tecnico)}">
                 <div class="ledger-tile-header flex items-center justify-between">
-                  <span class="ledger-tile-title font-semibold text-slate-900 group-hover:text-emerald-700 transition-colors">${medalla} ${escapeHtml(x.tecnico)}</span>
+                  <span class="ledger-tile-title font-semibold text-slate-900 group-hover:text-emerald-700 transition-colors flex items-center gap-1.5">${medalla} <span>${escapeHtml(x.tecnico)}</span></span>
                   <span class="ledger-tile-points data-mono font-bold text-emerald-700 dark:text-emerald-300">+${x.puntos} pts</span>
                 </div>
                 <div class="ledger-tile-calc data-mono text-xs text-secondary mt-1 flex items-center justify-between">
-                  <span>🎫 ${x.ticketsCerrados} tickets cerrados &bull; ø ${promPuntos} pts/ticket</span>
+                  <span class="inline-flex items-center gap-1"><span class="material-symbols-outlined text-[13px] text-purple-600">confirmation_number</span><span>${x.ticketsCerrados} tickets cerrados &bull; ø ${promPuntos} pts/ticket</span></span>
                   <span class="text-[11px] font-semibold text-emerald-600 group-hover:underline flex items-center gap-0.5">Auditar ↗</span>
                 </div>
               </div>
@@ -208,7 +211,7 @@
         if (!filas.length) {
           contTabla.innerHTML = `
             <div class="rep-empty-box">
-              <div class="text-3xl mb-2">📊</div>
+              <div class="mb-2"><span class="material-symbols-outlined text-4xl text-slate-300">analytics</span></div>
               <strong class="text-slate-800 text-sm">Sin registros para el criterio seleccionado</strong>
               <p class="mt-1 text-xs text-slate-500">No se encontraron técnicos que coincidan con la búsqueda o fechas indicadas.</p>
             </div>

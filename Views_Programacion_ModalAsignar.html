@@ -212,7 +212,7 @@ async function abrirModalProgramar(ticketParam) {
         if (c === personalReq) {
           bCls = 'bg-emerald-50 text-emerald-700 border-emerald-200';
           bTxt = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1"></span> ${c} de ${personalReq} Asignados`;
-          barCls = 'bg-emerald-500'; gTxt = '✓ Cuadrilla Completa'; dCls = 'bg-emerald-500';
+          barCls = 'bg-emerald-500'; gTxt = 'Cuadrilla Completa'; dCls = 'bg-emerald-500';
           fTxt = `Cuadrilla lista (${c}/${personalReq})`; disSubmit = false;
         } else if (c > personalReq) {
           bCls = 'bg-indigo-50 text-indigo-700 border-indigo-200';
@@ -375,7 +375,7 @@ async function abrirModalProgramar(ticketParam) {
             await Swal.fire({
               icon: 'info',
               title: 'Programación Guardada con Nota de Zona',
-              html: `<div class="text-left text-xs text-slate-700 bg-amber-50 p-3 rounded-lg border border-amber-200">${res.advertenciasFueraZona.map(a => `<div>⚠️ ${escapeHtml(a)}</div>`).join('')}</div>`,
+              html: `<div class="text-left text-xs text-slate-700 bg-amber-50 p-3 rounded-lg border border-amber-200">${res.advertenciasFueraZona.map(a => `<div class="flex items-center gap-1.5"><span class="material-symbols-outlined text-[13px] text-amber-600">warning</span><span>${escapeHtml(a)}</span></div>`).join('')}</div>`,
               confirmButtonText: 'Entendido'
             });
           } else {

@@ -323,14 +323,14 @@
             <div style="font-size:0.72rem;color:#64748b;">${escapeHtml(item.desc)}</div>
           </div>
           <span class="badge" style="padding:3px 10px;border-radius:9999px;font-size:0.72rem;font-weight:700;font-family:monospace;${tiene ? 'background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;' : 'background:#f1f5f9;color:#94a3b8;border:1px solid #cbd5e1;'}">
-            ${tiene ? '✓ ACTIVO' : '✕ INACTIVO'}
+            ${tiene ? 'ACTIVO' : 'INACTIVO'}
           </span>
         </div>
       `;
     }).join('');
 
     Swal.fire({
-      title: '🛡️ Mis Facultades y Permisos Activos',
+      title: 'Mis Facultades y Permisos Activos',
       html: `
         <div style="text-align:left;font-family:Inter,sans-serif;">
           <!-- User Hero Card -->
@@ -365,10 +365,10 @@
       `,
       width: 520,
       showDenyButton: true,
-      denyButtonText: '🚪 Cerrar Sesión',
+      denyButtonText: 'Cerrar Sesión',
       denyButtonColor: '#dc2626',
       showCancelButton: true,
-      cancelButtonText: (u.esAdminReal || u.rolReal === 'ADMIN') ? '🔀 Simular Rol' : 'Cerrar',
+      cancelButtonText: (u.esAdminReal || u.rolReal === 'ADMIN') ? 'Simular Rol' : 'Cerrar',
       cancelButtonColor: '#475569',
       confirmButtonText: 'Entendido',
       confirmButtonColor: '#2563eb'

@@ -44,7 +44,7 @@
     html: (c, v) => {
       const tecs = c.tecnicos || [];
       if (!tecs.length) {
-        return '<div class="p-3 text-xs rounded-lg bg-amber-50 text-amber-800 border border-amber-200">⚠️ No se encontraron técnicos asignados previamente a este ticket.</div>';
+        return '<div class="p-3 text-xs rounded-lg bg-amber-50 text-amber-800 border border-amber-200 flex items-center gap-1.5"><span class="material-symbols-outlined text-[16px] text-amber-600">warning</span> No se encontraron técnicos asignados previamente a este ticket.</div>';
       }
       const badges = tecs.map(t => `
         <div class="flex items-center gap-2 p-2 px-3 bg-blue-50 border border-blue-200 rounded-lg text-xs font-semibold text-blue-900">
@@ -55,7 +55,7 @@
       return `
         <div class="flex flex-col gap-1.5">
           ${badges}
-          <small class="text-secondary text-[11px] mt-1">🔒 Personal registrado en la programación (solo lectura).</small>
+          <small class="text-secondary text-[11px] mt-1 inline-flex items-center gap-1"><span class="material-symbols-outlined text-[13px] text-secondary">lock</span> Personal registrado en la programación (solo lectura).</small>
         </div>
       `;
     },
@@ -74,13 +74,13 @@
             <input type="text" class="form-input fk-nodo-input pl-9 pr-16 font-semibold text-on-surface bg-surface-container-low rounded-lg focus:ring-2 focus:ring-primary-container"
               name="${escapeHtml(c.nombre)}" value="${valorActual}" placeholder="Buscar OLT, POP, Torre o Splitter..." autocomplete="off">
             <div class="absolute right-2 flex items-center gap-1 z-10">
-              <button type="button" class="fk-nodo-clear-btn p-1 text-secondary hover:text-on-surface rounded text-xs" title="Limpiar" style="${v ? '' : 'display:none;'}">✕</button>
-              <button type="button" class="fk-nodo-toggle-btn p-1 px-1.5 bg-surface-container text-secondary hover:text-on-surface rounded text-[11px]" title="Desplegar catálogo">▼</button>
+              <button type="button" class="fk-nodo-clear-btn p-1 text-secondary hover:text-on-surface rounded text-xs" title="Limpiar" style="${v ? '' : 'display:none;'}"><span class="material-symbols-outlined text-[14px]">close</span></button>
+              <button type="button" class="fk-nodo-toggle-btn p-1 px-1.5 bg-surface-container text-secondary hover:text-on-surface rounded text-[11px]" title="Desplegar catálogo"><span class="material-symbols-outlined text-[14px]">expand_more</span></button>
             </div>
           </div>
           <div class="fk-nodo-dropdown hidden absolute top-full left-0 right-0 mt-1 z-50 bg-surface-container-lowest border border-surface-container-high rounded-xl shadow-xl overflow-hidden">
             <div class="p-2 px-3 bg-surface-container-low border-b border-surface-container flex justify-between items-center text-[11px] font-bold text-secondary uppercase">
-              <span>📡 Catálogo de Infraestructura & Nodos</span>
+              <span class="inline-flex items-center gap-1.5"><span class="material-symbols-outlined text-[15px]">cell_tower</span> Catálogo de Infraestructura & Nodos</span>
               <span class="fk-nodo-total-count px-1.5 py-0.5 rounded-full bg-surface-container text-primary font-data-mono">0 disp.</span>
             </div>
             <div class="fk-nodo-items-container max-h-56 overflow-y-auto py-1">
@@ -128,15 +128,15 @@
 
         const match = nodos.find(n => String(n.nombre || '').trim().toUpperCase() === v.toUpperCase());
         if (match) {
-          const z = match.zona ? '📍 ' + escapeHtml(match.zona) : '';
-          const m = match.municipio ? '🏢 ' + escapeHtml(match.municipio) : '';
+          const z = match.zona ? '<span class="material-symbols-outlined text-[13px] align-middle">location_on</span> ' + escapeHtml(match.zona) : '';
+          const m = match.municipio ? '<span class="material-symbols-outlined text-[13px] align-middle">apartment</span> ' + escapeHtml(match.municipio) : '';
           const infId = match.infra_id ? `(#${escapeHtml(match.infra_id)})` : '';
           preview.innerHTML = `
             <div class="flex items-center gap-2.5 p-2 px-3 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-900">
               <span class="material-symbols-outlined text-[18px] text-emerald-600">verified</span>
               <div class="flex-1 leading-tight min-w-0">
                 <strong class="text-emerald-950 font-semibold">${escapeHtml(match.nombre)}</strong> <small class="text-emerald-700 font-data-mono">${infId}</small><br>
-                <span class="text-emerald-800 text-[11px]">${[m, z].filter(Boolean).join(' · ')}</span>
+                <span class="text-emerald-800 text-[11px] flex items-center gap-1 flex-wrap">${[m, z].filter(Boolean).join(' · ')}</span>
               </div>
               <span class="px-2 py-0.5 rounded bg-emerald-600 text-white font-label-sm text-[10px] uppercase font-bold">Verificado</span>
             </div>
@@ -179,10 +179,10 @@
             <div class="fk-nodo-option flex items-center justify-between p-2 px-3 cursor-pointer border-b border-surface-container/40 transition-colors ${esSel ? 'bg-primary-fixed/30 border-l-4 border-l-primary' : 'hover:bg-surface-container-low'}" data-nombre="${escapeHtml(n.nombre)}">
               <div class="flex flex-col min-w-0">
                 <div class="flex items-center gap-1.5">
-                  <span class="font-semibold text-xs text-on-surface truncate">🗼 ${escapeHtml(n.nombre)}</span>
+                  <span class="font-semibold text-xs text-on-surface truncate inline-flex items-center gap-1"><span class="material-symbols-outlined text-[14px] text-primary">cell_tower</span> ${escapeHtml(n.nombre)}</span>
                   ${n.infra_id ? `<span class="font-data-mono text-[10px] text-secondary">#${escapeHtml(n.infra_id)}</span>` : ''}
                 </div>
-                <span class="text-[11px] text-secondary truncate">${escapeHtml(n.municipio || '')} · 📍 ${escapeHtml(n.zona || 'Sin Zona')}</span>
+                <span class="text-[11px] text-secondary truncate inline-flex items-center gap-1">${escapeHtml(n.municipio || '')} · <span class="material-symbols-outlined text-[12px]">location_on</span> ${escapeHtml(n.zona || 'Sin Zona')}</span>
               </div>
               <span class="px-2 py-0.5 rounded bg-surface-container text-primary font-data-mono text-[10px] font-bold uppercase">${escapeHtml(n.tipo || 'Nodo')}</span>
             </div>
@@ -345,7 +345,7 @@
       const renderFilaTec = (t, esZona) => {
         const zTec = String(t.zona_cobertura || t.zona || 'Sin Zona').trim();
         const badgeHtml = esZona
-          ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-semibold border border-emerald-300">✓ Zona ${escapeHtml(zTec)}</span>`
+          ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-semibold border border-emerald-300"><span class="material-symbols-outlined text-[13px] text-emerald-700">check</span> Zona ${escapeHtml(zTec)}</span>`
           : `<span class="px-2 py-0.5 rounded-full bg-surface-container text-secondary text-[11px] font-medium border border-surface-container-high">Zona: ${escapeHtml(zTec)}</span>`;
 
         return `
@@ -354,7 +354,7 @@
             <div class="flex items-center gap-3">
               <input type="checkbox" class="fk-tec-check w-4 h-4 rounded text-primary-container focus:ring-primary-container" value="${escapeHtml(t.tecnico_id)}">
               <div class="flex flex-col">
-                <span class="font-semibold text-xs text-on-surface">👨‍🔧 ${escapeHtml(t.nombre)}</span>
+                <span class="font-semibold text-xs text-on-surface inline-flex items-center gap-1.5"><span class="material-symbols-outlined text-[15px] text-primary">engineering</span> ${escapeHtml(t.nombre)}</span>
                 <span class="text-[11px] text-secondary">${escapeHtml(t.especialidad || 'Técnico de Campo')}</span>
               </div>
             </div>
@@ -365,7 +365,7 @@
 
       const htmlZona = tecsZona.length
         ? tecsZona.map(t => renderFilaTec(t, true)).join('')
-        : `<div class="p-3 text-xs rounded-lg bg-amber-50 text-amber-800 border border-amber-200 mb-2">⚠️ No hay técnicos en zona <strong>${escapeHtml(zTicket)}</strong>. Puede seleccionar técnicos de otras zonas.</div>`;
+        : `<div class="p-3 text-xs rounded-lg bg-amber-50 text-amber-800 border border-amber-200 mb-2 flex items-center gap-1.5"><span class="material-symbols-outlined text-[16px] text-amber-600">warning</span> No hay técnicos en zona <strong>${escapeHtml(zTicket)}</strong>. Puede seleccionar técnicos de otras zonas.</div>`;
       const htmlOtros = tecsOtros.map(t => renderFilaTec(t, false)).join('');
 
       return `
@@ -373,7 +373,7 @@
           <!-- Barra Reactiva de Dotación -->
           <div class="p-3 bg-surface-container-low border border-surface-container rounded-xl flex items-center justify-between flex-wrap gap-2">
             <div class="flex flex-col">
-              <span class="text-xs font-semibold text-on-surface">👥 Dotación de Personal Requerida: <strong class="text-primary font-bold">${reqDotacion} Técnico(s)</strong></span>
+              <span class="text-xs font-semibold text-on-surface inline-flex items-center gap-1.5"><span class="material-symbols-outlined text-[16px] text-primary">groups</span> Dotación de Personal Requerida: <strong class="text-primary font-bold">${reqDotacion} Técnico(s)</strong></span>
               <span class="text-[11px] text-secondary">Ajuste la cuadrilla según la complejidad del requerimiento.</span>
             </div>
             <span class="badge-dotacion-estado px-3 py-1 rounded-full bg-surface-container text-secondary text-xs font-bold font-data-mono">
@@ -385,7 +385,7 @@
           <div class="flex flex-col gap-1.5">
             <div class="flex justify-between items-center text-xs text-secondary font-semibold uppercase tracking-wider">
               <span>Cuadrilla Seleccionada:</span>
-              <span class="text-[11px] lowercase opacity-80">(clic en ✕ para retirar)</span>
+              <span class="text-[11px] lowercase opacity-80">(clic en retirar)</span>
             </div>
             <div class="fk-chips-asig flex flex-wrap gap-1.5 p-2.5 bg-surface-container-lowest border border-dashed border-surface-container-high rounded-xl min-h-[42px] items-center">
               <span class="fk-chips-empty text-secondary text-xs italic">Ningún técnico asignado todavía.</span>
@@ -397,11 +397,14 @@
 
           <!-- Filtro y Pestañas -->
           <div class="p-2 bg-surface-container-low rounded-xl flex flex-col gap-2">
-            <input type="text" class="fk-tec-busq w-full h-8 px-3 rounded-lg bg-surface-container-lowest text-xs text-on-surface border border-surface-container focus:ring-2 focus:ring-primary" placeholder="🔍 Filtrar técnico por nombre o especialidad...">
+            <div class="relative flex items-center">
+              <span class="material-symbols-outlined absolute left-2.5 text-[16px] text-secondary pointer-events-none">search</span>
+              <input type="text" class="fk-tec-busq w-full h-8 pl-8 pr-3 rounded-lg bg-surface-container-lowest text-xs text-on-surface border border-surface-container focus:ring-2 focus:ring-primary" placeholder="Filtrar técnico por nombre o especialidad...">
+            </div>
             <div class="flex gap-1.5">
-              <button type="button" class="btn-tab-zona flex-1 py-1 px-2 rounded-lg text-xs font-bold bg-primary text-on-primary shadow-xs" data-tab="zona">📍 Zona ${escapeHtml(zTicket)} (${tecsZona.length})</button>
-              <button type="button" class="btn-tab-otros flex-1 py-1 px-2 rounded-lg text-xs font-semibold bg-surface-container-lowest text-secondary border border-surface-container" data-tab="otros">🌐 Otras Zonas (${tecsOtros.length})</button>
-              <button type="button" class="btn-tab-todos flex-1 py-1 px-2 rounded-lg text-xs font-semibold bg-surface-container-lowest text-secondary border border-surface-container" data-tab="todos">👥 Todos (${todosLosTecs.length})</button>
+              <button type="button" class="btn-tab-zona flex-1 py-1 px-2 rounded-lg text-xs font-bold bg-primary text-on-primary shadow-xs inline-flex items-center justify-center gap-1" data-tab="zona"><span class="material-symbols-outlined text-[14px]">location_on</span> Zona ${escapeHtml(zTicket)} (${tecsZona.length})</button>
+              <button type="button" class="btn-tab-otros flex-1 py-1 px-2 rounded-lg text-xs font-semibold bg-surface-container-lowest text-secondary border border-surface-container inline-flex items-center justify-center gap-1" data-tab="otros"><span class="material-symbols-outlined text-[14px]">public</span> Otras Zonas (${tecsOtros.length})</button>
+              <button type="button" class="btn-tab-todos flex-1 py-1 px-2 rounded-lg text-xs font-semibold bg-surface-container-lowest text-secondary border border-surface-container inline-flex items-center justify-center gap-1" data-tab="todos"><span class="material-symbols-outlined text-[14px]">groups</span> Todos (${todosLosTecs.length})</button>
             </div>
           </div>
 
@@ -487,13 +490,13 @@
             badgeDotacion.className = 'badge-dotacion-estado px-3 py-1 rounded-full bg-surface-container text-secondary text-xs font-bold font-data-mono';
           } else if (n === reqDotacion) {
             badgeDotacion.className = 'badge-dotacion-estado px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold font-data-mono';
-            badgeDotacion.textContent = `✓ Dotación Completa (${n}/${reqDotacion})`;
+            badgeDotacion.innerHTML = `<span class="material-symbols-outlined text-[13px] align-middle">check</span> Dotación Completa (${n}/${reqDotacion})`;
           } else if (n < reqDotacion) {
             badgeDotacion.className = 'badge-dotacion-estado px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold font-data-mono';
-            badgeDotacion.textContent = `⚠️ Faltan ${reqDotacion - n} para dotación`;
+            badgeDotacion.innerHTML = `<span class="material-symbols-outlined text-[13px] align-middle">warning</span> Faltan ${reqDotacion - n} para dotación`;
           } else {
             badgeDotacion.className = 'badge-dotacion-estado px-3 py-1 rounded-full bg-blue-100 text-blue-800 text-xs font-bold font-data-mono';
-            badgeDotacion.textContent = `🔵 Refuerzo extra (+${n - reqDotacion})`;
+            badgeDotacion.innerHTML = `<span class="material-symbols-outlined text-[13px] align-middle">add_circle</span> Refuerzo extra (+${n - reqDotacion})`;
           }
         }
 
@@ -503,8 +506,8 @@
           } else {
             chipsBox.innerHTML = itemsData.map(td => `
               <span class="fk-chip-asig inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold shadow-xs ${td.esZona ? 'bg-blue-100 text-blue-900 border border-blue-300' : 'bg-red-100 text-red-900 border border-red-300'}" data-id="${escapeHtml(td.id)}">
-                <span>${td.esZona ? '' : '⚠️ '}👨‍🔧 ${escapeHtml(td.nombre)} (${escapeHtml(td.zona)})</span>
-                <button type="button" class="btn-del-chip hover:opacity-75 font-black text-sm leading-none" title="Retirar">✕</button>
+                <span class="inline-flex items-center gap-1">${td.esZona ? '' : '<span class="material-symbols-outlined text-[13px] text-amber-600">warning</span>'}<span class="material-symbols-outlined text-[14px]">engineering</span> ${escapeHtml(td.nombre)} (${escapeHtml(td.zona)})</span>
+                <button type="button" class="btn-del-chip hover:opacity-75 font-bold text-sm leading-none flex items-center" title="Retirar"><span class="material-symbols-outlined text-[14px]">close</span></button>
               </span>
             `).join('');
 
@@ -528,7 +531,7 @@
           if (fueraDeZona.length > 0) {
             alertaBox.classList.remove('hidden');
             const nombres = fueraDeZona.map(x => `<strong>${escapeHtml(x.nombre)}</strong> (Zona: ${escapeHtml(x.zona)})`).join(', ');
-            alertaBox.innerHTML = `⚠️ <strong>Advertencia:</strong> Técnico(s) fuera de zona de atención (${escapeHtml(zTicket)}): ${nombres}.`;
+            alertaBox.innerHTML = `<span class="material-symbols-outlined text-[16px] text-error align-middle mr-1">warning</span> <strong>Advertencia:</strong> Técnico(s) fuera de zona de atención (${escapeHtml(zTicket)}): ${nombres}.`;
           } else {
             alertaBox.classList.add('hidden');
             alertaBox.innerHTML = '';

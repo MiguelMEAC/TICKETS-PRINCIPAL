@@ -47,8 +47,8 @@
       : (Array.isArray(tObj?.materiales) ? tObj.materiales : []);
     const matsModalHtml = arrMatsModal.length
       ? arrMatsModal.map(m => `
-          <span class="aud-material-pill">
-            📦 <strong>${escapeHtml(m.nombre || '')}</strong> <span class="text-blue-600 font-bold">× ${escapeHtml(m.cantidad || 1)}</span>
+          <span class="aud-material-pill flex items-center gap-1">
+            <span class="material-symbols-outlined text-[13px] text-amber-700">inventory_2</span><strong>${escapeHtml(m.nombre || '')}</strong> <span class="text-blue-600 font-bold">× ${escapeHtml(m.cantidad || 1)}</span>
           </span>
         `).join('')
       : '<span class="text-slate-500 text-xs italic">Sin materiales registrados en esta intervención</span>';
@@ -110,8 +110,10 @@
               </div>
               <span class="badge bg-purple-100 text-purple-700 border border-purple-300 text-xs font-bold">AUDITORÍA DE CALIDAD</span>
             </div>
-            <div class="mt-1 text-xs text-slate-600">
-              <strong>Actividad:</strong> ${escapeHtml(tObj?.actividad_nombre || 'General')} &bull; 📍 ${escapeHtml(tObj?.zona || 'Sin Zona')}
+            <div class="mt-1 text-xs text-slate-600 flex items-center gap-1.5 flex-wrap">
+              <span><strong>Actividad:</strong> ${escapeHtml(tObj?.actividad_nombre || 'General')}</span>
+              <span>&bull;</span>
+              <span class="inline-flex items-center gap-0.5"><span class="material-symbols-outlined text-[13px] text-blue-600">location_on</span>${escapeHtml(tObj?.zona || 'Sin Zona')}</span>
             </div>
           </div>
 
@@ -270,7 +272,7 @@
             <label class="aud-reject-option active-doc" id="labelRechazoDoc">
               <div class="flex items-center gap-1.5 font-bold text-xs text-blue-800">
                 <input type="radio" name="tipoRechazoRadio" value="DOCUMENTAL" checked onchange="document.getElementById('labelRechazoDoc').className='aud-reject-option active-doc';document.getElementById('labelRechazoTerr').className='aud-reject-option';">
-                <span>📷 Faltantes Documentales</span>
+                <span class="material-symbols-outlined text-[16px] text-blue-600">photo_camera</span><span>Faltantes Documentales</span>
               </div>
               <span class="text-[11px] text-slate-600 leading-tight">Actividad sí se ejecutó en campo. Retorna a <strong>REVISOR_SOPORTE</strong> para subsanar sin nueva visita.</span>
             </label>
@@ -278,7 +280,7 @@
             <label class="aud-reject-option" id="labelRechazoTerr">
               <div class="flex items-center gap-1.5 font-bold text-xs text-rose-700">
                 <input type="radio" name="tipoRechazoRadio" value="TERRENO" onchange="document.getElementById('labelRechazoTerr').className='aud-reject-option active-terr';document.getElementById('labelRechazoDoc').className='aud-reject-option';">
-                <span>🛠️ Actividad Incompleta</span>
+                <span class="material-symbols-outlined text-[16px] text-rose-600">construction</span><span>Actividad Incompleta</span>
               </div>
               <span class="text-[11px] text-slate-600 leading-tight">No se culminó en campo. Retorna a <strong>PENDIENTE_REPROGRAMACION</strong> para nueva cuadrilla.</span>
             </label>
@@ -467,7 +469,7 @@
             </div>
             <div class="flex flex-col min-w-0">
               <span class="font-bold text-slate-900 text-xs sm:text-sm truncate leading-tight">${tech}</span>
-              <span class="text-[11px] text-slate-500 truncate mt-0.5">Cuadrilla de Campo • Cel: ${tel ? `<button type="button" onclick="copiarTelefono_(event, '${esc(tel)}')" class="inline-flex items-center gap-1 font-mono text-purple-700 bg-purple-50 hover:bg-purple-100 px-1.5 py-0.2 rounded cursor-pointer border border-purple-200">📞 ${esc(tel)}</button>` : '—'}</span>
+              <span class="text-[11px] text-slate-500 truncate mt-0.5">Cuadrilla de Campo • Cel: ${tel ? `<button type="button" onclick="copiarTelefono_(event, '${esc(tel)}')" class="inline-flex items-center gap-1 font-mono text-purple-700 bg-purple-50 hover:bg-purple-100 px-1.5 py-0.2 rounded cursor-pointer border border-purple-200"><span class="material-symbols-outlined text-[12px]">call</span>${esc(tel)}</button>` : '—'}</span>
             </div>
           </div>
           <div class="flex flex-col items-end shrink-0">
@@ -535,7 +537,7 @@
           <div class="flex flex-wrap gap-1">
             ${arrMats.length ? arrMats.map(m => `
               <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-50 border border-slate-200 text-[10.5px] font-mono text-slate-700">
-                📦 <strong>${esc(m.nombre)}</strong> <span class="text-blue-600 font-bold">×${esc(m.cantidad || 1)}</span>
+                <span class="material-symbols-outlined text-[13px] text-amber-700">inventory_2</span><strong>${esc(m.nombre)}</strong> <span class="text-blue-600 font-bold">×${esc(m.cantidad || 1)}</span>
               </span>
             `).join('') : '<span class="text-xs text-slate-400 italic">Sin materiales reportados</span>'}
           </div>
@@ -552,15 +554,15 @@
           </span>
           <div class="space-y-1 text-xs">
             <label class="flex items-center justify-between p-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 cursor-pointer select-none">
-              <span class="text-slate-700 text-[11px]">📦 Materiales y seriales verificados</span>
+              <span class="text-slate-700 text-[11px] inline-flex items-center gap-1"><span class="material-symbols-outlined text-[14px] text-blue-600">inventory_2</span><span>Materiales y seriales verificados</span></span>
               <input type="checkbox" checked class="w-3.5 h-3.5 rounded text-purple-600 cursor-pointer">
             </label>
             <label class="flex items-center justify-between p-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 cursor-pointer select-none">
-              <span class="text-slate-700 text-[11px]">✍️ Firma digital de cliente y acta OK</span>
+              <span class="text-slate-700 text-[11px] inline-flex items-center gap-1"><span class="material-symbols-outlined text-[14px] text-indigo-600">draw</span><span>Firma digital de cliente y acta OK</span></span>
               <input type="checkbox" checked class="w-3.5 h-3.5 rounded text-purple-600 cursor-pointer">
             </label>
             <label class="flex items-center justify-between p-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 cursor-pointer select-none">
-              <span class="text-slate-700 text-[11px]">⚡ Potencia óptica dentro de norma</span>
+              <span class="text-slate-700 text-[11px] inline-flex items-center gap-1"><span class="material-symbols-outlined text-[14px] text-amber-500">bolt</span><span>Potencia óptica dentro de norma</span></span>
               <input type="checkbox" checked class="w-3.5 h-3.5 rounded text-purple-600 cursor-pointer">
             </label>
           </div>

@@ -53,7 +53,7 @@
         '<nav aria-label="Ciclo de vida del ticket" class="px-4 sm:px-5 py-2.5 bg-rose-50/75 border-b border-rose-100">',
         '  <div class="flex items-center justify-center gap-2 text-xs font-bold text-rose-600">',
         '    <span class="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span>',
-        '    <span>🔴 TICKET CANCELADO</span>',
+        '    <span class="inline-flex items-center gap-1"><span class="material-symbols-outlined text-[15px] text-rose-600">cancel</span><span>TICKET CANCELADO</span></span>',
         '  </div>',
         '</nav>'
       ].join('');
@@ -66,8 +66,8 @@
     let extraTagMobile = '';
     if (estados[idxValido] === 'Programado') {
       if (estadoVisita === 'Confirmada') {
-        extraTag = ' <span class="inline-flex px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">✓ Confirmada</span>';
-        extraTagMobile = ' <span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">✓ Confirmada</span>';
+        extraTag = ' <span class="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300"><span class="material-symbols-outlined text-[12px]">check</span><span>Confirmada</span></span>';
+        extraTagMobile = ' <span class="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800"><span class="material-symbols-outlined text-[12px]">check</span><span>Confirmada</span></span>';
       } else {
         extraTag = ' <span class="inline-flex px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 animate-pulse">Por Confirmar</span>';
         extraTagMobile = ' <span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-100 text-amber-800">Por Confirmar</span>';
@@ -157,7 +157,7 @@
     if (!Array.isArray(hist) || !hist.length) {
       return [
         '<div class="text-center py-10 px-4 bg-slate-50/70 border border-dashed border-slate-200 rounded-2xl flex flex-col items-center justify-center gap-2">',
-        '  <span class="w-10 h-10 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center text-lg">🕒</span>',
+        '  <span class="w-10 h-10 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center text-lg"><span class="material-symbols-outlined text-[20px]">history</span></span>',
         '  <h5 class="text-xs font-bold text-slate-700">Sin historial registrado aún</h5>',
         '  <p class="text-[11px] text-slate-500 max-w-sm">No se han registrado visitas, cambios de estado ni eventos de trazabilidad para esta orden.</p>',
         '</div>'
@@ -172,41 +172,41 @@
         let bBg = 'bg-blue-50';
         let bBorder = 'border-blue-200';
         let bText = 'text-blue-700';
-        let evIcon = '📅';
+        let evIcon = 'calendar_month';
         let labelEvento = escapeHtml(x.evento || 'Evento');
 
         if (evStr === 'RECHAZO_REPROGRAMAR' || evStr === 'RECHAZO_AUDITORIA' || evStr.includes('RECHAZO_ACTIVIDAD')) {
-          bColor = '#ef4444'; bBg = 'bg-rose-50'; bBorder = 'border-rose-200'; bText = 'text-rose-700'; evIcon = '⚠️';
+          bColor = '#ef4444'; bBg = 'bg-rose-50'; bBorder = 'border-rose-200'; bText = 'text-rose-700'; evIcon = 'warning';
           labelEvento = 'RECHAZO EN CAMPO';
         } else if (evStr === 'RECHAZO_EVIDENCIAS' || evStr === 'RECHAZO_DOCUMENTAL') {
-          bColor = '#f59e0b'; bBg = 'bg-amber-50'; bBorder = 'border-amber-200'; bText = 'text-amber-800'; evIcon = '📷';
+          bColor = '#f59e0b'; bBg = 'bg-amber-50'; bBorder = 'border-amber-200'; bText = 'text-amber-800'; evIcon = 'photo_camera';
           labelEvento = 'FALTA DE EVIDENCIAS';
         } else if (evStr === 'VISITA_PARCIAL_PENDIENTE' || evStr === 'POSPUESTO' || evStr === 'POSPONER') {
-          bColor = '#0284c7'; bBg = 'bg-sky-50'; bBorder = 'border-sky-200'; bText = 'text-sky-800'; evIcon = '⏸️';
+          bColor = '#0284c7'; bBg = 'bg-sky-50'; bBorder = 'border-sky-200'; bText = 'text-sky-800'; evIcon = 'pause_circle';
           labelEvento = 'VISITA PARCIAL / POSPUESTO';
         } else if (evStr === 'SUBSANACION_EVIDENCIAS') {
-          bColor = '#6366f1'; bBg = 'bg-indigo-50'; bBorder = 'border-indigo-200'; bText = 'text-indigo-700'; evIcon = '📝';
+          bColor = '#6366f1'; bBg = 'bg-indigo-50'; bBorder = 'border-indigo-200'; bText = 'text-indigo-700'; evIcon = 'edit_note';
           labelEvento = 'SUBSANACIÓN SOPORTE';
         } else if (evStr === 'AUDITORIA_SOLICITADA' || evStr === 'ATENCION_EN_SITIO' || evStr === 'EN_SITIO') {
-          bColor = '#8b5cf6'; bBg = 'bg-purple-50'; bBorder = 'border-purple-200'; bText = 'text-purple-700'; evIcon = '🛠️';
+          bColor = '#8b5cf6'; bBg = 'bg-purple-50'; bBorder = 'border-purple-200'; bText = 'text-purple-700'; evIcon = 'construction';
           labelEvento = 'ATENDIDO EN CAMPO';
         } else if (evStr === 'CIERRE_AUDITADO' || evStr === 'CIERRE') {
-          bColor = '#10b981'; bBg = 'bg-emerald-50'; bBorder = 'border-emerald-200'; bText = 'text-emerald-800'; evIcon = '✅';
+          bColor = '#10b981'; bBg = 'bg-emerald-50'; bBorder = 'border-emerald-200'; bText = 'text-emerald-800'; evIcon = 'task_alt';
           labelEvento = 'CIERRE AUDITADO & CERTIFICADO';
         } else if (evStr === 'VISITA_CONFIRMADA') {
-          bColor = '#10b981'; bBg = 'bg-emerald-50'; bBorder = 'border-emerald-200'; bText = 'text-emerald-800'; evIcon = '🟢';
+          bColor = '#10b981'; bBg = 'bg-emerald-50'; bBorder = 'border-emerald-200'; bText = 'text-emerald-800'; evIcon = 'check_circle';
           labelEvento = 'VISITA CONFIRMADA';
         } else if (evStr === 'VISITA_NOVEDAD') {
-          bColor = '#f59e0b'; bBg = 'bg-amber-50'; bBorder = 'border-amber-200'; bText = 'text-amber-800'; evIcon = '🟡';
+          bColor = '#f59e0b'; bBg = 'bg-amber-50'; bBorder = 'border-amber-200'; bText = 'text-amber-800'; evIcon = 'report_problem';
           labelEvento = 'NOVEDAD REGISTRADA';
         } else if (evStr === 'REPROGRAMADO') {
-          bColor = '#8b5cf6'; bBg = 'bg-purple-50'; bBorder = 'border-purple-200'; bText = 'text-purple-700'; evIcon = '🔄';
+          bColor = '#8b5cf6'; bBg = 'bg-purple-50'; bBorder = 'border-purple-200'; bText = 'text-purple-700'; evIcon = 'sync';
           labelEvento = 'REPROGRAMADO';
         } else if (evStr === 'PROGRAMADO') {
-          bColor = '#3b82f6'; bBg = 'bg-blue-50'; bBorder = 'border-blue-200'; bText = 'text-blue-700'; evIcon = '📅';
+          bColor = '#3b82f6'; bBg = 'bg-blue-50'; bBorder = 'border-blue-200'; bText = 'text-blue-700'; evIcon = 'calendar_month';
           labelEvento = 'PROGRAMACIÓN INICIAL';
         } else if (evStr === 'CREADO' || evStr === 'CREACION') {
-          bColor = '#64748b'; bBg = 'bg-slate-100'; bBorder = 'border-slate-200'; bText = 'text-slate-700'; evIcon = '✨';
+          bColor = '#64748b'; bBg = 'bg-slate-100'; bBorder = 'border-slate-200'; bText = 'text-slate-700'; evIcon = 'stars';
           labelEvento = 'TICKET CREADO';
         }
         const fnEvSh = window.extraerUrlsEvidencias_ || (typeof extraerUrlsEvidencias_ === 'function' ? extraerUrlsEvidencias_ : null);
@@ -217,7 +217,7 @@
             '<div class="pt-1">',
             '  <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">Evidencias Adjuntas (' + evFotos.length + '):</span>',
             '  <div class="flex flex-wrap gap-1.5">',
-            evFotos.map((u, i) => '<a href="' + escapeHtml(u) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-lg text-xs font-semibold hover:bg-emerald-100 transition-colors shadow-2xs">📷 Foto ' + (i + 1) + ' ↗</a>').join(''),
+            evFotos.map((u, i) => '<a href="' + escapeHtml(u) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-lg text-xs font-semibold hover:bg-emerald-100 transition-colors shadow-2xs"><span class="material-symbols-outlined text-[13px]">photo_camera</span>Foto ' + (i + 1) + ' ↗</a>').join(''),
             '  </div>',
             '</div>'
           ].join('');
@@ -251,7 +251,7 @@
           '    <div class="flex items-center justify-between gap-2 flex-wrap pb-2 border-b border-slate-100">',
           '      <div class="flex items-center gap-2 flex-wrap">',
           '        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-bold font-mono ' + bBg + ' ' + bText + ' border ' + bBorder + '">',
-          '          <span>' + evIcon + '</span>',
+          '          <span class="material-symbols-outlined text-[13px] leading-none">' + evIcon + '</span>',
           '          <span>' + labelEvento + '</span>',
           '        </span>',
           '        ' + badgeVisita,
@@ -259,7 +259,7 @@
           '        ' + badgeAutor,
           '      </div>',
           '      <div class="text-[11px] font-mono text-slate-500 font-medium flex items-center gap-1">',
-          '        <span>🕒</span>',
+          '        <span class="material-symbols-outlined text-[13px] text-slate-400">schedule</span>',
           '        <span>' + fhDisplay + '</span>',
           '      </div>',
           '    </div>',

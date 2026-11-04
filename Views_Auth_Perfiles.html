@@ -74,9 +74,9 @@ async function mostrarSelectorPerfiles_(mensajeError) {
                 type="button" 
                 id="btnPedirCodigo" 
                 onclick="pedirCodigoAcceso_()" 
-                class="text-[11px] font-semibold text-blue-600 hover:text-blue-800 transition-colors"
+                class="text-[11px] font-semibold text-blue-600 hover:text-blue-800 transition-colors inline-flex items-center gap-1"
               >
-                📲 Solicitar código al correo
+                <span class="material-symbols-outlined text-[14px]">send</span><span>Solicitar código al correo</span>
               </button>
             </div>
             <div class="relative">
@@ -261,7 +261,7 @@ async function pedirCodigoAcceso_() {
   } finally {
     if (btn) {
       btn.disabled = false;
-      btn.textContent = '📲 Enviar código al correo';
+      btn.innerHTML = '<span class="material-symbols-outlined text-[14px] align-middle mr-1">send</span>Enviar código al correo';
     }
   }
 }
@@ -321,7 +321,7 @@ function abrirModalSimuladorAdmin_() {
   `).join('');
 
   Swal.fire({
-    title: '🔀 Simulador de Roles de Usuario',
+    title: 'Simulador de Roles de Usuario',
     html: `
       <div class="text-left font-sans">
         <p class="text-xs text-slate-500 mb-4">

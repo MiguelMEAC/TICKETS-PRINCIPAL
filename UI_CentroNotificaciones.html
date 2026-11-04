@@ -11,8 +11,8 @@
       </div>
     </div>
     <div class="flex items-center gap-1.5 shrink-0">
-      <button type="button" onclick="marcarTodasNotificacionesLeidas_()" class="px-2 py-1 rounded-lg text-[10.5px] font-semibold bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 transition-colors cursor-pointer" title="Marcar todas como leídas">
-        ✓ Marcar leídas
+      <button type="button" onclick="marcarTodasNotificacionesLeidas_()" class="px-2 py-1 rounded-lg text-[10.5px] font-semibold bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 transition-colors cursor-pointer inline-flex items-center gap-1" title="Marcar todas como leídas">
+        <span class="material-symbols-outlined text-[13px]">done_all</span><span>Marcar leídas</span>
       </button>
       <button type="button" onclick="refrescarNotificacionesInApp_(true)" class="p-1 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer" title="Actualizar notificaciones">
         <span class="material-symbols-outlined text-[16px]">refresh</span>
@@ -32,8 +32,8 @@
       <button type="button" id="tabNotifNoLeidas" onclick="filtrarTabNotificaciones_('noleidas')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 hover:bg-white/60 cursor-pointer">
         No leídas <span id="countNotifNoLeidas" class="ml-0.5 font-mono text-[10px] text-orange-600 font-bold">0</span>
       </button>
-      <button type="button" id="tabNotifCriticas" onclick="filtrarTabNotificaciones_('criticas')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 hover:bg-white/60 cursor-pointer">
-        ⚠️ Críticas <span id="countNotifCriticas" class="ml-0.5 font-mono text-[10px] text-rose-600 font-bold">0</span>
+      <button type="button" id="tabNotifCriticas" onclick="filtrarTabNotificaciones_('criticas')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 hover:bg-white/60 cursor-pointer inline-flex items-center gap-1">
+        <span class="material-symbols-outlined text-[13px] text-rose-500">warning</span><span>Críticas</span><span id="countNotifCriticas" class="ml-0.5 font-mono text-[10px] text-rose-600 font-bold">0</span>
       </button>
     </div>
     <span class="text-[10px] font-mono text-slate-400">In-App V8</span>

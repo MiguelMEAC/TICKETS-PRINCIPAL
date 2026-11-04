@@ -135,7 +135,7 @@
         </div>
         <div class="admin-filter-bar flex flex-wrap items-center gap-2.5 p-3 bg-white border border-slate-200/90 rounded-xl mb-4 shadow-2xs">
           <div class="admin-search-wrap flex-1 min-w-[220px]">
-            <span class="search-icon">🔍</span>
+            <span class="search-icon"><span class="material-symbols-outlined text-[16px]">search</span></span>
             <input type="text" id="auditBuscar" class="admin-search-input no-mayus" placeholder="Buscar por usuario, entidad, ID, acción o campo...">
           </div>
           <input type="date" id="auditDesde" class="admin-zone-select" title="Fecha inicial">
@@ -165,7 +165,7 @@
           if (seq !== audSeq) return;
           const filas = Array.isArray(r) ? r : [];
           const cnt = $('#auditContador');
-          if (cnt) { cnt.classList.remove('hidden'); cnt.innerHTML = `<span class="admin-badge-dot"></span> 📜 ${filas.length} registro${filas.length !== 1 ? 's' : ''}`; }
+          if (cnt) { cnt.classList.remove('hidden'); cnt.innerHTML = `<span class="admin-badge-dot"></span> <span class="material-symbols-outlined text-[13px] align-middle">receipt_long</span> ${filas.length} registro${filas.length !== 1 ? 's' : ''}`; }
           if (cont) {
             cont.innerHTML = `<table class="table-dense"><thead><tr><th>Fecha / Hora</th><th>Usuario</th><th>Acción</th><th>Referencia (ID)</th></tr></thead><tbody>${filas.map(x => `<tr class="hover:bg-surface-container-low transition-colors"><td><span class="data-mono text-xs">${new Date(x.fecha).toLocaleString('es-CO')}</span></td><td>${escapeHtml(x.usuario_email)}</td><td><span class="badge bg-slate-200 text-slate-800">${escapeHtml(x.accion)}</span></td><td><strong class="data-mono">${escapeHtml(x.entidad_id)}</strong></td></tr>`).join('') || '<tr><td colspan="4" class="text-center p-6 text-slate-400">No hay registros de auditoría.</td></tr>'}</tbody></table>`;
           }
@@ -206,7 +206,7 @@
       
       <div class="admin-filter-bar flex flex-wrap items-center gap-2 p-3 bg-white border border-slate-200/90 rounded-xl mb-4 shadow-2xs">
         <div class="admin-search-wrap flex-1 min-w-[240px]">
-          <span class="search-icon">🔍</span>
+          <span class="search-icon"><span class="material-symbols-outlined text-[16px]">search</span></span>
           <input type="text" id="tkAdminBuscar" class="admin-search-input no-mayus" placeholder="Buscar por ID, cliente o actividad...">
         </div>
         <select id="tkAdminEstado" class="admin-zone-select">
@@ -335,11 +335,11 @@
                 </label>
               </div>
               <div class="flex items-center gap-1.5 flex-wrap">
-                <button class="btn-op btn-op-secondary btn-op-sm ${esAtkPrimero ? 'opacity-40 cursor-not-allowed' : ''}" id="atkFirst" ${esAtkPrimero ? 'disabled' : ''} title="Primera página">⏮ Primera</button>
-                <button class="btn-op btn-op-secondary btn-op-sm ${esAtkPrimero ? 'opacity-40 cursor-not-allowed' : ''}" id="atkPrev" ${esAtkPrimero ? 'disabled' : ''} title="Página anterior">◀ Anterior</button>
+                <button class="btn-op btn-op-secondary btn-op-sm inline-flex items-center gap-1 ${esAtkPrimero ? 'opacity-40 cursor-not-allowed' : ''}" id="atkFirst" ${esAtkPrimero ? 'disabled' : ''} title="Primera página"><span class="material-symbols-outlined text-[16px]">first_page</span> Primera</button>
+                <button class="btn-op btn-op-secondary btn-op-sm inline-flex items-center gap-1 ${esAtkPrimero ? 'opacity-40 cursor-not-allowed' : ''}" id="atkPrev" ${esAtkPrimero ? 'disabled' : ''} title="Página anterior"><span class="material-symbols-outlined text-[16px]">chevron_left</span> Anterior</button>
                 <span class="data-mono font-bold text-xs px-2 py-1 rounded bg-surface-container border border-outline-variant/20">Página ${p} de ${totPags}</span>
-                <button class="btn-op btn-op-secondary btn-op-sm ${esAtkUltimo ? 'opacity-40 cursor-not-allowed' : ''}" id="atkNext" ${esAtkUltimo ? 'disabled' : ''} title="Página siguiente">Siguiente ▶</button>
-                <button class="btn-op btn-op-secondary btn-op-sm ${esAtkUltimo ? 'opacity-40 cursor-not-allowed' : ''}" id="atkLast" ${esAtkUltimo ? 'disabled' : ''} title="Última página">Última ⏭</button>
+                <button class="btn-op btn-op-secondary btn-op-sm inline-flex items-center gap-1 ${esAtkUltimo ? 'opacity-40 cursor-not-allowed' : ''}" id="atkNext" ${esAtkUltimo ? 'disabled' : ''} title="Página siguiente">Siguiente <span class="material-symbols-outlined text-[16px]">chevron_right</span></button>
+                <button class="btn-op btn-op-secondary btn-op-sm inline-flex items-center gap-1 ${esAtkUltimo ? 'opacity-40 cursor-not-allowed' : ''}" id="atkLast" ${esAtkUltimo ? 'disabled' : ''} title="Última página">Última <span class="material-symbols-outlined text-[16px]">last_page</span></button>
               </div>
             </div>`;
 

@@ -95,12 +95,12 @@
 
     let html = '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">';
     if (tel) {
-      html += '<button type="button" class="admin-card-tel inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 hover:bg-blue-100 text-blue-700 font-mono text-[11px] font-medium border border-blue-200 transition-all cursor-pointer active:scale-95 shadow-2xs" onclick="copiarTelefono_(event, \'' + tel.replace(/'/g, "\\'") + '\')" title="Click para copiar número principal">📞 ' + escFn(tel) + '</button>';
+      html += '<button type="button" class="admin-card-tel inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 hover:bg-blue-100 text-blue-700 font-mono text-[11px] font-medium border border-blue-200 transition-all cursor-pointer active:scale-95 shadow-2xs" onclick="copiarTelefono_(event, \'' + tel.replace(/'/g, "\\'") + '\')" title="Click para copiar número principal"><span class="material-symbols-outlined text-[13px]">call</span>' + escFn(tel) + '</button>';
     }
     if (telResp && telResp !== tel) {
       const partes = [respNombre, respCargo].filter(Boolean);
       const titleInfo = partes.length ? (partes.join(' · ') + ' · Click para copiar respaldo') : 'Click para copiar número de respaldo';
-      html += '<button type="button" class="admin-card-tel-respaldo inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 hover:bg-amber-100 text-amber-800 font-mono text-[11px] font-medium border border-amber-200 transition-all cursor-pointer active:scale-95 shadow-2xs" onclick="copiarTelefono_(event, \'' + telResp.replace(/'/g, "\\'") + '\')" title="' + escFn(titleInfo) + '">📞 ' + escFn(telResp) + '</button>';
+      html += '<button type="button" class="admin-card-tel-respaldo inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 hover:bg-amber-100 text-amber-800 font-mono text-[11px] font-medium border border-amber-200 transition-all cursor-pointer active:scale-95 shadow-2xs" onclick="copiarTelefono_(event, \'' + telResp.replace(/'/g, "\\'") + '\')" title="' + escFn(titleInfo) + '"><span class="material-symbols-outlined text-[13px]">call</span>' + escFn(telResp) + '</button>';
     }
     html += '</div>';
     return html;
@@ -168,7 +168,7 @@
     const escFn = window.escapeHtml || (v => String(v ?? ''));
     return '<div class="cart" style="display:flex;flex-wrap:wrap;gap:6px;">' + arr.map(m => `
     <div class="cart-item" style="display:inline-flex;align-items:center;gap:6px;background:#f8fafc;border:1px solid #cbd5e1;padding:4px 10px;border-radius:8px;font-size:0.75rem;font-family:var(--font-mono, monospace);white-space:normal;word-break:break-word;">
-      <span class="cart-nombre font-semibold text-slate-800">📦 ${escFn(m.nombre || '')}</span>
+      <span class="cart-nombre font-semibold text-slate-800 inline-flex items-center gap-1"><span class="material-symbols-outlined text-[13px] text-amber-700">inventory_2</span><span>${escFn(m.nombre || '')}</span></span>
       <span class="cart-cantidad font-bold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200">× ${escFn(m.cantidad || 0)}</span>
       ${m.unidad ? `<span class="text-[10px] text-slate-400 font-normal">${escFn(m.unidad)}</span>` : ''}
     </div>`).join('') + '</div>';
@@ -423,7 +423,7 @@
     if (coords) {
       const latFmt = coords.lat.toFixed(4);
       const lngFmt = coords.lng.toFixed(4);
-      html += `<button type="button" class="inline-flex items-center gap-1 font-mono text-[10.5px] text-cyan-800 bg-cyan-50/90 hover:bg-cyan-100 transition-colors border border-cyan-200/90 px-2 py-0.5 rounded-full group cursor-pointer shadow-xs active:scale-95" onclick="mostrarMiniMapaModalParaTicket_('${escFn(ticketId)}')" title="Ver en Mini-Mapa interactivo in-app"><span>📍</span><span class="tracking-tight font-medium">${latFmt}, ${lngFmt}</span><span class="text-[9.5px] font-bold text-[#00A8E8] group-hover:underline">(Maps)</span></button>`;
+      html += `<button type="button" class="inline-flex items-center gap-1 font-mono text-[10.5px] text-cyan-800 bg-cyan-50/90 hover:bg-cyan-100 transition-colors border border-cyan-200/90 px-2 py-0.5 rounded-full group cursor-pointer shadow-xs active:scale-95" onclick="mostrarMiniMapaModalParaTicket_('${escFn(ticketId)}')" title="Ver en Mini-Mapa interactivo in-app"><span class="material-symbols-outlined text-[13px] text-cyan-700">location_on</span><span class="tracking-tight font-medium">${latFmt}, ${lngFmt}</span><span class="text-[9.5px] font-bold text-[#00A8E8] group-hover:underline">(Maps)</span></button>`;
     }
     html += '</div>';
     return html;

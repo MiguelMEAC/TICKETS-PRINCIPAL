@@ -278,7 +278,7 @@ window.vistaInicio = vistaInicio;
     if (!cont) return;
 
     if (!tickets || tickets.length === 0) {
-      cont.innerHTML = '<div class="col-span-full text-center py-12 text-on-surface-variant bg-white rounded-xl border border-slate-200/80 p-6"><div class="text-[28px] mb-2">🔍</div>No se encontraron tickets con los criterios de búsqueda actuales.</div>';
+      cont.innerHTML = '<div class="col-span-full text-center py-12 text-on-surface-variant bg-white rounded-xl border border-slate-200/80 p-6"><div class="mb-2"><span class="material-symbols-outlined text-4xl text-slate-300">search_off</span></div>No se encontraron tickets con los criterios de búsqueda actuales.</div>';
       return;
     }
 
@@ -411,11 +411,11 @@ window.vistaInicio = vistaInicio;
         </label>
       </div>
       <div class="inline-flex gap-1.5 items-center flex-wrap">
-        <button class="btn-op btn-op-secondary btn-op-sm ${esPrimero ? 'opacity-40 cursor-not-allowed' : ''}" id="tkFirst" ${esPrimero ? 'disabled' : ''} title="Primera página">⏮ Primera</button>
-        <button class="btn-op btn-op-secondary btn-op-sm ${esPrimero ? 'opacity-40 cursor-not-allowed' : ''}" id="tkPrev" ${esPrimero ? 'disabled' : ''} title="Página anterior">◀ Anterior</button>
+        <button class="btn-op btn-op-secondary btn-op-sm inline-flex items-center gap-1 ${esPrimero ? 'opacity-40 cursor-not-allowed' : ''}" id="tkFirst" ${esPrimero ? 'disabled' : ''} title="Primera página"><span class="material-symbols-outlined text-[16px]">first_page</span> Primera</button>
+        <button class="btn-op btn-op-secondary btn-op-sm inline-flex items-center gap-1 ${esPrimero ? 'opacity-40 cursor-not-allowed' : ''}" id="tkPrev" ${esPrimero ? 'disabled' : ''} title="Página anterior"><span class="material-symbols-outlined text-[16px]">chevron_left</span> Anterior</button>
         <span class="data-mono text-xs font-semibold px-2.5 py-1 rounded bg-surface-container border border-outline-variant/20">Página ${p} / ${totPags}</span>
-        <button class="btn-op btn-op-secondary btn-op-sm ${esUltimo ? 'opacity-40 cursor-not-allowed' : ''}" id="tkNext" ${esUltimo ? 'disabled' : ''} title="Página siguiente">Siguiente ▶</button>
-        <button class="btn-op btn-op-secondary btn-op-sm ${esUltimo ? 'opacity-40 cursor-not-allowed' : ''}" id="tkLast" ${esUltimo ? 'disabled' : ''} title="Última página">Última ⏭</button>
+        <button class="btn-op btn-op-secondary btn-op-sm inline-flex items-center gap-1 ${esUltimo ? 'opacity-40 cursor-not-allowed' : ''}" id="tkNext" ${esUltimo ? 'disabled' : ''} title="Página siguiente">Siguiente <span class="material-symbols-outlined text-[16px]">chevron_right</span></button>
+        <button class="btn-op btn-op-secondary btn-op-sm inline-flex items-center gap-1 ${esUltimo ? 'opacity-40 cursor-not-allowed' : ''}" id="tkLast" ${esUltimo ? 'disabled' : ''} title="Última página">Última <span class="material-symbols-outlined text-[16px]">last_page</span></button>
       </div>
     `;
 

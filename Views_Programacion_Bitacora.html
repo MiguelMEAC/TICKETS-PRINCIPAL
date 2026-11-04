@@ -192,7 +192,7 @@
             <div class="flex items-center gap-1.5 flex-wrap">
               <span class="font-mono text-sm sm:text-base font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">${escapeHtml(ticketId)}</span>
               <span class="px-2 py-0.5 rounded-full text-[11px] font-bold font-mono bg-blue-50 text-blue-700 border border-blue-200">${escapeHtml(estTicket)}</span>
-              <span class="text-xs text-slate-500 font-medium truncate">📍 ${escapeHtml(zona)}</span>
+              <span class="text-xs text-slate-500 font-medium truncate inline-flex items-center gap-0.5"><span class="material-symbols-outlined text-[13px] text-blue-600">location_on</span>${escapeHtml(zona)}</span>
             </div>
             <h3 class="text-sm sm:text-base font-bold text-slate-900 mt-1 truncate" title="${escapeHtml(entNombre)}">${escapeHtml(entNombre)}</h3>
             <p class="text-xs text-slate-500 truncate">${escapeHtml(actNombre)}</p>
@@ -257,7 +257,7 @@
             const evFotos = String(tr.evidencias_url || '').split(/[\n,]+/).map(u => u.trim()).filter(u => u.startsWith('http:') || u.startsWith('https:'));
             let fotosItemHtml = '';
             if (evFotos.length) {
-              fotosItemHtml = '<div class="flex gap-1.5 flex-wrap pt-1">' + evFotos.map((u, i) => `<a href="${escapeHtml(u)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-md text-[10px] font-semibold hover:bg-emerald-100 transition-colors">📷 Foto ${i+1} ↗</a>`).join('') + '</div>';
+              fotosItemHtml = '<div class="flex gap-1.5 flex-wrap pt-1">' + evFotos.map((u, i) => `<a href="${escapeHtml(u)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-md text-[10px] font-semibold hover:bg-emerald-100 transition-colors"><span class="material-symbols-outlined text-[12px]">photo_camera</span><span>Foto ${i+1} ↗</span></a>`).join('') + '</div>';
             }
             return `
               <div class="p-3 bg-white rounded-xl border border-slate-200/90 shadow-2xs hover:border-blue-300 transition-all flex flex-col gap-2">
@@ -287,7 +287,7 @@
                 ${tr.puntos_otorgados ? `
                   <div class="text-right text-xs font-bold text-emerald-700">
                     <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200">
-                      ✨ +${tr.puntos_otorgados} pts liquidados
+                      <span class="material-symbols-outlined text-[12px] text-amber-500">stars</span> +${tr.puntos_otorgados} pts liquidados
                     </span>
                   </div>
                 ` : ''}

@@ -8,7 +8,11 @@
 
   const TF_ID_ENTIDAD = { CLIENTE: 'cliente_id', ESCUELA: 'escuela_id', INFRAESTRUCTURA: 'infra_id' };
   const TF_CATALOGO_ENTIDAD = { CLIENTE: 'clientes', ESCUELA: 'escuelas', INFRAESTRUCTURA: 'infraestructura' };
-  const TF_ICONO_ENTIDAD = { CLIENTE: '👤', ESCUELA: '🏫', INFRAESTRUCTURA: '🗼' };
+  const TF_ICONO_ENTIDAD = {
+    CLIENTE: '<span class="material-symbols-outlined text-[18px] text-blue-600">person</span>',
+    ESCUELA: '<span class="material-symbols-outlined text-[18px] text-indigo-600">school</span>',
+    INFRAESTRUCTURA: '<span class="material-symbols-outlined text-[18px] text-amber-600">cell_tower</span>'
+  };
   window.TF_ID_ENTIDAD = TF_ID_ENTIDAD;
   window.TF_CATALOGO_ENTIDAD = TF_CATALOGO_ENTIDAD;
   window.TF_ICONO_ENTIDAD = TF_ICONO_ENTIDAD;
@@ -125,7 +129,7 @@
       let reqSeq = 0;
 
       const etiquetaDe = (tipo, x) => (x ? String(x.nombre || tfEtiqueta(tipo, x) || '').trim() : '');
-      const iconoDe = tipo => TF_ICONO_ENTIDAD[tipo] || '🔎';
+      const iconoDe = tipo => TF_ICONO_ENTIDAD[tipo] || '<span class="material-symbols-outlined text-[18px]">search</span>';
 
       const sincronizarTipo = () => {
         const t = ctx.getVal('tipoEntidad') || '';
@@ -143,8 +147,8 @@
         const t1 = sanearTelefonoUnico_(x.telefono || x.telefono_contacto);
         const t2 = sanearTelefonoUnico_(x.telefono_respaldo);
         let tels = '';
-        if (t1) tels += `<span class="cursor-pointer font-bold text-primary underline" onclick="copiarTelefono_(event, '${t1}')">📞 ${escapeHtml(t1)}</span>`;
-        if (t2) tels += `<span class="cursor-pointer font-bold text-primary underline ml-2" onclick="copiarTelefono_(event, '${t2}')">📞 ${escapeHtml(t2)}</span>`;
+        if (t1) tels += `<span class="cursor-pointer font-bold text-primary underline inline-flex items-center gap-1" onclick="copiarTelefono_(event, '${t1}')"><span class="material-symbols-outlined text-[14px]">call</span>${escapeHtml(t1)}</span>`;
+        if (t2) tels += `<span class="cursor-pointer font-bold text-primary underline ml-2 inline-flex items-center gap-1" onclick="copiarTelefono_(event, '${t2}')"><span class="material-symbols-outlined text-[14px]">call</span>${escapeHtml(t2)}</span>`;
 
         preview.innerHTML = `
           <div class="flex items-center gap-3 p-3 bg-surface-container-low border border-surface-container-high rounded-xl text-xs text-on-surface">
@@ -152,8 +156,8 @@
             <div class="flex-1 min-w-0 leading-tight">
               <strong class="text-on-surface font-bold text-sm">${escapeHtml(String(x.nombre || ''))}</strong>
               <small class="text-primary font-data-mono font-bold"> #${escapeHtml(String(x.id || x.cliente_id || x.escuela_id || x.infra_id || ''))}</small><br>
-              <span class="text-secondary">🏢 ${escapeHtml(String(x.municipio || 'Sin municipio'))} · 📍 ${escapeHtml(String(x.zona || 'Sin zona'))}</span>
-              ${x.nodo ? `<span class="text-primary font-semibold ml-2">📡 ${escapeHtml(String(x.nodo))}</span>` : ''}
+              <span class="text-secondary inline-flex items-center gap-1 flex-wrap"><span class="material-symbols-outlined text-[14px]">apartment</span> ${escapeHtml(String(x.municipio || 'Sin municipio'))} · <span class="material-symbols-outlined text-[14px]">location_on</span> ${escapeHtml(String(x.zona || 'Sin zona'))}</span>
+              ${x.nodo ? `<span class="text-primary font-semibold ml-2 inline-flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">cell_tower</span> ${escapeHtml(String(x.nodo))}</span>` : ''}
             </div>
             <div class="text-right">${tels || '<span class="text-secondary">Sin teléfono</span>'}</div>
           </div>`;
@@ -171,14 +175,14 @@
 
         let cuerpo = '';
         if (!filtrados.length) {
-          cuerpo = `<div class="p-4 text-center text-secondary text-xs">🔍 No se encontraron coincidencias</div>`;
+          cuerpo = `<div class="p-4 text-center text-secondary text-xs flex items-center justify-center gap-1.5"><span class="material-symbols-outlined text-[16px]">search_off</span> No se encontraron coincidencias</div>`;
         } else {
           cuerpo = '<div class="max-h-52 overflow-y-auto py-1">' + filtrados.map((x, i) => `
             <div class="fk-entidad-item flex items-center gap-2.5 p-2.5 px-3 border-b border-surface-container/40 hover:bg-surface-container-low cursor-pointer transition-colors" data-i="${i}">
               <span class="text-base">${iconoDe(tipo)}</span>
               <div class="flex-1 min-w-0">
                 <div class="font-bold text-xs text-on-surface truncate">${escapeHtml(String(x.nombre || ''))} <span class="font-data-mono text-[10px] text-primary">#${escapeHtml(String(x.id || ''))}</span></div>
-                <div class="text-[11px] text-secondary truncate">${escapeHtml(String(x.municipio || ''))} · 📍 ${escapeHtml(String(x.zona || ''))}</div>
+                <div class="text-[11px] text-secondary truncate flex items-center gap-1">${escapeHtml(String(x.municipio || ''))} · <span class="material-symbols-outlined text-[12px]">location_on</span> ${escapeHtml(String(x.zona || ''))}</div>
               </div>
             </div>`).join('') + '</div>';
         }
@@ -188,7 +192,7 @@
           headerHtml += `
             <div class="p-2 px-3 bg-emerald-50 border-b border-emerald-200 flex justify-between items-center text-xs">
               <span class="text-emerald-800 font-semibold">¿Cliente no registrado?</span>
-              <button type="button" class="btn-alta-cliente px-2.5 py-1 bg-emerald-700 text-white rounded font-bold hover:bg-emerald-800 transition-colors">➕ Alta de Cliente</button>
+              <button type="button" class="btn-alta-cliente inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-700 text-white rounded font-bold hover:bg-emerald-800 transition-colors"><span class="material-symbols-outlined text-[14px]">person_add</span> Alta de Cliente</button>
             </div>`;
         }
         dropdown.innerHTML = headerHtml + cuerpo;

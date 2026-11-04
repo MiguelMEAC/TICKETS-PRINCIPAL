@@ -179,11 +179,11 @@ function renderizarShellBodega_(container) {
             <span class="material-symbols-outlined text-rose-600 text-[22px]">warning</span>
             <h3 class="font-bold text-slate-800 text-sm sm:text-base">Reportar Falta de Material</h3>
           </div>
-          <button onclick="cerrarModalFaltaMaterial_()" class="text-slate-400 hover:text-slate-600 text-sm font-bold p-1">✕</button>
+          <button onclick="cerrarModalFaltaMaterial_()" class="text-slate-400 hover:text-slate-600 text-sm font-bold p-1 flex items-center"><span class="material-symbols-outlined text-[16px]">close</span></button>
         </div>
 
         <div class="bg-rose-50 border border-rose-200 rounded-xl p-3 text-xs text-rose-800">
-          <p class="font-semibold">⚠️ Acción con impacto en la operación:</p>
+          <p class="font-semibold flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">warning</span><span>Acción con impacto en la operación:</span></p>
           <p class="mt-0.5">El ticket pasará automáticamente a estado <strong>PENDIENTE_REPROGRAMACION</strong> y se registrará trazabilidad inmutable para Programación y Jefaturas.</p>
         </div>
 

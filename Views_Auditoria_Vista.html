@@ -463,7 +463,7 @@
                      type="text"
                      oninput="filtrarTarjetasAuditoria_()">
               <div class="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
-                <button id="btnAudClearSearch" type="button" class="text-slate-400 hover:text-slate-600 w-5 h-5 rounded-full hover:bg-slate-200/60 flex items-center justify-center text-xs hidden cursor-pointer font-bold transition-colors" onclick="limpiarBuscarAuditoria_()" title="Borrar búsqueda">✕</button>
+                <button id="btnAudClearSearch" type="button" class="text-slate-400 hover:text-slate-600 w-5 h-5 rounded-full hover:bg-slate-200/60 flex items-center justify-center text-xs hidden cursor-pointer font-bold transition-colors" onclick="limpiarBuscarAuditoria_()" title="Borrar búsqueda"><span class="material-symbols-outlined text-[13px]">close</span></button>
                 <kbd class="hidden sm:inline-block px-1.5 py-0.5 rounded-md bg-white border border-slate-200 text-slate-400 font-mono text-[9px] shadow-xs pointer-events-none">⌘K</kbd>
               </div>
             </div>
@@ -611,7 +611,7 @@
     if (!auditoriaTicketsCache_.length) {
       cont.innerHTML = `
         <div class="text-center py-12 px-6 bg-white rounded-2xl border border-dashed border-slate-200 text-slate-500">
-          <div class="text-4xl mb-3">✅</div>
+          <div class="mb-3"><span class="material-symbols-outlined text-4xl text-emerald-500">task_alt</span></div>
           <strong class="text-slate-800 text-base block">Bandeja al día</strong>
           <p class="text-xs text-slate-400 mt-1">No hay tickets pendientes de auditoría o revisión técnica en este momento.</p>
         </div>

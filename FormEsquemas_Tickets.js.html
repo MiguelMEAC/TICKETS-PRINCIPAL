@@ -293,7 +293,7 @@
         },
         {
           nombre: 'personalRequerido', label: 'Personal requerido', tipo: 'pill_group', valorInicial: String(t.personal_requerido || 1),
-          ayuda: esProgramacion ? '🔒 Candado Logístico PROGRAMACION: Único parámetro editable junto al motivo.' : undefined,
+          ayuda: esProgramacion ? 'Candado Logístico PROGRAMACION: Único parámetro editable junto al motivo.' : undefined,
           opciones: [
             { value: '1', label: '1 Técnico', icon: 'person' },
             { value: '2', label: '2 Técnicos', icon: 'group' },
@@ -485,8 +485,8 @@
     const bannerInfo = '<div style="background:#f0f9ff;border:1px solid #bae6fd;border-left:4px solid #0284c7;border-radius:8px;padding:12px 14px;margin-bottom:15px;display:grid;grid-template-columns:repeat(auto-fit, minmax(160px, 1fr));gap:12px;text-align:left;font-size:0.85rem;">' +
       '<div><span style="color:#64748b;font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;">Cliente / Entidad</span><br><strong style="color:#0f172a;font-size:0.9rem;">' + escapeHtml(t.entidad_nombre || 'Sin cliente') + '</strong></div>' +
       '<div><span style="color:#64748b;font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;">Actividad</span><br><strong style="color:#0f172a;font-size:0.9rem;">' + escapeHtml(t.actividad_nombre || 'Sin actividad') + '</strong></div>' +
-      '<div><span style="color:#64748b;font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;">Zona de Atención</span><br><span class="badge" style="background:#0284c7;color:#fff;font-weight:700;font-size:0.8rem;padding:4px 8px;white-space:nowrap;display:inline-block;margin-top:2px;">📍 ' + escapeHtml(zona) + '</span></div>' +
-      '<div><span style="color:#64748b;font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;">Personal Requerido</span><br><span class="badge" style="background:#4f46e5;color:#fff;font-weight:700;font-size:0.8rem;padding:4px 8px;white-space:nowrap;display:inline-block;margin-top:2px;">👥 ' + personalReq + ' Técnico(s)</span></div>' +
+      '<div><span style="color:#64748b;font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;">Zona de Atención</span><br><span class="badge" style="background:#0284c7;color:#fff;font-weight:700;font-size:0.8rem;padding:4px 8px;white-space:nowrap;display:inline-flex;align-items:center;gap:4px;margin-top:2px;"><span class="material-symbols-outlined text-[13px]">location_on</span>' + escapeHtml(zona) + '</span></div>' +
+      '<div><span style="color:#64748b;font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;">Personal Requerido</span><br><span class="badge" style="background:#4f46e5;color:#fff;font-weight:700;font-size:0.8rem;padding:4px 8px;white-space:nowrap;display:inline-flex;align-items:center;gap:4px;margin-top:2px;"><span class="material-symbols-outlined text-[13px]">groups</span>' + personalReq + ' Técnico(s)</span></div>' +
     '</div>';
 
     return {
@@ -574,7 +574,7 @@
       width: 620,
       textoGuardar: 'Guardar y Enviar a Reprogramación',
       intro: '<div style="background:#fffbeb;border:1px solid #fde68a;border-left:4px solid #f59e0b;border-radius:8px;padding:12px;margin-bottom:12px;font-size:0.83rem;color:#92400e;line-height:1.45;">' +
-        '<strong>⏸️ Registro de Aplazamiento o Intervención:</strong> Si no hubo desplazamiento a terreno (predeterminado), puede guardar de inmediato o dejar justificación y evidencias opcionales. Si la cuadrilla sí asistió a terreno pero no culminó, registre el avance alcanzado, qué quedó pendiente y las evidencias de soporte para su posterior reprogramación.' +
+        '<strong class="inline-flex items-center gap-1"><span class="material-symbols-outlined text-[16px] text-amber-700">pause_circle</span> Registro de Aplazamiento o Intervención:</strong> Si no hubo desplazamiento a terreno (predeterminado), puede guardar de inmediato o dejar justificación y evidencias opcionales. Si la cuadrilla sí asistió a terreno pero no culminó, registre el avance alcanzado, qué quedó pendiente y las evidencias de soporte para su posterior reprogramación.' +
       '</div>',
       campos: conSecciones([
         {
@@ -624,7 +624,7 @@
     let htmlPrev = '';
     if (urlsPrev.length) {
       htmlPrev = '<div style="margin-bottom:12px;font-size:0.8rem;color:#334155;"><strong>Evidencias actuales registradas:</strong><br>' +
-        urlsPrev.map((u, i) => `<a href="${escapeHtml(u)}" target="_blank" rel="noopener noreferrer" style="color:#2563eb;text-decoration:underline;margin-right:8px;">📷 Foto ${i + 1} ↗</a>`).join('') +
+        urlsPrev.map((u, i) => `<a href="${escapeHtml(u)}" target="_blank" rel="noopener noreferrer" style="color:#2563eb;text-decoration:underline;margin-right:8px;display:inline-flex;align-items:center;gap:3px;"><span class="material-symbols-outlined text-[13px]">photo_camera</span>Foto ${i + 1} ↗</a>`).join('') +
       '</div>';
     }
     return {
@@ -632,7 +632,7 @@
       width: 600,
       textoGuardar: 'Subsanar y Reenviar a Auditoría',
       intro: '<div style="background:#eff6ff;border:1px solid #bfdbfe;border-left:4px solid #2563eb;border-radius:8px;padding:12px;margin-bottom:12px;font-size:0.83rem;color:#1e40af;line-height:1.45;">' +
-        '<strong>📝 Subsanación Directa de Soporte:</strong> La actividad técnica sí se realizó en terreno. Adjunte las evidencias fotográficas faltantes o notas aclaratorias para reenviar el ticket directamente a <strong>Auditoría</strong> sin requerir reprogramación de cuadrilla.' +
+        '<strong style="display:inline-flex;align-items:center;gap:4px;"><span class="material-symbols-outlined text-[16px] text-blue-700">edit_note</span>Subsanación Directa de Soporte:</strong> La actividad técnica sí se realizó en terreno. Adjunte las evidencias fotográficas faltantes o notas aclaratorias para reenviar el ticket directamente a <strong>Auditoría</strong> sin requerir reprogramación de cuadrilla.' +
       '</div>' + htmlPrev,
       campos: conSecciones([
         {
@@ -669,7 +669,7 @@
       width: 520,
       textoGuardar: 'Guardar Confirmación',
       intro: '<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-left:4px solid #16a34a;border-radius:8px;padding:12px;margin-bottom:12px;font-size:0.85rem;color:#166534;">' +
-        '<strong>🟢 Confirmación de Visita:</strong> Puede registrar una nota u observación de la confirmación (opcional).' +
+        '<strong style="display:inline-flex;align-items:center;gap:4px;"><span class="material-symbols-outlined text-[16px] text-emerald-600">check_circle</span>Confirmación de Visita:</strong> Puede registrar una nota u observación de la confirmación (opcional).' +
       '</div>',
       campos: conSecciones([
         {
@@ -690,7 +690,7 @@
       width: 520,
       textoGuardar: 'Guardar Novedad',
       intro: '<div style="background:#fffbeb;border:1px solid #fef3c7;border-left:4px solid #d97706;border-radius:8px;padding:12px;margin-bottom:12px;font-size:0.85rem;color:#92400e;">' +
-        '<strong>🟡 Novedad de Contacto:</strong> Indique la razón por la cual la visita queda pendiente de confirmación (ej. no contesta, pidió llamar más tarde, etc.).' +
+        '<strong style="display:inline-flex;align-items:center;gap:4px;"><span class="material-symbols-outlined text-[16px] text-amber-600">warning</span>Novedad de Contacto:</strong> Indique la razón por la cual la visita queda pendiente de confirmación (ej. no contesta, pidió llamar más tarde, etc.).' +
       '</div>',
       campos: conSecciones([
         {

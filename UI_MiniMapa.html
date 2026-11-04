@@ -89,17 +89,17 @@ async function mostrarMiniMapaModal(opts = {}) {
         <!-- Top Tools Overlay -->
         <div class="absolute top-2 right-2 z-[1000] flex items-center gap-1 flex-wrap justify-end">
           <button type="button" onclick="centrarMiniMapaDestino_()" class="h-7 px-2 bg-white/95 hover:bg-white text-slate-700 hover:text-[#FF5E14] text-[10.5px] font-semibold rounded-lg shadow-sm border border-slate-200 flex items-center gap-1 transition-all active:scale-95" title="Centrar cámara en el destino">
-            <span>🏫 Destino</span>
+            <span class="material-symbols-outlined text-[13px] text-[#FF5E14]">flag</span><span>Destino</span>
           </button>
           <button type="button" onclick="activarUbicacionTecnicoMiniMapa_()" id="btnMiniMapGpsUser" class="h-7 px-2 bg-white/95 hover:bg-white text-slate-700 hover:text-blue-600 text-[10.5px] font-semibold rounded-lg shadow-sm border border-slate-200 flex items-center gap-1 transition-all active:scale-95" title="Activar mi ubicación GPS">
-            <span id="iconMiniMapGpsUser">📍</span>
+            <span id="iconMiniMapGpsUser" class="material-symbols-outlined text-[13px]">my_location</span>
             <span id="labelMiniMapGpsUser">Mi GPS</span>
           </button>
           <button type="button" onclick="trazarRutaSugeridaMiniMapa_()" id="btnMiniMapRoute" class="h-7 px-2 bg-blue-600 hover:bg-blue-700 text-white text-[10.5px] font-semibold rounded-lg shadow-sm border border-blue-700 flex items-center gap-1 transition-all active:scale-95" title="Calcular ruta sugerida">
-            <span>🛣️ Ruta</span>
+            <span class="material-symbols-outlined text-[13px]">alt_route</span><span>Ruta</span>
           </button>
           <button type="button" onclick="alternarCapaMiniMapa_()" class="h-7 w-7 bg-white/95 hover:bg-white text-slate-700 text-[11px] rounded-lg shadow-sm border border-slate-200 flex items-center justify-center transition-all active:scale-95" title="Alternar Modo Claro / Oscuro">
-            <span id="miniMapLayerIcon">🌓</span>
+            <span id="miniMapLayerIcon" class="material-symbols-outlined text-[14px]">contrast</span>
           </button>
         </div>
 
@@ -113,7 +113,7 @@ async function mostrarMiniMapaModal(opts = {}) {
 
           <!-- Discrete Route Pill on Map -->
           <div id="miniMapTelemetryPill" class="hidden pointer-events-auto bg-slate-950/90 backdrop-blur-md border border-slate-700 text-white rounded-lg px-2.5 py-0.5 shadow-lg flex items-center gap-1.5 font-mono text-[10.5px]">
-            <span class="text-blue-400">🛣️</span>
+            <span class="material-symbols-outlined text-[14px] text-blue-400">alt_route</span>
             <span id="miniMapTelemetryPillText" class="font-bold text-sky-200">-- km · --</span>
           </div>
         </div>
@@ -125,13 +125,13 @@ async function mostrarMiniMapaModal(opts = {}) {
           <div class="min-w-0 flex-1">
             <div class="font-semibold text-slate-800 leading-tight truncate">${escapeHtml(direccion)}</div>
             <div class="text-[11px] text-slate-500 mt-0.5 flex items-center gap-2 flex-wrap">
-              ${telefono ? `<span class="inline-flex items-center gap-1 font-mono font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 px-1.5 py-0.5 rounded cursor-pointer transition-colors" onclick="copiarTelefonoMiniMapa_('${escapeHtml(telefono)}')">📞 ${escapeHtml(telefono)}</span>` : ''}
+              ${telefono ? `<span class="inline-flex items-center gap-1 font-mono font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 px-1.5 py-0.5 rounded cursor-pointer transition-colors" onclick="copiarTelefonoMiniMapa_('${escapeHtml(telefono)}')"><span class="material-symbols-outlined text-[12px]">call</span>${escapeHtml(telefono)}</span>` : ''}
               <span class="text-slate-400 truncate">${escapeHtml(subtitulo)}</span>
             </div>
           </div>
 
           <button type="button" onclick="copiarCoordenadasMiniMapa_('${coordsStr}')" id="btnCopiarCoordsMiniMapa" class="shrink-0 inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 border border-slate-200 px-2.5 py-1.5 rounded-lg transition-all active:scale-95" title="Copiar coordenadas al portapapeles">
-            <span>📋</span>
+            <span class="material-symbols-outlined text-[13px]">content_copy</span>
             <span id="labelCopiarCoords">Copiar GPS</span>
           </button>
         </div>
@@ -139,7 +139,7 @@ async function mostrarMiniMapaModal(opts = {}) {
         <!-- Clean Route Card in Data Tray -->
         <div id="miniMapTelemetryCard" class="hidden px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2.5 transition-all">
           <div class="flex items-center gap-2.5 min-w-0">
-            <span class="w-7 h-7 rounded-lg bg-blue-600 text-white flex items-center justify-center text-xs shadow-2xs shrink-0">🛣️</span>
+            <span class="w-7 h-7 rounded-lg bg-blue-600 text-white flex items-center justify-center text-xs shadow-2xs shrink-0"><span class="material-symbols-outlined text-[16px]">alt_route</span></span>
             <div class="min-w-0">
               <span class="text-[9.5px] font-bold text-slate-500 uppercase tracking-wider block">Ruta Sugerida</span>
               <span id="miniMapTelemetryText" class="text-xs font-mono font-bold text-slate-800 truncate block">Calculando ruta...</span>
@@ -149,8 +149,8 @@ async function mostrarMiniMapaModal(opts = {}) {
         <!-- Navigation Dock Footer -->
         <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
           <div class="flex items-center gap-1.5">
-            <a id="btnMiniMapLinkWaze" href="${wazeUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-[11px] font-medium text-cyan-800 bg-cyan-50 hover:bg-cyan-100 border border-cyan-200 px-2.5 py-1.5 rounded-lg transition-colors"><span>🚗 Waze ↗</span></a>
-            <a id="btnMiniMapLinkGoogle" href="${googleMapsUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-[11px] font-medium text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200 px-2.5 py-1.5 rounded-lg transition-colors"><span>🗺️ Google Maps ↗</span></a>
+            <a id="btnMiniMapLinkWaze" href="${wazeUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-[11px] font-medium text-cyan-800 bg-cyan-50 hover:bg-cyan-100 border border-cyan-200 px-2.5 py-1.5 rounded-lg transition-colors"><span class="material-symbols-outlined text-[13px]">directions_car</span><span>Waze ↗</span></a>
+            <a id="btnMiniMapLinkGoogle" href="${googleMapsUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-[11px] font-medium text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200 px-2.5 py-1.5 rounded-lg transition-colors"><span class="material-symbols-outlined text-[13px]">map</span><span>Google Maps ↗</span></a>
           </div>
           <button type="button" onclick="Swal.close()" class="bg-[#0B132B] hover:bg-slate-900 text-white text-[12px] font-semibold px-4 py-1.5 rounded-lg shadow-sm transition-all active:scale-95">Cerrar Mapa</button>
         </div>
@@ -262,7 +262,7 @@ function alternarCapaMiniMapa_() {
     }
   }
   const ico = document.getElementById('miniMapLayerIcon');
-  if (ico) ico.innerText = _miniMapIsDark ? '☀️' : '🌓';
+  if (ico) ico.innerText = _miniMapIsDark ? 'light_mode' : 'contrast';
 }
 window.alternarCapaMiniMapa_ = alternarCapaMiniMapa_;
 
@@ -297,7 +297,7 @@ function activarUbicacionTecnicoMiniMapa_(callbackExito) {
   const lblGps = document.getElementById('labelMiniMapGpsUser');
   const icoGps = document.getElementById('iconMiniMapGpsUser');
   if (lblGps) lblGps.innerText = 'Buscando GPS...';
-  if (icoGps) icoGps.innerText = '⏳';
+  if (icoGps) icoGps.innerText = 'sync';
 
   navigator.geolocation.getCurrentPosition(
     pos => {
@@ -307,7 +307,7 @@ function activarUbicacionTecnicoMiniMapa_(callbackExito) {
       _miniMapUserCoords = { lat: uLat, lng: uLng, accuracy: acc };
 
       if (lblGps) lblGps.innerText = 'Mi Ubicación';
-      if (icoGps) icoGps.innerText = '📍';
+      if (icoGps) icoGps.innerText = 'my_location';
 
       _renderizarMarcadorUsuarioMiniMapa_(uLat, uLng, acc);
       _actualizarEnlacesNavegacionConOrigen_(uLat, uLng);
@@ -329,7 +329,7 @@ function activarUbicacionTecnicoMiniMapa_(callbackExito) {
     err => {
       console.warn('Geolocalización del dispositivo no disponible:', err);
       if (lblGps) lblGps.innerText = 'Mi Ubicación';
-      if (icoGps) icoGps.innerText = '📍';
+      if (icoGps) icoGps.innerText = 'my_location';
 
       // Fallback inteligente: Usar Base Operativa de la Zona para no bloquear el trazado
       const zNorm = String((_miniMapDestCoords && _miniMapDestCoords.zona) || '').toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -401,7 +401,7 @@ function _renderizarMarcadorUsuarioMiniMapa_(uLat, uLng, acc) {
     popupAnchor: [0, -10]
   });
 
-  const popupTitle = esBase ? `📍 ${_miniMapUserCoords.nombre}` : '📍 Tu Ubicación Actual';
+  const popupTitle = esBase ? _miniMapUserCoords.nombre : 'Tu Ubicación Actual';
   const popupSub = esBase ? 'Punto de partida operativo' : 'Técnico / Dispositivo en Terreno';
 
   _miniMapUserMarker = L.marker([uLat, uLng], { icon: userIcon }).addTo(_miniMapInstance);
