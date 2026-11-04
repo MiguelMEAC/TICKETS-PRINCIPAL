@@ -102,7 +102,7 @@
       .map(v => '<option value="' + escapeHtml(v) + '">' + escapeHtml(v) + '</option>').join('');
 
     const botonCrearHtml = puedeCrear
-      ? '<button id="btnCrearTicket" class="btn-op btn-op-primary font-semibold" style="height:38px;"><span class="material-symbols-outlined text-[18px]">add_circle</span><span>+ Nuevo Ticket</span></button>'
+      ? '<button id="btnCrearTicket" class="btn-op btn-op-primary font-semibold h-[38px]"><span class="material-symbols-outlined text-[18px]">add_circle</span><span>+ Nuevo Ticket</span></button>'
       : '';
 
 
@@ -411,11 +411,11 @@ window.vistaInicio = vistaInicio;
         </label>
       </div>
       <div class="inline-flex gap-1.5 items-center flex-wrap">
-        <button class="btn-op btn-op-secondary btn-op-sm" id="tkFirst" ${esPrimero ? 'disabled style="opacity:0.4;cursor:not-allowed;"' : ''} title="Primera página">⏮ Primera</button>
-        <button class="btn-op btn-op-secondary btn-op-sm" id="tkPrev" ${esPrimero ? 'disabled style="opacity:0.4;cursor:not-allowed;"' : ''} title="Página anterior">◀ Anterior</button>
+        <button class="btn-op btn-op-secondary btn-op-sm ${esPrimero ? 'opacity-40 cursor-not-allowed' : ''}" id="tkFirst" ${esPrimero ? 'disabled' : ''} title="Primera página">⏮ Primera</button>
+        <button class="btn-op btn-op-secondary btn-op-sm ${esPrimero ? 'opacity-40 cursor-not-allowed' : ''}" id="tkPrev" ${esPrimero ? 'disabled' : ''} title="Página anterior">◀ Anterior</button>
         <span class="data-mono text-xs font-semibold px-2.5 py-1 rounded bg-surface-container border border-outline-variant/20">Página ${p} / ${totPags}</span>
-        <button class="btn-op btn-op-secondary btn-op-sm" id="tkNext" ${esUltimo ? 'disabled style="opacity:0.4;cursor:not-allowed;"' : ''} title="Página siguiente">Siguiente ▶</button>
-        <button class="btn-op btn-op-secondary btn-op-sm" id="tkLast" ${esUltimo ? 'disabled style="opacity:0.4;cursor:not-allowed;"' : ''} title="Última página">Última ⏭</button>
+        <button class="btn-op btn-op-secondary btn-op-sm ${esUltimo ? 'opacity-40 cursor-not-allowed' : ''}" id="tkNext" ${esUltimo ? 'disabled' : ''} title="Página siguiente">Siguiente ▶</button>
+        <button class="btn-op btn-op-secondary btn-op-sm ${esUltimo ? 'opacity-40 cursor-not-allowed' : ''}" id="tkLast" ${esUltimo ? 'disabled' : ''} title="Última página">Última ⏭</button>
       </div>
     `;
 

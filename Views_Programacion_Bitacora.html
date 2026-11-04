@@ -241,7 +241,7 @@
           </div>
         </div>
         <!-- Timeline de Eventos -->
-        <div class="flex-1 overflow-y-auto pr-1 space-y-2.5 custom-scrollbar max-h-[55vh] sm:max-h-[50vh]" style="-webkit-overflow-scrolling: touch; overscroll-behavior: contain;">
+        <div class="flex-1 overflow-y-auto pr-1 space-y-2.5 custom-scrollbar max-h-[55vh] sm:max-h-[50vh] touch-scroll-contain">
           ${listaTraza.length === 0 ? `
             <div class="py-8 px-4 text-center bg-slate-50/70 rounded-2xl border border-dashed border-slate-200 flex flex-col items-center justify-center gap-2">
               <div class="w-12 h-12 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center">
@@ -368,7 +368,7 @@
           </button>
         </div>
         <!-- Contenedor scrollable de eventos -->
-        <div id="bitacoraListaCont" class="flex-1 overflow-y-auto pr-1 space-y-2.5 custom-scrollbar max-h-[58vh] sm:max-h-[55vh]" style="-webkit-overflow-scrolling: touch; overscroll-behavior: contain;">
+        <div id="bitacoraListaCont" class="flex-1 overflow-y-auto pr-1 space-y-2.5 custom-scrollbar max-h-[58vh] sm:max-h-[55vh] touch-scroll-contain">
           ${bitacora.length === 0 ? `
             <div class="p-8 sm:p-10 text-center text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
               <span class="material-symbols-outlined text-3xl mb-1 text-slate-300">feed</span>

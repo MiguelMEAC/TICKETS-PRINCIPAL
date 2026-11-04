@@ -151,7 +151,7 @@ async function cambiarNodoSeleccionadoRF(nombreNodo) {
   if (pistas) pistas.innerHTML = '<div class="text-center text-xs text-slate-400 py-6">Calculando ocupación y cruce de canales...</div>';
 
   try {
-    const fnLlamar = typeof window.api === 'function' ? () => window.api('obtenerFrecuenciasPorNodo', [nombreNodo]) : () => new Promise((res, rej) => google.script.run.withSuccessHandler(res).withFailureHandler(rej).obtenerFrecuenciasPorNodo(nombreNodo));
+    const fnLlamar = typeof window.api === 'function' ? () => window.api('obtenerFrecuenciasPorNodo', nombreNodo) : () => new Promise((res, rej) => google.script.run.withSuccessHandler(res).withFailureHandler(rej).obtenerFrecuenciasPorNodo(nombreNodo));
     const res = await fnLlamar();
     if (!res || !res.ok) {
       notificarRF_(res && res.error ? res.error : 'Error cargando frecuencias.', true);
@@ -388,7 +388,7 @@ async function conmutarEstadoRadioUI_(frecId, activar) {
   if (!frecId) return;
   const nuevoVal = activar ? 'SI' : 'NO';
   try {
-    const fnLlamar = typeof window.api === 'function' ? () => window.api('cambiarEstadoRadioAP', [frecId, nuevoVal]) : () => new Promise((res, rej) => google.script.run.withSuccessHandler(res).withFailureHandler(rej).cambiarEstadoRadioAP(frecId, nuevoVal));
+    const fnLlamar = typeof window.api === 'function' ? () => window.api('cambiarEstadoRadioAP', frecId, nuevoVal) : () => new Promise((res, rej) => google.script.run.withSuccessHandler(res).withFailureHandler(rej).cambiarEstadoRadioAP(frecId, nuevoVal));
     const res = await fnLlamar();
     if (!res || !res.ok) return notificarRF_(res && res.error ? res.error : 'No se pudo conmutar el estado del radio.', true);
     notificarRF_(res.mensaje || 'Estado conmutado.', false);
@@ -427,7 +427,7 @@ async function guardarNuevaTorreInfraUI(event) {
   };
 
   try {
-    const fnLlamar = typeof window.api === 'function' ? () => window.api('crearNodoInfraestructuraRF', [datos]) : () => new Promise((res, rej) => google.script.run.withSuccessHandler(res).withFailureHandler(rej).crearNodoInfraestructuraRF(datos));
+    const fnLlamar = typeof window.api === 'function' ? () => window.api('crearNodoInfraestructuraRF', datos) : () => new Promise((res, rej) => google.script.run.withSuccessHandler(res).withFailureHandler(rej).crearNodoInfraestructuraRF(datos));
     const res = await fnLlamar();
     if (btn) btn.disabled = false;
     if (!res || !res.ok) {
@@ -458,6 +458,7 @@ function abrirFormularioFrecuencia_(frecId) {
   document.getElementById('frecForm_id').value = '';
   document.getElementById('frecForm_nodo').value = estadoFrecuenciasRF_.nodoActual || '';
 
+  const elEstado = document.getElementById('frecForm_estado');
   if (frecId) {
     const enlace = estadoFrecuenciasRF_.enlaces.find(e => e.frecuencia_id === frecId);
     if (enlace) {
@@ -468,9 +469,11 @@ function abrirFormularioFrecuencia_(frecId) {
       document.getElementById('frecForm_canal').value = String(enlace.canal_mhz || '20');
       document.getElementById('frecForm_frec').value = enlace.frecuencia_mhz || '';
       document.getElementById('frecForm_ref').value = enlace.referencia_equipo || '';
+      if (elEstado) elEstado.value = enlace.esta_activo ? 'ACTIVO' : 'INACTIVO';
     }
   } else {
     if (lblTitulo) lblTitulo.textContent = 'Nuevo Enlace de Radiofrecuencia';
+    if (elEstado) elEstado.value = 'ACTIVO';
   }
 
   recalcularMinMaxForm_();
@@ -498,17 +501,20 @@ async function guardarFrecuenciaNodoUI(event) {
   const btn = document.getElementById('btnGuardarFrecForm');
   if (btn) btn.disabled = true;
 
+  const esAct = (document.getElementById('frecForm_estado')?.value || 'ACTIVO') === 'ACTIVO';
   const datos = {
     frecuencia_id: document.getElementById('frecForm_id').value,
     nodo_nombre: document.getElementById('frecForm_nodo').value,
     ap_nombre: document.getElementById('frecForm_ap').value,
     canal_mhz: Number(document.getElementById('frecForm_canal').value),
     frecuencia_mhz: Number(document.getElementById('frecForm_frec').value),
-    referencia_equipo: document.getElementById('frecForm_ref').value
+    referencia_equipo: document.getElementById('frecForm_ref').value,
+    estado: esAct ? 'ACTIVO' : 'INACTIVO',
+    activo: esAct ? 'SI' : 'NO'
   };
 
   try {
-    const fnLlamar = typeof window.api === 'function' ? () => window.api('guardarFrecuenciaNodo', [datos]) : () => new Promise((res, rej) => google.script.run.withSuccessHandler(res).withFailureHandler(rej).guardarFrecuenciaNodo(datos));
+    const fnLlamar = typeof window.api === 'function' ? () => window.api('guardarFrecuenciaNodo', datos) : () => new Promise((res, rej) => google.script.run.withSuccessHandler(res).withFailureHandler(rej).guardarFrecuenciaNodo(datos));
     const res = await fnLlamar();
     if (btn) btn.disabled = false;
     if (!res || !res.ok) return notificarRF_(res && res.error ? res.error : 'No se pudo guardar la frecuencia.', true);

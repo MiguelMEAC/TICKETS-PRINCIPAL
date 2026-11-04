@@ -1,6 +1,33 @@
-# BITÁCORA HISTÓRICA DE EJECUCIÓN AUTÓNOMA NOCTURNA (CHANGELOG)
-### Sistema de Gestión de Tickets TeleOps · Turno 23:00 a 06:00 AM
+# BITÁCORA HISTÓRICA DE EJECUCIÓN AUTÓNOMA NOCTURNA Y EXTENDIDA (CHANGELOG)
+### Sistema de Gestión de Tickets TeleOps · Turno Extendido (08:30 AM - 10:30 AM)
 **Lead Full-Stack Architect & Staff Engineer**
+
+---
+
+## [10:30 AM] - CIERRE TURNO EXTENDIDO: CORRECCIÓN AP TOGGLE, CENTRALIZACIÓN STITCH Y REDISEÑO DE FORMULARIOS
+- **1. Corrección Crítica del Conmutador de Estado de Radios AP (`Modulo_Frecuencias.gs` y `Views_Frecuencias_Logica.js.html`):**
+  - **Fallo identificado:** El botón para pasar un AP de activo a desactivado fallaba arrojando error de enlace no encontrado.
+  - **Causa raíz:** En el frontend (`Views_Frecuencias_Logica.js.html`), `window.api('cambiarEstadoRadioAP', [frecId, nuevoVal])` envolvía los argumentos en un array extra. El backend recibía `['FRQ-0001', 'NO']` que se convertía en `"FRQ-0001,NO"` e intentaba buscar ese ID inexistente.
+  - **Filtro de exclusión:** `obtenerFrecuenciasPorNodo` filtraba por `activo === 'SI'`, haciendo que al apagar un AP desapareciera de la vista impidiendo encenderlo. Se corrigió para excluir únicamente `estado === 'ELIMINADO'`.
+  - **Hardcoding de análisis:** En `detectarColisionesRF_` el campo `esta_activo: true` estaba en duro, ignorando el estado real del registro. Corregido para respetar `activo` y `estado`.
+  - **Evidencia en vivo:** Probado y validado en tiempo real en la pantalla del usuario (AP apagado `INACTIVO`/`NO` y reactivado `ACTIVO`/`SI`). Capturas en `capturas/93_auditoria_frecuencias_toggle_ap/`.
+
+- **2. Rediseño Estético de Selectores Píldora (`pill_group`) en Modal "+ Nuevo Ticket" (`FormKit` + `CSS_Components.html`):**
+  - **Fallo identificado (reportado por el usuario):** En la sección "1. Clasificación Operativa", las opciones se mostraban como texto plano apelmazado sin bordes ni separación (`OR- ClienteINT- Interno`, `BajaMediaAlta`) y con caracteres rotos (`[]`) debido a emojis directos.
+  - **Solución implementada:**
+    - Se crearon las clases `.pill-group` y `.pill` en `CSS_Components.html` con estética de control segmentado boutique (fondo sutil, bordes suaves, hover fluido, estado activo con contraste oscuro y acentos de color específicos para Prioridad Baja/Azul, Media/Ámbar y Alta/Rosa).
+    - En `FormEsquemas_Tickets.js.html`, se reemplazaron los emojis crudos por **Google Material Symbols** oficiales (`person`, `home_repair_service`, `home`, `school`, `cell_tower`, `arrow_downward`, `drag_handle`, `arrow_upward`, `group`, `groups`).
+  - **Evidencia visual:** Capturas comparativas en `capturas/101_fix_estetica_modal_pills/` (`01_modal_nuevo_ticket_corregido.png`, `02_modal_pills_interaccion_activa.png`, `03_modal_pills_movil_390x844.png`).
+
+- **3. Centralización Masiva de Estilos Inline (>130 estilos eliminados):**
+  - Eliminación total de estilos inline en `Views_Auditoria_Acciones.html` (77), `Views_Reportes_Bonificaciones.html` (27), `Views_Admin_CRUD.html` (19), `Views_Dashboard_Markup.html`, `Views_Dashboard_Shell.html`, `Views_SmartHub_ModalControlador.html`, `Views_SmartHub_ModalMarkup.html` y `Views_Programacion_Bitacora.html`.
+  - Reemplazo por clases semánticas centralizadas en `CSS_Components.html`.
+  - Cumplimiento inmutable: Todos los archivos se mantienen estrictamente bajo el límite de 800 líneas (ningún archivo supera las 740 líneas).
+
+- **4. Auditoría Transversal Multi-dispositivo y Smoke Test Final:**
+  - Recorrido completo por las 4 vistas principales (Mesa de Tickets, Programación & Agenda, SmartHub Cuadrillas y Auditoría & Cierres) en Desktop (`1440x900`), Tablet (`768x1024`) y Móvil (`390x844`).
+  - CERO errores de consola de aplicación (`SyntaxError: 0`, `TypeError: 0`, `ReferenceError: 0`).
+  - Evidencias en `capturas/100_auditoria_transversal_final/`.
 
 ---
 

@@ -130,7 +130,7 @@
       await vistaReportePuntos('#adminContent');
     } else if (subvista === 'Auditoria') {
       $('#adminContent').innerHTML = `
-        <div style="background:var(--color-surface-container-low, #eef2ff);border-left:4px solid var(--color-primary-op, #2563eb);padding:12px;margin-bottom:15px;font-size:0.85rem;color:var(--color-text-primary, #1e1b4b);border-radius:var(--radius-sm, 6px);">
+        <div class="fk-intro mb-4 text-xs text-slate-800">
           <strong>Diferencia con Reporte:</strong> La <em>Auditoría</em> es una herramienta de <strong>seguridad y trazabilidad técnica</strong>. Permite rastrear qué usuario (correo) modificó información, qué cambios realizó y la justificación dada, abarcando todos los módulos (tickets, configuraciones, usuarios).
         </div>
         <div class="admin-filter-bar flex flex-wrap items-center gap-2.5 p-3 bg-white border border-slate-200/90 rounded-xl mb-4 shadow-2xs">
@@ -146,9 +146,9 @@
           <button type="button" class="btn-op btn-op-secondary btn-op-sm flex items-center gap-1 shadow-xs" id="btnAuditLimpiar">
             <span class="material-symbols-outlined text-[16px]">clear_all</span> Limpiar
           </button>
-          <span id="auditContador" class="admin-badge-status admin-badge-busqueda hidden font-data-mono" style="margin-left:auto;"></span>
+          <span id="auditContador" class="admin-badge-status admin-badge-busqueda hidden font-data-mono ml-auto"></span>
         </div>
-        <div class="table-wrap" id="auditTabla" style="position:relative;background:var(--color-surface, #fff);border:1px solid var(--color-border-default, #e2e8f0);border-radius:var(--radius-lg, 12px);overflow:hidden;box-shadow:var(--shadow-card);"></div>
+        <div class="table-wrap rep-table-container" id="auditTabla"></div>
       `;
 
       let audSeq = 0;
@@ -159,7 +159,7 @@
         const desde = elD ? elD.value : '';
         const hasta = elH ? elH.value : '';
         const cont = $('#auditTabla');
-        if (cont) cont.innerHTML = '<div style="text-align:center;padding:26px;color:var(--color-text-secondary);"><div class="spinner" style="width:28px;height:28px;margin:0 auto 8px;"></div><span style="font-size:.78rem;font-weight:600;">Consultando auditoría...</span></div>';
+        if (cont) cont.innerHTML = '<div class="admin-loading-box"><div class="spinner w-7 h-7 mx-auto mb-2"></div><span class="text-xs font-semibold text-slate-600">Consultando auditoría...</span></div>';
         try {
           const r = await api('auditoria', buscar, desde, hasta);
           if (seq !== audSeq) return;
@@ -167,11 +167,11 @@
           const cnt = $('#auditContador');
           if (cnt) { cnt.classList.remove('hidden'); cnt.innerHTML = `<span class="admin-badge-dot"></span> 📜 ${filas.length} registro${filas.length !== 1 ? 's' : ''}`; }
           if (cont) {
-            cont.innerHTML = `<table class="table-dense"><thead><tr><th>Fecha / Hora</th><th>Usuario</th><th>Acción</th><th>Referencia (ID)</th></tr></thead><tbody>${filas.map(x => `<tr class="hover:bg-surface-container-low transition-colors"><td><span class="data-mono" style="font-size:0.75rem;">${new Date(x.fecha).toLocaleString('es-CO')}</span></td><td>${escapeHtml(x.usuario_email)}</td><td><span class="badge" style="background:#e0e0e0;color:#333;">${escapeHtml(x.accion)}</span></td><td><strong class="data-mono">${escapeHtml(x.entidad_id)}</strong></td></tr>`).join('') || '<tr><td colspan="4" style="text-align:center;padding:24px;color:var(--color-text-secondary);">No hay registros de auditoría.</td></tr>'}</tbody></table>`;
+            cont.innerHTML = `<table class="table-dense"><thead><tr><th>Fecha / Hora</th><th>Usuario</th><th>Acción</th><th>Referencia (ID)</th></tr></thead><tbody>${filas.map(x => `<tr class="hover:bg-surface-container-low transition-colors"><td><span class="data-mono text-xs">${new Date(x.fecha).toLocaleString('es-CO')}</span></td><td>${escapeHtml(x.usuario_email)}</td><td><span class="badge bg-slate-200 text-slate-800">${escapeHtml(x.accion)}</span></td><td><strong class="data-mono">${escapeHtml(x.entidad_id)}</strong></td></tr>`).join('') || '<tr><td colspan="4" class="text-center p-6 text-slate-400">No hay registros de auditoría.</td></tr>'}</tbody></table>`;
           }
         } catch (e) {
           if (seq !== audSeq) return;
-          if (cont) cont.innerHTML = `<p style="color:var(--color-rose, red);padding:14px;font-weight:600;">Error: ${escapeHtml(e.message)}</p>`;
+          if (cont) cont.innerHTML = `<p class="text-rose-600 p-3.5 font-semibold text-xs">Error: ${escapeHtml(e.message)}</p>`;
         }
       };
 
@@ -230,8 +230,8 @@
         </select>
         <select id="tkAdminZona" class="admin-zone-select"><option value="">Zona: Todas</option></select>
       </div>
-      <div class="table-wrap" id="tkAdminTabla" style="position:relative;background:var(--color-surface, #fff);border:1px solid var(--color-border-default, #e2e8f0);border-radius:var(--radius-lg, 12px);overflow:hidden;box-shadow:var(--shadow-card);"></div>
-      <div class="pagination" id="adminTkPag" style="display:flex;justify-content:center;gap:10px;align-items:center;margin-top:15px;"></div>`;
+      <div class="table-wrap rep-table-container" id="tkAdminTabla"></div>
+      <div class="pagination admin-pagination-dock" id="adminTkPag"></div>`;
 
     const poblarZonas = (zonas) => {
       const sel = $('#tkAdminZona');
@@ -254,7 +254,7 @@
     const render = async () => {
       const seq = ++adminTkReq;
       const cont = $('#tkAdminTabla');
-      if (cont) cont.innerHTML = '<div style="text-align:center;padding:26px;color:var(--color-text-secondary);"><div class="spinner" style="width:28px;height:28px;margin:0 auto 8px;"></div><span style="font-size:.78rem;font-weight:600;">Consultando tickets...</span></div>';
+      if (cont) cont.innerHTML = '<div class="admin-loading-box"><div class="spinner w-7 h-7 mx-auto mb-2"></div><span class="text-xs font-semibold text-slate-600">Consultando tickets...</span></div>';
       try {
         const r = await api('listarTicketsPaginado', {
           buscar: adminTkState.buscar,
@@ -276,10 +276,10 @@
             <table class="table-dense">
               <thead>
                 <tr>
-                  <th style="width:110px;">ID Ticket</th>
+                  <th class="w-28">ID Ticket</th>
                   <th>Cliente / Entidad</th>
-                  <th style="width:130px;">Estado</th>
-                  <th style="width:160px;text-align:right;">Acciones</th>
+                  <th class="w-32">Estado</th>
+                  <th class="w-40 text-right">Acciones</th>
                 </tr>
               </thead>
               <tbody>
@@ -297,13 +297,13 @@
                         <div class="text-[11px] text-secondary">${escapeHtml(t.actividad_nombre || '')}</div>
                       </td>
                       <td><span class="badge ${escapeHtml(t.estado)}">${escapeHtml(t.estado)}</span></td>
-                      <td style="text-align:right;">
+                      <td class="text-right">
                         <button class="btn-op btn-op-secondary btn-op-sm" onclick='editarTicketAdminUI(decodeURIComponent("${encodeURIComponent(JSON.stringify(t)).replace(/'/g, '%27')}"))'>Editar</button>
                         <button class="btn-op btn-op-destructive btn-op-sm" onclick='cancelarTicketAdminUI("${escapeHtml(t.ticket_id)}")'>Cancelar</button>
                       </td>
                     </tr>
                   `;
-                }).join('') || '<tr><td colspan="4" style="text-align:center;padding:24px;color:var(--color-text-secondary);">No hay tickets coincidentes.</td></tr>'}
+                }).join('') || '<tr><td colspan="4" class="text-center p-6 text-slate-400">No hay tickets coincidentes.</td></tr>'}
               </tbody>
             </table>`;
         }
@@ -335,11 +335,11 @@
                 </label>
               </div>
               <div class="flex items-center gap-1.5 flex-wrap">
-                <button class="btn-op btn-op-secondary btn-op-sm" id="atkFirst" ${esAtkPrimero ? 'disabled style="opacity:0.4;cursor:not-allowed;"' : ''} title="Primera página">⏮ Primera</button>
-                <button class="btn-op btn-op-secondary btn-op-sm" id="atkPrev" ${esAtkPrimero ? 'disabled style="opacity:0.4;cursor:not-allowed;"' : ''} title="Página anterior">◀ Anterior</button>
+                <button class="btn-op btn-op-secondary btn-op-sm ${esAtkPrimero ? 'opacity-40 cursor-not-allowed' : ''}" id="atkFirst" ${esAtkPrimero ? 'disabled' : ''} title="Primera página">⏮ Primera</button>
+                <button class="btn-op btn-op-secondary btn-op-sm ${esAtkPrimero ? 'opacity-40 cursor-not-allowed' : ''}" id="atkPrev" ${esAtkPrimero ? 'disabled' : ''} title="Página anterior">◀ Anterior</button>
                 <span class="data-mono font-bold text-xs px-2 py-1 rounded bg-surface-container border border-outline-variant/20">Página ${p} de ${totPags}</span>
-                <button class="btn-op btn-op-secondary btn-op-sm" id="atkNext" ${esAtkUltimo ? 'disabled style="opacity:0.4;cursor:not-allowed;"' : ''} title="Página siguiente">Siguiente ▶</button>
-                <button class="btn-op btn-op-secondary btn-op-sm" id="atkLast" ${esAtkUltimo ? 'disabled style="opacity:0.4;cursor:not-allowed;"' : ''} title="Última página">Última ⏭</button>
+                <button class="btn-op btn-op-secondary btn-op-sm ${esAtkUltimo ? 'opacity-40 cursor-not-allowed' : ''}" id="atkNext" ${esAtkUltimo ? 'disabled' : ''} title="Página siguiente">Siguiente ▶</button>
+                <button class="btn-op btn-op-secondary btn-op-sm ${esAtkUltimo ? 'opacity-40 cursor-not-allowed' : ''}" id="atkLast" ${esAtkUltimo ? 'disabled' : ''} title="Última página">Última ⏭</button>
               </div>
             </div>`;
 
@@ -358,7 +358,7 @@
         }
       } catch (e) {
         if (seq !== adminTkReq) return;
-        if (cont) cont.innerHTML = `<div style="text-align:center;padding:24px;color:var(--color-rose, #dc2626);font-weight:600;">Error cargando datos: ${escapeHtml(e.message)}</div>`;
+        if (cont) cont.innerHTML = `<div class="text-center p-6 text-rose-600 font-semibold text-xs">Error cargando datos: ${escapeHtml(e.message)}</div>`;
       }
     };
 

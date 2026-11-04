@@ -160,14 +160,14 @@ function renderizarSmartHubModalHtml_(p) {
     let matsHtml = '';
     if (Array.isArray(arrMats) && arrMats.length) {
       matsHtml = arrMats.map(m => [
-        '<div class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-slate-50 border border-slate-200/90 rounded-lg text-xs font-mono text-slate-800 shadow-2xs" style="white-space:normal;word-break:break-word;">',
+        '<div class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-slate-50 border border-slate-200/90 rounded-lg text-xs font-mono text-slate-800 shadow-2xs whitespace-normal break-words">',
         '  <span class="w-1.5 h-1.5 rounded-full ' + (m.tipo === 'EQUIPO' ? 'bg-blue-600' : 'bg-emerald-600') + '"></span>',
         '  <span class="font-semibold text-slate-900">' + escapeHtml(m.nombre || 'Material') + '</span>',
         '  <span class="px-1.5 py-0.2 rounded bg-white text-blue-700 font-bold border border-slate-200 text-[11px]">× ' + escapeHtml(m.cantidad || 1) + '</span>',
         '</div>'
       ].join('')).join('');
     } else if (typeof t.materiales === 'string' && t.materiales.trim() && !t.materiales.trim().startsWith('[') && !t.materiales.trim().startsWith('{')) {
-      matsHtml = '<div class="font-mono text-slate-800 text-xs font-medium" style="white-space:normal;word-break:break-word;">' + escapeHtml(t.materiales) + '</div>';
+      matsHtml = '<div class="font-mono text-slate-800 text-xs font-medium whitespace-normal break-words">' + escapeHtml(t.materiales) + '</div>';
     } else {
       matsHtml = '<span class="text-slate-400 text-xs italic">Sin materiales asignados</span>';
     }

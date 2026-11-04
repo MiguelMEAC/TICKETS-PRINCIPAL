@@ -47,16 +47,16 @@
       : (Array.isArray(tObj?.materiales) ? tObj.materiales : []);
     const matsModalHtml = arrMatsModal.length
       ? arrMatsModal.map(m => `
-          <span style="display:inline-flex;align-items:center;gap:4px;padding:3px 8px;background:#fff;border:1px solid #cbd5e1;border-radius:6px;font-size:0.75rem;font-family:var(--font-mono, monospace);">
-            📦 <strong>${escapeHtml(m.nombre || '')}</strong> <span style="color:#2563eb;font-weight:700;">× ${escapeHtml(m.cantidad || 1)}</span>
+          <span class="aud-material-pill">
+            📦 <strong>${escapeHtml(m.nombre || '')}</strong> <span class="text-blue-600 font-bold">× ${escapeHtml(m.cantidad || 1)}</span>
           </span>
         `).join('')
-      : '<span style="color:var(--color-text-secondary);font-size:0.8rem;font-style:italic;">Sin materiales registrados en esta intervención</span>';
+      : '<span class="text-slate-500 text-xs italic">Sin materiales registrados en esta intervención</span>';
 
     // Evidencias fotográficas
     const rawEv = String(evAud.evidencias_url || tObj.evidencias_url || '').trim();
     const urlsEv = rawEv ? rawEv.split(/[\n,]+/).map(u => u.trim()).filter(u => u.startsWith('http:') || u.startsWith('https:')) : [];
-    let evidenciasHtml = '<span style="color:var(--color-text-secondary);font-size:0.8rem;font-style:italic;">Sin evidencias fotográficas adjuntas</span>';
+    let evidenciasHtml = '<span class="text-slate-500 text-xs italic">Sin evidencias fotográficas adjuntas</span>';
     if (urlsEv.length) {
       const jsonUrls = JSON.stringify(urlsEv).replace(/"/g, '&quot;');
       evidenciasHtml = urlsEv.map((u, i) => `
@@ -84,106 +84,106 @@
       focusConfirm: false,
       html: `
         <!-- HEADER MODERNO ESTILO STITCH -->
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid #e2e8f0;">
-          <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-            <div style="width:38px;height:38px;border-radius:10px;background:#ecfdf5;color:#059669;border:1px solid #a7f3d0;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-              <span class="material-symbols-outlined" style="font-size:22px;">verified</span>
+        <div class="aud-modal-header">
+          <div class="aud-modal-header-left">
+            <div class="aud-modal-icon-wrap aud-modal-icon-emerald">
+              <span class="material-symbols-outlined text-[22px]">verified</span>
             </div>
-            <div style="display:flex;flex-direction:column;min-width:0;">
-              <h3 style="font-size:0.98rem;font-weight:700;color:#0f172a;margin:0;line-height:1.2;">Auditoría Técnica y Certificación</h3>
-              <span style="font-size:0.75rem;color:#64748b;margin-top:2px;">Revisión de calidad en sitio y liquidación de baremo oficial</span>
+            <div class="flex flex-col min-w-0">
+              <h3 class="aud-modal-title">Auditoría Técnica y Certificación</h3>
+              <span class="aud-modal-subtitle">Revisión de calidad en sitio y liquidación de baremo oficial</span>
             </div>
           </div>
-          <button type="button" onclick="Swal.close()" style="width:28px;height:28px;border-radius:8px;border:none;background:transparent;color:#94a3b8;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.15s;" onmouseover="this.style.background='#f1f5f9';this.style.color='#0f172a';" onmouseout="this.style.background='transparent';this.style.color='#94a3b8';" title="Cerrar (Esc)">
-            <span class="material-symbols-outlined" style="font-size:18px;">close</span>
+          <button type="button" onclick="Swal.close()" class="aud-close-btn" title="Cerrar (Esc)">
+            <span class="material-symbols-outlined text-[18px]">close</span>
           </button>
         </div>
 
-        <div style="text-align:left;font-family:var(--font-sans);font-size:0.85rem;color:#1e293b;" class="custom-scrollbar">
+        <div class="custom-scrollbar text-left font-sans text-xs text-slate-800">
           
           <!-- FICHA CABECERA -->
-          <div style="background:#f8fafc;border:1px solid #e2e8f0;padding:10px 14px;border-radius:10px;margin-bottom:12px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div class="aud-card-section">
+            <div class="flex justify-between items-center gap-2 flex-wrap">
               <div>
-                <strong class="data-mono" style="font-size:1rem;color:#1e40af;">Ticket ${escapeHtml(ticketId)}</strong>
-                <span style="color:#64748b;font-size:0.78rem;margin-left:6px;">${escapeHtml(typeof sanearNombreEntidad_ === 'function' ? sanearNombreEntidad_(tObj?.entidad_nombre, tObj) : (tObj?.entidad_nombre || ''))}</span>
+                <strong class="data-mono text-base text-blue-700">Ticket ${escapeHtml(ticketId)}</strong>
+                <span class="text-slate-500 text-xs ml-1.5">${escapeHtml(typeof sanearNombreEntidad_ === 'function' ? sanearNombreEntidad_(tObj?.entidad_nombre, tObj) : (tObj?.entidad_nombre || ''))}</span>
               </div>
-              <span class="badge" style="background:#f3e8ff;color:#6b21a8;border:1px solid #d8b4fe;font-size:0.72rem;font-weight:700;">AUDITORÍA DE CALIDAD</span>
+              <span class="badge bg-purple-100 text-purple-700 border border-purple-300 text-xs font-bold">AUDITORÍA DE CALIDAD</span>
             </div>
-            <div style="margin-top:4px;font-size:0.8rem;color:#475569;">
+            <div class="mt-1 text-xs text-slate-600">
               <strong>Actividad:</strong> ${escapeHtml(tObj?.actividad_nombre || 'General')} &bull; 📍 ${escapeHtml(tObj?.zona || 'Sin Zona')}
             </div>
           </div>
 
           <!-- BLOQUE 1: PUNTOS PREESTABLECIDOS (SOLO LECTURA, SIN INPUT) -->
-          <div style="background:#ecfdf5;border:1px solid #a7f3d0;border-left:4px solid #10b981;padding:10px 14px;border-radius:8px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;">
+          <div class="aud-points-banner">
             <div>
-              <span style="font-size:0.72rem;font-weight:700;text-transform:uppercase;color:#065f46;display:block;letter-spacing:0.04em;">Puntaje Oficial de la Actividad</span>
-              <span style="font-size:0.78rem;color:#047857;">Heredado al marcar como atendido (No modificable)</span>
+              <span class="text-[11px] font-bold uppercase text-emerald-800 block tracking-wider">Puntaje Oficial de la Actividad</span>
+              <span class="text-xs text-emerald-700">Heredado al marcar como atendido (No modificable)</span>
             </div>
-            <div class="data-mono" style="font-size:1.25rem;font-weight:800;color:#065f46;background:#d1fae5;padding:4px 12px;border-radius:8px;border:1px solid #6ee7b7;">
+            <div class="aud-points-badge-val">
               +${ptsOficiales} pts
             </div>
           </div>
 
           <!-- BLOQUE 2: REGISTRO HORARIO EN SITIO -->
-          <div style="background:#f8fafc;border:1px solid #e2e8f0;padding:10px 14px;border-radius:8px;margin-bottom:12px;">
-            <div style="font-size:0.72rem;font-weight:700;text-transform:uppercase;color:#475569;margin-bottom:6px;display:flex;align-items:center;gap:4px;">
-              <span class="material-symbols-outlined" style="font-size:15px;color:#2563eb;">schedule</span> Registro de Horarios en Sitio
+          <div class="aud-card-section">
+            <div class="aud-section-header-label">
+              <span class="material-symbols-outlined text-[15px] text-blue-600">schedule</span> Registro de Horarios en Sitio
             </div>
-            <div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:8px;font-size:0.8rem;">
-              <div style="background:#fff;padding:6px 8px;border-radius:6px;border:1px solid #e2e8f0;">
-                <span style="font-size:0.68rem;color:#64748b;display:block;">Fecha de Atención</span>
-                <strong class="data-mono" style="color:#0f172a;">${escapeHtml(String(fechaAtencion).slice(0, 10))}</strong>
+            <div class="aud-time-grid">
+              <div class="aud-time-box">
+                <span class="aud-time-box-label">Fecha de Atención</span>
+                <strong class="data-mono text-slate-900">${escapeHtml(String(fechaAtencion).slice(0, 10))}</strong>
               </div>
-              <div style="background:#fff;padding:6px 8px;border-radius:6px;border:1px solid #e2e8f0;">
-                <span style="font-size:0.68rem;color:#64748b;display:block;">Hora de Llegada</span>
-                <strong class="data-mono" style="color:#059669;">${escapeHtml(horaLlegada)}</strong>
+              <div class="aud-time-box">
+                <span class="aud-time-box-label">Hora de Llegada</span>
+                <strong class="data-mono text-emerald-700">${escapeHtml(horaLlegada)}</strong>
               </div>
-              <div style="background:#fff;padding:6px 8px;border-radius:6px;border:1px solid #e2e8f0;">
-                <span style="font-size:0.68rem;color:#64748b;display:block;">Hora de Salida</span>
-                <strong class="data-mono" style="color:#2563eb;">${escapeHtml(horaSalida)}</strong>
+              <div class="aud-time-box">
+                <span class="aud-time-box-label">Hora de Salida</span>
+                <strong class="data-mono text-blue-600">${escapeHtml(horaSalida)}</strong>
               </div>
             </div>
-            <div style="margin-top:6px;font-size:0.75rem;color:#64748b;">
+            <div class="mt-1.5 text-xs text-slate-500">
               <strong>Cuadrilla:</strong> <span class="text-slate-800 font-semibold">${escapeHtml(cuadrillaNom)}</span>
             </div>
           </div>
 
           <!-- BLOQUE 3: RESUMEN DE LA ACTIVIDAD EJECUTADA -->
-          <div style="background:#f8fafc;border:1px solid #e2e8f0;padding:10px 14px;border-radius:8px;margin-bottom:12px;">
-            <div style="font-size:0.72rem;font-weight:700;text-transform:uppercase;color:#475569;margin-bottom:4px;display:flex;align-items:center;gap:4px;">
-              <span class="material-symbols-outlined" style="font-size:15px;color:#2563eb;">assignment</span> Resumen de Trabajos Ejecutados
+          <div class="aud-card-section">
+            <div class="aud-section-header-label">
+              <span class="material-symbols-outlined text-[15px] text-blue-600">assignment</span> Resumen de Trabajos Ejecutados
             </div>
-            <div style="background:#fff;padding:8px 10px;border-radius:6px;border:1px solid #e2e8f0;font-size:0.8rem;color:#1e293b;line-height:1.45;white-space:pre-wrap;">${escapeHtml(resumenLabor)}</div>
+            <div class="bg-white p-2.5 rounded-md border border-slate-200 text-xs text-slate-800 leading-relaxed whitespace-pre-wrap">${escapeHtml(resumenLabor)}</div>
           </div>
 
           <!-- BLOQUE 4: MATERIALES UTILIZADOS -->
-          <div style="background:#f8fafc;border:1px solid #e2e8f0;padding:10px 14px;border-radius:8px;margin-bottom:12px;">
-            <div style="font-size:0.72rem;font-weight:700;text-transform:uppercase;color:#475569;margin-bottom:6px;display:flex;align-items:center;gap:4px;">
-              <span class="material-symbols-outlined" style="font-size:15px;color:#2563eb;">inventory_2</span> Materiales Registrados (${arrMatsModal.length})
+          <div class="aud-card-section">
+            <div class="aud-section-header-label">
+              <span class="material-symbols-outlined text-[15px] text-blue-600">inventory_2</span> Materiales Registrados (${arrMatsModal.length})
             </div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <div class="flex gap-1.5 flex-wrap">
               ${matsModalHtml}
             </div>
           </div>
 
           <!-- BLOQUE 5: EVIDENCIAS FOTOGRÁFICAS -->
-          <div style="background:#f8fafc;border:1px solid #e2e8f0;padding:10px 14px;border-radius:8px;margin-bottom:12px;">
-            <div style="font-size:0.72rem;font-weight:700;text-transform:uppercase;color:#475569;margin-bottom:6px;display:flex;align-items:center;gap:4px;">
-              <span class="material-symbols-outlined" style="font-size:15px;color:#2563eb;">photo_camera</span> Evidencias Adjuntas (${urlsEv.length})
+          <div class="aud-card-section">
+            <div class="aud-section-header-label">
+              <span class="material-symbols-outlined text-[15px] text-blue-600">photo_camera</span> Evidencias Adjuntas (${urlsEv.length})
             </div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <div class="flex gap-1.5 flex-wrap">
               ${evidenciasHtml}
             </div>
           </div>
 
           <!-- BLOQUE 6: FEEDBACK OPCIONAL DEL JEFE DE SOPORTE -->
           <div>
-            <label class="form-label" for="audFeedback" style="font-weight:600;display:block;margin-bottom:4px;font-size:0.8rem;">
+            <label class="form-label font-semibold block mb-1 text-xs" for="audFeedback">
               Feedback / Observaciones de Calidad del Auditor (Opcional):
             </label>
-            <textarea id="audFeedback" class="form-textarea" placeholder="Observaciones de calidad sobre la ejecución del servicio o felicitaciones..." style="width:100%;min-height:55px;box-sizing:border-box;font-size:0.8rem;border-radius:8px;border:1px solid #cbd5e1;padding:8px 10px;">${textoPrevioFeedback}</textarea>
+            <textarea id="audFeedback" class="form-textarea w-full min-h-[55px] box-border text-xs rounded-lg border border-slate-300 p-2.5" placeholder="Observaciones de calidad sobre la ejecución del servicio o felicitaciones...">${textoPrevioFeedback}</textarea>
           </div>
 
         </div>`,
@@ -243,56 +243,56 @@
       focusConfirm: false,
       html: `
         <!-- HEADER MODERNO ESTILO STITCH -->
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid #e2e8f0;">
-          <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-            <div style="width:38px;height:38px;border-radius:10px;background:#fef2f2;color:#dc2626;border:1px solid #fecaca;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-              <span class="material-symbols-outlined" style="font-size:22px;">error</span>
+        <div class="aud-modal-header">
+          <div class="aud-modal-header-left">
+            <div class="aud-modal-icon-wrap aud-modal-icon-rose">
+              <span class="material-symbols-outlined text-[22px]">error</span>
             </div>
-            <div style="display:flex;flex-direction:column;min-width:0;">
-              <h3 style="font-size:0.98rem;font-weight:700;color:#0f172a;margin:0;line-height:1.2;">Rechazar Auditoría Técnica</h3>
-              <span style="font-size:0.75rem;color:#64748b;margin-top:2px;">Devolución a Soporte o Reprogramación en Campo</span>
+            <div class="flex flex-col min-w-0">
+              <h3 class="aud-modal-title">Rechazar Auditoría Técnica</h3>
+              <span class="aud-modal-subtitle">Devolución a Soporte o Reprogramación en Campo</span>
             </div>
           </div>
-          <button type="button" onclick="Swal.close()" style="width:28px;height:28px;border-radius:8px;border:none;background:transparent;color:#94a3b8;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.15s;" onmouseover="this.style.background='#f1f5f9';this.style.color='#0f172a';" onmouseout="this.style.background='transparent';this.style.color='#94a3b8';" title="Cerrar (Esc)">
-            <span class="material-symbols-outlined" style="font-size:18px;">close</span>
+          <button type="button" onclick="Swal.close()" class="aud-close-btn" title="Cerrar (Esc)">
+            <span class="material-symbols-outlined text-[18px]">close</span>
           </button>
         </div>
 
-        <div style="text-align:left;font-family:var(--font-sans);font-size:0.85rem;color:#1e293b;" class="custom-scrollbar">
-          <div style="background:#fff1f2;border:1px solid #fecdd3;border-left:4px solid #ef4444;padding:10px 12px;border-radius:8px;margin-bottom:14px;color:#9f1239;font-size:0.8rem;line-height:1.4;">
+        <div class="custom-scrollbar text-left font-sans text-xs text-slate-800">
+          <div class="aud-reject-banner">
             <strong>Tipificación de Rechazo:</strong> Indique si el rechazo es por falta de documentación/evidencias en plataforma (retorna a Soporte) o por actividad técnica no culminada en terreno (requiere nueva programación de cuadrilla).
           </div>
 
-          <label style="font-weight:700;display:block;margin-bottom:8px;font-size:0.82rem;color:#0f172a;">
-            Tipo de rechazo / Destino del ticket <span style="color:#ef4444;">*</span>
+          <label class="font-bold block mb-2 text-xs text-slate-900">
+            Tipo de rechazo / Destino del ticket <span class="text-rose-600">*</span>
           </label>
-          <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(210px, 1fr));gap:10px;margin-bottom:14px;">
-            <label style="display:flex;flex-direction:column;gap:4px;padding:10px;border-radius:8px;border:2px solid #3b82f6;background:#eff6ff;cursor:pointer;" id="labelRechazoDoc">
-              <div style="display:flex;align-items:center;gap:6px;font-weight:700;font-size:0.82rem;color:#1e40af;">
-                <input type="radio" name="tipoRechazoRadio" value="DOCUMENTAL" checked onchange="document.getElementById('labelRechazoDoc').style.borderColor='#3b82f6';document.getElementById('labelRechazoDoc').style.background='#eff6ff';document.getElementById('labelRechazoTerr').style.borderColor='#cbd5e1';document.getElementById('labelRechazoTerr').style.background='#fff';">
+          <div class="aud-reject-grid">
+            <label class="aud-reject-option active-doc" id="labelRechazoDoc">
+              <div class="flex items-center gap-1.5 font-bold text-xs text-blue-800">
+                <input type="radio" name="tipoRechazoRadio" value="DOCUMENTAL" checked onchange="document.getElementById('labelRechazoDoc').className='aud-reject-option active-doc';document.getElementById('labelRechazoTerr').className='aud-reject-option';">
                 <span>📷 Faltantes Documentales</span>
               </div>
-              <span style="font-size:0.73rem;color:#475569;line-height:1.3;">Actividad sí se ejecutó en campo. Retorna a <strong>REVISOR_SOPORTE</strong> para subsanar sin nueva visita.</span>
+              <span class="text-[11px] text-slate-600 leading-tight">Actividad sí se ejecutó en campo. Retorna a <strong>REVISOR_SOPORTE</strong> para subsanar sin nueva visita.</span>
             </label>
 
-            <label style="display:flex;flex-direction:column;gap:4px;padding:10px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;" id="labelRechazoTerr">
-              <div style="display:flex;align-items:center;gap:6px;font-weight:700;font-size:0.82rem;color:#b91c1c;">
-                <input type="radio" name="tipoRechazoRadio" value="TERRENO" onchange="document.getElementById('labelRechazoTerr').style.borderColor='#ef4444';document.getElementById('labelRechazoTerr').style.background='#fff1f2';document.getElementById('labelRechazoDoc').style.borderColor='#cbd5e1';document.getElementById('labelRechazoDoc').style.background='#fff';">
+            <label class="aud-reject-option" id="labelRechazoTerr">
+              <div class="flex items-center gap-1.5 font-bold text-xs text-rose-700">
+                <input type="radio" name="tipoRechazoRadio" value="TERRENO" onchange="document.getElementById('labelRechazoTerr').className='aud-reject-option active-terr';document.getElementById('labelRechazoDoc').className='aud-reject-option';">
                 <span>🛠️ Actividad Incompleta</span>
               </div>
-              <span style="font-size:0.73rem;color:#475569;line-height:1.3;">No se culminó en campo. Retorna a <strong>PENDIENTE_REPROGRAMACION</strong> para nueva cuadrilla.</span>
+              <span class="text-[11px] text-slate-600 leading-tight">No se culminó en campo. Retorna a <strong>PENDIENTE_REPROGRAMACION</strong> para nueva cuadrilla.</span>
             </label>
           </div>
 
-          <label class="form-label" for="rechazoMotivo" style="font-weight:700;display:block;margin-bottom:4px;font-size:0.82rem;">
-            Motivo del rechazo / No conformidad técnica <span style="color:#ef4444;">*</span>
+          <label class="form-label font-bold block mb-1 text-xs" for="rechazoMotivo">
+            Motivo del rechazo / No conformidad técnica <span class="text-rose-600">*</span>
           </label>
-          <textarea id="rechazoMotivo" class="form-textarea" placeholder="Indique qué fotos faltaron, qué parámetro no cumple o por qué debe ser reprogramado..." style="width:100%;min-height:75px;box-sizing:border-box;margin-bottom:12px;font-size:0.82rem;border-radius:8px;border:1px solid #cbd5e1;padding:8px 10px;"></textarea>
+          <textarea id="rechazoMotivo" class="form-textarea w-full min-h-[75px] box-border mb-3 text-xs rounded-lg border border-slate-300 p-2.5" placeholder="Indique qué fotos faltaron, qué parámetro no cumple o por qué debe ser reprogramado..."></textarea>
 
-          <label class="form-label" for="rechazoEvidencia" style="font-weight:600;display:block;margin-bottom:4px;font-size:0.82rem;">
+          <label class="form-label font-semibold block mb-1 text-xs" for="rechazoEvidencia">
             Evidencia o soporte del rechazo (URL / Drive / Nota adicional, opcional):
           </label>
-          <input id="rechazoEvidencia" class="form-input" type="text" placeholder="https://drive.google.com/... o notas de soporte" style="width:100%;box-sizing:border-box;font-size:0.82rem;border-radius:8px;border:1px solid #cbd5e1;padding:7px 10px;">
+          <input id="rechazoEvidencia" class="form-input w-full box-border text-xs rounded-lg border border-slate-300 p-2" type="text" placeholder="https://drive.google.com/... o notas de soporte">
         </div>
       `,
       showCancelButton: true,

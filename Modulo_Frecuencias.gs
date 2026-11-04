@@ -155,6 +155,7 @@ function encontrarNodoDestinoOficial_(rawNom, listaOficiales) {
  * Accesible estrictamente para: ADMIN, NOC, JEFE_NOC, SOPORTE, JEFE_SOPORTE.
  */
 function obtenerFrecuenciasPorNodo(nodoNombre) {
+  if (Array.isArray(nodoNombre)) nodoNombre = nodoNombre[0];
   permitir_(['ADMIN', 'NOC', 'JEFE_NOC', 'SOPORTE', 'JEFE_SOPORTE']);
   const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
   asegurarHojaFrecuencias_(ss);
@@ -164,7 +165,7 @@ function obtenerFrecuenciasPorNodo(nodoNombre) {
     limpiarMemRowsCache_('Infraestructura');
     CacheService.getScriptCache().remove('cat_activos_Frecuencias_Nodos'); 
   } catch (_) {}
-  const raw = rows_('Frecuencias_Nodos').filter(r => String(r.activo || 'SI').toUpperCase() === 'SI');
+  const raw = rows_('Frecuencias_Nodos').filter(r => String(r.estado || '').toUpperCase() !== 'ELIMINADO');
   const busqueda = String(nodoNombre || '').trim().toUpperCase();
   const raizBusqueda = normalizarRaizNodo_(busqueda);
 
@@ -218,7 +219,7 @@ function obtenerResumenNodosFrecuencias() {
     CacheService.getScriptCache().remove('cat_activos_Infraestructura');
   } catch (_) {}
 
-  const rawFrec = rows_('Frecuencias_Nodos').filter(r => String(r.activo || 'SI').toUpperCase() === 'SI');
+  const rawFrec = rows_('Frecuencias_Nodos').filter(r => String(r.estado || '').toUpperCase() !== 'ELIMINADO');
   const rawInfra = rows_('Infraestructura').filter(r => String(r.activo || 'SI').toUpperCase() === 'SI');
 
   const nombresOficiales = rawInfra.map(i => String(i.nombre || '').trim().toUpperCase()).filter(Boolean);
@@ -300,11 +301,15 @@ function obtenerResumenNodosFrecuencias() {
  * Exclusivo para: ADMIN, NOC, JEFE_NOC.
  */
 function cambiarEstadoRadioAP(frecuenciaId, nuevoEstado) {
+  if (Array.isArray(frecuenciaId)) {
+    nuevoEstado = frecuenciaId[1];
+    frecuenciaId = frecuenciaId[0];
+  }
   const u = permitir_(['ADMIN', 'NOC', 'JEFE_NOC']);
   const idStr = String(frecuenciaId || '').trim();
   if (!idStr) throw new Error('ID de frecuencia requerido.');
 
-  const activar = String(nuevoEstado || 'SI').toUpperCase() === 'SI';
+  const activar = String(nuevoEstado || 'SI').toUpperCase() === 'SI' || nuevoEstado === true || String(nuevoEstado).toLowerCase() === 'true' || String(nuevoEstado).toUpperCase() === 'ACTIVO';
   const valActivo = activar ? 'SI' : 'NO';
   const valEstado = activar ? 'ACTIVO' : 'INACTIVO';
   const ahora = Utilities.formatDate(new Date(), 'America/Bogota', 'yyyy-MM-dd HH:mm:ss');
@@ -337,6 +342,9 @@ function cambiarEstadoRadioAP(frecuenciaId, nuevoEstado) {
     if (idxUsuario > 0) sh.getRange(fila, idxUsuario).setValue(u.email);
     if (idxFecha > 0) sh.getRange(fila, idxFecha).setValue(ahora);
 
+    SpreadsheetApp.flush();
+    SpreadsheetApp.flush();
+    limpiarMemRowsCache_('Frecuencias_Nodos');
     invalidarCacheEntidad_('Frecuencias_Nodos');
 
     return {
@@ -356,6 +364,7 @@ function cambiarEstadoRadioAP(frecuenciaId, nuevoEstado) {
  * Exclusivo para: ADMIN, NOC, JEFE_NOC.
  */
 function crearNodoInfraestructuraRF(datos) {
+  if (Array.isArray(datos)) datos = datos[0];
   const u = permitir_(['ADMIN', 'NOC', 'JEFE_NOC']);
   if (!datos || typeof datos !== 'object') throw new Error('Datos de infraestructura inválidos.');
 
@@ -396,6 +405,7 @@ function crearNodoInfraestructuraRF(datos) {
  * Exclusivo para: ADMIN, NOC, JEFE_NOC.
  */
 function guardarFrecuenciaNodo(datos) {
+  if (Array.isArray(datos)) datos = datos[0];
   const u = permitir_(['ADMIN', 'NOC', 'JEFE_NOC']);
   if (!datos || typeof datos !== 'object') throw new Error('Datos de frecuencia inválidos.');
 
@@ -432,11 +442,13 @@ function guardarFrecuenciaNodo(datos) {
     }
 
     if (filaModificar > 0) {
-      // Modificar existente
+      // Modificar existente (respetar estado/activo si ya existía y no viene en payload)
+      const valAntEstado = String(valores[filaModificar - 1][cols.indexOf('estado')] || 'ACTIVO');
+      const valAntActivo = String(valores[filaModificar - 1][cols.indexOf('activo')] || 'SI');
       sh.getRange(filaModificar, 1, 1, cols.length).setValues([[
         idFrecuencia, nodo, ap, canal, frec, min, max,
         datos.referencia_equipo || '', datos.azimut || '',
-        datos.estado || 'ACTIVO', datos.activo || 'SI',
+        datos.estado || valAntEstado, datos.activo || valAntActivo,
         u.email, ahora
       ]]);
     } else {
@@ -450,6 +462,8 @@ function guardarFrecuenciaNodo(datos) {
       ]);
     }
 
+    SpreadsheetApp.flush();
+    limpiarMemRowsCache_('Frecuencias_Nodos');
     invalidarCacheEntidad_('Frecuencias_Nodos');
     return {
       ok: true,

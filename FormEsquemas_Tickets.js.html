@@ -266,7 +266,10 @@
         {
           nombre: 'tipoTicket', label: 'Tipo de ticket', tipo: 'pill_group', valorInicial: esInterno ? 'INTERNO' : 'CLIENTE',
           deshabilitado: esProgramacion,
-          opciones: [{ value: 'CLIENTE', label: 'OR- Cliente' }, { value: 'INTERNO', label: 'INT- Interno' }],
+          opciones: [
+            { value: 'CLIENTE', label: 'OR- Cliente', icon: 'person' },
+            { value: 'INTERNO', label: 'INT- Interno', icon: 'home_repair_service' }
+          ],
           onChange: (ctx, v) => {
             ctx.setVal('actividadId', '');
             if (v === 'INTERNO') ctx.setVal('entidad', null);
@@ -280,21 +283,32 @@
             if (cardMat) cardMat.classList.toggle('hidden', v === 'INTERNO');
           }
         },
-        { nombre: 'prioridad', label: 'Prioridad', tipo: 'pill_group', valorInicial: t.prioridad || 'Media', deshabilitado: esProgramacion, opciones: ['Baja', 'Media', 'Alta'] },
+        {
+          nombre: 'prioridad', label: 'Prioridad', tipo: 'pill_group', valorInicial: t.prioridad || 'Media', deshabilitado: esProgramacion,
+          opciones: [
+            { value: 'Baja', label: 'Baja', icon: 'arrow_downward' },
+            { value: 'Media', label: 'Media', icon: 'drag_handle' },
+            { value: 'Alta', label: 'Alta', icon: 'arrow_upward' }
+          ]
+        },
         {
           nombre: 'personalRequerido', label: 'Personal requerido', tipo: 'pill_group', valorInicial: String(t.personal_requerido || 1),
           ayuda: esProgramacion ? '🔒 Candado Logístico PROGRAMACION: Único parámetro editable junto al motivo.' : undefined,
           opciones: [
-            { value: '1', label: '👤 1 Técnico' },
-            { value: '2', label: '👥 2 Técnicos' },
-            { value: '3', label: '👥 3 Técnicos' },
-            { value: '4', label: '👥 4+ Técnicos' }
+            { value: '1', label: '1 Técnico', icon: 'person' },
+            { value: '2', label: '2 Técnicos', icon: 'group' },
+            { value: '3', label: '3 Técnicos', icon: 'group' },
+            { value: '4', label: '4+ Técnicos', icon: 'groups' }
           ]
         },
         {
           nombre: 'tipoEntidad', label: 'Tipo de entidad', tipo: 'pill_group', valorInicial: tipoEnt,
           deshabilitado: esProgramacion,
-          opciones: [{ value: 'CLIENTE', label: '🏠 Cliente' }, { value: 'ESCUELA', label: '🏫 Escuela' }, { value: 'INFRAESTRUCTURA', label: '🗼 Infraestructura' }],
+          opciones: [
+            { value: 'CLIENTE', label: 'Cliente', icon: 'home' },
+            { value: 'ESCUELA', label: 'Escuela', icon: 'school' },
+            { value: 'INFRAESTRUCTURA', label: 'Infraestructura', icon: 'cell_tower' }
+          ],
           visibleSi: ctx => ctx.getVal('tipoTicket') !== 'INTERNO',
           onChange: (ctx) => {
             ctx.setVal('entidad', null);
@@ -372,7 +386,10 @@
       campos: conSecciones([
         {
           nombre: 'tipoTicket', label: 'Tipo de ticket', tipo: 'pill_group', valorInicial: 'CLIENTE',
-          opciones: [{ value: 'CLIENTE', label: 'OR- Cliente' }, { value: 'INTERNO', label: 'INT- Interno' }],
+          opciones: [
+            { value: 'CLIENTE', label: 'OR- Cliente', icon: 'person' },
+            { value: 'INTERNO', label: 'INT- Interno', icon: 'home_repair_service' }
+          ],
           onChange: (ctx, v) => {
             ctx.setVal('actividadId', '');
             if (v === 'INTERNO') ctx.setVal('entidad', null);
@@ -388,20 +405,28 @@
         },
         {
           nombre: 'prioridad', label: 'Prioridad de Despacho', tipo: 'pill_group', valorInicial: 'Media',
-          opciones: ['Baja', 'Media', 'Alta']
+          opciones: [
+            { value: 'Baja', label: 'Baja', icon: 'arrow_downward' },
+            { value: 'Media', label: 'Media', icon: 'drag_handle' },
+            { value: 'Alta', label: 'Alta', icon: 'arrow_upward' }
+          ]
         },
         {
           nombre: 'personalRequerido', label: 'Personal Requerido', tipo: 'pill_group', valorInicial: '1',
           opciones: [
-            { value: '1', label: '👤 1 Técnico' },
-            { value: '2', label: '👥 2 Técnicos' },
-            { value: '3', label: '👥 3 Técnicos' },
-            { value: '4', label: '👥 4+ Técnicos' }
+            { value: '1', label: '1 Técnico', icon: 'person' },
+            { value: '2', label: '2 Técnicos', icon: 'group' },
+            { value: '3', label: '3 Técnicos', icon: 'group' },
+            { value: '4', label: '4+ Técnicos', icon: 'groups' }
           ]
         },
         {
           nombre: 'tipoEntidad', label: 'Dominio de Entidad', tipo: 'pill_group', valorInicial: tipoEntidadDefecto,
-          opciones: [{ value: 'CLIENTE', label: '🏠 Cliente' }, { value: 'ESCUELA', label: '🏫 Escuela' }, { value: 'INFRAESTRUCTURA', label: '🗼 Infraestructura' }],
+          opciones: [
+            { value: 'CLIENTE', label: 'Cliente', icon: 'home' },
+            { value: 'ESCUELA', label: 'Escuela', icon: 'school' },
+            { value: 'INFRAESTRUCTURA', label: 'Infraestructura', icon: 'cell_tower' }
+          ],
           visibleSi: ctx => ctx.getVal('tipoTicket') !== 'INTERNO',
           onChange: (ctx) => {
             ctx.setVal('entidad', null);
@@ -558,8 +583,8 @@
           label: '¿Se asistió al sitio de la actividad?',
           valorInicial: 'NO',
           opciones: [
-            { value: 'NO', label: '🏠 No se desplazó (Inconveniente previo)' },
-            { value: 'SI', label: '🚗 Sí, se asistió a terreno' }
+            { value: 'NO', label: 'No se desplazó (Inconveniente previo)', icon: 'cancel' },
+            { value: 'SI', label: 'Sí, se asistió a terreno', icon: 'directions_car' }
           ]
         },
         {
