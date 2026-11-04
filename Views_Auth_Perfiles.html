@@ -205,12 +205,7 @@ async function procesarLoginUsuario_() {
     }
   } catch (err) {
     console.error('[Auth] Error de inicio:', err);
-    Swal.fire({
-      icon: 'error',
-      title: 'Acceso Denegado',
-      text: err.message || String(err),
-      confirmButtonColor: '#2563eb'
-    });
+    Swal.fire('Acceso Denegado', err.message || String(err), 'error');
   } finally {
     if (btn) btn.disabled = false;
     if (icon) { icon.textContent = 'login'; icon.classList.remove('animate-spin'); }
@@ -222,12 +217,7 @@ async function pedirCodigoAcceso_() {
   const emailInput = document.querySelector('#authInputEmail');
   const email = String(emailInput?.value || '').trim().toLowerCase();
   if (!email) {
-    Swal.fire({
-      icon: 'info',
-      title: 'Correo Requerido',
-      text: 'Por favor escribe tu correo electrónico corporativo antes de solicitar el código.',
-      confirmButtonColor: '#2563eb'
-    });
+    Swal.fire('Correo Requerido', 'Por favor escribe tu correo electrónico corporativo antes de solicitar el código.', 'info');
     emailInput?.focus();
     return;
   }
@@ -240,24 +230,14 @@ async function pedirCodigoAcceso_() {
 
   try {
     const res = await api('solicitarCodigoAcceso', email);
-    Swal.fire({
-      icon: 'success',
-      title: 'Código Enviado',
-      text: res.mensaje || 'Se ha enviado un código de 6 dígitos a tu correo.',
-      confirmButtonColor: '#2563eb'
-    });
+    Swal.fire('Código Enviado', res.mensaje || 'Se ha enviado un código de 6 dígitos a tu correo.', 'success');
     const pinInput = document.querySelector('#authInputPin');
     if (pinInput) {
       pinInput.placeholder = 'Digita los 6 dígitos';
       pinInput.focus();
     }
   } catch (err) {
-    Swal.fire({
-      icon: 'error',
-      title: 'Error al enviar código',
-      text: err.message || String(err),
-      confirmButtonColor: '#2563eb'
-    });
+    Swal.fire('Error al enviar código', err.message || String(err), 'error');
   } finally {
     if (btn) {
       btn.disabled = false;
@@ -281,12 +261,7 @@ async function procesarLoginAdminDirecto_() {
 function abrirModalSimuladorAdmin_() {
   const u = (typeof estado !== 'undefined' && estado.sesion && estado.sesion.usuario) || {};
   if (!u.esAdminReal && u.rolReal !== 'ADMIN') {
-    Swal.fire({
-      icon: 'warning',
-      title: 'Función Exclusiva',
-      text: 'Solo el usuario con rol Administrador tiene autorización para simular roles.',
-      confirmButtonColor: '#2563eb'
-    });
+    Swal.fire('Función Exclusiva', 'Solo el usuario con rol Administrador tiene autorización para simular roles.', 'warning');
     return;
   }
 

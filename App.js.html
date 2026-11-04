@@ -140,8 +140,122 @@
       }
     }
   };
-  const confirmar = async (titulo, texto) => (await Swal.fire({ title: titulo, text: texto, icon: 'warning', showCancelButton: true, confirmButtonText: 'Confirmar', cancelButtonText: 'Cancelar' })).isConfirmed;
+  const confirmar = async (titulo, texto, opts = {}) => {
+    const iconName = opts.icono || (opts.peligro ? 'warning' : 'help');
+    const confirmTxt = opts.confirmButtonText || (opts.peligro ? 'Sí, continuar' : 'Confirmar');
+    const cancelTxt = opts.cancelButtonText || 'Cancelar';
+    const btnColorCls = opts.peligro 
+      ? 'bg-rose-600 hover:bg-rose-700 text-white shadow-xs' 
+      : 'bg-primary hover:bg-primary-hover text-white shadow-xs';
+
+    const res = await (window._originalSwalFire || Swal.fire)({
+      showConfirmButton: false,
+      showCancelButton: false,
+      showCloseButton: false,
+      padding: 0,
+      customClass: { popup: 'fk-modal-bento' },
+      width: Math.min(460, window.innerWidth * 0.94),
+      html: `
+        <div class="flex flex-col text-left font-sans select-none overflow-hidden rounded-2xl">
+          <!-- Topbar Boutique -->
+          <div class="fk-bento-topbar flex items-center justify-between p-3.5 px-4 sm:px-5 bg-white border-b border-slate-200 sticky top-0 z-10">
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-xl ${opts.peligro ? 'bg-rose-50 text-rose-600 border border-rose-200' : 'bg-blue-50 text-blue-600 border border-blue-200'} flex items-center justify-center shadow-2xs shrink-0">
+                <span class="material-symbols-outlined text-[20px]">${iconName}</span>
+              </div>
+              <div class="min-w-0">
+                <h3 class="text-sm font-bold text-slate-900 leading-tight truncate">${escapeHtml(titulo || 'Confirmación')}</h3>
+                <p class="text-[11px] font-mono text-slate-500 leading-tight">OCA TICS Suite · Verificación Operativa</p>
+              </div>
+            </div>
+            <button type="button" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer" onclick="Swal.close()" title="Cerrar">
+              <span class="material-symbols-outlined text-[20px]">close</span>
+            </button>
+          </div>
+
+          <!-- Body -->
+          <div class="p-4 sm:p-5 bg-slate-50/50 text-xs sm:text-sm text-slate-700 leading-relaxed font-sans">
+            ${escapeHtml(texto || '¿Desea continuar con esta acción?')}
+          </div>
+
+          <!-- Footer -->
+          <div class="fk-bento-footer flex items-center justify-end gap-2 p-3 px-4 sm:px-5 bg-white border-t border-slate-200">
+            <button type="button" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 bg-white hover:bg-slate-100 border border-slate-200 transition-all cursor-pointer" onclick="Swal.close()">
+              ${escapeHtml(cancelTxt)}
+            </button>
+            <button type="button" id="btnModalConfirmarBoutique" class="px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${btnColorCls}" onclick="Swal.clickConfirm()">
+              ${escapeHtml(confirmTxt)}
+            </button>
+          </div>
+        </div>
+      `
+    });
+    return !!res.isConfirmed;
+  };
   window.confirmar = confirmar;
+
+  const alertaBoutique = async (titulo, mensaje, tipo = 'info') => {
+    const tiposCfg = {
+      success: { icono: 'check_circle', colorBg: 'bg-emerald-50', colorTxt: 'text-emerald-700', colorBorder: 'border-emerald-200', btnCls: 'bg-emerald-600 hover:bg-emerald-700 text-white' },
+      error: { icono: 'error', colorBg: 'bg-rose-50', colorTxt: 'text-rose-700', colorBorder: 'border-rose-200', btnCls: 'bg-rose-600 hover:bg-rose-700 text-white' },
+      warning: { icono: 'warning', colorBg: 'bg-amber-50', colorTxt: 'text-amber-800', colorBorder: 'border-amber-200', btnCls: 'bg-amber-600 hover:bg-amber-700 text-white' },
+      info: { icono: 'info', colorBg: 'bg-blue-50', colorTxt: 'text-blue-700', colorBorder: 'border-blue-200', btnCls: 'bg-primary hover:bg-primary-hover text-white' }
+    };
+    const cfg = tiposCfg[tipo] || tiposCfg.info;
+
+    return await (window._originalSwalFire || Swal.fire)({
+      showConfirmButton: false,
+      showCancelButton: false,
+      showCloseButton: false,
+      padding: 0,
+      customClass: { popup: 'fk-modal-bento' },
+      width: Math.min(460, window.innerWidth * 0.94),
+      html: `
+        <div class="flex flex-col text-left font-sans select-none overflow-hidden rounded-2xl">
+          <!-- Topbar Boutique -->
+          <div class="fk-bento-topbar flex items-center justify-between p-3.5 px-4 sm:px-5 bg-white border-b border-slate-200 sticky top-0 z-10">
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-xl ${cfg.colorBg} ${cfg.colorTxt} border ${cfg.colorBorder} flex items-center justify-center shadow-2xs shrink-0">
+                <span class="material-symbols-outlined text-[20px]">${cfg.icono}</span>
+              </div>
+              <div class="min-w-0">
+                <h3 class="text-sm font-bold text-slate-900 leading-tight truncate">${escapeHtml(titulo || 'Notificación')}</h3>
+                <p class="text-[11px] font-mono text-slate-500 leading-tight">OCA TICS Suite</p>
+              </div>
+            </div>
+            <button type="button" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer" onclick="Swal.close()" title="Cerrar">
+              <span class="material-symbols-outlined text-[20px]">close</span>
+            </button>
+          </div>
+
+          <!-- Body -->
+          <div class="p-4 sm:p-5 bg-slate-50/50 text-xs sm:text-sm text-slate-700 leading-relaxed font-sans">
+            ${typeof mensaje === 'string' && (mensaje.includes('<') && mensaje.includes('>')) ? mensaje : escapeHtml(mensaje || '')}
+          </div>
+
+          <!-- Footer -->
+          <div class="fk-bento-footer flex items-center justify-end p-3 px-4 sm:px-5 bg-white border-t border-slate-200">
+            <button type="button" class="px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${cfg.btnCls}" onclick="Swal.close()">
+              Entendido
+            </button>
+          </div>
+        </div>
+      `
+    });
+  };
+  window.alertaBoutique = alertaBoutique;
+
+  // Interceptor de llamadas directas estilo Swal.fire(title, text, type) para garantizar diseño Boutique
+  if (typeof Swal !== 'undefined' && !window._originalSwalFire) {
+    window._originalSwalFire = Swal.fire.bind(Swal);
+    Swal.fire = function(...args) {
+      if (args.length >= 2 && typeof args[0] === 'string' && typeof args[1] === 'string') {
+        const tipo = args[2] || 'info';
+        return alertaBoutique(args[0], args[1], tipo);
+      }
+      return window._originalSwalFire(...args);
+    };
+  }
 
   // Toggle para sidebar móvil y tablet (en escritorio/laptop >= 1024px el CSS lg:translate-x-0 lo mantiene visible permanentemente)
   function toggleSidebar(abrir) {

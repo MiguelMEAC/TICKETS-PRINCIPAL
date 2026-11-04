@@ -43,12 +43,7 @@
     if (r.resultado && r.resultado.ticketsSincronizados > 0) {
       msgExito += `<br><span class="text-xs text-slate-600 block mt-1">Se sincronizaron automáticamente <b>${r.resultado.ticketsSincronizados}</b> ticket(s) en su histórico.</span>`;
     }
-    await Swal.fire({
-      icon: 'success',
-      title: 'Guardado Exitoso',
-      html: msgExito,
-      confirmButtonColor: '#1E58F6'
-    });
+    await Swal.fire('Guardado Exitoso', msgExito, 'success');
     if (estado.catalogos) {
       if (entidad === 'Materiales') estado.catalogos.materiales = null;
       if (entidad === 'Infraestructura') estado.catalogos.nodos = null;
@@ -60,7 +55,7 @@
    * Desactiva lógicamente un registro de entidad (baja lógica reversible con auditoría).
    */
   async function bajaAdmin(entidad, id) {
-    if (!await confirmar('¿Desactivar registro?', 'La baja es lógica: se conserva la trazabilidad y podrá reactivarse editando el registro.')) return;
+    if (!await confirmar('¿Desactivar registro?', 'La baja es lógica: se conserva la trazabilidad y podrá reactivarse editando el registro.', { icono: 'delete', peligro: true, confirmButtonText: 'Sí, Desactivar' })) return;
     try {
       carga(true);
       await api('desactivarEntidadAdmin', entidad, id, 'Baja desde módulo ADMIN');
@@ -78,7 +73,7 @@
    * Reactiva un registro de entidad previamente desactivado.
    */
   async function activarAdmin(entidad, id) {
-    if (!await confirmar('¿Activar registro?', 'El registro volverá a estar disponible operativamente.')) return;
+    if (!await confirmar('¿Activar registro?', 'El registro volverá a estar disponible operativamente.', { icono: 'check_circle', confirmButtonText: 'Sí, Activar' })) return;
     try {
       carga(true);
       await api('guardarEntidadAdmin', entidad, { [ADMIN_CONFIG[entidad].clave]: id, activo: 'SI', motivo: 'Reactivación' });

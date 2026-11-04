@@ -372,20 +372,9 @@ async function abrirModalProgramar(ticketParam) {
           Swal.close();
 
           if (res?.advertenciasFueraZona?.length > 0) {
-            await Swal.fire({
-              icon: 'info',
-              title: 'Programación Guardada con Nota de Zona',
-              html: `<div class="text-left text-xs text-slate-700 bg-amber-50 p-3 rounded-lg border border-amber-200">${res.advertenciasFueraZona.map(a => `<div class="flex items-center gap-1.5"><span class="material-symbols-outlined text-[13px] text-amber-600">warning</span><span>${escapeHtml(a)}</span></div>`).join('')}</div>`,
-              confirmButtonText: 'Entendido'
-            });
+            await alertaBoutique('Programación con Nota de Zona', `<div class="text-left text-xs text-slate-700 bg-amber-50 p-3 rounded-lg border border-amber-200">${res.advertenciasFueraZona.map(a => `<div class="flex items-center gap-1.5"><span class="material-symbols-outlined text-[13px] text-amber-600">warning</span><span>${escapeHtml(a)}</span></div>`).join('')}</div>`, 'warning');
           } else {
-            await Swal.fire({
-              icon: 'success',
-              title: '¡Despacho Programado!',
-              text: 'La orden ha sido asignada y programada correctamente.',
-              timer: 2000,
-              showConfirmButton: false
-            });
+            await alertaBoutique('¡Despacho Programado!', 'La orden ha sido asignada y programada correctamente.', 'success');
           }
 
           if (typeof vistaProgramar === 'function' && estado?.vista === 'programar') {

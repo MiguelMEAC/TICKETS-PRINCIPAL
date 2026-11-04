@@ -452,12 +452,7 @@ window.renderizarDashboardShellHtml_ = renderizarDashboardShellHtml_;
 
   function mostrarEvidenciasModal(ticketId, urls, indice = 0, volverA = null) {
     if (!urls || !urls.length) {
-      Swal.fire({
-        icon: 'info',
-        title: 'Evidencias',
-        text: 'No hay archivos de evidencias adjuntos a este ticket.',
-        confirmButtonColor: '#2563eb'
-      }).then(() => {
+      alertaBoutique('Evidencias', 'No hay archivos de evidencias adjuntos a este ticket.', 'info').then(() => {
         if (volverA) ejecutarRetornoVisorEvidencias_(volverA);
       });
       return;

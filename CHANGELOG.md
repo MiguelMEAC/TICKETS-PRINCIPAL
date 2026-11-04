@@ -1,6 +1,37 @@
 # BITÁCORA HISTÓRICA DE EJECUCIÓN AUTÓNOMA NOCTURNA Y EXTENDIDA (CHANGELOG)
-### Sistema de Gestión de Tickets TeleOps · Turno Extendido (08:30 AM - 10:30 AM)
+### Sistema de Gestión de Tickets TeleOps · Turno Extendido y Goal Autónomo
 **Lead Full-Stack Architect & Staff Engineer**
+
+---
+
+## [02:55 PM] - AUDITORÍA VISUAL TRANSVERSAL COMPLETA: CREACIÓN EN FORMKIT Y REVISIÓN DE LOS 8 ROLES OPERATIVOS (29 CAPTURAS)
+- **1. Auditoría y Validación Visual del Flujo de Creación ("TU CREAR"):**
+  - Validación completa en vivo del modal de emisión de órdenes `FormKit` (`bento-7-5`) sobre la Mesa de Tickets.
+  - Verificación interactiva de los nuevos selectores píldora (`pill_group`) con acentos cromáticos (Prioridad Baja, Media, Alta), tamaño de cuadrilla (`1 Técnico`, `2 Técnicos`, etc.) y dominio de entidad.
+  - Cero apelmazamiento de texto, eliminación total de emojis crudos rotos y reemplazo por Material Symbols.
+  - Capturas registradas: `01_mesa_tickets_antes_crear.png`, `02_modal_formkit_nuevo_ticket.png`, `03_modal_formkit_llenado.png`.
+
+- **2. Interceptor Universal Boutique Bento para Modales, Confirmaciones y Alertas:**
+  - Implementación en `App.js.html` de `window.confirmar` y `window.alertaBoutique` con arquitectura `.fk-modal-bento`, barra superior `.fk-bento-topbar`, Google Material Symbols y botones de acción unificados.
+  - Intercepción transparente de llamadas directas legacy `Swal.fire(title, text, type)` para erradicar cualquier SweetAlert genérico o sin estilo en todo el sistema.
+  - Modernización de modales en `Views_Admin_Vistas.html` (`verModalAdmin`), `Views_SmartHub_ModalControlador.html`, `FormKit_TicketsWidgets.js.html`, `UI_MiniMapa.html` y `Views_Auth_Perfiles.html`.
+
+- **3. Recorrido Sistemático de los 8 Roles del Sistema y sus Vistas:**
+  - **`ADMIN`**: Mesa de Tickets, Programación Bento, SmartHub, Auditoría, Despachos Bodega, Catálogos CRUD, Reportes y Frecuencias RF (`04` a `11`).
+  - **`PROGRAMACION`**: Simulación reactiva; Agenda de Despacho, SmartHub y Auditoría (`12` a `14`).
+  - **`JEFE_SOPORTE`**: Mesa de Tickets, Auditoría y Reportes de Liquidación (`15` a `17`).
+  - **`JEFE_NOC`**: Mesa de Tickets, Frecuencias RF Torres e Infraestructura (`18` a `20`).
+  - **`SOPORTE`**: Mesa de Tickets, SmartHub Cuadrillas y Frecuencias RF (`21` a `23`).
+  - **`NOC`**: Mesa de Tickets, Frecuencias RF e Infraestructura (`24` a `26`).
+  - **`BODEGA`**: Despachos de Bodega exclusivo (`27`).
+  - **`TECNICO`**: SmartHub de Cuadrillas exclusivo en campo (`28`).
+  - **Restauración a `ADMIN`**: Restauración automática y confirmación de sesión inmutable (`29`).
+
+- **4. Certificación Técnica e Integridad:**
+  - Inspección de consola de aplicación: **CERO errores fatales** (`SyntaxError: 0`, `TypeError: 0`, `ReferenceError: 0`).
+  - Cumplimiento inmutable: Todos los 52 archivos `.gs` y `.html` permanecen estrictamente por debajo del límite de 800 líneas.
+  - Despliegue sincronizado a Google Apps Script (`clasp push --force`).
+  - Evidencias visuales completas archivadas en `capturas/107_auditoria_roles_y_creacion/`.
 
 ---
 

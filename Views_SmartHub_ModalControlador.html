@@ -225,15 +225,12 @@
     }
 
     if (!tecnicosAsignados.length) {
-      const confirma = await Swal.fire({
-        icon: 'warning',
-        title: 'Sin técnicos asignados',
-        text: 'Esta orden no registra técnicos asignados previamente en la programación. ¿Desea continuar?',
-        showCancelButton: true,
-        confirmButtonText: 'Continuar de todos modos',
-        cancelButtonText: 'Cancelar'
-      });
-      if (!confirma.isConfirmed) return;
+      const continuar = await confirmar(
+        'Sin técnicos asignados',
+        'Esta orden no registra técnicos asignados previamente en la programación. ¿Desea continuar con el cierre?',
+        { icono: 'warning', confirmButtonText: 'Continuar de todos modos', peligro: false }
+      );
+      if (!continuar) return;
     }
 
     const esquema = construirEsquemaCerrar(tecnicosAsignados);

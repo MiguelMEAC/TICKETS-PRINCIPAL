@@ -680,21 +680,12 @@
           if (errStr.includes('ALERTA_TICKET_ABIERTO')) {
             if (typeof carga === 'function') carga(false);
             const msgLimpio = errStr.replace('ALERTA_TICKET_ABIERTO:', '').trim();
-            const conf = await Swal.fire({
-              icon: 'warning',
-              title: 'Cliente con Ticket Abierto',
-              html: `
-                <div class="text-left font-body-sm text-slate-700 leading-relaxed">
-                  <p class="mb-2"><b>Atención:</b> ${escapeHtml(msgLimpio)}</p>
-                  <p class="text-slate-500 text-xs">El cliente ya cuenta con una orden activa. ¿Desea confirmar la emisión de un nuevo ticket de todas formas?</p>
-                </div>
-              `,
-              showCancelButton: true,
-              confirmButtonText: 'Sí, crear nuevo ticket',
-              cancelButtonText: 'Cancelar y revisar',
-              confirmButtonColor: '#eab308'
-            });
-            if (!conf.isConfirmed) {
+            const conf = await confirmar(
+              'Cliente con Ticket Abierto',
+              msgLimpio + '. El cliente ya cuenta con una orden activa. ¿Desea confirmar la emisión de un nuevo ticket de todas formas?',
+              { icono: 'warning', confirmButtonText: 'Sí, crear nuevo ticket', cancelButtonText: 'Cancelar y revisar', peligro: true }
+            );
+            if (!conf) {
               const errCancel = new Error('Operación cancelada por el usuario');
               errCancel.silencioso = true;
               throw errCancel;
