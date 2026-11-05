@@ -4,7 +4,7 @@
      Arquitectura Carrier-Grade Responsive en Light Theme Corporativo
 ===================================================================== -->
 <div id="modalFrecuenciasNodo" class="fixed inset-0 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-0 sm:p-4 z-[9000]" onclick="if(event.target===this) cerrarModalFrecuenciasNodo();">
-  <div class="bg-white w-full sm:max-w-6xl h-full sm:h-auto sm:max-h-[94vh] sm:rounded-2xl shadow-2xl border border-slate-200 border-t-4 border-t-[#FF5E14] flex flex-col overflow-hidden text-slate-800 animate-in fade-in zoom-in-95 duration-150">
+  <div id="dialogFrecuenciasNodo" class="bg-white w-full sm:max-w-6xl h-full sm:h-auto sm:max-h-[94vh] sm:rounded-2xl shadow-2xl border border-slate-200 border-t-4 border-t-[#FF5E14] flex flex-col overflow-hidden text-slate-800 animate-in fade-in zoom-in-95 duration-150">
     
     <!-- 1. HEADER COMPACTO RESPONSIVE (LIGHT CORPORATIVO) -->
     <div class="px-3.5 sm:px-5 py-2.5 bg-white border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
@@ -42,7 +42,7 @@
     </div>
 
     <!-- 2. SUB-BARRA: BUSCADOR DE TORRE REACTIVO + MICRO-KPIS (LIGHT) -->
-    <div class="p-2.5 sm:p-3 bg-slate-50 border-b border-slate-200 shrink-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+    <div id="barraSubHeaderFrecuencias" class="p-2.5 sm:p-3 bg-slate-50 border-b border-slate-200 shrink-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
       <!-- Selector de Torre con buscador -->
       <div class="w-full sm:w-80 relative">
         <div class="relative">
@@ -91,36 +91,6 @@
 
     <!-- 4. CONTENIDO PRINCIPAL SCROLLABLE (FLEX-1 CON SCROLL SUAVE) -->
     <div id="bodyScrollableFrecuencias" class="p-2.5 sm:p-4 overflow-y-auto space-y-3 flex-1 bg-slate-50">
-      
-      <!-- BARRA DE BÚSQUEDA Y FILTROS DE ESTADO (ENCIMA DEL GRÁFICO) -->
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white p-2.5 rounded-xl border border-slate-200 shadow-xs">
-        <!-- Input de búsqueda reactiva -->
-        <div class="relative flex-1">
-          <span class="material-symbols-outlined absolute left-2.5 top-2 text-[16px] text-slate-400">search</span>
-          <input type="text" id="rfSearchInput" oninput="filtrarRadiosPorTextoRF_(this.value)"
-                 class="w-full h-8 pl-8 pr-3 rounded-lg bg-slate-50 border border-slate-200 text-xs font-mono text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#FF5E14] focus:bg-white transition-colors"
-                 placeholder="Buscar por AP, frecuencia o canal...">
-        </div>
-
-        <!-- Filtros de Severidad (Todos, Críticos, Leves, Limpios, OFF) -->
-        <div class="flex items-center gap-1 overflow-x-auto pb-0.5 text-[11px] font-mono shrink-0">
-          <button type="button" class="btn-flt-rf px-2.5 py-1 rounded-lg bg-[#FF5E14] text-white font-bold flex items-center gap-1 cursor-pointer shadow-xs" onclick="aplicarFiltroRF_('TODOS', this)">
-            <span>Todos</span> <span class="px-1.5 py-0.2 rounded bg-black/20 text-[10px]" id="cntFltTodos">0</span>
-          </button>
-          <button type="button" class="btn-flt-rf px-2 py-1 rounded-lg bg-white hover:bg-slate-50 text-rose-700 border border-slate-200 flex items-center gap-1 cursor-pointer" onclick="aplicarFiltroRF_('ROJO', this)">
-            <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span> <span>Críticos</span> (<span id="cntFltRojo">0</span>)
-          </button>
-          <button type="button" class="btn-flt-rf px-2 py-1 rounded-lg bg-white hover:bg-slate-50 text-amber-700 border border-slate-200 flex items-center gap-1 cursor-pointer" onclick="aplicarFiltroRF_('NARANJA', this)">
-            <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> <span>Leves</span> (<span id="cntFltNaranja">0</span>)
-          </button>
-          <button type="button" class="btn-flt-rf px-2 py-1 rounded-lg bg-white hover:bg-slate-50 text-emerald-700 border border-slate-200 flex items-center gap-1 cursor-pointer" onclick="aplicarFiltroRF_('VERDE', this)">
-            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> <span>Limpios</span> (<span id="cntFltVerde">0</span>)
-          </button>
-          <button type="button" class="btn-flt-rf px-2 py-1 rounded-lg bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 cursor-pointer" onclick="aplicarFiltroRF_('APAGADO', this)">
-            OFF (<span id="cntFltApagados">0</span>)
-          </button>
-        </div>
-      </div>
 
       <!-- SECCIÓN 1 (HERO EN PC): ANALIZADOR DE ESPECTRO RF — CAMPANAS AIRVIEW -->
       <section id="seccionTabEspectro" class="hidden sm:block bg-white rounded-xl border border-slate-200 p-3 sm:p-4 shadow-xs relative text-slate-800 transition-all">
@@ -133,9 +103,39 @@
             <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-500"></span> Colisión</span>
             <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-500"></span> Leve</span>
             <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span> Limpio</span>
-            <button type="button" onclick="conmutarMaximizarEspectroRF_()" class="ml-1 px-2 py-0.5 rounded border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 flex items-center gap-1 cursor-pointer transition-all text-[10px]" title="Maximizar / Reducir gráfico">
-              <span class="material-symbols-outlined text-[13px]" id="icnMaximizarEspectro">fullscreen</span>
-              <span id="lblMaximizarEspectro" class="hidden sm:inline">Maximizar</span>
+            <button type="button" id="btnMaximizarEspectro" onclick="conmutarMaximizarEspectroRF_()" class="ml-1 px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 flex items-center gap-1.5 cursor-pointer transition-all text-[11px] font-semibold" title="Maximizar / Reducir gráfico">
+              <span class="material-symbols-outlined text-[15px]" id="icnMaximizarEspectro">fullscreen</span>
+              <span id="lblMaximizarEspectro">Maximizar</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- BARRA DE BÚSQUEDA Y FILTROS DE ESTADO UNIFICADA (JUNTO AL GRÁFICO Y FILTROS) -->
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-2 mb-2.5 p-1.5 sm:p-2 rounded-xl bg-slate-50 border border-slate-200/80">
+          <!-- Input de búsqueda reactiva instantánea -->
+          <div class="relative flex-1">
+            <span class="material-symbols-outlined absolute left-2.5 top-2 text-[15px] text-slate-400">search</span>
+            <input type="text" id="rfSearchInput" oninput="filtrarRadiosPorTextoRF_(this.value)"
+                   class="w-full h-8 pl-8 pr-3 rounded-lg bg-white border border-slate-200 text-xs font-mono text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#FF5E14] transition-colors"
+                   placeholder="Buscar por AP, frecuencia o canal...">
+          </div>
+
+          <!-- Filtros de Severidad (Todos, Críticos, Leves, Limpios, OFF) -->
+          <div class="flex items-center gap-1 overflow-x-auto pb-0.5 text-[10px] font-mono shrink-0">
+            <button type="button" id="btnFltTodos" class="btn-flt-rf px-2.5 py-1 rounded-md bg-[#FF5E14] text-white font-bold flex items-center gap-1 cursor-pointer shadow-2xs" onclick="aplicarFiltroRF_('TODOS', this)">
+              <span>Todos</span> <span class="px-1.5 py-0.2 rounded bg-black/20 text-[9px]" id="cntFltTodos">0</span>
+            </button>
+            <button type="button" id="btnFltRojo" class="btn-flt-rf px-2 py-1 rounded-md bg-white hover:bg-slate-50 text-rose-700 border border-slate-200 flex items-center gap-1 cursor-pointer" onclick="aplicarFiltroRF_('ROJO', this)">
+              <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span> <span>Críticos</span> (<span id="cntFltRojo">0</span>)
+            </button>
+            <button type="button" id="btnFltNaranja" class="btn-flt-rf px-2 py-1 rounded-md bg-white hover:bg-slate-50 text-amber-700 border border-slate-200 flex items-center gap-1 cursor-pointer" onclick="aplicarFiltroRF_('NARANJA', this)">
+              <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> <span>Leves</span> (<span id="cntFltNaranja">0</span>)
+            </button>
+            <button type="button" id="btnFltVerde" class="btn-flt-rf px-2 py-1 rounded-md bg-white hover:bg-slate-50 text-emerald-700 border border-slate-200 flex items-center gap-1 cursor-pointer" onclick="aplicarFiltroRF_('VERDE', this)">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> <span>Limpios</span> (<span id="cntFltVerde">0</span>)
+            </button>
+            <button type="button" id="btnFltApagados" class="btn-flt-rf px-2 py-1 rounded-md bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 cursor-pointer" onclick="aplicarFiltroRF_('APAGADO', this)">
+              OFF (<span id="cntFltApagados">0</span>)
             </button>
           </div>
         </div>
@@ -215,9 +215,6 @@
 
         <!-- Vista Tarjetas de Alta Densidad con Mini-Barra (Auto-Responsive: 1 col móvil, 2 cols tablet, 3 cols escritorio) -->
         <div id="contenedorTarjetasFrecuenciasMovil" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
-          <div class="col-span-full py-8 text-center text-slate-400 text-xs italic">Cargando enlaces de radiofrecuencia...</div>
-        </div>
-      </div>
           <div class="col-span-full py-8 text-center text-slate-400 text-xs italic">Cargando enlaces de radiofrecuencia...</div>
         </div>
       </div>

@@ -33,21 +33,12 @@ const RANGOS_ZOOM_RF_ = {
   'UNII-5':    { min: 5900, max: 6420, label: 'UNII-5 / 6G Ext (5925 - 6420 MHz)', tickStep: 50 }
 };
 
-function calcTickStepRF_(span) {
-  return span <= 80 ? 10 : span <= 160 ? 20 : span <= 300 ? 25 : span <= 600 ? 50 : 100;
-}
-function obtenerRangoActivoRF_() {
-  if (estadoFrecuenciasRF_.zoomBanda === 'CUSTOM' && estadoFrecuenciasRF_.customRango) return estadoFrecuenciasRF_.customRango;
-  return RANGOS_ZOOM_RF_[estadoFrecuenciasRF_.zoomBanda] || RANGOS_ZOOM_RF_['TODAS'];
-}
+function calcTickStepRF_(span) { return span <= 80 ? 10 : span <= 160 ? 20 : span <= 300 ? 25 : span <= 600 ? 50 : 100; }
+function obtenerRangoActivoRF_() { return (estadoFrecuenciasRF_.zoomBanda === 'CUSTOM' && estadoFrecuenciasRF_.customRango) ? estadoFrecuenciasRF_.customRango : (RANGOS_ZOOM_RF_[estadoFrecuenciasRF_.zoomBanda] || RANGOS_ZOOM_RF_['TODAS']); }
 function notificarRF_(msg, esError) {
-  if (typeof Swal !== 'undefined' && Swal.fire) {
-    Swal.mixin({ toast: true, position: 'bottom-end', showConfirmButton: false, timer: 3000 }).fire({ icon: esError ? 'error' : 'success', title: msg });
-  } else if (typeof mostrarToast_ === 'function') {
-    mostrarToast_(msg);
-  } else {
-    console.log('[RF]', msg);
-  }
+  if (typeof Swal !== 'undefined' && Swal.fire) Swal.mixin({ toast: true, position: 'bottom-end', showConfirmButton: false, timer: 3000 }).fire({ icon: esError ? 'error' : 'success', title: msg });
+  else if (typeof mostrarToast_ === 'function') mostrarToast_(msg);
+  else console.log('[RF]', msg);
 }
 function calcularCanalYUniiRF_(frec) {
   const f = Number(frec || 0);
@@ -88,6 +79,9 @@ function conmutarTabRfMovil_(tab) {
 }
 
 function cerrarModalFrecuenciasNodo() {
+  if (estadoFrecuenciasRF_.espectroMaximizada) {
+    conmutarMaximizarEspectroRF_();
+  }
   const modal = document.getElementById('modalFrecuenciasNodo');
   if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
 }
@@ -343,11 +337,40 @@ function setupPointerDragRF_() {
 
 function conmutarMaximizarEspectroRF_() {
   estadoFrecuenciasRF_.espectroMaximizada = !estadoFrecuenciasRF_.espectroMaximizada;
-  const sec = document.getElementById('seccionTabEspectro'), isMax = estadoFrecuenciasRF_.espectroMaximizada;
-  const icn = document.getElementById('icnMaximizarEspectro'), lbl = document.getElementById('lblMaximizarEspectro');
-  if (sec) ['fixed', 'inset-2', 'sm:inset-4', 'z-[9999]', 'bg-white', 'backdrop-blur-md', 'overflow-y-auto', 'shadow-2xl', 'p-4'].forEach(c => sec.classList.toggle(c, isMax));
+  const isMax = estadoFrecuenciasRF_.espectroMaximizada;
+  const modal = document.getElementById('modalFrecuenciasNodo');
+  const dialog = document.getElementById('dialogFrecuenciasNodo');
+  const subBar = document.getElementById('barraSubHeaderFrecuencias');
+  const secRadios = document.getElementById('seccionTabRadios');
+  const icn = document.getElementById('icnMaximizarEspectro');
+  const lbl = document.getElementById('lblMaximizarEspectro');
+  const btn = document.getElementById('btnMaximizarEspectro');
+
+  if (modal && dialog) {
+    if (isMax) {
+      modal.classList.remove('sm:p-4');
+      modal.classList.add('p-0');
+      dialog.classList.remove('sm:max-w-6xl', 'sm:h-auto', 'sm:max-h-[94vh]', 'sm:rounded-2xl', 'border-t-4');
+      dialog.classList.add('w-full', 'h-full', 'max-w-none', 'max-h-none', 'rounded-none', 'border-none');
+    } else {
+      modal.classList.remove('p-0');
+      modal.classList.add('sm:p-4');
+      dialog.classList.remove('w-full', 'h-full', 'max-w-none', 'max-h-none', 'rounded-none', 'border-none');
+      dialog.classList.add('sm:max-w-6xl', 'sm:h-auto', 'sm:max-h-[94vh]', 'sm:rounded-2xl', 'border-t-4');
+    }
+  }
+
+  if (subBar) subBar.classList.toggle('hidden', isMax);
+  if (secRadios) secRadios.classList.toggle('hidden', isMax);
+
   if (icn) icn.textContent = isMax ? 'fullscreen_exit' : 'fullscreen';
   if (lbl) lbl.textContent = isMax ? 'Reducir' : 'Maximizar';
+  if (btn) {
+    btn.className = isMax
+      ? 'ml-1 px-2.5 py-1 rounded-lg border border-orange-300 bg-orange-50 hover:bg-orange-100 text-[#FF5E14] font-semibold flex items-center gap-1 cursor-pointer transition-all text-[11px] shadow-xs'
+      : 'ml-1 px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 flex items-center gap-1.5 cursor-pointer transition-all text-[11px] font-semibold';
+  }
+
   renderizarPistasYTablaRF_();
 }
 
@@ -389,7 +412,7 @@ function renderizarCampanasAirViewRF_(enlaces, puedeEditar) {
   const minFrec = cfg.min, maxFrec = cfg.max, range = maxFrec - minFrec;
   const isZoomed = estadoFrecuenciasRF_.zoomBanda !== 'TODAS' || !!estadoFrecuenciasRF_.customRango;
   const esMax = !!estadoFrecuenciasRF_.espectroMaximizada;
-  const svgW = 1200, svgH = esMax ? 340 : 220, yBase = svgH - 32;
+  const svgW = 1200, svgH = esMax ? 480 : 220, yBase = svgH - 32;
 
   const toX = (f) => Math.max(12, Math.min(svgW - 12, ((f - minFrec) / range) * svgW));
 
@@ -435,7 +458,7 @@ function renderizarCampanasAirViewRF_(enlaces, puedeEditar) {
   if (lblCntZona) lblCntZona.textContent = `${radiosVisibles.length} Radios en esta zona`;
 
   // Campanas Espectrales AirView con alturas escalonadas
-  const niveles = esMax ? [95, 140, 185, 115, 160] : [75, 110, 145, 90, 125];
+  const niveles = esMax ? [190, 275, 360, 230, 315] : [75, 110, 145, 90, 125];
   const domosSvg = radiosVisibles.map((f, i) => {
     const canal = Number(f.canal_mhz || 20);
     const frec = Number(f.frecuencia_mhz || 5180);
@@ -640,9 +663,6 @@ async function conmutarEstadoRadioUI_(frecId, activar) {
   }
 }
 
-// -------------------------------------------------------------
-// MODAL NUEVA TORRE / NODO (BD_INFRAESTRUCTURA)
-// -------------------------------------------------------------
 function abrirModalNuevaTorreRF_() {
   const m = document.getElementById('modalNuevaTorreInfra'), f = document.getElementById('formNuevaTorreInfra');
   if (m && f) { f.reset(); m.classList.remove('hidden'); m.classList.add('flex'); }
@@ -656,11 +676,7 @@ async function guardarNuevaTorreInfraUI(event) {
   if (event) event.preventDefault();
   const btn = document.getElementById('btnGuardarTorreInfraForm');
   if (btn) btn.disabled = true;
-  const datos = {
-    nombre: document.getElementById('torreForm_nombre').value,
-    municipio: document.getElementById('torreForm_municipio').value,
-    infraestructura: document.getElementById('torreForm_tipo').value
-  };
+  const datos = { nombre: document.getElementById('torreForm_nombre').value, municipio: document.getElementById('torreForm_municipio').value, infraestructura: document.getElementById('torreForm_tipo').value };
   try {
     const fnLlamar = typeof window.api === 'function' ? () => window.api('crearNodoInfraestructuraRF', datos) : () => new Promise((res, rej) => google.script.run.withSuccessHandler(res).withFailureHandler(rej).crearNodoInfraestructuraRF(datos));
     const res = await fnLlamar();
@@ -676,18 +692,13 @@ async function guardarNuevaTorreInfraUI(event) {
   }
 }
 
-// -------------------------------------------------------------
-// MODAL NUEVO / EDITAR AP ENLACE
-// -------------------------------------------------------------
 function abrirFormularioFrecuencia_(frecId) {
   const modal = document.getElementById('modalFormularioFrecuencia'), form = document.getElementById('formFrecuenciaNodo');
   const lblTitulo = document.getElementById('lblTituloFormFrec'), elEstado = document.getElementById('frecForm_estado');
   if (!modal || !form) return;
-
   form.reset();
   document.getElementById('frecForm_id').value = '';
   document.getElementById('frecForm_nodo').value = estadoFrecuenciasRF_.nodoActual || '';
-
   if (frecId) {
     const e = estadoFrecuenciasRF_.enlaces.find(x => x.frecuencia_id === frecId);
     if (e) {
@@ -701,12 +712,10 @@ function abrirFormularioFrecuencia_(frecId) {
     if (lblTitulo) lblTitulo.textContent = 'Nuevo Enlace de Radiofrecuencia';
     if (elEstado) elEstado.value = 'ACTIVO';
   }
-
   recalcularMinMaxForm_();
   modal.classList.remove('hidden');
   modal.classList.add('flex');
 }
-
 function cerrarFormularioFrecuencia_() {
   const modal = document.getElementById('modalFormularioFrecuencia');
   if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
@@ -725,15 +734,8 @@ async function guardarFrecuenciaNodoUI(event) {
   if (event) event.preventDefault();
   const btn = document.getElementById('btnGuardarFrecForm');
   if (btn) btn.disabled = true;
-
-  const esAct = (document.getElementById('frecForm_estado')?.value || 'ACTIVO') === 'ACTIVO';
-  const val = (id) => document.getElementById(id)?.value || '';
-  const datos = {
-    frecuencia_id: val('frecForm_id'), nodo_nombre: val('frecForm_nodo'), ap_nombre: val('frecForm_ap'),
-    canal_mhz: Number(val('frecForm_canal') || 20), frecuencia_mhz: Number(val('frecForm_frec') || 0),
-    referencia_equipo: val('frecForm_ref'), estado: esAct ? 'ACTIVO' : 'INACTIVO', activo: esAct ? 'SI' : 'NO'
-  };
-
+  const esAct = (document.getElementById('frecForm_estado')?.value || 'ACTIVO') === 'ACTIVO', val = (id) => document.getElementById(id)?.value || '';
+  const datos = { frecuencia_id: val('frecForm_id'), nodo_nombre: val('frecForm_nodo'), ap_nombre: val('frecForm_ap'), canal_mhz: Number(val('frecForm_canal') || 20), frecuencia_mhz: Number(val('frecForm_frec') || 0), referencia_equipo: val('frecForm_ref'), estado: esAct ? 'ACTIVO' : 'INACTIVO', activo: esAct ? 'SI' : 'NO' };
   try {
     const fnLlamar = typeof window.api === 'function' ? () => window.api('guardarFrecuenciaNodo', datos) : () => new Promise((res, rej) => google.script.run.withSuccessHandler(res).withFailureHandler(rej).guardarFrecuenciaNodo(datos));
     const res = await fnLlamar();
@@ -749,8 +751,7 @@ async function guardarFrecuenciaNodoUI(event) {
 }
 
 async function recargarFrecuenciasDesdeHoja_() {
-  const btn = document.getElementById('btnSincronizarHojaRF');
-  const icon = btn ? btn.querySelector('.material-symbols-outlined') : null;
+  const btn = document.getElementById('btnSincronizarHojaRF'), icon = btn ? btn.querySelector('.material-symbols-outlined') : null;
   if (icon) icon.classList.add('animate-spin');
   notificarRF_('Sincronizando con Google Sheets...', false);
   try {
