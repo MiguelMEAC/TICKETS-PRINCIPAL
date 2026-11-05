@@ -126,6 +126,16 @@ function iniciarSesionUsuario(email, credencial) {
   let todos = rows_('Usuarios').filter(x => String(x.activo || '').toUpperCase() === 'SI');
   let u = todos.find(x => String(x.email || '').toLowerCase().trim() === cleanEmail);
 
+  if (!u) {
+    try {
+      const tecs = rows_('Tecnicos') || [];
+      const tec = tecs.find(t => String(t.email || '').toLowerCase().trim() === cleanEmail && String(t.activo || '').toUpperCase() !== 'NO');
+      if (tec) {
+        u = { email: cleanEmail, nombre: tec.nombre || tec.tecnico || cleanEmail, rol: 'TECNICO', activo: 'SI' };
+      }
+    } catch (_) {}
+  }
+
   // Registro automático del usuario de prueba autorizado
   if (!u && cleanEmail === 'miguelcossio03@gmail.com') {
     u = {
@@ -212,6 +222,16 @@ function solicitarCodigoAcceso(email) {
   let todos = rows_('Usuarios').filter(x => String(x.activo || '').toUpperCase() === 'SI');
   let u = todos.find(x => String(x.email || '').toLowerCase().trim() === cleanEmail);
 
+  if (!u) {
+    try {
+      const tecs = rows_('Tecnicos') || [];
+      const tec = tecs.find(t => String(t.email || '').toLowerCase().trim() === cleanEmail && String(t.activo || '').toUpperCase() !== 'NO');
+      if (tec) {
+        u = { email: cleanEmail, nombre: tec.nombre || tec.tecnico || cleanEmail, rol: 'TECNICO', activo: 'SI' };
+      }
+    } catch (_) {}
+  }
+
   if (!u && cleanEmail === 'miguelcossio03@gmail.com') {
     u = { email: cleanEmail, nombre: 'Prueba Soporte', rol: 'SOPORTE', activo: 'SI' };
   }
@@ -228,23 +248,37 @@ function solicitarCodigoAcceso(email) {
     console.error('Error guardando OTP:', e);
   }
 
-  // ENVÍO DE CORREOS AUTORIZADO EXCLUSIVAMENTE PARA CUENTAS DE PRUEBA
-  const correosAutorizados = ['miguelcossio03@gmail.com', 'mdamiguelcossio@gmail.com'];
-  if (correosAutorizados.includes(cleanEmail)) {
-    try {
-      MailApp.sendEmail({
-        to: cleanEmail,
-        subject: '🔐 Código de Acceso OCA TICS: ' + otp,
-        htmlBody: '<div style="font-family:sans-serif;max-width:480px;margin:auto;padding:24px;border:1px solid #e2e8f0;border-radius:12px;background:#ffffff;"><h2 style="color:#0f172a;margin-top:0;">Código de Acceso</h2><p style="color:#475569;font-size:14px;">Hola <strong>' + (u.nombre || u.email) + '</strong>, tu código de acceso para OCA TICS es:</p><div style="text-align:center;margin:24px 0;"><span style="display:inline-block;padding:12px 24px;font-size:28px;font-weight:bold;letter-spacing:6px;background:#f1f5f9;color:#1e40af;border-radius:8px;border:1px dashed #3b82f6;">' + otp + '</span></div><p style="color:#64748b;font-size:12px;text-align:center;">Válido durante 10 minutos.</p></div>'
-      });
-      return { exito: true, mensaje: 'Código enviado exitosamente a ' + cleanEmail };
-    } catch (errMail) {
-      Logger.log('MailApp error: ' + errMail.message);
-      return { exito: true, mensaje: 'Código generado (OTP: ' + otp + ')' };
-    }
-  }
+  const nombreDest = u.nombre || u.email;
+  const asunto = '🔐 Código de Acceso OCA TICS: ' + otp;
+  const htmlBody = '<div style="font-family:\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif;max-width:480px;margin:auto;padding:24px;border:1px solid #e2e8f0;border-radius:12px;background:#ffffff;box-shadow:0 4px 12px rgba(0,0,0,0.05);">' +
+    '<div style="text-align:center;margin-bottom:18px;">' +
+      '<span style="font-size:18px;font-weight:900;letter-spacing:1px;color:#FF5E14;">OCA TICS S.A.S.</span>' +
+      '<p style="font-size:11px;color:#64748b;margin:2px 0 0 0;">Gestión de Tickets &amp; Operaciones</p>' +
+    '</div>' +
+    '<h2 style="color:#0f172a;margin-top:0;font-size:16px;">Código de Verificación</h2>' +
+    '<p style="color:#475569;font-size:13px;line-height:1.5;">Hola <strong>' + nombreDest + '</strong>, tu código de acceso para ingresar al sistema es:</p>' +
+    '<div style="text-align:center;margin:24px 0;">' +
+      '<span style="display:inline-block;padding:12px 28px;font-size:28px;font-weight:bold;letter-spacing:6px;background:#fff7ed;color:#FF5E14;border-radius:8px;border:1px dashed #fdba74;">' +
+        otp +
+      '</span>' +
+    '</div>' +
+    '<p style="color:#64748b;font-size:12px;text-align:center;margin-bottom:20px;">⏱️ Válido durante <strong>10 minutos</strong>. No compartas este código con nadie.</p>' +
+    '<div style="border-top:1px solid #f1f5f9;padding-top:14px;text-align:center;">' +
+      '<p style="color:#94a3b8;font-size:11px;margin:0;">Si no solicitaste este acceso, puedes ignorar este mensaje.</p>' +
+    '</div>' +
+  '</div>';
 
-  return { exito: true, mensaje: 'Servicio de código por email restringido para cuentas externas.' };
+  try {
+    MailApp.sendEmail({
+      to: cleanEmail,
+      subject: asunto,
+      htmlBody: htmlBody
+    });
+    return { exito: true, mensaje: 'Código enviado exitosamente a ' + cleanEmail };
+  } catch (errMail) {
+    Logger.log('MailApp error: ' + (errMail && errMail.message ? errMail.message : errMail));
+    throw Error('No se pudo enviar el correo a ' + cleanEmail + ': ' + (errMail && errMail.message ? errMail.message : errMail));
+  }
 }
 
 function verificarSesionToken(token) {
