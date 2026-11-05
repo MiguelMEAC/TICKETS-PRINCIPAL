@@ -118,9 +118,6 @@
 
     if (subvista === 'CRUD') {
       await vistaAdminSeccion('Tecnicos');
-      if ($('.admin-toolbar p.admin-help')) {
-        $('.admin-toolbar p.admin-help').innerHTML = 'Administre la información y estado de los técnicos operativos en campo.';
-      }
     } else if (subvista === 'Reporte') {
       await vistaReportePuntos('#adminContent');
     } else if (subvista === 'Auditoria') {
@@ -197,7 +194,7 @@
         </span>
         <h3 class="section-title m-0 text-base font-bold">Edición y Cancelación Administrativa de Tickets</h3>
       </div>
-      <p class="admin-help text-xs text-secondary mb-4">Las cancelaciones y ediciones no eliminan datos: generan eventos administrativos auditables con registro de usuario y motivo.</p>
+      <p class="text-xs text-slate-500 mb-4">Las cancelaciones y ediciones no eliminan datos: generan eventos administrativos auditables con registro de usuario y motivo.</p>
       
       <div class="admin-filter-bar flex flex-wrap items-center gap-2 p-3 bg-white border border-slate-200/90 rounded-xl mb-4 shadow-2xs">
         <div class="admin-search-wrap flex-1 min-w-[240px]">

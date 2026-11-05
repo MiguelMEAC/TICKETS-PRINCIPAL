@@ -368,17 +368,17 @@
 
     $('#viewContainer').innerHTML = `
       <div class="card">
-        <div class="admin-toolbar sh-toolbar">
+        <div class="flex items-center justify-between flex-wrap gap-3 mb-5">
           <div>
             <div class="flex items-center gap-2">
               <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
               <h2 class="section-title m-0">${tituloHub}</h2>
             </div>
-            <p class="admin-help mt-1 mb-0">${descHub}</p>
+            <p class="text-xs text-slate-500 mt-1 mb-0">${descHub}</p>
           </div>
-          <div class="sh-actions">
+          <div class="flex items-center gap-2 flex-wrap">
             ${toggleCorreoTecHtml}
-            <button class="btn-op btn-op-secondary btn-op-sm" onclick="vistaSmartHub()">
+            <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 text-slate-700 text-xs font-semibold shadow-2xs transition-all cursor-pointer active:scale-95" onclick="vistaSmartHub()">
               <span class="material-symbols-outlined text-[16px]">sync</span> Actualizar
             </button>
             ${btnAgendaHtml}
