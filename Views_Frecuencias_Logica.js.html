@@ -73,7 +73,7 @@ function abrirModalFrecuenciasNodo(nodoNombreSugerido) {
   const puedeEditar = ['ADMIN', 'NOC', 'JEFE_NOC'].includes(rol);
   const btnNuevo = document.getElementById('btnNuevoEnlaceRF');
   const btnTorre = document.getElementById('btnNuevaTorreInfra');
-  if (btnNuevo) btnNuevo.className = puedeEditar ? 'btn-op btn-op-sm bg-cyan-600 hover:bg-cyan-500 text-white text-xs px-2.5 py-1 rounded-lg flex items-center gap-1 shadow-xs cursor-pointer' : 'hidden';
+  if (btnNuevo) btnNuevo.className = puedeEditar ? 'btn-op btn-op-sm bg-[#FF5E14] hover:bg-[#ea580c] text-white text-xs px-2.5 py-1 rounded-lg flex items-center gap-1 shadow-md shadow-[#FF5E14]/25 cursor-pointer font-semibold transition-all' : 'hidden';
   if (btnTorre) btnTorre.className = puedeEditar ? 'hidden sm:inline-flex btn-op btn-op-sm bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs px-2.5 py-1 rounded-lg items-center gap-1 cursor-pointer' : 'hidden';
 
   conmutarTabRfMovil_('radios');
@@ -85,7 +85,7 @@ function conmutarTabRfMovil_(tab) {
   tabs.forEach(t => {
     const btn = document.getElementById('tabRfBtn' + t.charAt(0).toUpperCase() + t.slice(1));
     const sec = document.getElementById('seccionTab' + t.charAt(0).toUpperCase() + t.slice(1));
-    if (btn) btn.className = t === tab ? 'flex-1 py-1.5 px-1.5 rounded-lg bg-cyan-600 text-white shadow-xs flex items-center justify-center gap-1 cursor-pointer transition-all' : 'flex-1 py-1.5 px-1.5 rounded-lg text-slate-400 hover:text-white flex items-center justify-center gap-1 cursor-pointer transition-all';
+    if (btn) btn.className = t === tab ? 'flex-1 py-1.5 px-1.5 rounded-lg bg-[#FF5E14] text-white shadow-xs flex items-center justify-center gap-1 cursor-pointer transition-all font-semibold' : 'flex-1 py-1.5 px-1.5 rounded-lg text-slate-400 hover:text-white flex items-center justify-center gap-1 cursor-pointer transition-all';
     if (sec) {
       if (t === tab) sec.classList.remove('hidden');
       else { sec.classList.add('hidden'); sec.classList.add('sm:block'); }
@@ -196,7 +196,7 @@ function aplicarFiltroRF_(filtro, btnEl) {
     parent.querySelectorAll('.btn-flt-rf').forEach(b => {
       b.className = 'btn-flt-rf px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 flex items-center gap-1 cursor-pointer';
     });
-    if (btnEl) btnEl.className = 'btn-flt-rf px-2.5 py-1 rounded-lg bg-cyan-600 text-white font-bold flex items-center gap-1 cursor-pointer';
+    if (btnEl) btnEl.className = 'btn-flt-rf px-2.5 py-1 rounded-lg bg-[#FF5E14] text-white font-bold flex items-center gap-1 cursor-pointer shadow-xs';
   }
   renderizarPistasYTablaRF_();
 }
@@ -207,8 +207,8 @@ function destacarRadioCardRF_(frecId) {
   if (card) {
     conmutarTabRfMovil_('radios');
     card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    card.classList.add('ring-2', 'ring-cyan-400', 'bg-slate-900');
-    setTimeout(() => { card.classList.remove('ring-2', 'ring-cyan-400', 'bg-slate-900'); }, 2200);
+    card.classList.add('ring-2', 'ring-[#FF5E14]', 'bg-[#131A33]');
+    setTimeout(() => { card.classList.remove('ring-2', 'ring-[#FF5E14]', 'bg-[#131A33]'); }, 2200);
   }
 }
 
@@ -298,7 +298,7 @@ function cambiarZoomEspectroRF_(key) {
   estadoFrecuenciasRF_.zoomBanda = key;
   ['TODAS', 'UNII-1-2A', 'UNII-2C', 'UNII-3', 'UNII-5'].forEach(k => {
     const btn = document.getElementById('btnZoom_' + k);
-    if (btn) btn.className = k === key ? 'px-2 py-0.5 rounded-lg border font-bold text-[10px] bg-cyan-600 border-cyan-400 text-white shadow-xs transition-all cursor-pointer' : 'px-2 py-0.5 rounded-lg border font-bold text-[10px] bg-slate-900 border-slate-700 text-slate-300 hover:border-cyan-400 hover:text-white transition-all cursor-pointer';
+    if (btn) btn.className = k === key ? 'px-2 py-0.5 rounded-lg border font-bold text-[10px] bg-[#FF5E14] border-orange-400 text-white shadow-xs transition-all cursor-pointer' : 'px-2 py-0.5 rounded-lg border font-bold text-[10px] bg-slate-900 border-slate-700 text-slate-300 hover:border-[#FF5E14] hover:text-white transition-all cursor-pointer';
   });
   renderizarPistasYTablaRF_();
 }
@@ -312,7 +312,7 @@ function aplicarZoomPersonalizadoRF_(f1, f2) {
   estadoFrecuenciasRF_.customRango = { min: f1, max: f2, label: `Área (${f1} - ${f2} MHz)`, tickStep: calcTickStepRF_(f2 - f1) };
   ['TODAS', 'UNII-1-2A', 'UNII-2C', 'UNII-3', 'UNII-5'].forEach(k => {
     const btn = document.getElementById('btnZoom_' + k);
-    if (btn) btn.className = 'px-2 py-0.5 rounded-lg border font-bold text-[10px] bg-slate-900 border-slate-700 text-slate-300 hover:border-cyan-400 hover:text-white transition-all cursor-pointer';
+    if (btn) btn.className = 'px-2 py-0.5 rounded-lg border font-bold text-[10px] bg-slate-900 border-slate-700 text-slate-300 hover:border-[#FF5E14] hover:text-white transition-all cursor-pointer';
   });
   const btnRst = document.getElementById('btnResetBoxRF'), txt = document.getElementById('chipCustomTxtRF');
   if (btnRst) { btnRst.classList.remove('hidden'); btnRst.classList.add('inline-flex'); }
@@ -504,7 +504,7 @@ function renderizarCampanasAirViewRF_(enlaces, puedeEditar) {
         <linearGradient id="gradAirViewAmbar" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f59e0b" stop-opacity="0.55"/><stop offset="100%" stop-color="#f59e0b" stop-opacity="0.05"/></linearGradient>
         <linearGradient id="gradAirViewGris" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#64748b" stop-opacity="0.25"/><stop offset="100%" stop-color="#64748b" stop-opacity="0.02"/></linearGradient>
       </defs>
-      <rect x="0" y="0" width="${svgW}" height="${svgH}" fill="#030712"/>
+      <rect x="0" y="0" width="${svgW}" height="${svgH}" fill="#040814"/>
       ${bandasSvg}
       ${gridSvg}
       <line x1="0" y1="${yBase}" x2="${svgW}" y2="${yBase}" stroke="#475569" stroke-width="1.5"/>
@@ -596,14 +596,14 @@ function renderizarPistasYTablaRF_() {
         ` : '';
 
         return `
-          <div id="card_rf_${escRF_(f.frecuencia_id)}" class="bg-slate-950/90 rounded-xl border border-slate-800 p-3 shadow-md flex flex-col gap-2 text-left hover:border-slate-700 transition-all text-slate-100">
+          <div id="card_rf_${escRF_(f.frecuencia_id)}" class="bg-[#0E1738]/90 rounded-xl border border-slate-800/80 p-3 shadow-md flex flex-col gap-2 text-left hover:border-[#FF5E14]/50 transition-all text-slate-100">
             <div class="flex items-center justify-between gap-2">
               <div class="flex items-center gap-2 min-w-0">
                 ${puedeEditar ? `<button type="button" onclick="conmutarEstadoRadioUI_('${escRF_(f.frecuencia_id)}', ${!f.esta_activo})" class="w-6 h-6 rounded flex items-center justify-center border font-bold text-[10px] cursor-pointer transition-colors ${switchColor}" title="${f.esta_activo ? 'Radio encendido (clic para apagar)' : 'Radio apagado (clic para encender)'}"><span class="material-symbols-outlined text-[14px]">${f.esta_activo ? 'bolt' : 'power_settings_new'}</span></button>` : `<span class="w-5 h-5 rounded flex items-center justify-center text-xs ${f.esta_activo ? 'text-emerald-400' : 'text-slate-500'}"><span class="material-symbols-outlined text-[14px]">${f.esta_activo ? 'bolt' : 'power_settings_new'}</span></span>`}
                 <span class="font-bold text-xs text-white truncate" title="${escRF_(f.ap_nombre)}">${escRF_(f.ap_nombre)}</span>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
-                <span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-cyan-950/60 text-cyan-300 border border-cyan-800/80">${chStr}</span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-[#131A33] text-[#00A8E8] border border-[#00A8E8]/40">${chStr}</span>
                 ${puedeEditar ? `<button type="button" class="w-6 h-6 rounded bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center cursor-pointer transition-colors" onclick="abrirFormularioFrecuencia_('${escRF_(f.frecuencia_id)}')" title="Editar enlace"><span class="material-symbols-outlined text-[13px]">edit</span></button>` : ''}
               </div>
             </div>
@@ -612,14 +612,14 @@ function renderizarPistasYTablaRF_() {
                 <span>Posición: <strong class="text-slate-200">${ini}-${fin} MHz</strong> <span class="text-[9px] text-slate-500">(${unii})</span></span>
                 <span class="${txtEstadoClass} font-bold">${txtEstado}</span>
               </div>
-              <div class="h-1.5 w-full bg-slate-900 rounded-full relative overflow-hidden border border-slate-800/80">
+              <div class="h-1.5 w-full bg-[#070D1E] rounded-full relative overflow-hidden border border-slate-800/80">
                 <div class="absolute h-full rounded-full ${miniBarColor}" style="left: ${miniLeft.toFixed(1)}%; width: ${miniWidth.toFixed(1)}%;"></div>
               </div>
             </div>
-            <div class="grid grid-cols-3 gap-1.5 p-1.5 bg-slate-900/60 rounded-lg text-center font-mono border border-slate-800/40">
-              <div><span class="text-[8px] text-slate-400 font-bold block uppercase">Frecuencia</span><span class="text-xs font-bold text-cyan-300">${frec} MHz</span></div>
-              <div><span class="text-[8px] text-slate-400 font-bold block uppercase">Canal</span><span class="text-xs font-bold text-slate-200">${canal} MHz</span></div>
-              <div><span class="text-[8px] text-slate-400 font-bold block uppercase">Banda</span><span class="text-[10px] font-bold text-indigo-300 truncate block">${unii}</span></div>
+            <div class="grid grid-cols-3 gap-1.5 p-1.5 bg-[#070D1E]/80 rounded-lg text-center font-mono border border-slate-800/50">
+              <div><span class="text-[8px] text-slate-400 font-bold block uppercase">Frecuencia</span><span class="text-xs font-bold text-[#00A8E8]">${frec} MHz</span></div>
+              <div><span class="text-[8px] text-slate-400 font-bold block uppercase">Canal</span><span class="text-xs font-bold text-slate-100">${canal} MHz</span></div>
+              <div><span class="text-[8px] text-slate-400 font-bold block uppercase">Banda</span><span class="text-[10px] font-bold text-[#FF5E14] truncate block">${unii}</span></div>
             </div>
             <div class="flex items-center justify-between gap-2 text-xs pt-0.5">
               <span class="text-[10px] text-slate-400 truncate flex items-center gap-1 font-mono"><span class="material-symbols-outlined text-[12px] text-slate-500">router</span>${escRF_(f.referencia_equipo || 'Estándar')}</span>
