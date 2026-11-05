@@ -86,34 +86,39 @@
           <span class="material-symbols-outlined text-[15px]">waterfall_chart</span>
           <span>Espectro</span>
         </button>
-        <button type="button" id="tabRfBtnColisiones" class="flex-1 py-1.5 px-1.5 rounded-lg text-slate-600 hover:text-slate-900 flex items-center justify-center gap-1 cursor-pointer transition-all" onclick="conmutarTabRfMovil_('colisiones')">
-          <span class="material-symbols-outlined text-[15px]">crisis_alert</span>
-          <span>Colisiones (<span id="lblTabCountColisiones">0</span>)</span>
-        </button>
       </div>
     </div>
 
     <!-- 4. CONTENIDO PRINCIPAL SCROLLABLE (FLEX-1 CON SCROLL SUAVE) -->
-    <div id="bodyScrollableFrecuencias" class="p-2.5 sm:p-4 overflow-y-auto space-y-3.5 flex-1 bg-slate-50">
+    <div id="bodyScrollableFrecuencias" class="p-2.5 sm:p-4 overflow-y-auto space-y-3 flex-1 bg-slate-50">
       
-      <!-- SEMÁFORO DE ESTADO ESPECTRAL (VISIBLE SI HAY COLISIONES) -->
-      <div id="bannerSemaforoEspectral" class="hidden rounded-xl p-3 bg-rose-50 border border-rose-200 flex flex-col gap-2">
-        <div class="flex items-start justify-between gap-2">
-          <div class="flex items-center gap-2">
-            <span class="relative flex h-2.5 w-2.5 shrink-0">
-              <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-500 opacity-75"></span>
-              <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500"></span>
-            </span>
-            <span class="text-xs sm:text-sm font-bold text-rose-800 uppercase tracking-wide">Estado Espectral Crítico</span>
-          </div>
-          <span id="lblBannerConteoColisiones" class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-rose-600 text-white shadow-xs">0 COLISIONES</span>
+      <!-- BARRA DE BÚSQUEDA Y FILTROS DE ESTADO (ENCIMA DEL GRÁFICO) -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white p-2.5 rounded-xl border border-slate-200 shadow-xs">
+        <!-- Input de búsqueda reactiva -->
+        <div class="relative flex-1">
+          <span class="material-symbols-outlined absolute left-2.5 top-2 text-[16px] text-slate-400">search</span>
+          <input type="text" id="rfSearchInput" oninput="filtrarRadiosPorTextoRF_(this.value)"
+                 class="w-full h-8 pl-8 pr-3 rounded-lg bg-slate-50 border border-slate-200 text-xs font-mono text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#FF5E14] focus:bg-white transition-colors"
+                 placeholder="Buscar por AP, frecuencia o canal...">
         </div>
-        <p id="lblBannerDetalleImpacto" class="text-xs text-slate-700 leading-tight">
-          Solapamiento severo en canales 5GHz detectado. Riesgo de degradación y pérdida de throughput en enlaces troncales y APs de clientes.
-        </p>
-        <div class="bg-white rounded-lg px-2.5 py-1.5 flex items-center gap-2 text-xs text-sky-800 border border-sky-200">
-          <span class="material-symbols-outlined text-[15px] text-amber-500 shrink-0">lightbulb</span>
-          <span id="lblBannerRecomendacionNoc" class="truncate font-medium">Acción recomendada: Mover radios en conflicto a frecuencias libres en bandas UNII-3 o UNII-2C DFS.</span>
+
+        <!-- Filtros de Severidad (Todos, Críticos, Leves, Limpios, OFF) -->
+        <div class="flex items-center gap-1 overflow-x-auto pb-0.5 text-[11px] font-mono shrink-0">
+          <button type="button" class="btn-flt-rf px-2.5 py-1 rounded-lg bg-[#FF5E14] text-white font-bold flex items-center gap-1 cursor-pointer shadow-xs" onclick="aplicarFiltroRF_('TODOS', this)">
+            <span>Todos</span> <span class="px-1.5 py-0.2 rounded bg-black/20 text-[10px]" id="cntFltTodos">0</span>
+          </button>
+          <button type="button" class="btn-flt-rf px-2 py-1 rounded-lg bg-white hover:bg-slate-50 text-rose-700 border border-slate-200 flex items-center gap-1 cursor-pointer" onclick="aplicarFiltroRF_('ROJO', this)">
+            <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span> <span>Críticos</span> (<span id="cntFltRojo">0</span>)
+          </button>
+          <button type="button" class="btn-flt-rf px-2 py-1 rounded-lg bg-white hover:bg-slate-50 text-amber-700 border border-slate-200 flex items-center gap-1 cursor-pointer" onclick="aplicarFiltroRF_('NARANJA', this)">
+            <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> <span>Leves</span> (<span id="cntFltNaranja">0</span>)
+          </button>
+          <button type="button" class="btn-flt-rf px-2 py-1 rounded-lg bg-white hover:bg-slate-50 text-emerald-700 border border-slate-200 flex items-center gap-1 cursor-pointer" onclick="aplicarFiltroRF_('VERDE', this)">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> <span>Limpios</span> (<span id="cntFltVerde">0</span>)
+          </button>
+          <button type="button" class="btn-flt-rf px-2 py-1 rounded-lg bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 cursor-pointer" onclick="aplicarFiltroRF_('APAGADO', this)">
+            OFF (<span id="cntFltApagados">0</span>)
+          </button>
         </div>
       </div>
 
@@ -159,15 +164,24 @@
           </div>
         </div>
 
-        <!-- Inspector de Zona Activa (APs en esta zona) -->
-        <div id="inspectorZonaEspectral" class="mb-2 p-1.5 sm:p-2 rounded-lg bg-sky-50/70 border border-sky-100 text-[11px] font-mono flex items-center justify-between gap-2">
+        <!-- Inspector de Zona Activa y Switch de Sincronización -->
+        <div id="inspectorZonaEspectral" class="mb-2 p-1.5 sm:p-2 rounded-xl bg-slate-50 border border-slate-200 text-[11px] font-mono flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div class="flex items-center gap-2 min-w-0">
-            <span class="w-2 h-2 rounded-full bg-[#00A8E8] shrink-0"></span>
-            <span id="lblTituloZonaActiva" class="font-bold text-sky-900 truncate">Espectro Completo (5050 - 6420 MHz)</span>
-            <span id="lblConteoRadiosZonaActiva" class="px-1.5 py-0.2 rounded bg-white border border-sky-200 text-sky-800 text-[10px] shrink-0">0 Radios</span>
+            <span class="w-2 h-2 rounded-full bg-[#FF5E14] shrink-0"></span>
+            <span class="text-slate-500 font-bold uppercase text-[9px] sm:text-[10px]">Zona:</span>
+            <span id="lblTituloZonaActiva" class="font-bold text-slate-800 truncate">Espectro Completo (5050 - 6420 MHz)</span>
+            <span id="lblConteoRadiosZonaActiva" class="px-2 py-0.2 rounded-full bg-white border border-slate-300 text-slate-700 text-[10px] font-bold shrink-0">0 Radios</span>
           </div>
           <div class="flex items-center gap-2 shrink-0">
-            <button type="button" id="btnFiltrarZonaCards" onclick="filtrarCardsPorZonaActualRF_()" class="text-[10px] font-bold text-[#FF5E14] hover:text-orange-700 underline cursor-pointer">Ver APs en tarjetas</button>
+            <!-- Switch interactivo tipo toggle para sincronizar tarjetas con el zoom -->
+            <button type="button" id="btnSwitchSincronizarZona" onclick="conmutarSincronizarZonaRF_()"
+                    class="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer transition-all shadow-2xs bg-orange-50 border-orange-300 text-orange-900"
+                    title="Al estar activo, las tarjetas de abajo se sincronizan con la zona que estás mirando en el gráfico">
+              <div id="switchTrackSincronizar" class="w-7 h-4 bg-[#FF5E14] rounded-full p-0.5 transition-colors relative flex items-center">
+                <div id="switchThumbSincronizar" class="w-3 h-3 bg-white rounded-full shadow-xs transition-transform transform translate-x-3"></div>
+              </div>
+              <span id="lblSwitchSincronizarTxt">Filtrar tarjetas por zoom</span>
+            </button>
           </div>
         </div>
 
@@ -188,55 +202,22 @@
         <span class="sm:hidden text-[9px] text-slate-500 font-mono text-center block mt-1.5">Desliza horizontalmente para explorar el espectro de la zona activa.</span>
       </section>
 
-      <!-- SECCIÓN 2: ALERTA DE COLISIONES PAREADAS -->
-      <div id="seccionTabColisiones" class="hidden sm:block">
-        <div id="contenedorAlertasColision" class="hidden bg-white rounded-xl border border-slate-200 p-3 shadow-xs space-y-2">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-2 font-bold text-xs uppercase tracking-wider text-rose-700">
-              <span class="material-symbols-outlined text-[16px]">crisis_alert</span>
-              <span>Diagnóstico de Colisiones Detectadas en este Nodo</span>
-            </div>
-            <span id="lblConteoAlertasPareadas" class="text-[10px] font-mono text-slate-500">0 conflictos</span>
+      <!-- SECCIÓN 2: TARJETAS DE RADIOS AP (ALTA DENSIDAD) -->
+      <div id="seccionTabRadios" class="space-y-2">
+        <div class="flex items-center justify-between pb-1 border-b border-slate-200 text-xs font-bold text-slate-800">
+          <div class="flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-[16px] text-slate-500">router</span>
+            <span>Radios AP / PTP</span>
+            <span id="lblConteoTarjetasVisibles" class="px-2 py-0.2 rounded-full bg-slate-200 text-slate-700 text-[10px] font-mono font-bold">0</span>
           </div>
-          <div id="listaAlertasColision" class="text-xs space-y-2 max-h-56 overflow-y-auto"></div>
-        </div>
-      </div>
-
-      <!-- SECCIÓN 3: RADIOS Y ENLACES (EN MÓVIL Y ESCRITORIO CON BUSCADOR Y FILTROS) -->
-      <div id="seccionTabRadios" class="space-y-2.5">
-        
-        <!-- Barra de Búsqueda y Filtros de Estado -->
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white p-2.5 rounded-xl border border-slate-200 shadow-xs">
-          <!-- Input de búsqueda reactiva -->
-          <div class="relative flex-1">
-            <span class="material-symbols-outlined absolute left-2.5 top-2 text-[16px] text-slate-400">search</span>
-            <input type="text" id="rfSearchInput" oninput="filtrarRadiosPorTextoRF_(this.value)"
-                   class="w-full h-8 pl-8 pr-3 rounded-lg bg-slate-50 border border-slate-200 text-xs font-mono text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#FF5E14] focus:bg-white transition-colors"
-                   placeholder="Buscar por AP, frecuencia o canal...">
-          </div>
-
-          <!-- Filtros de Severidad (Todos, Críticos, Leves, Limpios, OFF) -->
-          <div class="flex items-center gap-1 overflow-x-auto pb-0.5 text-[11px] font-mono shrink-0">
-            <button type="button" class="btn-flt-rf px-2.5 py-1 rounded-lg bg-[#FF5E14] text-white font-bold flex items-center gap-1 cursor-pointer shadow-xs" onclick="aplicarFiltroRF_('TODOS', this)">
-              <span>Todos</span> <span class="px-1.5 py-0.2 rounded bg-black/20 text-[10px]" id="cntFltTodos">0</span>
-            </button>
-            <button type="button" class="btn-flt-rf px-2 py-1 rounded-lg bg-white hover:bg-slate-50 text-rose-700 border border-slate-200 flex items-center gap-1 cursor-pointer" onclick="aplicarFiltroRF_('ROJO', this)">
-              <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span> <span>Críticos</span> (<span id="cntFltRojo">0</span>)
-            </button>
-            <button type="button" class="btn-flt-rf px-2 py-1 rounded-lg bg-white hover:bg-slate-50 text-amber-700 border border-slate-200 flex items-center gap-1 cursor-pointer" onclick="aplicarFiltroRF_('NARANJA', this)">
-              <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> <span>Leves</span> (<span id="cntFltNaranja">0</span>)
-            </button>
-            <button type="button" class="btn-flt-rf px-2 py-1 rounded-lg bg-white hover:bg-slate-50 text-emerald-700 border border-slate-200 flex items-center gap-1 cursor-pointer" onclick="aplicarFiltroRF_('VERDE', this)">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> <span>Limpios</span> (<span id="cntFltVerde">0</span>)
-            </button>
-            <button type="button" class="btn-flt-rf px-2 py-1 rounded-lg bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 cursor-pointer" onclick="aplicarFiltroRF_('APAGADO', this)">
-              OFF (<span id="cntFltApagados">0</span>)
-            </button>
-          </div>
+          <span id="lblResumenFiltroActivo" class="text-[10px] font-mono text-slate-500 font-normal"></span>
         </div>
 
         <!-- Vista Tarjetas de Alta Densidad con Mini-Barra (Auto-Responsive: 1 col móvil, 2 cols tablet, 3 cols escritorio) -->
         <div id="contenedorTarjetasFrecuenciasMovil" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          <div class="col-span-full py-8 text-center text-slate-400 text-xs italic">Cargando enlaces de radiofrecuencia...</div>
+        </div>
+      </div>
           <div class="col-span-full py-8 text-center text-slate-400 text-xs italic">Cargando enlaces de radiofrecuencia...</div>
         </div>
       </div>
