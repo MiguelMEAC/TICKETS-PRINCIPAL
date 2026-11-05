@@ -49,17 +49,17 @@ async function mostrarSelectorPerfiles_(mensajeError) {
         <form id="formAuthLogin" onsubmit="event.preventDefault(); procesarLoginUsuario_();" class="space-y-4">
           <div>
             <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5" for="authInputEmail">
-              Correo Electrónico
+              Correo Electrónico o Cédula
             </label>
             <div class="relative">
-              <span class="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-[18px]">alternate_email</span>
+              <span class="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-[18px]">badge</span>
               <input 
-                type="email" 
+                type="text" 
                 id="authInputEmail" 
                 value="${escapeHtml(emailPrevio)}" 
-                placeholder="usuario@teleops.gas" 
+                placeholder="Digita tu correo o número de cédula" 
                 required 
-                autocomplete="email"
+                autocomplete="username"
                 class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all font-medium text-slate-800"
               />
             </div>
@@ -158,11 +158,11 @@ async function procesarLoginUsuario_() {
   const icon = document.querySelector('#iconBtnIngresar');
   const text = document.querySelector('#textBtnIngresar');
 
-  const email = String(emailInput?.value || '').trim().toLowerCase();
+  const email = String(emailInput?.value || '').trim();
   const cred = String(pinInput?.value || '').trim();
 
   if (!email) {
-    if (typeof mostrarToast_ === 'function') mostrarToast_('Ingrese su correo electrónico', 'warning');
+    if (typeof mostrarToast_ === 'function') mostrarToast_('Ingrese su correo electrónico o cédula', 'warning');
     emailInput?.focus();
     return;
   }
@@ -215,9 +215,9 @@ async function procesarLoginUsuario_() {
 
 async function pedirCodigoAcceso_() {
   const emailInput = document.querySelector('#authInputEmail');
-  const email = String(emailInput?.value || '').trim().toLowerCase();
+  const email = String(emailInput?.value || '').trim();
   if (!email) {
-    Swal.fire('Correo Requerido', 'Por favor escribe tu correo electrónico corporativo antes de solicitar el código.', 'info');
+    Swal.fire('Identificación Requerida', 'Por favor escribe tu correo electrónico o tu número de cédula antes de solicitar el código.', 'info');
     emailInput?.focus();
     return;
   }

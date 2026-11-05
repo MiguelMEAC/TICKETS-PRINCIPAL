@@ -47,7 +47,7 @@ function validarTransicion(estadoActual, nuevoEstado, rol) {
 }
 
 const HEADERS = {
-  Usuarios:['email','nombre','rol','activo','fecha_creacion','alerta_material_email'],
+  Usuarios:['email','nombre','rol','activo','fecha_creacion','alerta_material_email','cedula'],
   Clientes:['cliente_id','nombre_completo','municipio','tecnologia','ancho_banda','nodo','latitud','longitud','telefono','zona','fallas','activo','fecha_creacion','telefono_respaldo','contacto_respaldo_nombre','contacto_respaldo_cargo'],
   Escuelas:['escuela_id','codigo_dane','establecimiento','sede','municipio','tecnologia','ancho_banda','nodo','latitud','longitud','telefono','contacto_docente','zona_sede','zona','fallas','activo','fecha_creacion','telefono_respaldo','contacto_respaldo_nombre','contacto_respaldo_cargo'],
   Actividades:['actividad_id','nombre_actividad','valor','horas','descripcion','tipo_entidad','activo'],
@@ -150,12 +150,6 @@ function include(name) {
 
 function inicializarSistema() {
   return actualizarBaseDeDatos();
-}
-
-function autorizarTodo() {
-  SpreadsheetApp.openById(SPREADSHEET_ID);
-  try { MailApp.getRemainingDailyQuota(); } catch (_) {}
-  Logger.log('Autorizado con éxito!');
 }
 
 // ============================================================
