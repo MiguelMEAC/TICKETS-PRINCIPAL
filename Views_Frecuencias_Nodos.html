@@ -146,10 +146,16 @@
             <button type="button" onclick="cambiarZoomEspectroRF_('UNII-2C')" id="btnZoom_UNII-2C" class="px-2 py-0.5 rounded-lg border font-bold text-[10px] bg-slate-900 border-slate-700 text-slate-300 hover:border-cyan-400 hover:text-white transition-all cursor-pointer">UNII-2C DFS (5.5-5.7G)</button>
             <button type="button" onclick="cambiarZoomEspectroRF_('UNII-3')" id="btnZoom_UNII-3" class="px-2 py-0.5 rounded-lg border font-bold text-[10px] bg-slate-900 border-slate-700 text-slate-300 hover:border-cyan-400 hover:text-white transition-all cursor-pointer">UNII-3 (5.7-5.8G)</button>
             <button type="button" onclick="cambiarZoomEspectroRF_('UNII-5')" id="btnZoom_UNII-5" class="px-2 py-0.5 rounded-lg border font-bold text-[10px] bg-slate-900 border-slate-700 text-slate-300 hover:border-cyan-400 hover:text-white transition-all cursor-pointer">UNII-5 (5.9-6.4G)</button>
+            <button type="button" onclick="restablecerZoomEspectroRF_()" id="btnResetBoxRF" class="hidden px-2 py-0.5 rounded-lg border font-bold text-[10px] bg-indigo-600 border-indigo-400 text-white shadow-xs transition-all items-center gap-1 cursor-pointer">
+              <span id="chipCustomTxtRF">🔍 Rango Seleccionado</span>
+              <span class="text-indigo-200 hover:text-white text-[12px] ml-0.5 font-bold">✕</span>
+            </button>
           </div>
-          <div class="shrink-0 hidden md:flex items-center gap-1.5 text-[10px] text-slate-400">
-            <span class="text-slate-500">Clic en curva:</span>
-            <span class="text-cyan-300 font-semibold">Ubicar Radio</span>
+          <div class="shrink-0 hidden md:flex items-center gap-2 text-[10px] text-slate-400">
+            <span class="text-slate-400 flex items-center gap-0.5"><span class="material-symbols-outlined text-[13px] text-cyan-400">crop</span> Arrastra para ampliar</span>
+            <span class="text-slate-500">|</span>
+            <span class="text-slate-500">Doble clic:</span>
+            <span class="text-cyan-300 font-semibold">Restablecer</span>
           </div>
         </div>
 
@@ -167,8 +173,16 @@
 
         <!-- Contenedor del Espectro SVG AirView (Auto-Responsive y Paneo Móvil) -->
         <div class="w-full overflow-x-auto rounded-xl bg-slate-950 border border-slate-800/90 shadow-inner">
-          <div id="contenedorPistasEspectro" class="min-w-[700px] sm:min-w-0 flex flex-col justify-center">
-            <div class="text-center text-xs text-slate-500 py-10 font-mono">Seleccione una torre para graficar las campanas de emisión espectral.</div>
+          <div id="contenedorPistasEspectro" class="relative min-w-[700px] sm:min-w-0 flex flex-col justify-center cursor-crosshair">
+            <div id="svgMountRF">
+              <div class="text-center text-xs text-slate-500 py-10 font-mono">Seleccione una torre para graficar las campanas de emisión espectral.</div>
+            </div>
+            <!-- Caja de selección flotante visual (Overlay Marquee) -->
+            <div id="selectionMarqueeRF" class="hidden absolute top-2 bottom-8 border-2 border-cyan-400 bg-cyan-500/20 pointer-events-none rounded transition-none z-20">
+              <div id="marqueeBadgeRF" class="absolute -top-7 left-1/2 -translate-x-1/2 bg-cyan-900 border border-cyan-400 text-white font-mono text-[10px] font-bold px-1.5 py-0.5 rounded shadow-lg whitespace-nowrap">
+                5700 - 5850 MHz
+              </div>
+            </div>
           </div>
         </div>
         <span class="sm:hidden text-[9px] text-slate-500 font-mono text-center block mt-1.5">Desliza horizontalmente para explorar el espectro de la zona activa.</span>
