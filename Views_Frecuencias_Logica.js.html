@@ -416,16 +416,16 @@ function renderizarCampanasAirViewRF_(enlaces, puedeEditar) {
 
   // Bandas UNII de fondo interactivas (clic en cabecera amplía esa banda)
   const bandas = [
-    { id: 'UNII-1-2A', nombre: 'UNII-1 / 2A (5150-5350)', f1: 5150, f2: 5350, bg: 'rgba(15, 23, 42, 0.4)', textCol: '#38bdf8' },
-    { id: 'UNII-2C', nombre: 'UNII-2C DFS (5470-5725)', f1: 5470, f2: 5725, bg: 'rgba(8, 47, 73, 0.35)', textCol: '#38bdf8' },
-    { id: 'UNII-3', nombre: 'UNII-3 (5725-5850)', f1: 5725, f2: 5850, bg: 'rgba(49, 46, 129, 0.35)', textCol: '#a5b4fc' },
-    { id: 'UNII-5', nombre: 'UNII-5 / 6G (5925-6420)', f1: 5850, f2: 6420, bg: 'rgba(59, 7, 100, 0.25)', textCol: '#d8b4fe' }
+    { id: 'UNII-1-2A', nombre: 'UNII-1 / 2A (5150-5350)', f1: 5150, f2: 5350, bg: '#f0f9ff', headerBg: '#e0f2fe', textCol: '#0369a1', borderCol: '#bae6fd' },
+    { id: 'UNII-2C', nombre: 'UNII-2C DFS (5470-5725)', f1: 5470, f2: 5725, bg: '#eef2ff', headerBg: '#e0e7ff', textCol: '#4338ca', borderCol: '#c7d2fe' },
+    { id: 'UNII-3', nombre: 'UNII-3 (5725-5850)', f1: 5725, f2: 5850, bg: '#fffbeb', headerBg: '#fef3c7', textCol: '#b45309', borderCol: '#fde68a' },
+    { id: 'UNII-5', nombre: 'UNII-5 / 6G (5925-6420)', f1: 5850, f2: 6420, bg: '#faf5ff', headerBg: '#f3e8ff', textCol: '#7e22ce', borderCol: '#e9d5ff' }
   ];
   const bandasVisibles = bandas.filter(b => b.f2 >= minFrec && b.f1 <= maxFrec);
   const bandasSvg = bandasVisibles.map(b => {
     const x1 = toX(Math.max(b.f1, minFrec)), x2 = toX(Math.min(b.f2, maxFrec)), w = Math.max(1, x2 - x1);
-    return `<rect x="${x1.toFixed(1)}" y="0" width="${w.toFixed(1)}" height="${yBase}" fill="${b.bg}" stroke="rgba(255,255,255,0.05)" stroke-width="1"/>` +
-      `<rect x="${x1.toFixed(1)}" y="0" width="${w.toFixed(1)}" height="18" fill="rgba(0,0,0,0.55)" class="cursor-pointer" onclick="cambiarZoomEspectroRF_('${b.id}')"/>` +
+    return `<rect x="${x1.toFixed(1)}" y="0" width="${w.toFixed(1)}" height="${yBase}" fill="${b.bg}" stroke="${b.borderCol}" stroke-width="0.8"/>` +
+      `<rect x="${x1.toFixed(1)}" y="0" width="${w.toFixed(1)}" height="18" fill="${b.headerBg}" class="cursor-pointer" onclick="cambiarZoomEspectroRF_('${b.id}')"/>` +
       `<text x="${(x1 + w / 2).toFixed(1)}" y="12" text-anchor="middle" font-size="8.5" font-family="'JetBrains Mono', monospace" font-weight="700" fill="${b.textCol}" letter-spacing="0.5" class="cursor-pointer" onclick="cambiarZoomEspectroRF_('${b.id}')">${b.nombre}</text>`;
   }).join('');
 
@@ -436,9 +436,9 @@ function renderizarCampanasAirViewRF_(enlaces, puedeEditar) {
 
   const gridSvg = ticks.map(t => {
     const x = toX(t);
-    return `<line x1="${x.toFixed(1)}" y1="18" x2="${x.toFixed(1)}" y2="${yBase}" stroke="rgba(148, 163, 184, 0.08)" stroke-dasharray="2,3"/>` +
-      `<line x1="${x.toFixed(1)}" y1="${yBase}" x2="${x.toFixed(1)}" y2="${yBase + 4}" stroke="#64748b" stroke-width="1.5"/>` +
-      `<text x="${x.toFixed(1)}" y="${yBase + 15}" text-anchor="middle" font-size="8.5" font-family="'JetBrains Mono', monospace" fill="#94a3b8" font-weight="500">${t}</text>`;
+    return `<line x1="${x.toFixed(1)}" y1="18" x2="${x.toFixed(1)}" y2="${yBase}" stroke="#e2e8f0" stroke-dasharray="2,3"/>` +
+      `<line x1="${x.toFixed(1)}" y1="${yBase}" x2="${x.toFixed(1)}" y2="${yBase + 4}" stroke="#94a3b8" stroke-width="1.5"/>` +
+      `<text x="${x.toFixed(1)}" y="${yBase + 15}" text-anchor="middle" font-size="8.5" font-family="'JetBrains Mono', monospace" fill="#64748b" font-weight="600">${t}</text>`;
   }).join('');
 
   // Radios que caen en la ventana de frecuencia actual
@@ -467,15 +467,15 @@ function renderizarCampanasAirViewRF_(enlaces, puedeEditar) {
     const hDomo = niveles[i % niveles.length];
     const yTop = yBase - hDomo;
 
-    let strokeCol = '#10b981', fillGrad = 'url(#gradAirViewVerde)', labelCol = '#6ee7b7', beacon = '';
+    let strokeCol = '#059669', fillGrad = 'url(#gradAirViewVerde)', labelCol = '#065f46', beacon = '';
     if (!f.esta_activo) {
-      strokeCol = '#64748b'; fillGrad = 'url(#gradAirViewGris)'; labelCol = '#94a3b8';
+      strokeCol = '#64748b'; fillGrad = 'url(#gradAirViewGris)'; labelCol = '#334155';
     } else if (f.nivel_alerta === 'ROJO') {
-      strokeCol = '#f43f5e'; fillGrad = 'url(#gradAirViewRojo)'; labelCol = '#fda4af';
-      beacon = `<circle cx="${xMid.toFixed(1)}" cy="${yTop.toFixed(1)}" r="4.5" fill="#f43f5e" opacity="0.85"/><circle cx="${xMid.toFixed(1)}" cy="${yTop.toFixed(1)}" r="2" fill="#fff"/>`;
+      strokeCol = '#e11d48'; fillGrad = 'url(#gradAirViewRojo)'; labelCol = '#9f1239';
+      beacon = `<circle cx="${xMid.toFixed(1)}" cy="${yTop.toFixed(1)}" r="4.5" fill="#e11d48" opacity="0.85"/><circle cx="${xMid.toFixed(1)}" cy="${yTop.toFixed(1)}" r="2" fill="#fff"/>`;
     } else if (f.nivel_alerta === 'NARANJA') {
-      strokeCol = '#f59e0b'; fillGrad = 'url(#gradAirViewAmbar)'; labelCol = '#fcd34d';
-      beacon = `<circle cx="${xMid.toFixed(1)}" cy="${yTop.toFixed(1)}" r="3" fill="#f59e0b"/>`;
+      strokeCol = '#d97706'; fillGrad = 'url(#gradAirViewAmbar)'; labelCol = '#92400e';
+      beacon = `<circle cx="${xMid.toFixed(1)}" cy="${yTop.toFixed(1)}" r="3" fill="#d97706"/>`;
     }
 
     const { canal: chStr } = calcularCanalYUniiRF_(frec);
@@ -484,30 +484,30 @@ function renderizarCampanasAirViewRF_(enlaces, puedeEditar) {
     const nombreCorto = (f.ap_nombre || '').replace(/^(AP|PTP)\s+/i, '').slice(0, isZoomed ? 16 : 10);
     const badgeW = isZoomed ? Math.max(65, Math.min(120, w * 0.9)) : Math.max(50, Math.min(84, w * 1.4));
 
-    return `<g class="cursor-pointer transition-all hover:opacity-100 group" onclick="destacarRadioCardRF_('${escRF_(f.frecuencia_id)}')">` +
+    return `<g class="cursor-pointer transition-all hover:opacity-90 group" onclick="destacarRadioCardRF_('${escRF_(f.frecuencia_id)}')">` +
       `<title>${escRF_(f.ap_nombre)} | ${frec} MHz (${chStr}) | BW: ${canal} MHz | Estado: ${f.nivel_alerta}</title>` +
-      `<path d="${pathD}" fill="${fillGrad}" stroke="${strokeCol}" stroke-width="${f.nivel_alerta === 'ROJO' ? '2.2' : '1.5'}" opacity="0.88" />` +
+      `<path d="${pathD}" fill="${fillGrad}" stroke="${strokeCol}" stroke-width="${f.nivel_alerta === 'ROJO' ? '2.2' : '1.5'}" opacity="0.9" />` +
       beacon +
-      `<line x1="${xMid.toFixed(1)}" y1="${yTop}" x2="${xMid.toFixed(1)}" y2="${yBase}" stroke="${strokeCol}" stroke-dasharray="2,2" stroke-width="1" opacity="0.35"/>` +
+      `<line x1="${xMid.toFixed(1)}" y1="${yTop}" x2="${xMid.toFixed(1)}" y2="${yBase}" stroke="${strokeCol}" stroke-dasharray="2,2" stroke-width="1" opacity="0.4"/>` +
       `<g transform="translate(${xMid.toFixed(1)}, ${(yTop - 5).toFixed(1)})">` +
-      `<rect x="-${(badgeW / 2).toFixed(1)}" y="-13" width="${badgeW.toFixed(1)}" height="13" rx="3" fill="rgba(11, 19, 38, 0.9)" stroke="${strokeCol}" stroke-width="0.8"/>` +
+      `<rect x="-${(badgeW / 2).toFixed(1)}" y="-13" width="${badgeW.toFixed(1)}" height="13" rx="3" fill="#ffffff" stroke="${strokeCol}" stroke-width="1"/>` +
       `<text x="0" y="-3" text-anchor="middle" font-size="${isZoomed ? '8.5' : '8'}" font-family="'JetBrains Mono', monospace" font-weight="700" fill="${labelCol}">${escRF_(nombreCorto)}</text></g>` +
-      `<text x="${xMid.toFixed(1)}" y="${(yTop + 13).toFixed(1)}" text-anchor="middle" font-size="${isZoomed ? '8' : '7.5'}" font-family="'JetBrains Mono', monospace" font-weight="600" fill="#e2e8f0">${chStr}</text>` +
-      `<text x="${xMid.toFixed(1)}" y="${(yTop + 22).toFixed(1)}" text-anchor="middle" font-size="6.5" font-family="'JetBrains Mono', monospace" fill="#94a3b8">${canal}M</text></g>`;
+      `<text x="${xMid.toFixed(1)}" y="${(yTop + 13).toFixed(1)}" text-anchor="middle" font-size="${isZoomed ? '8' : '7.5'}" font-family="'JetBrains Mono', monospace" font-weight="700" fill="#0f172a">${chStr}</text>` +
+      `<text x="${xMid.toFixed(1)}" y="${(yTop + 22).toFixed(1)}" text-anchor="middle" font-size="6.5" font-family="'JetBrains Mono', monospace" font-weight="600" fill="#475569">${canal}M</text></g>`;
   }).join('');
 
   mount.innerHTML = `
     <svg viewBox="0 0 ${svgW} ${svgH}" width="100%" height="${svgH}" preserveAspectRatio="none" class="select-none overflow-visible">
       <defs>
-        <linearGradient id="gradAirViewVerde" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#10b981" stop-opacity="0.55"/><stop offset="100%" stop-color="#10b981" stop-opacity="0.04"/></linearGradient>
-        <linearGradient id="gradAirViewRojo" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f43f5e" stop-opacity="0.65"/><stop offset="100%" stop-color="#f43f5e" stop-opacity="0.08"/></linearGradient>
-        <linearGradient id="gradAirViewAmbar" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f59e0b" stop-opacity="0.55"/><stop offset="100%" stop-color="#f59e0b" stop-opacity="0.05"/></linearGradient>
-        <linearGradient id="gradAirViewGris" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#64748b" stop-opacity="0.25"/><stop offset="100%" stop-color="#64748b" stop-opacity="0.02"/></linearGradient>
+        <linearGradient id="gradAirViewVerde" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#10b981" stop-opacity="0.42"/><stop offset="100%" stop-color="#10b981" stop-opacity="0.05"/></linearGradient>
+        <linearGradient id="gradAirViewRojo" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f43f5e" stop-opacity="0.50"/><stop offset="100%" stop-color="#f43f5e" stop-opacity="0.07"/></linearGradient>
+        <linearGradient id="gradAirViewAmbar" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f59e0b" stop-opacity="0.42"/><stop offset="100%" stop-color="#f59e0b" stop-opacity="0.05"/></linearGradient>
+        <linearGradient id="gradAirViewGris" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#64748b" stop-opacity="0.25"/><stop offset="100%" stop-color="#64748b" stop-opacity="0.03"/></linearGradient>
       </defs>
-      <rect x="0" y="0" width="${svgW}" height="${svgH}" fill="#040814"/>
+      <rect x="0" y="0" width="${svgW}" height="${svgH}" fill="#ffffff"/>
       ${bandasSvg}
       ${gridSvg}
-      <line x1="0" y1="${yBase}" x2="${svgW}" y2="${yBase}" stroke="#475569" stroke-width="1.5"/>
+      <line x1="0" y1="${yBase}" x2="${svgW}" y2="${yBase}" stroke="#cbd5e1" stroke-width="1.5"/>
       ${domosSvg}
     </svg>
   `;
