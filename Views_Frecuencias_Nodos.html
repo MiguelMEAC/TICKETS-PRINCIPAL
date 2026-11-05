@@ -117,48 +117,61 @@
         </div>
       </div>
 
-      <!-- SECCIÓN 1 (HERO EN PC): ANALIZADOR DE ESPECTRO RF CON TRACKS EMPAQUETADOS -->
-      <section id="seccionTabEspectro" class="hidden sm:block bg-slate-950 rounded-xl border border-slate-800 p-3 sm:p-4 shadow-xl relative text-slate-100">
-        <div class="flex items-center justify-between gap-2 mb-2 pb-2 border-b border-slate-800/80">
+      <!-- SECCIÓN 1 (HERO EN PC): ANALIZADOR DE ESPECTRO RF — CAMPANAS AIRVIEW -->
+      <section id="seccionTabEspectro" class="hidden sm:block bg-slate-950 rounded-xl border border-slate-800 p-3 sm:p-4 shadow-xl relative text-slate-100 transition-all">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2 pb-2 border-b border-slate-800/80">
           <div class="flex items-center gap-2">
             <span class="material-symbols-outlined text-cyan-400 text-[18px]">equalizer</span>
-            <h3 class="text-xs font-bold uppercase tracking-wider font-mono text-slate-200">Analizador de Espectro 5 GHz (4900 - 6400 MHz)</h3>
+            <h3 class="text-xs font-bold uppercase tracking-wider font-mono text-slate-200">Analizador de Espectro 5 GHz &mdash; AirView</h3>
           </div>
-          <div class="flex items-center gap-2 text-[10px] font-mono text-slate-400">
+          <div class="flex items-center gap-2 sm:gap-3 text-[10px] font-mono text-slate-400 shrink-0 flex-wrap">
             <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-500"></span> Colisión</span>
             <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span> Leve</span>
-            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-400"></span> Libre</span>
+            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-400"></span> Limpio</span>
+            <button type="button" onclick="conmutarMaximizarEspectroRF_()" class="ml-1 px-2 py-0.5 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white flex items-center gap-1 cursor-pointer transition-all text-[10px]" title="Maximizar / Reducir gráfico">
+              <span class="material-symbols-outlined text-[13px]" id="icnMaximizarEspectro">fullscreen</span>
+              <span id="lblMaximizarEspectro" class="hidden sm:inline">Maximizar</span>
+            </button>
           </div>
         </div>
 
-        <!-- Bandas Regulatorias UNII -->
-        <div class="w-full h-5 flex text-[9px] font-mono font-semibold uppercase tracking-wider text-slate-400 mb-1 border-b border-slate-800 overflow-hidden select-none">
-          <div class="h-full border-r border-slate-800 bg-slate-900/50 flex items-center justify-center text-slate-300 truncate" style="width: 23.33%;">UNII-1/2A (5150-5350)</div>
-          <div class="h-full border-r border-slate-800 bg-cyan-950/20 flex items-center justify-center text-cyan-400 truncate" style="width: 25.33%;">UNII-2C DFS (5470-5725)</div>
-          <div class="h-full border-r border-slate-800 bg-indigo-950/20 flex items-center justify-center text-indigo-300 truncate" style="width: 10%;">UNII-3</div>
-          <div class="h-full bg-purple-950/20 flex items-center justify-center text-purple-300 truncate" style="width: 41.34%;">UNII-5 / 6GHz Ext</div>
-        </div>
-
-        <!-- Regla de Frecuencias (Eje X) -->
-        <div class="relative w-full h-6 border-b border-slate-800 bg-slate-900/80 font-mono text-[9px] text-slate-400 select-none flex items-center mb-2">
-          <span class="absolute left-0 font-bold text-slate-200">| 4900</span>
-          <span class="absolute left-[13.33%] -translate-x-1/2 text-cyan-400">| 5100</span>
-          <span class="absolute left-[26.66%] -translate-x-1/2">| 5300</span>
-          <span class="absolute left-[40.00%] -translate-x-1/2 text-cyan-400">| 5500</span>
-          <span class="absolute left-[53.33%] -translate-x-1/2">| 5700</span>
-          <span class="absolute left-[66.66%] -translate-x-1/2 text-cyan-400">| 5900</span>
-          <span class="absolute left-[80.00%] -translate-x-1/2">| 6100</span>
-          <span class="absolute left-[93.33%] -translate-x-1/2 text-cyan-400">| 6300</span>
-          <span class="absolute right-0 font-bold text-slate-200">6400 |</span>
-        </div>
-
-        <!-- Pistas del Espectro Empaquetadas (Lane Packing 3-4 Tracks) -->
-        <div class="w-full overflow-x-auto rounded-lg">
-          <div id="contenedorPistasEspectro" class="min-w-[560px] sm:min-w-0 bg-slate-950/90 rounded-lg p-2 border border-slate-800 flex flex-col gap-1.5">
-            <div class="text-center text-xs text-slate-500 py-6">Seleccione una torre para visualizar el espectro.</div>
+        <!-- Barra de Enfoque por Zonas Espectrales (Zoom por Banda) -->
+        <div class="flex items-center justify-between gap-1.5 mb-2 overflow-x-auto pb-1 text-[11px] font-mono select-none">
+          <div class="flex items-center gap-1 shrink-0">
+            <span class="text-[10px] text-slate-400 uppercase font-bold flex items-center gap-0.5 mr-1">
+              <span class="material-symbols-outlined text-[13px] text-cyan-400">filter_center_focus</span> Zona:
+            </span>
+            <button type="button" onclick="cambiarZoomEspectroRF_('TODAS')" id="btnZoom_TODAS" class="px-2 py-0.5 rounded-lg border font-bold text-[10px] bg-cyan-600 border-cyan-400 text-white shadow-xs transition-all cursor-pointer">🌐 Todo 5G</button>
+            <button type="button" onclick="cambiarZoomEspectroRF_('UNII-1-2A')" id="btnZoom_UNII-1-2A" class="px-2 py-0.5 rounded-lg border font-bold text-[10px] bg-slate-900 border-slate-700 text-slate-300 hover:border-cyan-400 hover:text-white transition-all cursor-pointer">UNII-1/2A (5.1-5.3G)</button>
+            <button type="button" onclick="cambiarZoomEspectroRF_('UNII-2C')" id="btnZoom_UNII-2C" class="px-2 py-0.5 rounded-lg border font-bold text-[10px] bg-slate-900 border-slate-700 text-slate-300 hover:border-cyan-400 hover:text-white transition-all cursor-pointer">UNII-2C DFS (5.5-5.7G)</button>
+            <button type="button" onclick="cambiarZoomEspectroRF_('UNII-3')" id="btnZoom_UNII-3" class="px-2 py-0.5 rounded-lg border font-bold text-[10px] bg-slate-900 border-slate-700 text-slate-300 hover:border-cyan-400 hover:text-white transition-all cursor-pointer">UNII-3 (5.7-5.8G)</button>
+            <button type="button" onclick="cambiarZoomEspectroRF_('UNII-5')" id="btnZoom_UNII-5" class="px-2 py-0.5 rounded-lg border font-bold text-[10px] bg-slate-900 border-slate-700 text-slate-300 hover:border-cyan-400 hover:text-white transition-all cursor-pointer">UNII-5 (5.9-6.4G)</button>
+          </div>
+          <div class="shrink-0 hidden md:flex items-center gap-1.5 text-[10px] text-slate-400">
+            <span class="text-slate-500">Clic en curva:</span>
+            <span class="text-cyan-300 font-semibold">Ubicar Radio</span>
           </div>
         </div>
-        <span class="sm:hidden text-[9px] text-slate-500 font-mono text-center block mt-1">Desliza horizontalmente para navegar el rango 4900 - 6400 MHz.</span>
+
+        <!-- Inspector de Zona Activa (APs en esta zona) -->
+        <div id="inspectorZonaEspectral" class="mb-2 p-1.5 sm:p-2 rounded-lg bg-slate-900/80 border border-slate-800 text-[11px] font-mono flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-2 h-2 rounded-full bg-cyan-400 shrink-0"></span>
+            <span id="lblTituloZonaActiva" class="font-bold text-cyan-300 truncate">Espectro Completo (5050 - 6420 MHz)</span>
+            <span id="lblConteoRadiosZonaActiva" class="px-1.5 py-0.2 rounded bg-slate-800 text-slate-300 text-[10px] shrink-0">0 Radios</span>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button type="button" id="btnFiltrarZonaCards" onclick="filtrarCardsPorZonaActualRF_()" class="text-[10px] font-bold text-cyan-400 hover:text-cyan-200 underline cursor-pointer">Ver APs en tarjetas</button>
+          </div>
+        </div>
+
+        <!-- Contenedor del Espectro SVG AirView (Auto-Responsive y Paneo Móvil) -->
+        <div class="w-full overflow-x-auto rounded-xl bg-slate-950 border border-slate-800/90 shadow-inner">
+          <div id="contenedorPistasEspectro" class="min-w-[700px] sm:min-w-0 flex flex-col justify-center">
+            <div class="text-center text-xs text-slate-500 py-10 font-mono">Seleccione una torre para graficar las campanas de emisión espectral.</div>
+          </div>
+        </div>
+        <span class="sm:hidden text-[9px] text-slate-500 font-mono text-center block mt-1.5">Desliza horizontalmente para explorar el espectro de la zona activa.</span>
       </section>
 
       <!-- SECCIÓN 2: ALERTA DE COLISIONES PAREADAS -->
