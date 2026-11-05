@@ -1,92 +1,92 @@
 <!-- ====================================================================
      Views_Frecuencias_Nodos.html — Monitor y Visualizador de Espectro RF
      Para personal de NOC y Soporte Técnico (OCATICS Suite)
-     Arquitectura Carrier-Grade Responsive con Tailwind Flex & Grid
+     Arquitectura Carrier-Grade Responsive en Light Theme Corporativo
 ===================================================================== -->
-<div id="modalFrecuenciasNodo" class="fixed inset-0 hidden bg-[#070D1E]/80 backdrop-blur-sm flex items-center justify-center p-0 sm:p-4 z-[9000]" onclick="if(event.target===this) cerrarModalFrecuenciasNodo();">
-  <div class="bg-[#0B132B] w-full sm:max-w-6xl h-full sm:h-auto sm:max-h-[94vh] sm:rounded-2xl shadow-2xl border border-slate-800/90 border-t-4 border-t-[#FF5E14] flex flex-col overflow-hidden text-slate-100 animate-in fade-in zoom-in-95 duration-150">
+<div id="modalFrecuenciasNodo" class="fixed inset-0 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-0 sm:p-4 z-[9000]" onclick="if(event.target===this) cerrarModalFrecuenciasNodo();">
+  <div class="bg-white w-full sm:max-w-6xl h-full sm:h-auto sm:max-h-[94vh] sm:rounded-2xl shadow-2xl border border-slate-200 border-t-4 border-t-[#FF5E14] flex flex-col overflow-hidden text-slate-800 animate-in fade-in zoom-in-95 duration-150">
     
-    <!-- 1. HEADER COMPACTO RESPONSIVE -->
-    <div class="px-3.5 sm:px-5 py-2.5 bg-[#070D1E] border-b border-slate-800/80 text-white flex items-center justify-between gap-2 shrink-0">
+    <!-- 1. HEADER COMPACTO RESPONSIVE (LIGHT CORPORATIVO) -->
+    <div class="px-3.5 sm:px-5 py-2.5 bg-white border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
       <div class="flex items-center gap-2.5 min-w-0">
-        <div class="w-8 h-8 rounded-lg bg-[#FF5E14]/15 border border-[#FF5E14]/30 flex items-center justify-center text-[#FF5E14] shrink-0">
+        <div class="w-8 h-8 rounded-lg bg-orange-50 border border-orange-200 flex items-center justify-center text-[#FF5E14] shrink-0">
           <span class="material-symbols-outlined text-[18px]">cell_tower</span>
         </div>
         <div class="min-w-0">
           <div class="flex items-center gap-1.5 flex-wrap">
-            <span class="px-1.5 py-0.2 rounded text-[9px] font-mono font-bold uppercase bg-[#FF5E14]/10 text-[#FF5E14] border border-[#FF5E14]/30">OCA TICS &bull; 5 GHz NOC</span>
-            <h2 class="text-xs sm:text-base font-bold font-['Space_Grotesk',sans-serif] text-white tracking-tight truncate max-w-[200px] sm:max-w-none" id="lblTituloFrecuencias">
-              Torre: <span id="lblNombreTorreHeader" class="text-[#00A8E8] font-mono">Cargando...</span>
+            <span class="px-1.5 py-0.2 rounded text-[9px] font-mono font-bold uppercase bg-orange-50 text-[#FF5E14] border border-orange-200">OCA TICS &bull; 5 GHz NOC</span>
+            <h2 class="text-xs sm:text-base font-bold font-['Space_Grotesk',sans-serif] text-slate-900 tracking-tight truncate max-w-[200px] sm:max-w-none" id="lblTituloFrecuencias">
+              Torre: <span id="lblNombreTorreHeader" class="text-sky-700 font-mono">Cargando...</span>
             </h2>
-            <span id="badgeEstadoGeneralRF" class="hidden sm:inline-flex px-2 py-0.2 rounded-full text-[10px] font-mono font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 items-center gap-1">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+            <span id="badgeEstadoGeneralRF" class="hidden sm:inline-flex px-2 py-0.2 rounded-full text-[10px] font-mono font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 items-center gap-1">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
               <span id="badgeTextoGeneralRF">Limpio</span>
             </span>
           </div>
         </div>
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
-        <button type="button" id="btnSincronizarHojaRF" class="btn-op btn-op-sm bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs px-2.5 py-1 rounded-lg flex items-center gap-1 cursor-pointer" onclick="recargarFrecuenciasDesdeHoja_()" title="Sincronizar telemetría de Google Sheets">
-          <span class="material-symbols-outlined text-[15px]">sync</span><span class="hidden md:inline text-[11px]">Sync</span>
+        <button type="button" id="btnSincronizarHojaRF" class="btn-op btn-op-sm bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs px-2.5 py-1 rounded-lg flex items-center gap-1 cursor-pointer transition-colors" onclick="recargarFrecuenciasDesdeHoja_()" title="Sincronizar telemetría de Google Sheets">
+          <span class="material-symbols-outlined text-[15px] text-slate-500">sync</span><span class="hidden md:inline text-[11px]">Sync</span>
         </button>
-        <button type="button" id="btnNuevaTorreInfra" class="hidden btn-op btn-op-sm bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs px-2.5 py-1 rounded-lg items-center gap-1" onclick="abrirModalNuevaTorreRF_()">
+        <button type="button" id="btnNuevaTorreInfra" class="hidden btn-op btn-op-sm bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs px-2.5 py-1 rounded-lg items-center gap-1 cursor-pointer transition-colors" onclick="abrirModalNuevaTorreRF_()">
           <span>+ Torre</span>
         </button>
-        <button type="button" id="btnNuevoEnlaceRF" class="hidden btn-op btn-op-sm bg-[#FF5E14] hover:bg-[#ea580c] text-white text-xs px-2.5 py-1 rounded-lg items-center gap-1 shadow-md shadow-[#FF5E14]/25 cursor-pointer font-semibold transition-all" onclick="abrirFormularioFrecuencia_()">
+        <button type="button" id="btnNuevoEnlaceRF" class="hidden btn-op btn-op-sm bg-[#FF5E14] hover:bg-[#ea580c] text-white text-xs px-2.5 py-1 rounded-lg items-center gap-1 shadow-xs cursor-pointer font-semibold transition-all" onclick="abrirFormularioFrecuencia_()">
           <span class="material-symbols-outlined text-[15px]">add</span><span>AP</span>
         </button>
-        <button type="button" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-rose-500/20 hover:text-rose-400 text-slate-400 flex items-center justify-center cursor-pointer transition-colors ml-1" onclick="cerrarModalFrecuenciasNodo()" title="Cerrar modal">
+        <button type="button" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-500 flex items-center justify-center cursor-pointer transition-colors ml-1" onclick="cerrarModalFrecuenciasNodo()" title="Cerrar modal">
           <span class="material-symbols-outlined text-[16px]">close</span>
         </button>
       </div>
     </div>
 
-    <!-- 2. SUB-BARRA: BUSCADOR DE TORRE REACTIVO + MICRO-KPIS (GRID AUTO-RESPONSIVE) -->
-    <div class="p-2.5 sm:p-3 bg-[#0E1738] border-b border-slate-800/80 shrink-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+    <!-- 2. SUB-BARRA: BUSCADOR DE TORRE REACTIVO + MICRO-KPIS (LIGHT) -->
+    <div class="p-2.5 sm:p-3 bg-slate-50 border-b border-slate-200 shrink-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
       <!-- Selector de Torre con buscador -->
       <div class="w-full sm:w-80 relative">
         <div class="relative">
-          <input type="text" id="inputBuscarTorreRF" class="w-full bg-[#070D1E] border border-slate-700 rounded-lg px-2.5 py-1.5 pr-8 text-xs font-semibold font-mono text-slate-100 placeholder:text-slate-500 shadow-2xs focus:ring-2 focus:ring-[#FF5E14] focus:outline-none"
+          <input type="text" id="inputBuscarTorreRF" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 pr-8 text-xs font-semibold font-mono text-slate-800 placeholder:text-slate-400 shadow-2xs focus:ring-2 focus:ring-[#FF5E14] focus:outline-none"
                  placeholder="Escribe para buscar torre o nodo..." onfocus="mostrarDropdownTorresRF_(true)" oninput="filtrarTorresReactivoRF_(this.value)" autocomplete="off">
           <span class="absolute right-2.5 top-2 text-slate-400 pointer-events-none"><span class="material-symbols-outlined text-[14px]">expand_more</span></span>
-          <div id="dropdownTorresRF" class="hidden absolute left-0 right-0 top-full mt-1 bg-[#070D1E] border border-slate-800 rounded-xl shadow-xl max-h-60 overflow-y-auto divide-y divide-slate-800 z-50"></div>
+          <div id="dropdownTorresRF" class="hidden absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-xl max-h-60 overflow-y-auto divide-y divide-slate-100 z-50"></div>
         </div>
         <span id="lblConteoNodosActivos" class="hidden">399 Nodos</span>
       </div>
 
       <!-- Quick KPI Cards Grid: 4 Columnas Compactas -->
       <div class="grid grid-cols-4 gap-1.5 w-full sm:w-auto font-mono text-center">
-        <div class="bg-[#070D1E] border border-slate-800 rounded-lg py-1 px-1.5 shadow-2xs">
-          <span class="text-[9px] uppercase font-bold text-slate-400 block leading-tight">Radios</span>
-          <span class="text-xs font-bold text-slate-100 leading-tight"><span id="kpiRadiosActivos">0</span>/<span id="kpiRadiosTotal" class="text-slate-400 font-normal">0</span></span>
+        <div class="bg-white border border-slate-200 rounded-lg py-1 px-1.5 shadow-2xs">
+          <span class="text-[9px] uppercase font-bold text-slate-500 block leading-tight">Radios</span>
+          <span class="text-xs font-bold text-slate-800 leading-tight"><span id="kpiRadiosActivos">0</span>/<span id="kpiRadiosTotal" class="text-slate-400 font-normal">0</span></span>
         </div>
-        <div class="bg-rose-950/30 border border-rose-900/60 rounded-lg py-1 px-1.5 shadow-2xs" id="boxKpiRojo">
-          <span class="text-[9px] uppercase font-bold text-rose-400 block leading-tight">Críticas</span>
-          <span class="text-xs font-extrabold text-rose-400 leading-tight" id="kpiColisionesRojo">0</span>
+        <div class="bg-rose-50 border border-rose-200 rounded-lg py-1 px-1.5 shadow-2xs" id="boxKpiRojo">
+          <span class="text-[9px] uppercase font-bold text-rose-700 block leading-tight">Críticas</span>
+          <span class="text-xs font-extrabold text-rose-700 leading-tight" id="kpiColisionesRojo">0</span>
         </div>
-        <div class="bg-amber-950/30 border border-amber-900/60 rounded-lg py-1 px-1.5 shadow-2xs" id="boxKpiNaranja">
-          <span class="text-[9px] uppercase font-bold text-amber-400 block leading-tight">Leves</span>
-          <span class="text-xs font-extrabold text-amber-400 leading-tight" id="kpiAdvertenciasNaranja">0</span>
+        <div class="bg-amber-50 border border-amber-200 rounded-lg py-1 px-1.5 shadow-2xs" id="boxKpiNaranja">
+          <span class="text-[9px] uppercase font-bold text-amber-700 block leading-tight">Leves</span>
+          <span class="text-xs font-extrabold text-amber-700 leading-tight" id="kpiAdvertenciasNaranja">0</span>
         </div>
-        <div class="bg-[#131A33] border border-[#00A8E8]/20 rounded-lg py-1 px-1.5 shadow-2xs">
+        <div class="bg-sky-50 border border-sky-200 rounded-lg py-1 px-1.5 shadow-2xs">
           <span class="text-[9px] uppercase font-bold text-[#FF5E14] block leading-tight">Ocupado</span>
-          <span class="text-xs font-bold text-[#00A8E8] leading-tight"><span id="kpiAnchoBandaTotal">0</span> <span class="text-[9px] text-slate-400 font-normal">MHz</span></span>
+          <span class="text-xs font-bold text-sky-800 leading-tight"><span id="kpiAnchoBandaTotal">0</span> <span class="text-[9px] text-slate-500 font-normal">MHz</span></span>
         </div>
       </div>
     </div>
 
     <!-- 3. PESTAÑAS SEGMENTADAS PARA MÓVIL (sm:hidden flex) -->
-    <div class="sm:hidden px-2 pt-2 pb-1.5 shrink-0 bg-slate-900 border-b border-slate-800">
-      <div class="flex bg-slate-950 p-0.5 rounded-xl gap-0.5 select-none font-semibold text-xs text-slate-400">
+    <div class="sm:hidden px-2 pt-2 pb-1.5 shrink-0 bg-slate-100 border-b border-slate-200">
+      <div class="flex bg-slate-200/80 p-0.5 rounded-xl gap-0.5 select-none font-semibold text-xs text-slate-600">
         <button type="button" id="tabRfBtnRadios" class="flex-1 py-1.5 px-1.5 rounded-lg bg-[#FF5E14] text-white shadow-xs flex items-center justify-center gap-1 cursor-pointer transition-all font-semibold" onclick="conmutarTabRfMovil_('radios')">
           <span class="material-symbols-outlined text-[15px]">cell_wifi</span>
           <span>Radios (<span id="lblTabCountRadios">0</span>)</span>
         </button>
-        <button type="button" id="tabRfBtnEspectro" class="flex-1 py-1.5 px-1.5 rounded-lg text-slate-400 hover:text-white flex items-center justify-center gap-1 cursor-pointer transition-all" onclick="conmutarTabRfMovil_('espectro')">
+        <button type="button" id="tabRfBtnEspectro" class="flex-1 py-1.5 px-1.5 rounded-lg text-slate-600 hover:text-slate-900 flex items-center justify-center gap-1 cursor-pointer transition-all" onclick="conmutarTabRfMovil_('espectro')">
           <span class="material-symbols-outlined text-[15px]">waterfall_chart</span>
           <span>Espectro</span>
         </button>
-        <button type="button" id="tabRfBtnColisiones" class="flex-1 py-1.5 px-1.5 rounded-lg text-slate-400 hover:text-white flex items-center justify-center gap-1 cursor-pointer transition-all" onclick="conmutarTabRfMovil_('colisiones')">
+        <button type="button" id="tabRfBtnColisiones" class="flex-1 py-1.5 px-1.5 rounded-lg text-slate-600 hover:text-slate-900 flex items-center justify-center gap-1 cursor-pointer transition-all" onclick="conmutarTabRfMovil_('colisiones')">
           <span class="material-symbols-outlined text-[15px]">crisis_alert</span>
           <span>Colisiones (<span id="lblTabCountColisiones">0</span>)</span>
         </button>
@@ -94,41 +94,41 @@
     </div>
 
     <!-- 4. CONTENIDO PRINCIPAL SCROLLABLE (FLEX-1 CON SCROLL SUAVE) -->
-    <div id="bodyScrollableFrecuencias" class="p-2.5 sm:p-4 overflow-y-auto space-y-3.5 flex-1 bg-[#0B132B]">
+    <div id="bodyScrollableFrecuencias" class="p-2.5 sm:p-4 overflow-y-auto space-y-3.5 flex-1 bg-slate-50">
       
       <!-- SEMÁFORO DE ESTADO ESPECTRAL (VISIBLE SI HAY COLISIONES) -->
-      <div id="bannerSemaforoEspectral" class="hidden rounded-xl p-3 bg-rose-950/40 border border-rose-500/30 flex flex-col gap-2">
+      <div id="bannerSemaforoEspectral" class="hidden rounded-xl p-3 bg-rose-50 border border-rose-200 flex flex-col gap-2">
         <div class="flex items-start justify-between gap-2">
           <div class="flex items-center gap-2">
             <span class="relative flex h-2.5 w-2.5 shrink-0">
               <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-500 opacity-75"></span>
               <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500"></span>
             </span>
-            <span class="text-xs sm:text-sm font-bold text-rose-300 uppercase tracking-wide">Estado Espectral Crítico</span>
+            <span class="text-xs sm:text-sm font-bold text-rose-800 uppercase tracking-wide">Estado Espectral Crítico</span>
           </div>
-          <span id="lblBannerConteoColisiones" class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-rose-500 text-white shadow-xs">0 COLISIONES</span>
+          <span id="lblBannerConteoColisiones" class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-rose-600 text-white shadow-xs">0 COLISIONES</span>
         </div>
-        <p id="lblBannerDetalleImpacto" class="text-xs text-slate-300 leading-tight">
+        <p id="lblBannerDetalleImpacto" class="text-xs text-slate-700 leading-tight">
           Solapamiento severo en canales 5GHz detectado. Riesgo de degradación y pérdida de throughput en enlaces troncales y APs de clientes.
         </p>
-        <div class="bg-slate-950/60 rounded-lg px-2.5 py-1.5 flex items-center gap-2 text-xs text-cyan-300 border border-cyan-500/20">
-          <span class="material-symbols-outlined text-[15px] text-amber-400 shrink-0">lightbulb</span>
+        <div class="bg-white rounded-lg px-2.5 py-1.5 flex items-center gap-2 text-xs text-sky-800 border border-sky-200">
+          <span class="material-symbols-outlined text-[15px] text-amber-500 shrink-0">lightbulb</span>
           <span id="lblBannerRecomendacionNoc" class="truncate font-medium">Acción recomendada: Mover radios en conflicto a frecuencias libres en bandas UNII-3 o UNII-2C DFS.</span>
         </div>
       </div>
 
       <!-- SECCIÓN 1 (HERO EN PC): ANALIZADOR DE ESPECTRO RF — CAMPANAS AIRVIEW -->
-      <section id="seccionTabEspectro" class="hidden sm:block bg-[#070D1E] rounded-xl border border-slate-800/80 p-3 sm:p-4 shadow-xl relative text-slate-100 transition-all">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2 pb-2 border-b border-slate-800/80">
+      <section id="seccionTabEspectro" class="hidden sm:block bg-white rounded-xl border border-slate-200 p-3 sm:p-4 shadow-xs relative text-slate-800 transition-all">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2 pb-2 border-b border-slate-100">
           <div class="flex items-center gap-2">
             <span class="material-symbols-outlined text-[#FF5E14] text-[18px]">equalizer</span>
-            <h3 class="text-xs font-bold uppercase tracking-wider font-['Space_Grotesk',sans-serif] text-slate-100">Analizador de Espectro 5 GHz &mdash; AirView</h3>
+            <h3 class="text-xs font-bold uppercase tracking-wider font-['Space_Grotesk',sans-serif] text-slate-900">Analizador de Espectro 5 GHz &mdash; AirView</h3>
           </div>
-          <div class="flex items-center gap-2 sm:gap-3 text-[10px] font-mono text-slate-400 shrink-0 flex-wrap">
+          <div class="flex items-center gap-2 sm:gap-3 text-[10px] font-mono text-slate-600 shrink-0 flex-wrap">
             <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-500"></span> Colisión</span>
-            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span> Leve</span>
-            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-400"></span> Limpio</span>
-            <button type="button" onclick="conmutarMaximizarEspectroRF_()" class="ml-1 px-2 py-0.5 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white flex items-center gap-1 cursor-pointer transition-all text-[10px]" title="Maximizar / Reducir gráfico">
+            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-500"></span> Leve</span>
+            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span> Limpio</span>
+            <button type="button" onclick="conmutarMaximizarEspectroRF_()" class="ml-1 px-2 py-0.5 rounded border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 flex items-center gap-1 cursor-pointer transition-all text-[10px]" title="Maximizar / Reducir gráfico">
               <span class="material-symbols-outlined text-[13px]" id="icnMaximizarEspectro">fullscreen</span>
               <span id="lblMaximizarEspectro" class="hidden sm:inline">Maximizar</span>
             </button>
@@ -138,48 +138,48 @@
         <!-- Barra de Enfoque por Zonas Espectrales (Zoom por Banda) -->
         <div class="flex items-center justify-between gap-1.5 mb-2 overflow-x-auto pb-1 text-[11px] font-mono select-none">
           <div class="flex items-center gap-1 shrink-0">
-            <span class="text-[10px] text-slate-400 uppercase font-bold flex items-center gap-0.5 mr-1">
+            <span class="text-[10px] text-slate-500 uppercase font-bold flex items-center gap-0.5 mr-1">
               <span class="material-symbols-outlined text-[13px] text-[#FF5E14]">filter_center_focus</span> Zona:
             </span>
             <button type="button" onclick="cambiarZoomEspectroRF_('TODAS')" id="btnZoom_TODAS" class="px-2 py-0.5 rounded-lg border font-bold text-[10px] bg-[#FF5E14] border-orange-400 text-white shadow-xs transition-all cursor-pointer">🌐 Todo 5G</button>
-            <button type="button" onclick="cambiarZoomEspectroRF_('UNII-1-2A')" id="btnZoom_UNII-1-2A" class="px-2 py-0.5 rounded-lg border font-bold text-[10px] bg-slate-900 border-slate-700 text-slate-300 hover:border-[#FF5E14] hover:text-white transition-all cursor-pointer">UNII-1/2A (5.1-5.3G)</button>
-            <button type="button" onclick="cambiarZoomEspectroRF_('UNII-2C')" id="btnZoom_UNII-2C" class="px-2 py-0.5 rounded-lg border font-bold text-[10px] bg-slate-900 border-slate-700 text-slate-300 hover:border-[#FF5E14] hover:text-white transition-all cursor-pointer">UNII-2C DFS (5.5-5.7G)</button>
-            <button type="button" onclick="cambiarZoomEspectroRF_('UNII-3')" id="btnZoom_UNII-3" class="px-2 py-0.5 rounded-lg border font-bold text-[10px] bg-slate-900 border-slate-700 text-slate-300 hover:border-[#FF5E14] hover:text-white transition-all cursor-pointer">UNII-3 (5.7-5.8G)</button>
-            <button type="button" onclick="cambiarZoomEspectroRF_('UNII-5')" id="btnZoom_UNII-5" class="px-2 py-0.5 rounded-lg border font-bold text-[10px] bg-slate-900 border-slate-700 text-slate-300 hover:border-[#FF5E14] hover:text-white transition-all cursor-pointer">UNII-5 (5.9-6.4G)</button>
-            <button type="button" onclick="restablecerZoomEspectroRF_()" id="btnResetBoxRF" class="hidden px-2 py-0.5 rounded-lg border font-bold text-[10px] bg-indigo-600 border-indigo-400 text-white shadow-xs transition-all items-center gap-1 cursor-pointer">
+            <button type="button" onclick="cambiarZoomEspectroRF_('UNII-1-2A')" id="btnZoom_UNII-1-2A" class="px-2 py-0.5 rounded-lg border font-bold text-[10px] bg-white border-slate-200 text-slate-700 hover:border-[#FF5E14] hover:text-[#FF5E14] transition-all cursor-pointer">UNII-1/2A (5.1-5.3G)</button>
+            <button type="button" onclick="cambiarZoomEspectroRF_('UNII-2C')" id="btnZoom_UNII-2C" class="px-2 py-0.5 rounded-lg border font-bold text-[10px] bg-white border-slate-200 text-slate-700 hover:border-[#FF5E14] hover:text-[#FF5E14] transition-all cursor-pointer">UNII-2C DFS (5.5-5.7G)</button>
+            <button type="button" onclick="cambiarZoomEspectroRF_('UNII-3')" id="btnZoom_UNII-3" class="px-2 py-0.5 rounded-lg border font-bold text-[10px] bg-white border-slate-200 text-slate-700 hover:border-[#FF5E14] hover:text-[#FF5E14] transition-all cursor-pointer">UNII-3 (5.7-5.8G)</button>
+            <button type="button" onclick="cambiarZoomEspectroRF_('UNII-5')" id="btnZoom_UNII-5" class="px-2 py-0.5 rounded-lg border font-bold text-[10px] bg-white border-slate-200 text-slate-700 hover:border-[#FF5E14] hover:text-[#FF5E14] transition-all cursor-pointer">UNII-5 (5.9-6.4G)</button>
+            <button type="button" onclick="restablecerZoomEspectroRF_()" id="btnResetBoxRF" class="hidden px-2 py-0.5 rounded-lg border font-bold text-[10px] bg-indigo-50 border-indigo-200 text-indigo-700 shadow-2xs transition-all items-center gap-1 cursor-pointer">
               <span id="chipCustomTxtRF">🔍 Rango Seleccionado</span>
-              <span class="text-indigo-200 hover:text-white text-[12px] ml-0.5 font-bold">✕</span>
+              <span class="text-indigo-500 hover:text-indigo-800 text-[12px] ml-0.5 font-bold">✕</span>
             </button>
           </div>
-          <div class="shrink-0 hidden md:flex items-center gap-2 text-[10px] text-slate-400">
-            <span class="text-slate-400 flex items-center gap-0.5"><span class="material-symbols-outlined text-[13px] text-[#FF5E14]">crop</span> Arrastra para ampliar</span>
-            <span class="text-slate-500">|</span>
-            <span class="text-slate-500">Doble clic:</span>
-            <span class="text-cyan-300 font-semibold">Restablecer</span>
+          <div class="shrink-0 hidden md:flex items-center gap-2 text-[10px] text-slate-500">
+            <span class="flex items-center gap-0.5"><span class="material-symbols-outlined text-[13px] text-[#FF5E14]">crop</span> Arrastra para ampliar</span>
+            <span class="text-slate-300">|</span>
+            <span>Doble clic:</span>
+            <span class="text-sky-700 font-semibold">Restablecer</span>
           </div>
         </div>
 
         <!-- Inspector de Zona Activa (APs en esta zona) -->
-        <div id="inspectorZonaEspectral" class="mb-2 p-1.5 sm:p-2 rounded-lg bg-[#0E1738]/80 border border-slate-800 text-[11px] font-mono flex items-center justify-between gap-2">
+        <div id="inspectorZonaEspectral" class="mb-2 p-1.5 sm:p-2 rounded-lg bg-sky-50/70 border border-sky-100 text-[11px] font-mono flex items-center justify-between gap-2">
           <div class="flex items-center gap-2 min-w-0">
             <span class="w-2 h-2 rounded-full bg-[#00A8E8] shrink-0"></span>
-            <span id="lblTituloZonaActiva" class="font-bold text-[#00A8E8] truncate">Espectro Completo (5050 - 6420 MHz)</span>
-            <span id="lblConteoRadiosZonaActiva" class="px-1.5 py-0.2 rounded bg-slate-800 text-slate-300 text-[10px] shrink-0">0 Radios</span>
+            <span id="lblTituloZonaActiva" class="font-bold text-sky-900 truncate">Espectro Completo (5050 - 6420 MHz)</span>
+            <span id="lblConteoRadiosZonaActiva" class="px-1.5 py-0.2 rounded bg-white border border-sky-200 text-sky-800 text-[10px] shrink-0">0 Radios</span>
           </div>
           <div class="flex items-center gap-2 shrink-0">
-            <button type="button" id="btnFiltrarZonaCards" onclick="filtrarCardsPorZonaActualRF_()" class="text-[10px] font-bold text-[#FF5E14] hover:text-orange-300 underline cursor-pointer">Ver APs en tarjetas</button>
+            <button type="button" id="btnFiltrarZonaCards" onclick="filtrarCardsPorZonaActualRF_()" class="text-[10px] font-bold text-[#FF5E14] hover:text-orange-700 underline cursor-pointer">Ver APs en tarjetas</button>
           </div>
         </div>
 
-        <!-- Contenedor del Espectro SVG AirView (Auto-Responsive y Paneo Móvil) -->
-        <div class="w-full overflow-x-auto rounded-xl bg-[#040814] border border-slate-800/90 shadow-inner">
+        <!-- Contenedor del Espectro SVG AirView (Pantalla técnica oscura de instrumento) -->
+        <div class="w-full overflow-x-auto rounded-xl bg-slate-950 border border-slate-300 shadow-inner">
           <div id="contenedorPistasEspectro" class="relative min-w-[700px] sm:min-w-0 flex flex-col justify-center cursor-crosshair">
             <div id="svgMountRF">
-              <div class="text-center text-xs text-slate-500 py-10 font-mono">Seleccione una torre para graficar las campanas de emisión espectral.</div>
+              <div class="text-center text-xs text-slate-400 py-10 font-mono">Seleccione una torre para graficar las campanas de emisión espectral.</div>
             </div>
             <!-- Caja de selección flotante visual (Overlay Marquee) -->
-            <div id="selectionMarqueeRF" class="hidden absolute top-2 bottom-8 border-2 border-cyan-400 bg-cyan-500/20 pointer-events-none rounded transition-none z-20">
-              <div id="marqueeBadgeRF" class="absolute -top-7 left-1/2 -translate-x-1/2 bg-cyan-900 border border-cyan-400 text-white font-mono text-[10px] font-bold px-1.5 py-0.5 rounded shadow-lg whitespace-nowrap">
+            <div id="selectionMarqueeRF" class="hidden absolute top-2 bottom-8 border-2 border-[#FF5E14] bg-[#FF5E14]/20 pointer-events-none rounded transition-none z-20">
+              <div id="marqueeBadgeRF" class="absolute -top-7 left-1/2 -translate-x-1/2 bg-[#0B132B] border border-[#FF5E14] text-white font-mono text-[10px] font-bold px-1.5 py-0.5 rounded shadow-lg whitespace-nowrap">
                 5700 - 5850 MHz
               </div>
             </div>
@@ -190,13 +190,13 @@
 
       <!-- SECCIÓN 2: ALERTA DE COLISIONES PAREADAS -->
       <div id="seccionTabColisiones" class="hidden sm:block">
-        <div id="contenedorAlertasColision" class="hidden bg-[#070D1E] rounded-xl border border-slate-800/80 p-3 shadow-2xs space-y-2">
+        <div id="contenedorAlertasColision" class="hidden bg-white rounded-xl border border-slate-200 p-3 shadow-xs space-y-2">
           <div class="flex items-center justify-between">
-            <div class="flex items-center gap-2 font-bold text-xs uppercase tracking-wider text-rose-400">
+            <div class="flex items-center gap-2 font-bold text-xs uppercase tracking-wider text-rose-700">
               <span class="material-symbols-outlined text-[16px]">crisis_alert</span>
               <span>Diagnóstico de Colisiones Detectadas en este Nodo</span>
             </div>
-            <span id="lblConteoAlertasPareadas" class="text-[10px] font-mono text-slate-400">0 conflictos</span>
+            <span id="lblConteoAlertasPareadas" class="text-[10px] font-mono text-slate-500">0 conflictos</span>
           </div>
           <div id="listaAlertasColision" class="text-xs space-y-2 max-h-56 overflow-y-auto"></div>
         </div>
@@ -206,30 +206,30 @@
       <div id="seccionTabRadios" class="space-y-2.5">
         
         <!-- Barra de Búsqueda y Filtros de Estado -->
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-[#070D1E] p-2.5 rounded-xl border border-slate-800/80">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white p-2.5 rounded-xl border border-slate-200 shadow-xs">
           <!-- Input de búsqueda reactiva -->
           <div class="relative flex-1">
-            <span class="material-symbols-outlined absolute left-2.5 top-2 text-[16px] text-slate-500">search</span>
+            <span class="material-symbols-outlined absolute left-2.5 top-2 text-[16px] text-slate-400">search</span>
             <input type="text" id="rfSearchInput" oninput="filtrarRadiosPorTextoRF_(this.value)"
-                   class="w-full h-8 pl-8 pr-3 rounded-lg bg-[#0B132B] border border-slate-800 text-xs font-mono text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-[#FF5E14]"
+                   class="w-full h-8 pl-8 pr-3 rounded-lg bg-slate-50 border border-slate-200 text-xs font-mono text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#FF5E14] focus:bg-white transition-colors"
                    placeholder="Buscar por AP, frecuencia o canal...">
           </div>
 
           <!-- Filtros de Severidad (Todos, Críticos, Leves, Limpios, OFF) -->
           <div class="flex items-center gap-1 overflow-x-auto pb-0.5 text-[11px] font-mono shrink-0">
             <button type="button" class="btn-flt-rf px-2.5 py-1 rounded-lg bg-[#FF5E14] text-white font-bold flex items-center gap-1 cursor-pointer shadow-xs" onclick="aplicarFiltroRF_('TODOS', this)">
-              <span>Todos</span> <span class="px-1.5 py-0.2 rounded bg-black/30 text-[10px]" id="cntFltTodos">0</span>
+              <span>Todos</span> <span class="px-1.5 py-0.2 rounded bg-black/20 text-[10px]" id="cntFltTodos">0</span>
             </button>
-            <button type="button" class="btn-flt-rf px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-rose-400 border border-slate-800 flex items-center gap-1 cursor-pointer" onclick="aplicarFiltroRF_('ROJO', this)">
+            <button type="button" class="btn-flt-rf px-2 py-1 rounded-lg bg-white hover:bg-slate-50 text-rose-700 border border-slate-200 flex items-center gap-1 cursor-pointer" onclick="aplicarFiltroRF_('ROJO', this)">
               <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span> <span>Críticos</span> (<span id="cntFltRojo">0</span>)
             </button>
-            <button type="button" class="btn-flt-rf px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-amber-400 border border-slate-800 flex items-center gap-1 cursor-pointer" onclick="aplicarFiltroRF_('NARANJA', this)">
-              <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> <span>Leves</span> (<span id="cntFltNaranja">0</span>)
+            <button type="button" class="btn-flt-rf px-2 py-1 rounded-lg bg-white hover:bg-slate-50 text-amber-700 border border-slate-200 flex items-center gap-1 cursor-pointer" onclick="aplicarFiltroRF_('NARANJA', this)">
+              <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> <span>Leves</span> (<span id="cntFltNaranja">0</span>)
             </button>
-            <button type="button" class="btn-flt-rf px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-emerald-400 border border-slate-800 flex items-center gap-1 cursor-pointer" onclick="aplicarFiltroRF_('VERDE', this)">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> <span>Limpios</span> (<span id="cntFltVerde">0</span>)
+            <button type="button" class="btn-flt-rf px-2 py-1 rounded-lg bg-white hover:bg-slate-50 text-emerald-700 border border-slate-200 flex items-center gap-1 cursor-pointer" onclick="aplicarFiltroRF_('VERDE', this)">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> <span>Limpios</span> (<span id="cntFltVerde">0</span>)
             </button>
-            <button type="button" class="btn-flt-rf px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-400 border border-slate-800 cursor-pointer" onclick="aplicarFiltroRF_('APAGADO', this)">
+            <button type="button" class="btn-flt-rf px-2 py-1 rounded-lg bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 cursor-pointer" onclick="aplicarFiltroRF_('APAGADO', this)">
               OFF (<span id="cntFltApagados">0</span>)
             </button>
           </div>
@@ -237,29 +237,29 @@
 
         <!-- Vista Tarjetas de Alta Densidad con Mini-Barra (Auto-Responsive: 1 col móvil, 2 cols tablet, 3 cols escritorio) -->
         <div id="contenedorTarjetasFrecuenciasMovil" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
-          <div class="col-span-full py-8 text-center text-slate-500 text-xs italic">Cargando enlaces de radiofrecuencia...</div>
+          <div class="col-span-full py-8 text-center text-slate-400 text-xs italic">Cargando enlaces de radiofrecuencia...</div>
         </div>
       </div>
     </div>
 
     <!-- 5. FOOTER STICKY COMPACTO -->
-    <div class="px-3.5 sm:px-5 py-2.5 bg-[#070D1E] border-t border-slate-800/80 flex items-center justify-between shrink-0">
-      <div class="text-[10px] sm:text-[11px] text-slate-400 truncate mr-2 flex items-center gap-1.5">
+    <div class="px-3.5 sm:px-5 py-2.5 bg-white border-t border-slate-200 flex items-center justify-between shrink-0">
+      <div class="text-[10px] sm:text-[11px] text-slate-500 truncate mr-2 flex items-center gap-1.5">
         <span class="w-1.5 h-1.5 rounded-full bg-[#FF5E14]"></span>
-        <span class="font-mono font-semibold text-slate-300">OCATICS</span>
-        <span class="text-slate-500">&bull; Master RF Spectrum Suite</span>
+        <span class="font-mono font-bold text-slate-700">OCATICS</span>
+        <span class="text-slate-400">&bull; Master RF Spectrum Suite</span>
       </div>
-      <button type="button" class="btn-op btn-op-secondary btn-op-sm text-xs font-semibold px-4 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer transition-colors" onclick="cerrarModalFrecuenciasNodo()">Cerrar</button>
+      <button type="button" class="btn-op btn-op-secondary btn-op-sm text-xs font-semibold px-4 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 cursor-pointer transition-colors" onclick="cerrarModalFrecuenciasNodo()">Cerrar</button>
     </div>
   </div>
 </div>
 
 <!-- Modal 1: Crear / Editar Frecuencia AP/PTP (Solo NOC / Admin) -->
-<div id="modalFormularioFrecuencia" class="fixed inset-0 hidden bg-[#070D1E]/80 backdrop-blur-xs flex items-center justify-center p-3" style="z-index: 99999;" onclick="if(event.target===this) cerrarFormularioFrecuencia_();">
+<div id="modalFormularioFrecuencia" class="fixed inset-0 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3" style="z-index: 99999;" onclick="if(event.target===this) cerrarFormularioFrecuencia_();">
   <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 border-t-4 border-t-[#FF5E14] w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-    <div class="px-4 py-3 bg-[#0B132B] text-white flex items-center justify-between">
-      <h3 class="text-sm font-bold font-['Space_Grotesk',sans-serif] text-white flex items-center gap-2"><span class="material-symbols-outlined text-[18px] text-[#FF5E14]">settings_input_antenna</span> <span id="lblTituloFormFrec">Nuevo Enlace de Radiofrecuencia</span></h3>
-      <button type="button" class="text-slate-400 hover:text-white text-base cursor-pointer flex items-center" onclick="cerrarFormularioFrecuencia_()"><span class="material-symbols-outlined text-[18px]">close</span></button>
+    <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 text-slate-800 flex items-center justify-between">
+      <h3 class="text-sm font-bold font-['Space_Grotesk',sans-serif] text-slate-900 flex items-center gap-2"><span class="material-symbols-outlined text-[18px] text-[#FF5E14]">settings_input_antenna</span> <span id="lblTituloFormFrec">Nuevo Enlace de Radiofrecuencia</span></h3>
+      <button type="button" class="text-slate-400 hover:text-slate-700 text-base cursor-pointer flex items-center" onclick="cerrarFormularioFrecuencia_()"><span class="material-symbols-outlined text-[18px]">close</span></button>
     </div>
     <form id="formFrecuenciaNodo" class="p-4 space-y-3" onsubmit="guardarFrecuenciaNodoUI(event)">
       <input type="hidden" id="frecForm_id" value="">
@@ -311,11 +311,11 @@
 </div>
 
 <!-- Modal 2: Crear Nueva Torre / Infraestructura Sincronizada -->
-<div id="modalNuevaTorreInfra" class="fixed inset-0 hidden bg-[#070D1E]/80 backdrop-blur-xs flex items-center justify-center p-3" style="z-index: 99999;" onclick="if(event.target===this) cerrarModalNuevaTorreRF_();">
+<div id="modalNuevaTorreInfra" class="fixed inset-0 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3" style="z-index: 99999;" onclick="if(event.target===this) cerrarModalNuevaTorreRF_();">
   <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 border-t-4 border-t-[#FF5E14] w-full max-w-md overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-    <div class="px-4 py-3 bg-[#0B132B] text-white flex items-center justify-between">
-      <h3 class="text-sm font-bold font-['Space_Grotesk',sans-serif] text-white flex items-center gap-2"><span class="material-symbols-outlined text-[18px] text-[#FF5E14]">domain_add</span> <span>Nueva Torre / Nodo Infraestructura</span></h3>
-      <button type="button" class="text-slate-400 hover:text-white text-base cursor-pointer flex items-center" onclick="cerrarModalNuevaTorreRF_()"><span class="material-symbols-outlined text-[18px]">close</span></button>
+    <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 text-slate-800 flex items-center justify-between">
+      <h3 class="text-sm font-bold font-['Space_Grotesk',sans-serif] text-slate-900 flex items-center gap-2"><span class="material-symbols-outlined text-[18px] text-[#FF5E14]">domain_add</span> <span>Nueva Torre / Nodo Infraestructura</span></h3>
+      <button type="button" class="text-slate-400 hover:text-slate-700 text-base cursor-pointer flex items-center" onclick="cerrarModalNuevaTorreRF_()"><span class="material-symbols-outlined text-[18px]">close</span></button>
     </div>
     <form id="formNuevaTorreInfra" class="p-4 space-y-3" onsubmit="guardarNuevaTorreInfraUI(event)">
       <div>
