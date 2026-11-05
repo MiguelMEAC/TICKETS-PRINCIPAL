@@ -464,10 +464,10 @@ async function abrirModalConfigDestinatariosBodega_() {
 
           <!-- Footer Actions -->
           <div class="p-3 px-4 sm:px-5 bg-white border-t border-slate-200 flex items-center justify-end gap-2">
-            <button type="button" class="btn-op btn-op-secondary text-xs px-3 py-2 rounded-xl" onclick="Swal.close()">
+            <button type="button" class="inline-flex items-center justify-center px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 transition-all cursor-pointer" onclick="Swal.close()">
               Cancelar
             </button>
-            <button type="button" class="btn-op bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold px-4 py-2 rounded-xl inline-flex items-center gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer" onclick="
+            <button type="button" class="bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold px-4 py-2 rounded-xl inline-flex items-center gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer" onclick="
               const seleccionados = Array.from(document.querySelectorAll('.chk-rol-notif-bodega:checked')).map(el => el.value);
               const act = !!document.getElementById('swalNotifBodegaActiva')?.checked;
               const errBox = document.getElementById('swal-bodega-error');

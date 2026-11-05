@@ -132,10 +132,10 @@
           </div>
           <input type="date" id="auditDesde" class="admin-zone-select" title="Fecha inicial">
           <input type="date" id="auditHasta" class="admin-zone-select" title="Fecha final">
-          <button type="button" class="btn-op btn-op-primary btn-op-sm flex items-center gap-1 shadow-xs" id="btnAuditFiltrar">
+          <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FF5E14] hover:bg-orange-600 active:scale-95 text-white text-xs font-semibold shadow-xs transition-all cursor-pointer" id="btnAuditFiltrar">
             <span class="material-symbols-outlined text-[16px]">filter_alt</span> Filtrar
           </button>
-          <button type="button" class="btn-op btn-op-secondary btn-op-sm flex items-center gap-1 shadow-xs" id="btnAuditLimpiar">
+          <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 active:scale-95 text-slate-700 text-xs font-semibold shadow-2xs transition-all cursor-pointer" id="btnAuditLimpiar">
             <span class="material-symbols-outlined text-[16px]">clear_all</span> Limpiar
           </button>
           <span id="auditContador" class="admin-badge-status admin-badge-busqueda hidden font-data-mono ml-auto"></span>
@@ -290,8 +290,8 @@
                       </td>
                       <td><span class="badge ${escapeHtml(t.estado)}">${escapeHtml(t.estado)}</span></td>
                       <td class="text-right">
-                        <button class="btn-op btn-op-secondary btn-op-sm" onclick='editarTicketAdminUI(decodeURIComponent("${encodeURIComponent(JSON.stringify(t)).replace(/'/g, '%27')}"))'>Editar</button>
-                        <button class="btn-op btn-op-destructive btn-op-sm" onclick='cancelarTicketAdminUI("${escapeHtml(t.ticket_id)}")'>Cancelar</button>
+                        <button class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 text-slate-700 text-xs font-semibold shadow-2xs transition-all cursor-pointer active:scale-95" onclick='editarTicketAdminUI(decodeURIComponent("${encodeURIComponent(JSON.stringify(t)).replace(/'/g, '%27')}"))'>Editar</button>
+                        <button class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-semibold shadow-2xs transition-all cursor-pointer active:scale-95" onclick='cancelarTicketAdminUI("${escapeHtml(t.ticket_id)}")'>Cancelar</button>
                       </td>
                     </tr>
                   `;
@@ -327,11 +327,11 @@
                 </label>
               </div>
               <div class="flex items-center gap-1.5 flex-wrap">
-                <button class="btn-op btn-op-secondary btn-op-sm inline-flex items-center gap-1 ${esAtkPrimero ? 'opacity-40 cursor-not-allowed' : ''}" id="atkFirst" ${esAtkPrimero ? 'disabled' : ''} title="Primera página"><span class="material-symbols-outlined text-[16px]">first_page</span> Primera</button>
-                <button class="btn-op btn-op-secondary btn-op-sm inline-flex items-center gap-1 ${esAtkPrimero ? 'opacity-40 cursor-not-allowed' : ''}" id="atkPrev" ${esAtkPrimero ? 'disabled' : ''} title="Página anterior"><span class="material-symbols-outlined text-[16px]">chevron_left</span> Anterior</button>
+                <button class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold shadow-2xs transition-all ${esAtkPrimero ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer active:scale-95'}" id="atkFirst" ${esAtkPrimero ? 'disabled' : ''} title="Primera página"><span class="material-symbols-outlined text-[16px]">first_page</span> Primera</button>
+                <button class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold shadow-2xs transition-all ${esAtkPrimero ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer active:scale-95'}" id="atkPrev" ${esAtkPrimero ? 'disabled' : ''} title="Página anterior"><span class="material-symbols-outlined text-[16px]">chevron_left</span> Anterior</button>
                 <span class="data-mono font-bold text-xs px-2 py-1 rounded bg-surface-container border border-outline-variant/20">Página ${p} de ${totPags}</span>
-                <button class="btn-op btn-op-secondary btn-op-sm inline-flex items-center gap-1 ${esAtkUltimo ? 'opacity-40 cursor-not-allowed' : ''}" id="atkNext" ${esAtkUltimo ? 'disabled' : ''} title="Página siguiente">Siguiente <span class="material-symbols-outlined text-[16px]">chevron_right</span></button>
-                <button class="btn-op btn-op-secondary btn-op-sm inline-flex items-center gap-1 ${esAtkUltimo ? 'opacity-40 cursor-not-allowed' : ''}" id="atkLast" ${esAtkUltimo ? 'disabled' : ''} title="Última página">Última <span class="material-symbols-outlined text-[16px]">last_page</span></button>
+                <button class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold shadow-2xs transition-all ${esAtkUltimo ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer active:scale-95'}" id="atkNext" ${esAtkUltimo ? 'disabled' : ''} title="Página siguiente">Siguiente <span class="material-symbols-outlined text-[16px]">chevron_right</span></button>
+                <button class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold shadow-2xs transition-all ${esAtkUltimo ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer active:scale-95'}" id="atkLast" ${esAtkUltimo ? 'disabled' : ''} title="Última página">Última <span class="material-symbols-outlined text-[16px]">last_page</span></button>
               </div>
             </div>`;
 

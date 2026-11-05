@@ -73,8 +73,8 @@ function abrirModalFrecuenciasNodo(nodoNombreSugerido) {
   const puedeEditar = ['ADMIN', 'NOC', 'JEFE_NOC'].includes(rol);
   const btnNuevo = document.getElementById('btnNuevoEnlaceRF');
   const btnTorre = document.getElementById('btnNuevaTorreInfra');
-  if (btnNuevo) btnNuevo.className = puedeEditar ? 'btn-op btn-op-sm bg-[#FF5E14] hover:bg-[#ea580c] text-white text-xs px-2.5 py-1 rounded-lg flex items-center gap-1 shadow-xs cursor-pointer font-semibold transition-all' : 'hidden';
-  if (btnTorre) btnTorre.className = puedeEditar ? 'hidden sm:inline-flex btn-op btn-op-sm bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs px-2.5 py-1 rounded-lg items-center gap-1 cursor-pointer transition-colors' : 'hidden';
+  if (btnNuevo) btnNuevo.className = puedeEditar ? 'bg-[#FF5E14] hover:bg-[#ea580c] active:scale-95 text-white text-xs px-2.5 py-1 rounded-lg flex items-center gap-1 shadow-xs cursor-pointer font-semibold transition-all' : 'hidden';
+  if (btnTorre) btnTorre.className = puedeEditar ? 'hidden sm:inline-flex bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs px-2.5 py-1 rounded-lg items-center gap-1 cursor-pointer transition-colors shadow-2xs' : 'hidden';
 
   conmutarTabRfMovil_('radios');
   cargarResumenNodosRF_(nodoNombreSugerido);

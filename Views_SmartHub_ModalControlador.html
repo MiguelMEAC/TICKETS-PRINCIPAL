@@ -307,7 +307,7 @@
           </div>
           <h3 class="text-base font-bold text-on-surface">${esTecnico_ ? 'No tienes órdenes programadas para hoy' : 'No hay órdenes programadas pendientes para hoy'}</h3>
           <p class="text-xs text-on-surface-variant max-w-md mx-auto mt-1 mb-4">${esTecnico_ ? 'Tu agenda de campo se encuentra al día. Consulta con Programación para nuevas asignaciones.' : 'Todas las cuadrillas han completado sus servicios o aún no se han asignado turnos en la agenda.'}</p>
-          ${esTecnico_ ? '' : '<button class="btn-op btn-op-primary btn-op-sm" onclick="navegar(\'programar\')">Abrir Agenda y Programar</button>'}
+          ${esTecnico_ ? '' : '<button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-semibold shadow-xs transition-all cursor-pointer" onclick="navegar(\'programar\')">Abrir Agenda y Programar</button>'}
         </div>
       `;
       return;
@@ -348,7 +348,7 @@
       </label>
     ` : '';
     const btnAgendaHtml = puedeVerAgenda_ ? `
-      <button class="btn-op btn-op-primary btn-op-sm" onclick="navegar('programar')">
+      <button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-semibold shadow-xs transition-all cursor-pointer" onclick="navegar('programar')">
         <span class="material-symbols-outlined text-[16px]">calendar_month</span> Ver Agenda
       </button>
     ` : '';

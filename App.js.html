@@ -517,18 +517,18 @@
 
           <!-- Sticky Footer Actions -->
           <div class="p-3 px-4 sm:px-5 bg-white border-t border-slate-200 flex items-center justify-between gap-2 flex-wrap">
-            <button type="button" class="btn-op bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold px-3 py-2 rounded-xl inline-flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer" onclick="Swal.close(); cerrarSesion_();">
+            <button type="button" class="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold px-3 py-2 rounded-xl inline-flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer" onclick="Swal.close(); cerrarSesion_();">
               <span class="material-symbols-outlined text-[15px]">logout</span>
               <span>Cerrar Sesión</span>
             </button>
             <div class="flex items-center gap-2">
               ${esAdmin_ ? `
-                <button type="button" class="btn-op bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-xs font-semibold px-3 py-2 rounded-xl inline-flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer" onclick="Swal.close(); if (typeof window.abrirModalSimuladorAdmin_ === 'function') window.abrirModalSimuladorAdmin_();">
+                <button type="button" class="bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-xs font-semibold px-3 py-2 rounded-xl inline-flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer" onclick="Swal.close(); if (typeof window.abrirModalSimuladorAdmin_ === 'function') window.abrirModalSimuladorAdmin_();">
                   <span class="material-symbols-outlined text-[15px]">switch_account</span>
                   <span>Simular Rol</span>
                 </button>
               ` : ''}
-              <button type="button" class="btn-op bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-4 py-2 rounded-xl inline-flex items-center gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer" onclick="Swal.close()">
+              <button type="button" class="bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-4 py-2 rounded-xl inline-flex items-center gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer" onclick="Swal.close()">
                 <span class="material-symbols-outlined text-[15px]">check</span>
                 <span>Entendido</span>
               </button>

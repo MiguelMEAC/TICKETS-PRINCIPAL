@@ -64,12 +64,12 @@ function renderizarShellBodega_(container) {
             <div class="w-7 h-4 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-orange-600 relative"></div>
           </label>
           ${(typeof estado !== 'undefined' && estado.sesion && estado.sesion.permisos && estado.sesion.permisos.admin) ? `
-            <button onclick="abrirModalConfigDestinatariosBodega_()" class="btn-op btn-op-secondary btn-op-sm flex items-center gap-1.5" title="Configurar roles destinatarios de alertas de ausencia de material">
+            <button onclick="abrirModalConfigDestinatariosBodega_()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 active:scale-95 text-slate-700 text-xs font-semibold shadow-2xs transition-all cursor-pointer" title="Configurar roles destinatarios de alertas de ausencia de material">
               <span class="material-symbols-outlined text-[16px] text-violet-600">admin_panel_settings</span>
               <span>Destinatarios Alerta</span>
             </button>
           ` : ''}
-          <button onclick="cargarDatosBodega_()" class="btn-op btn-op-secondary btn-op-sm flex items-center gap-1.5" title="Actualizar datos">
+          <button onclick="cargarDatosBodega_()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 active:scale-95 text-slate-700 text-xs font-semibold shadow-2xs transition-all cursor-pointer" title="Actualizar datos">
             <span class="material-symbols-outlined text-[16px] text-emerald-600">sync</span>
             <span>Refrescar</span>
           </button>

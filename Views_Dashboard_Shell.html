@@ -27,54 +27,52 @@
   function obtenerBadgeEstadoTicket_(estadoRaw) {
     const est = String(estadoRaw || 'Creado').trim();
     const estNorm = est.toUpperCase();
-    let clase = 'Creado';
-    let dotClase = 'blue';
-    let pulse = '';
+    let badgeClase = 'bg-slate-50 text-slate-700 border-slate-200';
+    let dotClase = 'bg-slate-400';
+    let pulse = false;
     let label = est;
 
     if (estNorm === 'PROGRAMADO') {
-      clase = 'Programado';
-      dotClase = 'indigo';
-      pulse = ' pulse';
+      badgeClase = 'bg-indigo-50 text-indigo-700 border-indigo-200';
+      dotClase = 'bg-indigo-500';
+      pulse = true;
       label = 'Programado';
     } else if (estNorm === 'PENDIENTE') {
-      clase = 'Pendiente';
-      dotClase = 'amber';
-      pulse = ' pulse';
+      badgeClase = 'bg-amber-50 text-amber-700 border-amber-200';
+      dotClase = 'bg-amber-500';
+      pulse = true;
       label = 'Pendiente';
     } else if (estNorm === 'AUDITAR') {
-      clase = 'Auditar';
-      dotClase = 'purple';
-      pulse = ' pulse';
+      badgeClase = 'bg-purple-50 text-purple-700 border-purple-200';
+      dotClase = 'bg-purple-500';
+      pulse = true;
       label = 'Auditar';
     } else if (estNorm === 'CERRADO') {
-      clase = 'Cerrado';
-      dotClase = 'emerald';
-      pulse = '';
+      badgeClase = 'bg-emerald-50 text-emerald-700 border-emerald-200';
+      dotClase = 'bg-emerald-500';
       label = 'Cerrado';
     } else if (estNorm === 'CANCELADO') {
-      clase = 'Cancelado';
-      dotClase = 'rose';
-      pulse = '';
+      badgeClase = 'bg-rose-50 text-rose-700 border-rose-200';
+      dotClase = 'bg-rose-500';
       label = 'Cancelado';
     } else if (estNorm.includes('REPROGRAMA')) {
-      clase = 'PENDIENTE_REPROGRAMACION';
-      dotClase = 'rose';
-      pulse = ' pulse';
+      badgeClase = 'bg-rose-50 text-rose-700 border-rose-200';
+      dotClase = 'bg-rose-500';
+      pulse = true;
       label = 'Pendiente Reprogramación';
     } else if (estNorm.includes('REVISOR') || estNorm.includes('DEBUILT')) {
-      clase = 'REVISOR_SOPORTE';
-      dotClase = 'blue';
-      pulse = ' pulse';
+      badgeClase = 'bg-blue-50 text-blue-700 border-blue-200';
+      dotClase = 'bg-blue-500';
+      pulse = true;
       label = 'Revisor Soporte';
     } else if (estNorm.includes('ESPERA') || estNorm.includes('POSPONER')) {
-      clase = 'EN_ESPERA';
-      dotClase = 'amber';
-      pulse = ' pulse';
+      badgeClase = 'bg-amber-50 text-amber-700 border-amber-200';
+      dotClase = 'bg-amber-500';
+      pulse = true;
       label = 'En Espera';
     }
 
-    return '<span class="badge-visita ' + clase + '"><span class="status-dot ' + dotClase + pulse + '"></span> ' + escapeHtml(label) + '</span>';
+    return '<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border ' + badgeClase + ' whitespace-nowrap"><span class="w-1.5 h-1.5 rounded-full ' + dotClase + (pulse ? ' animate-pulse' : '') + '"></span>' + escapeHtml(label) + '</span>';
   }
 
   /**
@@ -102,7 +100,7 @@
       .map(v => '<option value="' + escapeHtml(v) + '">' + escapeHtml(v) + '</option>').join('');
 
     const botonCrearHtml = puedeCrear
-      ? '<button id="btnCrearTicket" class="btn-op btn-op-primary font-semibold h-[38px]"><span class="material-symbols-outlined text-[18px]">add_circle</span><span>+ Nuevo Ticket</span></button>'
+      ? '<button id="btnCrearTicket" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#FF5E14] hover:bg-orange-600 active:scale-95 text-white text-xs font-semibold shadow-xs transition-all cursor-pointer"><span class="material-symbols-outlined text-[18px]">add_circle</span><span>+ Nuevo Ticket</span></button>'
       : '';
 
 
@@ -402,10 +400,10 @@ window.vistaInicio = vistaInicio;
 
           <!-- Footer Actions -->
           <div class="p-3 px-4 sm:px-5 bg-white border-t border-slate-200 flex items-center justify-end gap-2">
-            <button type="button" class="btn-op btn-op-secondary text-xs px-3 py-2 rounded-xl" onclick="Swal.close()">
+            <button type="button" class="inline-flex items-center justify-center px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 transition-all cursor-pointer" onclick="Swal.close()">
               Cancelar
             </button>
-            <button type="button" class="btn-op bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-4 py-2 rounded-xl inline-flex items-center gap-1.5 shadow-xs transition-all active:scale-95" onclick="Swal.clickConfirm()">
+            <button type="button" class="bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-4 py-2 rounded-xl inline-flex items-center gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer" onclick="Swal.clickConfirm()">
               <span class="material-symbols-outlined text-[15px]">check</span>
               <span>Actualizar ${ids.length} Tickets</span>
             </button>
@@ -482,11 +480,11 @@ window.vistaInicio = vistaInicio;
         </label>
       </div>
       <div class="inline-flex gap-1.5 items-center flex-wrap">
-        <button class="btn-op btn-op-secondary btn-op-sm inline-flex items-center gap-1 ${esPrimero ? 'opacity-40 cursor-not-allowed' : ''}" id="tkFirst" ${esPrimero ? 'disabled' : ''} title="Primera página"><span class="material-symbols-outlined text-[16px]">first_page</span> Primera</button>
-        <button class="btn-op btn-op-secondary btn-op-sm inline-flex items-center gap-1 ${esPrimero ? 'opacity-40 cursor-not-allowed' : ''}" id="tkPrev" ${esPrimero ? 'disabled' : ''} title="Página anterior"><span class="material-symbols-outlined text-[16px]">chevron_left</span> Anterior</button>
-        <span class="data-mono text-xs font-semibold px-2.5 py-1 rounded bg-surface-container border border-outline-variant/20">Página ${p} / ${totPags}</span>
-        <button class="btn-op btn-op-secondary btn-op-sm inline-flex items-center gap-1 ${esUltimo ? 'opacity-40 cursor-not-allowed' : ''}" id="tkNext" ${esUltimo ? 'disabled' : ''} title="Página siguiente">Siguiente <span class="material-symbols-outlined text-[16px]">chevron_right</span></button>
-        <button class="btn-op btn-op-secondary btn-op-sm inline-flex items-center gap-1 ${esUltimo ? 'opacity-40 cursor-not-allowed' : ''}" id="tkLast" ${esUltimo ? 'disabled' : ''} title="Última página">Última <span class="material-symbols-outlined text-[16px]">last_page</span></button>
+        <button class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold shadow-2xs transition-all ${esPrimero ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer active:scale-95'}" id="tkFirst" ${esPrimero ? 'disabled' : ''} title="Primera página"><span class="material-symbols-outlined text-[16px]">first_page</span> Primera</button>
+        <button class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold shadow-2xs transition-all ${esPrimero ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer active:scale-95'}" id="tkPrev" ${esPrimero ? 'disabled' : ''} title="Página anterior"><span class="material-symbols-outlined text-[16px]">chevron_left</span> Anterior</button>
+        <span class="data-mono text-xs font-semibold px-2.5 py-1 rounded bg-slate-100 border border-slate-200 text-slate-700">Página ${p} / ${totPags}</span>
+        <button class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold shadow-2xs transition-all ${esUltimo ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer active:scale-95'}" id="tkNext" ${esUltimo ? 'disabled' : ''} title="Página siguiente">Siguiente <span class="material-symbols-outlined text-[16px]">chevron_right</span></button>
+        <button class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold shadow-2xs transition-all ${esUltimo ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer active:scale-95'}" id="tkLast" ${esUltimo ? 'disabled' : ''} title="Última página">Última <span class="material-symbols-outlined text-[16px]">last_page</span></button>
       </div>
     `;
 
