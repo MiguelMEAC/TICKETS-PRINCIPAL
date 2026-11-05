@@ -4,6 +4,42 @@
 
 ---
 
+## [09:35 PM] - ZOOM POR ZONAS ESPECTRALES AIRVIEW, INSPECTOR DE APs EN ZONA Y MODO PANTALLA COMPLETA
+- **1. Selector Interactivo de Zoom por Banda Espectral (Toolbar de Enfoque):**
+  - Incorporación de píldoras de acceso rápido para expandir zonas de alta densidad de radiofrecuencia:
+    - `🌐 Todo 5G`: Visualización panorámica completa (5050 - 6420 MHz, 1370 MHz de span).
+    - `UNII-1 / 2A (5.1-5.3G)`: Enfoque ampliado 5.5x (5130 - 5370 MHz, 240 MHz de span).
+    - `UNII-2C DFS (5.5-5.7G)`: Enfoque ampliado 4.6x (5450 - 5740 MHz, 290 MHz de span).
+    - `UNII-3 (5.7-5.8G)`: Enfoque ampliado 8x (5710 - 5880 MHz, 170 MHz de span).
+    - `UNII-5 (5.9-6.4G)`: Enfoque ampliado 2.6x (5900 - 6420 MHz, 520 MHz de span).
+  - Clic interactivo en los encabezados de bandas del SVG para auto-enfocar directamente esa banda.
+- **2. Inspector de Zona Activa ("Ver qué APs están en esa zona"):**
+  - Banner en tiempo real que muestra el nombre de la zona enfocada, el conteo de radios que operan en dicho rango y un enlace interactivo `[Ver APs en tarjetas]`.
+  - Al activar este filtro, el grid de tarjetas de radios se sincroniza automáticamente mostrando de forma exclusiva los APs de la zona seleccionada.
+- **3. Modo Pantalla Completa / Maximizar (`conmutarMaximizarEspectroRF_`):**
+  - Botón `[ ⛶ Maximizar ]` que expande el analizador de espectro a pantalla completa con altura aumentada (340px) y fondo `backdrop-blur` inmersivo para auditorías de alta precisión en torres masivas (32+ radios).
+- **4. Cumplimiento Inmutable de Reglas de Arquitectura:**
+  - `Views_Frecuencias_Nodos.html`: 329 líneas (< 800L).
+  - `Views_Frecuencias_Logica.js.html`: 774 líneas (< 800L).
+  - Cero archivos `.cjs` creados.
+  - CERO errores en consola (`SyntaxError: 0, TypeError: 0, ReferenceError: 0`).
+  - Evidencia fotográfica documentada en subcarpeta temática `capturas/117_zoom_espectro_zonas/`.
+
+---
+
+## [05:25 PM] - ANALIZADOR DE CAMPANAS ESPECTRALES RF ESTILO UBIQUITI AIRVIEW / INSSIDER (OPCIÓN A)
+- **1. Reemplazo de Pistas Artificiales T1/T2 por Curvas Espectrales Gaussianas:**
+  - Se sustituyeron las pistas artificiales horizontales por campanas parabólicas cúbicas de emisión de canal ($M\ X_{ini}\ Y_{base}\ C\ CP_{1x}\ Y_{top},\ CP_{2x}\ Y_{top},\ X_{fin}\ Y_{base}\ Z$).
+  - Ancho de curva proporcional al ancho de banda del canal (20, 40 u 80 MHz).
+  - Alturas de pico escalonadas (`[75, 110, 145, 90, 125]`) para evitar superposición de nombres de APs adyacentes.
+  - Balizas luminosas y gradientes reactivos: Verde para espectro libre, ámbar para leve y rojo pulsante para colisión troncal severa.
+- **2. Evidencia y Pruebas Transversales:**
+  - Desplegado a Google Apps Script con `clasp push --force`.
+  - Smoke test transversal en 4 vistas principales (Mesa, Programación, SmartHub, Auditoría) con CERO errores en consola.
+  - Capturas registradas en `capturas/116_espectro_campanas_airview/`.
+
+---
+
 ## [04:45 PM] - ARQUITECTURA CARRIER-GRADE RF: LANE PACKING, TARJETAS DE ALTA DENSIDAD CON MINI-BARRA Y HERO ESPECTRO EN DESKTOP
 - **1. Replanteamiento Estructural y Eliminación de Tablas Pesadas:**
   - Se eliminó la tabla obsoleta y rígida de 8 columnas que obligaba a desplazamiento horizontal.
