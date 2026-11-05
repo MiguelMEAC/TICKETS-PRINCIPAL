@@ -195,8 +195,8 @@ function destacarRadioCardRF_(frecId) {
   if (card) {
     conmutarTabRfMovil_('radios');
     card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    card.classList.add('ring-2', 'ring-[#FF5E14]', 'bg-orange-50/60');
-    setTimeout(() => { card.classList.remove('ring-2', 'ring-[#FF5E14]', 'bg-orange-50/60'); }, 2200);
+    card.classList.add('ring-2', 'ring-[#FF5E14]', 'bg-orange-50/80', 'transition-all');
+    setTimeout(() => { card.classList.remove('ring-2', 'ring-[#FF5E14]', 'bg-orange-50/80'); }, 2500);
   }
 }
 window.destacarRadioCardRF_ = destacarRadioCardRF_;
@@ -204,8 +204,10 @@ window.destacarRadioCardRF_ = destacarRadioCardRF_;
 function abrirAPDesdeArcoRF_(frecId, event) {
   if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
   if (rfDrag_ && (rfDrag_.justDragged || rfDrag_.isDragging)) return;
+  if (estadoFrecuenciasRF_.espectroMaximizada) {
+    conmutarMaximizarEspectroRF_();
+  }
   destacarRadioCardRF_(frecId);
-  abrirFormularioFrecuencia_(frecId);
 }
 window.abrirAPDesdeArcoRF_ = abrirAPDesdeArcoRF_;
 
@@ -487,7 +489,7 @@ function renderizarCampanasAirViewRF_(enlaces, puedeEditar) {
     const badgeW = isZoomed ? Math.max(65, Math.min(120, w * 0.9)) : Math.max(50, Math.min(84, w * 1.4));
 
     return `<g class="cursor-pointer transition-all hover:opacity-90 group pointer-events-auto" data-frec-id="${escRF_(f.frecuencia_id)}" onclick="abrirAPDesdeArcoRF_('${escRF_(f.frecuencia_id)}', event)">` +
-      `<title>${escRF_(f.ap_nombre)} | ${frec} MHz (${chStr}) | BW: ${canal} MHz | Estado: ${f.nivel_alerta}</title>` +
+      `<title>${escRF_(f.ap_nombre)} | ${frec} MHz (${chStr}) | BW: ${canal} MHz | Estado: ${f.nivel_alerta} (Clic para enfocar tarjeta de este AP)</title>` +
       `<path d="${pathD}" fill="${fillGrad}" stroke="${strokeCol}" stroke-width="${f.nivel_alerta === 'ROJO' ? '2.2' : '1.5'}" opacity="0.9" />` +
       beacon +
       `<line x1="${xMid.toFixed(1)}" y1="${yTop}" x2="${xMid.toFixed(1)}" y2="${yBase}" stroke="${strokeCol}" stroke-dasharray="2,2" stroke-width="1" opacity="0.4"/>` +
