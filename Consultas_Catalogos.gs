@@ -303,6 +303,9 @@ function obtenerCatalogo(nombre, opciones){
   const hoja = CATALOGO_HOJA_[nombre];
   if (!hoja) throw new Error('Catálogo no válido: ' + nombre);
   const op = opciones || {};
+  if (op.forzar === true || op.refrescar === true) {
+    invalidarCacheEntidad_(hoja);
+  }
   const limite = Math.min(Number(op.limite) || 200, 500);
   const q = String(op.q || '').trim();
   const qNorm = normalizarBusqueda_(q);

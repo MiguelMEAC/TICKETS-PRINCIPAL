@@ -368,13 +368,10 @@
 
     $('#viewContainer').innerHTML = `
       <div class="card">
-        <div class="flex items-center justify-between flex-wrap gap-3 mb-5">
-          <div>
-            <div class="flex items-center gap-2">
-              <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-              <h2 class="section-title m-0">${tituloHub}</h2>
-            </div>
-            <p class="text-xs text-slate-500 mt-1 mb-0">${descHub}</p>
+        <div class="flex items-center justify-between flex-wrap gap-3 mb-4">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+            <h2 class="section-title m-0 text-xl font-bold tracking-tight">${tituloHub}</h2>
           </div>
           <div class="flex items-center gap-2 flex-wrap">
             ${toggleCorreoTecHtml}
@@ -400,7 +397,7 @@
             <div class="text-2xl font-bold font-data-mono text-amber-700 mt-1" id="shKpiConfirmar">—</div>
           </div>
           <div class="p-4 rounded-xl bg-surface-container-low border border-slate-200/80 shadow-xs">
-            <span class="text-[11px] text-outline font-data-mono uppercase tracking-wider">${esTecnico_ ? 'Puntos Asignados' : 'Puntos en Juego'}</span>
+            <span class="text-[11px] text-outline font-data-mono uppercase tracking-wider">${esTecnico_ ? 'Puntos Desembolsados' : 'Puntos en Juego'}</span>
             <div class="text-2xl font-bold font-data-mono text-emerald-700 mt-1" id="shKpiPuntos">—</div>
           </div>
         </div>
@@ -434,7 +431,16 @@
       });
 
       let totalPuntos = 0;
-      (esTecnico_ ? tickets : programados).forEach(t => { totalPuntos += Number(t.puntos_otorgados || 0); });
+      if (esTecnico_) {
+        // Al técnico únicamente se le contabilizan los puntos de órdenes cerradas y auditadas
+        tickets.forEach(t => {
+          if (t.estado === 'Cerrado' || String(t.estado || '').toUpperCase() === 'CERRADO') {
+            totalPuntos += Number(t.puntos_otorgados || 0);
+          }
+        });
+      } else {
+        programados.forEach(t => { totalPuntos += Number(t.puntos_otorgados || 0); });
+      }
 
       const elTot = $('#shKpiTotal'); if (elTot) elTot.textContent = programados.length;
       const elAtn = $('#shKpiAtencion'); if (elAtn) elAtn.textContent = esTecnico_ ? tickets.length : programados.length;

@@ -10,30 +10,32 @@ async function mostrarSelectorPerfiles_(mensajeError) {
   const hd = document.querySelector('header');
   const bn = document.querySelector('#mobileBottomNav');
   const vc = document.querySelector('#viewContainer');
+  const wrapper = document.querySelector('#mainLayoutWrapper');
 
   if (sb) sb.classList.add('hidden');
   if (hd) hd.classList.add('hidden');
   if (bn) bn.classList.add('hidden');
+  if (wrapper) wrapper.classList.remove('lg:pl-64');
 
   if (!vc) return;
 
   const emailPrevio = localStorage.getItem('teleops_auth_email') || '';
 
   vc.innerHTML = `
-    <div id="authProfileRoot" class="min-h-[85vh] flex flex-col items-center justify-center py-10 px-4 select-none animate-fadeIn">
-      <div class="w-full max-w-md bg-white border border-slate-200/80 rounded-3xl p-6 sm:p-8 shadow-xl shadow-slate-200/50">
+    <div id="authProfileRoot" class="fixed inset-0 z-[100] bg-slate-50 flex flex-col items-center justify-center p-4 sm:p-6 overflow-y-auto select-none animate-fadeIn">
+      <div class="w-full max-w-md bg-white border border-slate-200/80 rounded-3xl p-6 sm:p-8 shadow-2xl shadow-slate-200/60 my-auto">
         
         <!-- HEADER CORPORATIVO -->
         <div class="text-center mb-6">
-          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-[11px] font-bold uppercase tracking-wider mb-3">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-orange-50 border border-orange-200 text-[#FF5E14] text-[11px] font-bold uppercase tracking-wider mb-3">
             <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
             OCA TICS · Portal de Tickets
           </div>
-          <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+          <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight font-['Space_Grotesk',sans-serif]">
             Iniciar Sesión
           </h1>
           <p class="text-slate-500 text-xs sm:text-sm mt-1.5">
-            Ingresa con tu correo corporativo y tu cédula o código de acceso temporal.
+            Ingresa con tu correo corporativo o cédula y tu contraseña o PIN.
           </p>
         </div>
 
@@ -60,7 +62,7 @@ async function mostrarSelectorPerfiles_(mensajeError) {
                 placeholder="Digita tu correo o número de cédula" 
                 required 
                 autocomplete="username"
-                class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all font-medium text-slate-800"
+                class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#FF5E14] focus:bg-white transition-all font-medium text-slate-800"
               />
             </div>
           </div>
@@ -74,7 +76,7 @@ async function mostrarSelectorPerfiles_(mensajeError) {
                 type="button" 
                 id="btnPedirCodigo" 
                 onclick="pedirCodigoAcceso_()" 
-                class="text-[11px] font-semibold text-blue-600 hover:text-blue-800 transition-colors inline-flex items-center gap-1"
+                class="text-[11px] font-semibold text-[#FF5E14] hover:text-[#ea580c] transition-colors inline-flex items-center gap-1 cursor-pointer"
               >
                 <span class="material-symbols-outlined text-[14px]">send</span><span>Solicitar código al correo</span>
               </button>
@@ -87,12 +89,12 @@ async function mostrarSelectorPerfiles_(mensajeError) {
                 placeholder="Digita tu cédula, contraseña o código OTP" 
                 required 
                 autocomplete="current-password"
-                class="w-full pl-10 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all font-medium text-slate-800 font-mono"
+                class="w-full pl-10 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#FF5E14] focus:bg-white transition-all font-medium text-slate-800 font-mono"
               />
               <button 
                 type="button" 
                 onclick="togglePasswordVisibility_()" 
-                class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors"
+                class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
                 title="Mostrar/Ocultar credencial"
               >
                 <span id="iconTogglePass" class="material-symbols-outlined text-[18px]">visibility</span>
@@ -107,7 +109,7 @@ async function mostrarSelectorPerfiles_(mensajeError) {
           <button 
             type="submit" 
             id="btnAuthIngresar" 
-            class="w-full mt-2 py-3 px-4 bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-bold text-sm rounded-xl shadow-md shadow-blue-500/20 transition-all flex items-center justify-center gap-2"
+            class="w-full mt-2 py-3 px-4 bg-[#FF5E14] hover:bg-[#ea580c] active:scale-[0.99] text-white font-bold text-sm rounded-xl shadow-md shadow-orange-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
           >
             <span id="iconBtnIngresar" class="material-symbols-outlined text-[18px]">login</span>
             <span id="textBtnIngresar">Ingresar al Sistema</span>
@@ -129,8 +131,8 @@ async function mostrarSelectorPerfiles_(mensajeError) {
 
         <!-- PIE DE SEGURIDAD -->
         <div class="mt-6 text-center text-[11px] text-slate-400 flex items-center justify-center gap-1.5">
-          <span class="material-symbols-outlined text-[14px] text-emerald-600">shield</span>
-          <span>Sesión persistente por dispositivo · Token HMAC-SHA256</span>
+          <span class="material-symbols-outlined text-[14px] text-emerald-600">verified_user</span>
+          <span>Acceso seguro cifrado</span>
         </div>
 
       </div>
@@ -189,9 +191,11 @@ async function procesarLoginUsuario_() {
     const hd = document.querySelector('header');
     const bn = document.querySelector('#mobileBottomNav');
     const vc = document.querySelector('#viewContainer');
+    const wrapper = document.querySelector('#mainLayoutWrapper');
     if (sb) sb.classList.remove('hidden');
     if (hd) hd.classList.remove('hidden');
     if (bn) bn.classList.remove('hidden');
+    if (wrapper) wrapper.classList.add('lg:pl-64');
     if (vc) vc.innerHTML = '';
 
     if (typeof mostrarToast_ === 'function') {

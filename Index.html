@@ -252,7 +252,7 @@
   </aside>
 
   <!-- CONTENEDOR PRINCIPAL CON OFFSET PARA SIDEBAR (ANCHO COMPLETO EN MÓVIL Y TABLET, MARGEN IZQUIERDO EN >=LG) -->
-  <div class="lg:pl-64 flex flex-col min-h-screen">
+  <div id="mainLayoutWrapper" class="lg:pl-64 flex flex-col min-h-screen">
     <!-- TOPBAR INSTITUCIONAL ELEVADO GLASSMORPHISM -->
     <header class="fixed top-0 left-0 lg:left-64 right-0 h-16 bg-surface/90 backdrop-blur-md shadow-[0_1px_8px_rgba(0,0,0,0.03)] border-b border-slate-200/80 z-30 px-3 sm:px-4 md:px-space-lg flex items-center justify-between gap-2 sm:gap-space-md">
       <div class="flex items-center gap-2 sm:gap-space-md">
@@ -428,6 +428,7 @@
   <?!= include('Views_Bodega_Logica.js'); ?>
   <?!= include('UI_CentroNotificaciones'); ?>
   <?!= include('Views_Frecuencias_Nodos'); ?>
+  <?!= include('Views_Frecuencias_AirViewSVG.js'); ?>
   <?!= include('Views_Frecuencias_Logica.js'); ?>
 
   <!-- BOOTSTRAP DETERMINÍSTICO TRAS LA CARGA COMPLETA DE TODOS LOS MÓDULOS -->

@@ -28,9 +28,9 @@ window.estadoFrecuenciasRF_ = estadoFrecuenciasRF_;
 const RANGOS_ZOOM_RF_ = {
   'TODAS':     { min: 5050, max: 6420, label: 'Espectro Completo (5.1 - 6.4 GHz)', tickStep: 100 },
   'UNII-1-2A': { min: 5130, max: 5370, label: 'UNII-1 / 2A (5150 - 5350 MHz)', tickStep: 20 },
-  'UNII-2C':   { min: 5450, max: 5740, label: 'UNII-2C DFS (5470 - 5725 MHz)', tickStep: 25 },
+  'UNII-2C':   { min: 5340, max: 5740, label: 'UNII-2C DFS / Ext (5350 - 5725 MHz)', tickStep: 25 },
   'UNII-3':    { min: 5710, max: 5880, label: 'UNII-3 Outdoor (5725 - 5850 MHz)', tickStep: 20 },
-  'UNII-5':    { min: 5900, max: 6420, label: 'UNII-5 / 6G Ext (5925 - 6420 MHz)', tickStep: 50 }
+  'UNII-5':    { min: 5850, max: 6420, label: 'UNII-5 / 6G Ext (5850 - 6420 MHz)', tickStep: 50 }
 };
 
 function calcTickStepRF_(span) { return span <= 80 ? 10 : span <= 160 ? 20 : span <= 300 ? 25 : span <= 600 ? 50 : 100; }
@@ -43,7 +43,11 @@ function notificarRF_(msg, esError) {
 function calcularCanalYUniiRF_(frec) {
   const f = Number(frec || 0);
   if (f <= 0) return { canal: '—', unii: '—' };
-  let unii = f >= 5150 && f < 5250 ? 'UNII-1' : f >= 5250 && f < 5350 ? 'UNII-2A' : f >= 5470 && f <= 5725 ? 'UNII-2C DFS' : f > 5725 && f <= 5850 ? 'UNII-3' : f > 5850 ? 'UNII-5 / 6G' : 'Sub-5G';
+  let unii = f >= 5150 && f < 5250 ? 'UNII-1' :
+             f >= 5250 && f < 5350 ? 'UNII-2A' :
+             f >= 5350 && f <= 5725 ? 'UNII-2C DFS' :
+             f > 5725 && f <= 5850 ? 'UNII-3' :
+             f > 5850 ? 'UNII-5 / 6G' : 'Sub-5G';
   let ch = Math.round((f - 5000) / 5);
   return { canal: ch > 0 && ch < 200 ? `CH ${ch}` : `${f} MHz`, unii };
 }
@@ -204,9 +208,7 @@ window.destacarRadioCardRF_ = destacarRadioCardRF_;
 function abrirAPDesdeArcoRF_(frecId, event) {
   if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
   if (rfDrag_ && (rfDrag_.justDragged || rfDrag_.isDragging)) return;
-  if (estadoFrecuenciasRF_.espectroMaximizada) {
-    conmutarMaximizarEspectroRF_();
-  }
+  // Mantener la vista maximizada sin forzar cierre de pantalla completa
   destacarRadioCardRF_(frecId);
 }
 window.abrirAPDesdeArcoRF_ = abrirAPDesdeArcoRF_;
@@ -342,8 +344,6 @@ function conmutarMaximizarEspectroRF_() {
   const isMax = estadoFrecuenciasRF_.espectroMaximizada;
   const modal = document.getElementById('modalFrecuenciasNodo');
   const dialog = document.getElementById('dialogFrecuenciasNodo');
-  const subBar = document.getElementById('barraSubHeaderFrecuencias');
-  const secRadios = document.getElementById('seccionTabRadios');
   const icn = document.getElementById('icnMaximizarEspectro');
   const lbl = document.getElementById('lblMaximizarEspectro');
   const btn = document.getElementById('btnMaximizarEspectro');
@@ -361,9 +361,6 @@ function conmutarMaximizarEspectroRF_() {
       dialog.classList.add('sm:max-w-6xl', 'sm:h-auto', 'sm:max-h-[94vh]', 'sm:rounded-2xl', 'border-t-4');
     }
   }
-
-  if (subBar) subBar.classList.toggle('hidden', isMax);
-  if (secRadios) secRadios.classList.toggle('hidden', isMax);
 
   if (icn) icn.textContent = isMax ? 'fullscreen_exit' : 'fullscreen';
   if (lbl) lbl.textContent = isMax ? 'Reducir' : 'Maximizar';
@@ -394,129 +391,6 @@ function conmutarSincronizarZonaRF_() {
   renderizarPistasYTablaRF_();
 }
 function filtrarCardsPorZonaActualRF_() { conmutarSincronizarZonaRF_(); }
-
-function renderizarCampanasAirViewRF_(enlaces, puedeEditar) {
-  const contenedor = document.getElementById('contenedorPistasEspectro');
-  if (!contenedor) return;
-  const mount = document.getElementById('svgMountRF') || contenedor;
-
-  const todos = estadoFrecuenciasRF_.enlaces || [];
-  if (todos.length === 0) {
-    mount.innerHTML = `<div class="text-center text-xs text-slate-500 py-10 flex flex-col items-center justify-center gap-2.5 font-mono cursor-pointer group" onclick="abrirFormularioFrecuencia_()"><div class="w-12 h-12 rounded-2xl bg-orange-50 border border-orange-200 flex items-center justify-center text-[#FF5E14] group-hover:scale-110 transition-transform shadow-xs"><span class="material-symbols-outlined text-2xl">settings_input_antenna</span></div><div class="space-y-0.5 text-center"><div class="font-bold text-slate-800 text-sm">Esta infraestructura aún no tiene radios asignados</div><div class="text-xs text-slate-400 font-sans">Haz clic aquí o en el botón para registrar el primer radio AP o PTP</div></div><button type="button" onclick="abrirFormularioFrecuencia_(); event.stopPropagation();" class="mt-1 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#FF5E14] hover:bg-orange-600 active:scale-95 text-white font-semibold text-xs shadow-md shadow-orange-500/20 cursor-pointer transition-all"><span class="material-symbols-outlined text-[16px]">add</span><span>+ Agregar el primer radio AP/PTP a esta torre</span></button></div>`;
-    return;
-  }
-  if (!enlaces || enlaces.length === 0) {
-    mount.innerHTML = `<div class="text-center text-xs text-slate-500 py-10 font-mono flex flex-col items-center justify-center gap-2"><span>No hay enlaces en la ventana de frecuencia (${cfg.label}).</span><button type="button" onclick="abrirFormularioFrecuencia_()" class="text-[#FF5E14] font-semibold text-xs hover:underline cursor-pointer">+ Agregar radio en este rango (${cfg.min}-${cfg.max} MHz)</button></div>`;
-    return;
-  }
-
-  const cfg = obtenerRangoActivoRF_();
-  const minFrec = cfg.min, maxFrec = cfg.max, range = maxFrec - minFrec;
-  const isZoomed = estadoFrecuenciasRF_.zoomBanda !== 'TODAS' || !!estadoFrecuenciasRF_.customRango;
-  const esMax = !!estadoFrecuenciasRF_.espectroMaximizada;
-  const svgW = 1200, svgH = esMax ? 480 : 220, yBase = svgH - 32;
-
-  const toX = (f) => Math.max(12, Math.min(svgW - 12, ((f - minFrec) / range) * svgW));
-
-  // Bandas UNII de fondo interactivas (clic en cabecera amplía esa banda)
-  const bandas = [
-    { id: 'UNII-1-2A', nombre: 'UNII-1 / 2A (5150-5350)', f1: 5150, f2: 5350, bg: '#f0f9ff', headerBg: '#e0f2fe', textCol: '#0369a1', borderCol: '#bae6fd' },
-    { id: 'UNII-2C', nombre: 'UNII-2C DFS (5470-5725)', f1: 5470, f2: 5725, bg: '#eef2ff', headerBg: '#e0e7ff', textCol: '#4338ca', borderCol: '#c7d2fe' },
-    { id: 'UNII-3', nombre: 'UNII-3 (5725-5850)', f1: 5725, f2: 5850, bg: '#fffbeb', headerBg: '#fef3c7', textCol: '#b45309', borderCol: '#fde68a' },
-    { id: 'UNII-5', nombre: 'UNII-5 / 6G (5925-6420)', f1: 5850, f2: 6420, bg: '#faf5ff', headerBg: '#f3e8ff', textCol: '#7e22ce', borderCol: '#e9d5ff' }
-  ];
-  const bandasVisibles = bandas.filter(b => b.f2 >= minFrec && b.f1 <= maxFrec);
-  const bandasSvg = bandasVisibles.map(b => {
-    const x1 = toX(Math.max(b.f1, minFrec)), x2 = toX(Math.min(b.f2, maxFrec)), w = Math.max(1, x2 - x1);
-    return `<rect x="${x1.toFixed(1)}" y="0" width="${w.toFixed(1)}" height="${yBase}" fill="${b.bg}" stroke="${b.borderCol}" stroke-width="0.8"/>` +
-      `<rect x="${x1.toFixed(1)}" y="0" width="${w.toFixed(1)}" height="18" fill="${b.headerBg}" class="cursor-pointer" onclick="cambiarZoomEspectroRF_('${b.id}')"/>` +
-      `<text x="${(x1 + w / 2).toFixed(1)}" y="12" text-anchor="middle" font-size="8.5" font-family="'JetBrains Mono', monospace" font-weight="700" fill="${b.textCol}" letter-spacing="0.5" class="cursor-pointer" onclick="cambiarZoomEspectroRF_('${b.id}')">${b.nombre}</text>`;
-  }).join('');
-
-  // Ticks y Grid vertical dinámico
-  const ticks = [];
-  const startTick = Math.ceil(minFrec / cfg.tickStep) * cfg.tickStep;
-  for (let t = startTick; t <= maxFrec; t += cfg.tickStep) ticks.push(t);
-
-  const gridSvg = ticks.map(t => {
-    const x = toX(t);
-    return `<line x1="${x.toFixed(1)}" y1="18" x2="${x.toFixed(1)}" y2="${yBase}" stroke="#e2e8f0" stroke-dasharray="2,3"/>` +
-      `<line x1="${x.toFixed(1)}" y1="${yBase}" x2="${x.toFixed(1)}" y2="${yBase + 4}" stroke="#94a3b8" stroke-width="1.5"/>` +
-      `<text x="${x.toFixed(1)}" y="${yBase + 15}" text-anchor="middle" font-size="8.5" font-family="'JetBrains Mono', monospace" fill="#64748b" font-weight="600">${t}</text>`;
-  }).join('');
-
-  // Radios que caen en la ventana de frecuencia actual
-  const radiosVisibles = enlaces.filter(f => {
-    const canal = Number(f.canal_mhz || 20), frec = Number(f.frecuencia_mhz || 5180);
-    const ini = f.ini_mhz != null ? f.ini_mhz : (frec - canal / 2);
-    const fin = f.fin_mhz != null ? f.fin_mhz : (frec + canal / 2);
-    return fin >= minFrec && ini <= maxFrec;
-  });
-
-  // Actualizar Inspector de Zona
-  const lblTitZona = document.getElementById('lblTituloZonaActiva');
-  const lblCntZona = document.getElementById('lblConteoRadiosZonaActiva');
-  if (lblTitZona) lblTitZona.textContent = cfg.label;
-  if (lblCntZona) lblCntZona.textContent = `${radiosVisibles.length} Radios en esta zona`;
-
-  // Campanas Espectrales AirView con alturas escalonadas
-  const niveles = esMax ? [190, 275, 360, 230, 315] : [75, 110, 145, 90, 125];
-  const domosSvg = radiosVisibles.map((f, i) => {
-    const canal = Number(f.canal_mhz || 20);
-    const frec = Number(f.frecuencia_mhz || 5180);
-    const ini = f.ini_mhz != null ? f.ini_mhz : (frec - canal / 2);
-    const fin = f.fin_mhz != null ? f.fin_mhz : (frec + canal / 2);
-    const xIni = toX(ini), xFin = toX(fin), xMid = toX(frec);
-    const w = Math.max(isZoomed ? 36 : 24, xFin - xIni);
-    const hDomo = niveles[i % niveles.length];
-    const yTop = yBase - hDomo;
-
-    let strokeCol = '#059669', fillGrad = 'url(#gradAirViewVerde)', labelCol = '#065f46', beacon = '';
-    if (!f.esta_activo) {
-      strokeCol = '#64748b'; fillGrad = 'url(#gradAirViewGris)'; labelCol = '#334155';
-    } else if (f.nivel_alerta === 'ROJO') {
-      strokeCol = '#e11d48'; fillGrad = 'url(#gradAirViewRojo)'; labelCol = '#9f1239';
-      beacon = `<circle cx="${xMid.toFixed(1)}" cy="${yTop.toFixed(1)}" r="4.5" fill="#e11d48" opacity="0.85"/><circle cx="${xMid.toFixed(1)}" cy="${yTop.toFixed(1)}" r="2" fill="#fff"/>`;
-    } else if (f.nivel_alerta === 'NARANJA') {
-      strokeCol = '#d97706'; fillGrad = 'url(#gradAirViewAmbar)'; labelCol = '#92400e';
-      beacon = `<circle cx="${xMid.toFixed(1)}" cy="${yTop.toFixed(1)}" r="3" fill="#d97706"/>`;
-    }
-
-    const { canal: chStr } = calcularCanalYUniiRF_(frec);
-    const cp1x = xIni + w * 0.18, cp2x = xFin - w * 0.18;
-    const pathD = `M ${xIni.toFixed(1)} ${yBase} C ${cp1x.toFixed(1)} ${yTop}, ${cp2x.toFixed(1)} ${yTop}, ${xFin.toFixed(1)} ${yBase} Z`;
-    const nombreCorto = (f.ap_nombre || '').replace(/^(AP|PTP)\s+/i, '').slice(0, isZoomed ? 16 : 10);
-    const badgeW = isZoomed ? Math.max(65, Math.min(120, w * 0.9)) : Math.max(50, Math.min(84, w * 1.4));
-
-    return `<g class="cursor-pointer transition-all hover:opacity-90 group pointer-events-auto" data-frec-id="${escRF_(f.frecuencia_id)}" onclick="abrirAPDesdeArcoRF_('${escRF_(f.frecuencia_id)}', event)">` +
-      `<title>${escRF_(f.ap_nombre)} | ${frec} MHz (${chStr}) | BW: ${canal} MHz | Estado: ${f.nivel_alerta} (Clic para enfocar tarjeta de este AP)</title>` +
-      `<path d="${pathD}" fill="${fillGrad}" stroke="${strokeCol}" stroke-width="${f.nivel_alerta === 'ROJO' ? '2.2' : '1.5'}" opacity="0.9" />` +
-      beacon +
-      `<line x1="${xMid.toFixed(1)}" y1="${yTop}" x2="${xMid.toFixed(1)}" y2="${yBase}" stroke="${strokeCol}" stroke-dasharray="2,2" stroke-width="1" opacity="0.4"/>` +
-      `<g transform="translate(${xMid.toFixed(1)}, ${(yTop - 5).toFixed(1)})">` +
-      `<rect x="-${(badgeW / 2).toFixed(1)}" y="-13" width="${badgeW.toFixed(1)}" height="13" rx="3" fill="#ffffff" stroke="${strokeCol}" stroke-width="1"/>` +
-      `<text x="0" y="-3" text-anchor="middle" font-size="${isZoomed ? '8.5' : '8'}" font-family="'JetBrains Mono', monospace" font-weight="700" fill="${labelCol}">${escRF_(nombreCorto)}</text></g>` +
-      `<text x="${xMid.toFixed(1)}" y="${(yTop + 13).toFixed(1)}" text-anchor="middle" font-size="${isZoomed ? '8' : '7.5'}" font-family="'JetBrains Mono', monospace" font-weight="700" fill="#0f172a">${chStr}</text>` +
-      `<text x="${xMid.toFixed(1)}" y="${(yTop + 22).toFixed(1)}" text-anchor="middle" font-size="6.5" font-family="'JetBrains Mono', monospace" font-weight="600" fill="#475569">${canal}M</text></g>`;
-  }).join('');
-
-  mount.innerHTML = `
-    <svg viewBox="0 0 ${svgW} ${svgH}" width="100%" height="${svgH}" preserveAspectRatio="none" class="select-none overflow-visible">
-      <defs>
-        <linearGradient id="gradAirViewVerde" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#10b981" stop-opacity="0.42"/><stop offset="100%" stop-color="#10b981" stop-opacity="0.05"/></linearGradient>
-        <linearGradient id="gradAirViewRojo" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f43f5e" stop-opacity="0.50"/><stop offset="100%" stop-color="#f43f5e" stop-opacity="0.07"/></linearGradient>
-        <linearGradient id="gradAirViewAmbar" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f59e0b" stop-opacity="0.42"/><stop offset="100%" stop-color="#f59e0b" stop-opacity="0.05"/></linearGradient>
-        <linearGradient id="gradAirViewGris" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#64748b" stop-opacity="0.25"/><stop offset="100%" stop-color="#64748b" stop-opacity="0.03"/></linearGradient>
-      </defs>
-      <rect x="0" y="0" width="${svgW}" height="${svgH}" fill="#ffffff"/>
-      ${bandasSvg}
-      ${gridSvg}
-      <line x1="0" y1="${yBase}" x2="${svgW}" y2="${yBase}" stroke="#cbd5e1" stroke-width="1.5"/>
-      ${domosSvg}
-    </svg>
-  `;
-  setupPointerDragRF_();
-}
 
 function renderizarPistasYTablaRF_() {
   const todos = estadoFrecuenciasRF_.enlaces || [];
@@ -621,7 +495,7 @@ function renderizarPistasYTablaRF_() {
                 <span class="font-bold text-xs text-slate-800 truncate" title="${escRF_(f.ap_nombre)}">${escRF_(f.ap_nombre)}</span>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
-                <span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-sky-50 text-sky-800 border border-sky-200">${chStr}</span>
+                <span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-slate-100 text-slate-700 border border-slate-200">BW: ${canal} MHz</span>
                 ${puedeEditar ? `<button type="button" class="w-6 h-6 rounded bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center cursor-pointer transition-colors" onclick="abrirFormularioFrecuencia_('${escRF_(f.frecuencia_id)}')" title="Editar enlace"><span class="material-symbols-outlined text-[13px]">edit</span></button>` : ''}
               </div>
             </div>
@@ -636,7 +510,7 @@ function renderizarPistasYTablaRF_() {
             </div>
             <div class="grid grid-cols-3 gap-1.5 p-1.5 bg-slate-50 rounded-lg text-center font-mono border border-slate-100">
               <div><span class="text-[8px] text-slate-400 font-bold block uppercase">Frecuencia</span><span class="text-xs font-bold text-sky-700">${frec} MHz</span></div>
-              <div><span class="text-[8px] text-slate-400 font-bold block uppercase">Canal</span><span class="text-xs font-bold text-slate-800">${canal} MHz</span></div>
+              <div><span class="text-[8px] text-slate-400 font-bold block uppercase">Ancho (BW)</span><span class="text-xs font-bold text-slate-800">${canal} MHz</span></div>
               <div><span class="text-[8px] text-slate-400 font-bold block uppercase">Banda</span><span class="text-[10px] font-bold text-orange-600 truncate block">${unii}</span></div>
             </div>
             <div class="flex items-center justify-between gap-2 text-xs pt-0.5">

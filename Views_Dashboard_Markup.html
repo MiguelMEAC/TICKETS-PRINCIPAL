@@ -8,18 +8,9 @@ function renderizarDashboardShellHtml_(p) {
   return `      <div class="flex flex-col w-full pb-8 text-on-surface">
         
         <!-- 1. ENCABEZADO Y CONTROLES SUPERIORES (STITCH PRO) -->
-        <header class="flex flex-col xl:flex-row xl:items-center justify-between gap-3 py-2 mb-4">
+        <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-1 mb-3">
           <div>
-            <div class="flex items-center gap-2 mb-1">
-              <h1 class="font-headline-lg text-[18px] sm:text-[22px] font-bold text-on-surface tracking-tight">Dashboard Operativo y Mesa de Tickets</h1>
-              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface-container-high text-primary font-data-mono text-[11px] font-semibold border border-outline-variant/30">
-                <span class="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
-                Producción V8
-              </span>
-            </div>
-            <p class="font-body-sm text-[13px] text-on-surface-variant">
-              Supervisión en tiempo real, búsqueda sincrónica en RAM a 0 ms y gestión de parque de órdenes activas.
-            </p>
+            <h1 class="font-headline-lg text-[18px] sm:text-[22px] font-bold text-on-surface tracking-tight">Mesa de Tickets</h1>
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
@@ -35,12 +26,14 @@ function renderizarDashboardShellHtml_(p) {
         </header>
 
         <!-- 2. PANEL EJECUTIVO DE MÉTRICAS (4 TARJETAS KPI BENTO COMPACTAS CON SPARKLINES SVG) -->
+        <!-- 2. PANEL EJECUTIVO DE MÉTRICAS (4 TARJETAS KPI BENTO INTERACTIVAS CON SPARKLINES SVG) -->
         <section class="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 mb-3">
           <!-- KPI 1: Total Tickets -->
-          <div class="relative overflow-hidden rounded-xl bg-surface-container-lowest p-2.5 sm:p-3 border border-slate-200/80 shadow-xs hover:border-primary/40 transition-all flex flex-col justify-between">
+          <div id="kpiCardTotal" onclick="aplicarTabFiltro_('todos')" title="Ver todas las órdenes activas"
+               class="relative overflow-hidden rounded-xl bg-surface-container-lowest p-2.5 sm:p-3 border border-slate-200/80 shadow-xs hover:border-primary/50 hover:shadow-md hover:-translate-y-0.5 active:scale-[0.99] transition-all flex flex-col justify-between cursor-pointer group select-none">
             <div class="flex items-start justify-between mb-1">
               <div>
-                <span class="font-data-mono uppercase tracking-wider text-outline font-medium text-[10px] sm:text-[11px] block">Total Tickets</span>
+                <span class="font-data-mono uppercase tracking-wider text-outline font-medium text-[10px] sm:text-[11px] block group-hover:text-primary transition-colors">Total Tickets</span>
                 <div class="flex items-baseline gap-1 sm:gap-1.5 mt-0.5">
                   <span class="font-headline-xl text-[18px] sm:text-[22px] font-bold text-on-surface [font-variant-numeric:tabular-nums]" id="kpiTotalNum">${r.total || 0}</span>
                   <span class="inline-flex items-center gap-0.5 sm:gap-1 font-data-mono text-[9px] sm:text-[10px] font-semibold text-emerald-800 bg-emerald-50 px-1 py-0.5 rounded border border-emerald-200">
@@ -49,37 +42,31 @@ function renderizarDashboardShellHtml_(p) {
                   </span>
                 </div>
               </div>
-              <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-surface-container-low flex items-center justify-center text-primary border border-outline-variant/20 flex-shrink-0">
+              <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-surface-container-low flex items-center justify-center text-primary border border-outline-variant/20 flex-shrink-0 group-hover:bg-primary group-hover:text-white transition-colors">
                 <span class="material-symbols-outlined text-[16px] sm:text-[18px]">analytics</span>
               </div>
             </div>
-            <!-- Sparkline SVG -->
+            <!-- Sparkline SVG Interactivo -->
             <div class="pt-0.5">
-              <div class="h-4 sm:h-5 w-full flex items-end justify-between gap-1 mb-0.5">
-                <svg class="w-full h-4 sm:h-5 overflow-visible" preserveAspectRatio="none" viewBox="0 0 100 28">
-                  <defs>
-                    <linearGradient id="gradKpi1" x1="0%" y1="0%" x2="0%" y2="100%">
-                      <stop offset="0%" stop-color="#003594" stop-opacity="0.25"></stop>
-                      <stop offset="100%" stop-color="#003594" stop-opacity="0.0"></stop>
-                    </linearGradient>
-                  </defs>
-                  <path d="M0 24 L14 18 L28 20 L42 12 L56 16 L70 8 L84 10 L100 3 L100 28 L0 28 Z" fill="url(#gradKpi1)"></path>
-                  <path d="M0 24 L14 18 L28 20 L42 12 L56 16 L70 8 L84 10 L100 3" fill="none" stroke="#003594" stroke-width="2" stroke-linecap="round"></path>
-                  <circle cx="100" cy="3" r="3" fill="#003594"></circle>
-                </svg>
+              <div class="h-5 sm:h-6 w-full flex items-end justify-between gap-1 mb-0.5">
+                ${typeof renderizarSparklineKpiSvg_ === 'function' ? renderizarSparklineKpiSvg_('total', r, '#003594', 'gradKpi1', 'todos') : ''}
               </div>
               <div class="flex items-center justify-between text-[9px] sm:text-[10px] font-data-mono text-outline">
-                <span>7 días: <strong class="text-on-surface font-semibold [font-variant-numeric:tabular-nums]">18/d</strong></span>
-                <span class="text-primary font-semibold">+4.2%</span>
+                <span>7 días: <strong class="text-on-surface font-semibold [font-variant-numeric:tabular-nums]">${Math.max(1, Math.round((r.total || 0) / 7))}/d</strong></span>
+                <span class="text-primary font-semibold flex items-center gap-0.5">
+                  <span>+4.2%</span>
+                  <span class="material-symbols-outlined text-[11px] opacity-0 group-hover:opacity-100 transition-opacity">arrow_forward</span>
+                </span>
               </div>
             </div>
           </div>
 
           <!-- KPI 2: Programados -->
-          <div class="relative overflow-hidden rounded-xl bg-surface-container-lowest p-2.5 sm:p-3 border border-slate-200/80 shadow-xs hover:border-indigo-400/60 transition-all flex flex-col justify-between">
+          <div id="kpiCardProg" onclick="aplicarTabFiltro_('ruta')" title="Filtrar órdenes en ruta técnico"
+               class="relative overflow-hidden rounded-xl bg-surface-container-lowest p-2.5 sm:p-3 border border-slate-200/80 shadow-xs hover:border-indigo-400/60 hover:shadow-md hover:-translate-y-0.5 active:scale-[0.99] transition-all flex flex-col justify-between cursor-pointer group select-none">
             <div class="flex items-start justify-between mb-1">
               <div>
-                <span class="font-data-mono uppercase tracking-wider text-outline font-medium text-[10px] sm:text-[11px] block">Programados</span>
+                <span class="font-data-mono uppercase tracking-wider text-outline font-medium text-[10px] sm:text-[11px] block group-hover:text-indigo-600 transition-colors">Programados</span>
                 <div class="flex items-baseline gap-1 sm:gap-1.5 mt-0.5">
                   <span class="font-headline-xl text-[18px] sm:text-[22px] font-bold text-on-surface [font-variant-numeric:tabular-nums]" id="kpiProgNum">${r.programados || 0}</span>
                   <span class="inline-flex items-center gap-0.5 sm:gap-1 font-data-mono text-[9px] sm:text-[10px] font-medium text-indigo-700 bg-indigo-50 px-1 py-0.5 rounded border border-indigo-200/60">
@@ -88,36 +75,30 @@ function renderizarDashboardShellHtml_(p) {
                   </span>
                 </div>
               </div>
-              <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-surface-container-low flex items-center justify-center text-indigo-600 border border-outline-variant/20 flex-shrink-0">
+              <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-surface-container-low flex items-center justify-center text-indigo-600 border border-outline-variant/20 flex-shrink-0 group-hover:bg-indigo-600 group-hover:text-white transition-colors">
                 <span class="material-symbols-outlined text-[16px] sm:text-[18px]">event_available</span>
               </div>
             </div>
             <div class="pt-0.5">
-              <div class="h-4 sm:h-5 w-full flex items-end justify-between gap-1 mb-0.5">
-                <svg class="w-full h-4 sm:h-5 overflow-visible" preserveAspectRatio="none" viewBox="0 0 100 28">
-                  <defs>
-                    <linearGradient id="gradKpi2" x1="0%" y1="0%" x2="0%" y2="100%">
-                      <stop offset="0%" stop-color="#4f46e5" stop-opacity="0.25"></stop>
-                      <stop offset="100%" stop-color="#4f46e5" stop-opacity="0.0"></stop>
-                    </linearGradient>
-                  </defs>
-                  <path d="M0 16 L15 20 L30 14 L45 22 L60 10 L75 14 L90 6 L100 8 L100 28 L0 28 Z" fill="url(#gradKpi2)"></path>
-                  <path d="M0 16 L15 20 L30 14 L45 22 L60 10 L75 14 L90 6 L100 8" fill="none" stroke="#4f46e5" stroke-width="2" stroke-linecap="round"></path>
-                  <circle cx="100" cy="8" r="3" fill="#4f46e5"></circle>
-                </svg>
+              <div class="h-5 sm:h-6 w-full flex items-end justify-between gap-1 mb-0.5">
+                ${typeof renderizarSparklineKpiSvg_ === 'function' ? renderizarSparklineKpiSvg_('programados', r, '#4f46e5', 'gradKpi2', 'ruta') : ''}
               </div>
               <div class="flex items-center justify-between text-[9px] sm:text-[10px] font-data-mono text-outline">
-                <span>Capacidad:</span>
-                <span class="text-on-surface font-semibold [font-variant-numeric:tabular-nums]">82%</span>
+                <span>Capacidad: <strong class="text-on-surface font-semibold [font-variant-numeric:tabular-nums]">82%</strong></span>
+                <span class="text-indigo-600 font-semibold flex items-center gap-0.5">
+                  <span>En ruta</span>
+                  <span class="material-symbols-outlined text-[11px] opacity-0 group-hover:opacity-100 transition-opacity">arrow_forward</span>
+                </span>
               </div>
             </div>
           </div>
 
           <!-- KPI 3: Pendientes -->
-          <div class="relative overflow-hidden rounded-xl bg-surface-container-lowest p-2.5 sm:p-3 border border-slate-200/80 shadow-xs hover:border-amber-400/60 transition-all flex flex-col justify-between">
+          <div id="kpiCardPend" onclick="aplicarTabFiltro_('asignar')" title="Filtrar órdenes pendientes por asignar"
+               class="relative overflow-hidden rounded-xl bg-surface-container-lowest p-2.5 sm:p-3 border border-slate-200/80 shadow-xs hover:border-amber-400/60 hover:shadow-md hover:-translate-y-0.5 active:scale-[0.99] transition-all flex flex-col justify-between cursor-pointer group select-none">
             <div class="flex items-start justify-between mb-1">
               <div>
-                <span class="font-data-mono uppercase tracking-wider text-outline font-medium text-[10px] sm:text-[11px] block">Pendientes</span>
+                <span class="font-data-mono uppercase tracking-wider text-outline font-medium text-[10px] sm:text-[11px] block group-hover:text-amber-600 transition-colors">Pendientes</span>
                 <div class="flex items-baseline gap-1 sm:gap-1.5 mt-0.5">
                   <span class="font-headline-xl text-[18px] sm:text-[22px] font-bold text-on-surface [font-variant-numeric:tabular-nums]" id="kpiPendNum">${r.pendientes || 0}</span>
                   <span class="inline-flex items-center font-data-mono text-[9px] sm:text-[10px] font-semibold text-amber-800 bg-amber-50 px-1 py-0.5 rounded border border-amber-200">
@@ -126,36 +107,30 @@ function renderizarDashboardShellHtml_(p) {
                   </span>
                 </div>
               </div>
-              <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-surface-container-low flex items-center justify-center text-amber-600 border border-outline-variant/20 flex-shrink-0">
+              <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-surface-container-low flex items-center justify-center text-amber-600 border border-outline-variant/20 flex-shrink-0 group-hover:bg-amber-600 group-hover:text-white transition-colors">
                 <span class="material-symbols-outlined text-[16px] sm:text-[18px]">hourglass_empty</span>
               </div>
             </div>
             <div class="pt-0.5">
-              <div class="h-4 sm:h-5 w-full flex items-end justify-between gap-1 mb-0.5">
-                <svg class="w-full h-4 sm:h-5 overflow-visible" preserveAspectRatio="none" viewBox="0 0 100 28">
-                  <defs>
-                    <linearGradient id="gradKpi3" x1="0%" y1="0%" x2="0%" y2="100%">
-                      <stop offset="0%" stop-color="#d97706" stop-opacity="0.25"></stop>
-                      <stop offset="100%" stop-color="#d97706" stop-opacity="0.0"></stop>
-                    </linearGradient>
-                  </defs>
-                  <path d="M0 10 L15 15 L30 18 L45 12 L60 22 L75 16 L90 14 L100 12 L100 28 L0 28 Z" fill="url(#gradKpi3)"></path>
-                  <path d="M0 10 L15 15 L30 18 L45 12 L60 22 L75 16 L90 14 L100 12" fill="none" stroke="#d97706" stroke-width="2" stroke-linecap="round"></path>
-                  <circle cx="100" cy="12" r="3" fill="#d97706"></circle>
-                </svg>
+              <div class="h-5 sm:h-6 w-full flex items-end justify-between gap-1 mb-0.5">
+                ${typeof renderizarSparklineKpiSvg_ === 'function' ? renderizarSparklineKpiSvg_('pendientes', r, '#d97706', 'gradKpi3', 'asignar') : ''}
               </div>
               <div class="flex items-center justify-between text-[9px] sm:text-[10px] font-data-mono text-outline">
-                <span>Espera:</span>
-                <span class="text-amber-800 font-semibold [font-variant-numeric:tabular-nums]">24 min</span>
+                <span>Espera: <strong class="text-amber-800 font-semibold [font-variant-numeric:tabular-nums]">24 min</strong></span>
+                <span class="text-amber-600 font-semibold flex items-center gap-0.5">
+                  <span>Por asignar</span>
+                  <span class="material-symbols-outlined text-[11px] opacity-0 group-hover:opacity-100 transition-opacity">arrow_forward</span>
+                </span>
               </div>
             </div>
           </div>
 
           <!-- KPI 4: Cerrados & SLA -->
-          <div class="relative overflow-hidden rounded-xl bg-surface-container-lowest p-2.5 sm:p-3 border border-slate-200/80 shadow-xs hover:border-emerald-400/60 transition-all flex flex-col justify-between">
+          <div id="kpiCardCerr" onclick="aplicarTabFiltro_('cerradas')" title="Filtrar órdenes cerradas"
+               class="relative overflow-hidden rounded-xl bg-surface-container-lowest p-2.5 sm:p-3 border border-slate-200/80 shadow-xs hover:border-emerald-400/60 hover:shadow-md hover:-translate-y-0.5 active:scale-[0.99] transition-all flex flex-col justify-between cursor-pointer group select-none">
             <div class="flex items-start justify-between mb-1">
               <div>
-                <span class="font-data-mono uppercase tracking-wider text-outline font-medium text-[10px] sm:text-[11px] block">Cerrados</span>
+                <span class="font-data-mono uppercase tracking-wider text-outline font-medium text-[10px] sm:text-[11px] block group-hover:text-emerald-600 transition-colors">Cerrados</span>
                 <div class="flex items-baseline gap-1 sm:gap-1.5 mt-0.5">
                   <span class="font-headline-xl text-[18px] sm:text-[22px] font-bold text-on-surface [font-variant-numeric:tabular-nums]" id="kpiCerrNum">${r.cerrados || 0}</span>
                   <span class="font-data-mono text-[9px] sm:text-[10px] font-semibold text-emerald-800 bg-emerald-50 px-1 py-0.5 rounded border border-emerald-200">
@@ -163,31 +138,30 @@ function renderizarDashboardShellHtml_(p) {
                   </span>
                 </div>
               </div>
-              <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-surface-container-low flex items-center justify-center text-emerald-600 border border-outline-variant/20 flex-shrink-0">
+              <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-surface-container-low flex items-center justify-center text-emerald-600 border border-outline-variant/20 flex-shrink-0 group-hover:bg-emerald-600 group-hover:text-white transition-colors">
                 <span class="material-symbols-outlined text-[16px] sm:text-[18px]">check_circle</span>
               </div>
             </div>
             <div class="pt-0.5">
-              <div class="h-4 sm:h-5 w-full flex items-end justify-between gap-1 mb-0.5">
-                <svg class="w-full h-4 sm:h-5 overflow-visible" preserveAspectRatio="none" viewBox="0 0 100 28">
-                  <defs>
-                    <linearGradient id="gradKpi4" x1="0%" y1="0%" x2="0%" y2="100%">
-                      <stop offset="0%" stop-color="#059669" stop-opacity="0.25"></stop>
-                      <stop offset="100%" stop-color="#059669" stop-opacity="0.0"></stop>
-                    </linearGradient>
-                  </defs>
-                  <path d="M0 22 L15 16 L30 18 L45 12 L60 14 L75 8 L90 6 L100 2 L100 28 L0 28 Z" fill="url(#gradKpi4)"></path>
-                  <path d="M0 22 L15 16 L30 18 L45 12 L60 14 L75 8 L90 6 L100 2" fill="none" stroke="#059669" stroke-width="2" stroke-linecap="round"></path>
-                  <circle cx="100" cy="2" r="3" fill="#059669"></circle>
-                </svg>
+              <div class="h-5 sm:h-6 w-full flex items-end justify-between gap-1 mb-0.5">
+                ${typeof renderizarSparklineKpiSvg_ === 'function' ? renderizarSparklineKpiSvg_('cerrados', r, '#059669', 'gradKpi4', 'cerradas') : ''}
               </div>
               <div class="flex items-center justify-between text-[9px] sm:text-[10px] font-data-mono text-outline">
                 <span>Meta: &gt;94%</span>
-                <span class="text-emerald-700 font-semibold">+2.4%</span>
+                <span class="text-emerald-700 font-semibold flex items-center gap-0.5">
+                  <span>+2.4%</span>
+                  <span class="material-symbols-outlined text-[11px] opacity-0 group-hover:opacity-100 transition-opacity">arrow_forward</span>
+                </span>
               </div>
             </div>
           </div>
         </section>
+
+        <!-- Tooltip flotante interactivo para Sparklines de KPIs -->
+        <div id="kpiSparklineTooltip" class="fixed z-[9999] pointer-events-none opacity-0 transition-opacity duration-150 -translate-x-1/2 -translate-y-full mb-2 bg-slate-900/95 backdrop-blur-xs text-white rounded-lg shadow-xl px-2.5 py-1.5 text-left border border-slate-700/60 font-sans">
+          <div id="kpiSparklineTooltipContent"></div>
+          <div class="absolute left-1/2 -translate-x-1/2 top-full w-0 h-0 border-x-4 border-x-transparent border-t-4 border-t-slate-900/95"></div>
+        </div>
 
         <!-- 3. BARRA DE BÚSQUEDA Y FILTROS ESTILO BOUTIQUE TELEOPS PRO -->
         <section class="w-full bg-white rounded-2xl border border-slate-200/80 shadow-[0_4px_20px_-4px_rgba(15,23,42,0.04)] p-2.5 sm:p-3 mb-3">
@@ -261,6 +235,15 @@ function renderizarDashboardShellHtml_(p) {
                 <span>Cerradas</span>
                 <span id="tabBadgeCerradas" class="px-1.5 py-0.5 rounded bg-emerald-100/70 text-emerald-800 font-mono text-[10px] font-semibold">0</span>
               </button>
+            </div>
+
+            <!-- Chips Rápidos de Filtro por Fecha (Hoy, 7 Días, Mes) -->
+            <div class="flex items-center gap-1 pl-2 border-l border-slate-200/80 min-w-max" id="groupFiltroFechaDashboard">
+              <span class="material-symbols-outlined text-slate-400 text-[15px] mr-0.5" title="Filtrar por fecha">calendar_today</span>
+              <button type="button" class="px-2.5 py-1 rounded-md text-[11px] font-medium transition-all chip-fecha-btn active bg-slate-100 text-slate-800 cursor-pointer" data-fpreset="todas" onclick="aplicarPresetFechaDashboard_('todas')">Todas</button>
+              <button type="button" class="px-2.5 py-1 rounded-md text-[11px] font-medium transition-all chip-fecha-btn text-slate-500 hover:text-slate-800 hover:bg-slate-50 cursor-pointer" data-fpreset="hoy" onclick="aplicarPresetFechaDashboard_('hoy')">Hoy</button>
+              <button type="button" class="px-2.5 py-1 rounded-md text-[11px] font-medium transition-all chip-fecha-btn text-slate-500 hover:text-slate-800 hover:bg-slate-50 cursor-pointer" data-fpreset="7dias" onclick="aplicarPresetFechaDashboard_('7dias')">7 Días</button>
+              <button type="button" class="px-2.5 py-1 rounded-md text-[11px] font-medium transition-all chip-fecha-btn text-slate-500 hover:text-slate-800 hover:bg-slate-50 cursor-pointer" data-fpreset="mes" onclick="aplicarPresetFechaDashboard_('mes')">Mes</button>
             </div>
 
             <!-- Contador Dinámico y Botón Restablecer -->

@@ -452,4 +452,112 @@
     return str;
   }
   window.sanearNombreEntidad_ = sanearNombreEntidad_;
+
+  /**
+   * Helper unificado para obtener badges semánticos con micro-punto pulsante según estado del ticket.
+   */
+  function obtenerBadgeEstadoTicket_(estadoRaw) {
+    const est = String(estadoRaw || 'Creado').trim();
+    const estNorm = est.toUpperCase();
+    let badgeClase = 'bg-slate-50 text-slate-700 border-slate-200';
+    let dotClase = 'bg-slate-400';
+    let pulse = false;
+    let label = est;
+
+    if (estNorm === 'PROGRAMADO') {
+      badgeClase = 'bg-indigo-50 text-indigo-700 border-indigo-200';
+      dotClase = 'bg-indigo-500';
+      pulse = true;
+      label = 'Programado';
+    } else if (estNorm === 'PENDIENTE') {
+      badgeClase = 'bg-amber-50 text-amber-700 border-amber-200';
+      dotClase = 'bg-amber-500';
+      pulse = true;
+      label = 'Pendiente';
+    } else if (estNorm === 'AUDITAR') {
+      badgeClase = 'bg-purple-50 text-purple-700 border-purple-200';
+      dotClase = 'bg-purple-500';
+      pulse = true;
+      label = 'Auditar';
+    } else if (estNorm === 'CERRADO') {
+      badgeClase = 'bg-emerald-50 text-emerald-700 border-emerald-200';
+      dotClase = 'bg-emerald-500';
+      label = 'Cerrado';
+    } else if (estNorm === 'CANCELADO') {
+      badgeClase = 'bg-rose-50 text-rose-700 border-rose-200';
+      dotClase = 'bg-rose-500';
+      label = 'Cancelado';
+    } else if (estNorm.includes('REPROGRAMA')) {
+      badgeClase = 'bg-rose-50 text-rose-700 border-rose-200';
+      dotClase = 'bg-rose-500';
+      pulse = true;
+      label = 'Pendiente Reprogramación';
+    } else if (estNorm.includes('REVISOR') || estNorm.includes('DEBUILT')) {
+      badgeClase = 'bg-blue-50 text-blue-700 border-blue-200';
+      dotClase = 'bg-blue-500';
+      pulse = true;
+      label = 'Revisor Soporte';
+    } else if (estNorm.includes('ESPERA') || estNorm.includes('POSPONER')) {
+      badgeClase = 'bg-amber-50 text-amber-700 border-amber-200';
+      dotClase = 'bg-amber-500';
+      pulse = true;
+      label = 'En Espera';
+    }
+
+    const escFn = typeof escapeHtml === 'function' ? escapeHtml : (s => String(s || ''));
+    return '<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border ' + badgeClase + ' whitespace-nowrap"><span class="w-1.5 h-1.5 rounded-full ' + dotClase + (pulse ? ' animate-pulse' : '') + '"></span>' + escFn(label) + '</span>';
+  }
+  window.obtenerBadgeEstadoTicket_ = obtenerBadgeEstadoTicket_;
+
+  /**
+   * Helper unificado para obtener badges de prioridad del ticket.
+   */
+  function obtenerBadgePrioridadTicket_(prioRaw) {
+    const prio = String(prioRaw || 'Media').trim();
+    const pNorm = prio.toUpperCase();
+    let prioClass = 'bg-surface-container text-on-surface-variant border-outline-variant/30';
+    if (pNorm === 'ALTA' || pNorm === 'CRITICA' || pNorm === 'CRÍTICA') {
+      prioClass = 'bg-rose-50 text-rose-800 border-rose-200 font-bold';
+    } else if (pNorm === 'MEDIA') {
+      prioClass = 'bg-amber-50 text-amber-800 border-amber-200 font-semibold';
+    } else if (pNorm === 'BAJA') {
+      prioClass = 'bg-slate-100 text-slate-700 border-slate-200 font-normal';
+    }
+    const escFn = typeof escapeHtml === 'function' ? escapeHtml : (s => String(s || ''));
+    return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] border ${prioClass}">${escFn(prio)}</span>`;
+  }
+  window.obtenerBadgePrioridadTicket_ = obtenerBadgePrioridadTicket_;
+
+  /**
+   * Generador universal de cabeceras de modales Bento para estandarización y reducción de código redundante.
+   */
+  function renderizarModalHeader_(opts = {}) {
+    const titulo = opts.titulo || 'Detalle';
+    const subtitulo = opts.subtitulo || '';
+    const icono = opts.icono || 'info';
+    const badges = opts.badgesHtml || '';
+    const closeFn = opts.onClose || 'Swal.close()';
+    const escFn = typeof escapeHtml === 'function' ? escapeHtml : (s => String(s || ''));
+
+    return `
+      <div class="p-3.5 px-4 sm:px-5 bg-slate-50 border-b border-slate-200 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-slate-700 shadow-2xs shrink-0">
+            <span class="material-symbols-outlined text-[18px] text-[#FF5E14]">${escFn(icono)}</span>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <h3 class="text-sm font-bold text-slate-900 truncate leading-tight">${escFn(titulo)}</h3>
+              ${badges}
+            </div>
+            ${subtitulo ? `<div class="text-[11px] text-slate-500 truncate mt-0.5">${escFn(subtitulo)}</div>` : ''}
+          </div>
+        </div>
+        <button type="button" class="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 flex items-center justify-center transition-colors cursor-pointer shrink-0 ml-2" onclick="${closeFn}" title="Cerrar modal">
+          <span class="material-symbols-outlined text-[18px]">close</span>
+        </button>
+      </div>
+    `;
+  }
+  window.renderizarModalHeader_ = renderizarModalHeader_;
 </script>

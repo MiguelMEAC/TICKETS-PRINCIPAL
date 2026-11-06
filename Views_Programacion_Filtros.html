@@ -180,12 +180,23 @@
     let cantFiltros = 0;
     if (programacionState_.filtroZona) cantFiltros++;
     if (programacionState_.filtroTecnico) cantFiltros++;
+    if (programacionState_.filtroFecha) cantFiltros++;
 
     const badgeFiltros = $('#badgeFiltrosActivosProg');
     if (badgeFiltros) {
       badgeFiltros.textContent = cantFiltros;
       badgeFiltros.classList.toggle('hidden', cantFiltros === 0);
     }
+
+    // Sincronizar chips de fecha rápida en toolbar
+    const fPreset = programacionState_.filtroFechaPreset || 'todas';
+    document.querySelectorAll('.chip-fecha-prog-btn').forEach(btn => {
+      const esAct = btn.dataset.fpreset === fPreset;
+      btn.classList.toggle('active', esAct);
+      btn.classList.toggle('bg-slate-100', esAct);
+      btn.classList.toggle('text-slate-800', esAct);
+      btn.classList.toggle('text-slate-500', !esAct);
+    });
 
     // Actualizar labels en Drawer
     const lblZ = $('#lblDrawerProgZonaSeleccionada');
@@ -265,6 +276,9 @@
     programacionState_.filtroBusqueda = '';
     programacionState_.filtroZona = '';
     programacionState_.filtroTecnico = '';
+    programacionState_.filtroFecha = '';
+    programacionState_.filtroFechaModo = '';
+    programacionState_.filtroFechaPreset = 'todas';
     programacionState_.filtroTab = 'todas';
 
     document.querySelectorAll('.tab-prog-btn').forEach(b => {
@@ -357,9 +371,46 @@
         if (!blob.includes(q)) return false;
       }
 
+      // 5. Filtro de Fecha Programada de Visita
+      if (programacionState_.filtroFecha) {
+        const fp = String(as.fecha_programada || t.fecha_programada || '').slice(0, 10);
+        if (programacionState_.filtroFechaModo === 'semana') {
+          if (!fp || fp < programacionState_.filtroFechaDesde || fp > programacionState_.filtroFechaHasta) return false;
+        } else {
+          if (fp !== programacionState_.filtroFecha) return false;
+        }
+      }
+
       return true;
     });
   }
+
+  function aplicarPresetFechaProg_(preset) {
+    const pad = n => String(n).padStart(2, '0');
+    const hoy = new Date();
+    programacionState_.filtroFechaPreset = preset;
+
+    if (preset === 'hoy') {
+      programacionState_.filtroFecha = `${hoy.getFullYear()}-${pad(hoy.getMonth() + 1)}-${pad(hoy.getDate())}`;
+      programacionState_.filtroFechaModo = 'exacta';
+    } else if (preset === 'manana') {
+      const man = new Date(hoy.getTime() + 86400000);
+      programacionState_.filtroFecha = `${man.getFullYear()}-${pad(man.getMonth() + 1)}-${pad(man.getDate())}`;
+      programacionState_.filtroFechaModo = 'exacta';
+    } else if (preset === 'semana') {
+      const d7 = new Date(hoy.getTime() + (7 * 86400000));
+      programacionState_.filtroFecha = 'semana';
+      programacionState_.filtroFechaModo = 'semana';
+      programacionState_.filtroFechaDesde = `${hoy.getFullYear()}-${pad(hoy.getMonth() + 1)}-${pad(hoy.getDate())}`;
+      programacionState_.filtroFechaHasta = `${d7.getFullYear()}-${pad(d7.getMonth() + 1)}-${pad(d7.getDate())}`;
+    } else {
+      programacionState_.filtroFecha = '';
+      programacionState_.filtroFechaModo = '';
+    }
+
+    filtrarProgramacion_();
+  }
+  window.aplicarPresetFechaProg_ = aplicarPresetFechaProg_;
 
 
 

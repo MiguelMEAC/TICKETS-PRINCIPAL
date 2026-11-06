@@ -44,18 +44,9 @@
       <div class="flex flex-col w-full pb-8 text-slate-800">
         
         <!-- HEADER OPERATIVO -->
-        <header class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 py-2 mb-3">
+        <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-1 mb-2.5">
           <div>
-            <div class="flex items-center gap-2 mb-1 flex-wrap">
-              <h1 class="text-xl md:text-2xl font-bold text-slate-900 tracking-tight leading-tight">Programación &amp; Despacho Operativo</h1>
-              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 font-mono text-[11px] font-semibold border border-blue-200">
-                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                Agenda en Vivo
-              </span>
-            </div>
-            <p class="text-xs md:text-sm text-slate-500">
-              Asignación de cuadrillas de campo, franjas horarias y confirmación de visitas operativas.
-            </p>
+            <h1 class="text-xl md:text-2xl font-bold text-slate-900 tracking-tight leading-tight">Programación &amp; Agenda</h1>
           </div>
 
           <!-- Acciones de Cabecera -->
@@ -225,6 +216,15 @@
                 <span>Cerradas</span>
                 <span id="progBadgeCerradas" class="px-1.5 py-0.5 rounded bg-emerald-100/70 text-emerald-800 font-mono text-[10px] font-semibold">0</span>
               </button>
+            </div>
+
+            <!-- Chips de Fecha Programada (Hoy, Mañana, Semana, Todas) -->
+            <div class="flex items-center gap-1 pl-2 border-l border-slate-200/80 min-w-max" id="groupFiltroFechaProg">
+              <span class="material-symbols-outlined text-slate-400 text-[15px] mr-0.5" title="Filtrar por fecha de visita">calendar_month</span>
+              <button type="button" class="px-2.5 py-1 rounded-md text-[11px] font-medium transition-all chip-fecha-prog-btn active bg-slate-100 text-slate-800 cursor-pointer" data-fpreset="todas" onclick="aplicarPresetFechaProg_('todas')">Todas</button>
+              <button type="button" class="px-2.5 py-1 rounded-md text-[11px] font-medium transition-all chip-fecha-prog-btn text-slate-500 hover:text-slate-800 hover:bg-slate-50 cursor-pointer" data-fpreset="hoy" onclick="aplicarPresetFechaProg_('hoy')">Hoy</button>
+              <button type="button" class="px-2.5 py-1 rounded-md text-[11px] font-medium transition-all chip-fecha-prog-btn text-slate-500 hover:text-slate-800 hover:bg-slate-50 cursor-pointer" data-fpreset="manana" onclick="aplicarPresetFechaProg_('manana')">Mañana</button>
+              <button type="button" class="px-2.5 py-1 rounded-md text-[11px] font-medium transition-all chip-fecha-prog-btn text-slate-500 hover:text-slate-800 hover:bg-slate-50 cursor-pointer" data-fpreset="semana" onclick="aplicarPresetFechaProg_('semana')">Semana</button>
             </div>
 
             <!-- Contador Dinámico y Botón Restablecer -->

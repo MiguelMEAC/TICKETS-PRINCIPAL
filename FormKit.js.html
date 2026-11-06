@@ -60,6 +60,9 @@
 
     // --- TIPOS PRIMITIVOS NATIVOS ---
     ['text', 'number', 'email', 'date', 'time'].forEach(t => registrarTipo(t, { html: (c, v) => inputHtml(t, c, v) }));
+    registrarTipo('password', {
+      html: (c, v) => '<div class="relative w-full"><input class="form-input pr-10" type="password" id="fk_pwd_' + escapeHtml(c.nombre) + '"' + attrs(c) + ph(c) + ' value="' + escapeHtml(v) + '"><button type="button" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 transition-colors cursor-pointer" onclick="const inp=document.getElementById(\'fk_pwd_' + escapeHtml(c.nombre) + '\');const ic=this.querySelector(\'.material-symbols-outlined\');if(inp.type===\'password\'){inp.type=\'text\';ic.textContent=\'visibility_off\';}else{inp.type=\'password\';ic.textContent=\'visibility\';}" title="Mostrar / Ocultar"><span class="material-symbols-outlined text-[18px]">visibility</span></button></div>'
+    });
     registrarTipo('textarea', { html: (c, v) => '<textarea class="form-textarea"' + attrs(c) + ph(c) + '>' + escapeHtml(v) + '</textarea>' });
     registrarTipo('select', { html: (c, v, l) => '<select class="form-select"' + attrs(c) + (c.estilo ? ' style="' + escapeHtml(c.estilo) + '"' : '') + '>' + htmlOpciones(c, v, l) + '</select>' });
     registrarTipo('multiselect', { html: (c, v, l) => '<select class="form-select" multiple' + attrs(c) + (c.estilo ? ' style="' + escapeHtml(c.estilo) + '"' : '') + '>' + htmlOpciones(c, v, l) + '</select>' });
@@ -225,7 +228,7 @@
 
         const def = tipos[c.tipo] || tipos.text;
         const ctl = def.html(c, valores[c.nombre], opcionesDe(c, ctx, cache));
-        const ayuda = c.ayuda ? `<small class="form-hint text-slate-500 text-[11px] mt-0.5">${escapeHtml(c.ayuda)}</small>` : '';
+        const ayuda = c.ayudaHtml ? `<div class="form-hint text-slate-500 text-[11px] mt-0.5">${c.ayudaHtml}</div>` : (c.ayuda ? `<small class="form-hint text-slate-500 text-[11px] mt-0.5">${escapeHtml(c.ayuda)}</small>` : '');
         const esReqFn = typeof c.requerido === 'function';
         const reqInit = (c.requerido === true || (esReqFn && c.requerido(ctx)));
         const reqAsterisk = `<span class="fk-req-star text-rose-500 font-data-mono font-bold ml-0.5${reqInit ? '' : ' hidden'}">*</span>`;
@@ -420,6 +423,14 @@
 
           if (typeof def.validate === 'function') {
             const err = await def.validate(c, val, ctx);
+            if (err) {
+              Swal.showValidationMessage(err);
+              return false;
+            }
+          }
+
+          if (typeof c.validador === 'function') {
+            const err = await c.validador(val, ctx, c);
             if (err) {
               Swal.showValidationMessage(err);
               return false;

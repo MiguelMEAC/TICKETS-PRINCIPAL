@@ -94,7 +94,7 @@
   // Tarjetas (secciones) por entidad distribuidas en Bento 8:4 (Col 1: Datos principales, Col 2: Estado/Auditoría/Contacto).
   const GRUPOS_ENTIDAD = {
     Usuarios: [
-      { titulo: 'Identificación y Credenciales', campos: ['email', 'nombre', 'cedula'], columna: 1, icono: 'badge' },
+      { titulo: 'Identificación y Credenciales', campos: ['email', 'nombre', 'cedula', 'pin'], columna: 1, icono: 'badge' },
       { titulo: 'Permisos Operativos', campos: ['rol'], columna: 1, icono: 'admin_panel_settings' },
       { titulo: 'Control de Estado y Acceso', campos: ['activo'], columna: 2, icono: 'toggle_on' },
       { titulo: 'Auditoría y Justificación', campos: ['motivo'], columna: 2, icono: 'history_edu' }
@@ -149,6 +149,7 @@
   function construirEsquemaEntidad(entidad) {
     const cfg = ADMIN_CONFIG[entidad] || { clave: '', campos: [] };
     const DICCIONARIO_LABELS = {
+      pin: 'Contraseña / PIN Inicial',
       telefono: 'Teléfono',
       telefono_respaldo: 'Teléfono Respaldo',
       contacto_respaldo_nombre: 'Nombre Contacto Respaldo',
@@ -192,9 +193,42 @@
       if (nombre === 'email' && entidad === 'Usuarios') c.requerido = true;
       if (nombre === 'tipo_entidad' && entidad === 'Actividades') c.requerido = true;
 
+      if (nombre === 'pin' && entidad === 'Usuarios') {
+        c.ayuda = 'PIN numérico o contraseña de acceso inicial del usuario.';
+        c.placeholder = '••••••••';
+      }
+      if (nombre === 'cedula') {
+        c.placeholder = 'Solo números (sin puntos ni espacios)';
+        c.validador = (val) => {
+          if (!val) return null;
+          if (!/^\d+$/.test(String(val).trim())) {
+            return 'La cédula debe contener únicamente números.';
+          }
+          return null;
+        };
+      }
+      if ((entidad === 'Clientes' || entidad === 'Escuelas' || entidad === 'Infraestructura')) {
+        if (nombre === 'latitud') c.placeholder = 'Ej: 7.125390';
+        if (nombre === 'longitud') {
+          c.placeholder = 'Ej: -73.119800';
+          c.ayudaHtml = '<button type="button" class="mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-blue-50 hover:bg-blue-100 active:scale-95 text-blue-700 text-xs font-semibold border border-blue-200 transition-all cursor-pointer shadow-2xs" onclick="verificarCoordenadasModal_()"><span class="material-symbols-outlined text-[15px]">pin_drop</span>📍 Verificar Coordenadas en Mapa Leaflet</button>';
+        }
+      }
+
       if (tipo === 'select') {
         if (nombre === 'rol') {
-          c.opciones = ['ADMIN', 'JEFE_SOPORTE', 'JEFE_NOC', 'PROGRAMACION', 'SOPORTE', 'NOC', 'TECNICO', 'BODEGA'];
+          c.tipo = 'pill_group';
+          c.opciones = [
+            { value: 'ADMIN', label: 'Admin', icon: 'shield_person' },
+            { value: 'JEFE_SOPORTE', label: 'Jefe Soporte', icon: 'support_agent' },
+            { value: 'JEFE_NOC', label: 'Jefe NOC', icon: 'dns' },
+            { value: 'PROGRAMACION', label: 'Prog', icon: 'calendar_month' },
+            { value: 'SOPORTE', label: 'Soporte', icon: 'headset_mic' },
+            { value: 'NOC', label: 'NOC', icon: 'router' },
+            { value: 'TECNICO', label: 'Técnico', icon: 'engineering' },
+            { value: 'BODEGA', label: 'Bodega', icon: 'inventory_2' }
+          ];
+          c.valorInicial = 'SOPORTE';
         } else if (nombre === 'activo') {
           c.opciones = ['SI', 'NO'];
           c.valorInicial = 'SI';

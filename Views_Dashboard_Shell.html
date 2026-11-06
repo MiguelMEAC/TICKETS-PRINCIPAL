@@ -110,7 +110,7 @@
 
 
     if (puedeCrear && $('#btnCrearTicket')) {
-      $('#btnCrearTicket').onclick = () => abrirModalTicket(c);
+      $('#btnCrearTicket').onclick = () => abrirModalTicket(estado.catalogos);
     }
 
     const poblarZonas = (zonas) => {
@@ -190,6 +190,8 @@
           zona: dashboardTicketsState.zona,
           prioridad: dashboardTicketsState.prioridad,
           tipo: dashboardTicketsState.tipo,
+          desde: dashboardTicketsState.desde,
+          hasta: dashboardTicketsState.hasta,
           pagina: dashboardTicketsState.pagina,
           limite: dashboardTicketsState.limite || 20
         });

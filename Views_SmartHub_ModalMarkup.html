@@ -287,9 +287,12 @@ function renderizarSmartHubModalHtml_(p) {
       '      </div>',
       '      <div class="flex items-center gap-1.5 shrink-0">',
       '        ' + prioBadgeHtml,
-      '        <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60 font-mono">',
-      '          +' + puntos + ' pts',
-      '        </span>',
+      (rol === 'TECNICO')
+        ? ((t.estado === 'Cerrado' || String(t.estado || '').toUpperCase() === 'CERRADO')
+            ? '        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60 font-mono"><span class="material-symbols-outlined text-[12px] text-emerald-600">verified</span>+' + puntos + ' pts desembolsados</span>'
+            : '        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium bg-slate-100 text-slate-500 border border-slate-200 font-mono italic" title="Puntos sujetos a validación de auditoría"><span class="material-symbols-outlined text-[11px] text-slate-400">hourglass_empty</span>Puntos tras auditoría</span>'
+          )
+        : '        <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60 font-mono">+' + puntos + ' pts</span>',
       '        <button aria-label="Cerrar modal (Esc)" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100 transition-colors focus:outline-none focus:ring-2 focus:ring-slate-300 shrink-0 ml-1" onclick="Swal.close()" title="Cerrar (Esc)" type="button">',
       '          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6l12 12" stroke-linecap="round" stroke-linejoin="round"></path></svg>',
       '        </button>',

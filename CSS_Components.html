@@ -190,44 +190,62 @@
 }
 .swal2-html-container { margin: 0 !important; padding: 0 !important; text-align: left !important; }
 
-/* --- BENTO SPLIT MODALS & FORMKIT ELEVATED CONTAINERS --- */
-.swal2-popup.fk-modal-bento {
-  max-width: min(1200px, 96vw) !important; border-radius: 20px !important; padding: 0 !important;
-  background: #f8fafc !important; border: 1px solid #cbd5e1 !important;
+/* --- CANONICAL UNIFIED MODAL SHELL (BLOQUE VI) --- */
+.swal2-popup.teleops-modal-shell,
+.swal2-popup.fk-modal-bento,
+.swal2-popup.teleops-agenda-modal,
+.swal2-popup.teleops-modal-unified-smarthub {
+  max-width: min(1200px, 96vw) !important;
+  border-radius: 1.25rem !important;
+  padding: 0 !important;
+  background: #f8fafc !important;
+  border: 1px solid #cbd5e1 !important;
   box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.25), 0 0 0 1px rgba(0, 0, 0, 0.05) !important;
-  color: var(--color-on-surface, #0b1c30) !important; overflow: hidden !important;
+  color: var(--color-on-surface, #0b1c30) !important;
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+  max-height: 92vh !important;
 }
+
 .swal2-popup.teleops-agenda-modal {
-  max-width: min(760px, 96vw) !important; width: min(760px, 96vw) !important; max-height: 90vh !important;
-  border-radius: 1rem !important; padding: 0 !important; background: #ffffff !important;
-  border: 1px solid #e2e8f0 !important; box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.25) !important;
-  overflow: hidden !important; display: flex !important; flex-direction: column !important;
+  max-width: min(760px, 96vw) !important;
+  width: min(760px, 96vw) !important;
 }
+
+.swal2-popup.teleops-modal-unified-smarthub {
+  max-width: 768px !important;
+  width: min(96vw, 48rem) !important;
+  height: 90vh !important;
+}
+
 .swal2-popup.teleops-modal-bento-full {
   max-width: min(1340px, 98vw) !important; width: min(1340px, 98vw) !important;
   border-radius: 0.75rem !important; padding: 0 !important; background: transparent !important;
   border: none !important; box-shadow: none !important; overflow: visible !important;
 }
+
+.swal2-popup.teleops-modal-shell .swal2-actions,
 .swal2-popup.fk-modal-bento .swal2-actions,
 .swal2-popup.teleops-modal-bento-full .swal2-actions,
-.swal2-popup.teleops-agenda-modal .swal2-actions { display: none !important; }
-.swal2-popup.fk-modal-bento .swal2-html-container,
-.swal2-popup.teleops-agenda-modal .swal2-html-container {
-  margin: 0 !important; padding: 0 !important; max-height: 90vh !important;
-  overflow: hidden !important; display: flex !important; flex-direction: column !important;
-  text-align: left !important; font-family: var(--font-sans, 'Inter', sans-serif);
+.swal2-popup.teleops-agenda-modal .swal2-actions,
+.swal2-popup.teleops-modal-unified-smarthub .swal2-actions {
+  display: none !important;
 }
 
-/* --- MODAL UNIFICADO SMARTHUB ENTERPRISE --- */
-.swal2-popup.teleops-modal-unified-smarthub {
-  padding: 0 !important; background: transparent !important; box-shadow: none !important;
-  max-width: 768px !important; width: min(96vw, 48rem) !important; max-height: 90vh !important;
-  height: 90vh !important; border-radius: 1rem !important; overflow: hidden !important;
-  display: flex !important; flex-direction: column !important;
-}
+.swal2-popup.teleops-modal-shell .swal2-html-container,
+.swal2-popup.fk-modal-bento .swal2-html-container,
+.swal2-popup.teleops-agenda-modal .swal2-html-container,
 .swal2-popup.teleops-modal-unified-smarthub .swal2-html-container {
-  margin: 0 !important; padding: 0 !important; overflow: hidden !important; text-align: left !important;
-  display: flex !important; flex-direction: column !important; flex: 1 1 auto !important; min-height: 0 !important; height: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  text-align: left !important;
+  font-family: var(--font-sans, 'Inter', sans-serif);
 }
 .smarthub-drawer {
   position: fixed; bottom: 0; left: 0; right: 0; max-height: 90vh; background: #ffffff;
@@ -400,7 +418,8 @@
   color: #ffffff;
 }
 @media (max-width: 640px) {
-  .pill { flex: 1 1 calc(50% - 6px); min-height: 38px; justify-content: center; }
-  .pill[data-value="Baja"], .pill[data-value="Media"], .pill[data-value="Alta"] { flex: 1 1 calc(33.3% - 6px); }
+  .pill { flex: 1 1 calc(50% - 6px); min-height: 44px; justify-content: center; }
+  .pill[data-value="Baja"], .pill[data-value="Media"], .pill[data-value="Alta"] { flex: 1 1 calc(33.3% - 6px); min-height: 44px; }
+  .btn-touch-target { min-height: 44px; min-width: 44px; }
 }
 </style>

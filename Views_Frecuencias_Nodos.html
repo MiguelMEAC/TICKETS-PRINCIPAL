@@ -148,7 +148,7 @@
             </span>
             <button type="button" onclick="cambiarZoomEspectroRF_('TODAS')" id="btnZoom_TODAS" class="px-2 py-0.5 rounded-lg border font-bold text-[10px] bg-[#FF5E14] border-orange-400 text-white shadow-xs transition-all cursor-pointer">🌐 Todo 5G</button>
             <button type="button" onclick="cambiarZoomEspectroRF_('UNII-1-2A')" id="btnZoom_UNII-1-2A" class="px-2 py-0.5 rounded-lg border font-bold text-[10px] bg-white border-slate-200 text-slate-700 hover:border-[#FF5E14] hover:text-[#FF5E14] transition-all cursor-pointer">UNII-1/2A (5.1-5.3G)</button>
-            <button type="button" onclick="cambiarZoomEspectroRF_('UNII-2C')" id="btnZoom_UNII-2C" class="px-2 py-0.5 rounded-lg border font-bold text-[10px] bg-white border-slate-200 text-slate-700 hover:border-[#FF5E14] hover:text-[#FF5E14] transition-all cursor-pointer">UNII-2C DFS (5.5-5.7G)</button>
+            <button type="button" onclick="cambiarZoomEspectroRF_('UNII-2C')" id="btnZoom_UNII-2C" class="px-2 py-0.5 rounded-lg border font-bold text-[10px] bg-white border-slate-200 text-slate-700 hover:border-[#FF5E14] hover:text-[#FF5E14] transition-all cursor-pointer">UNII-2C (5.35-5.7G)</button>
             <button type="button" onclick="cambiarZoomEspectroRF_('UNII-3')" id="btnZoom_UNII-3" class="px-2 py-0.5 rounded-lg border font-bold text-[10px] bg-white border-slate-200 text-slate-700 hover:border-[#FF5E14] hover:text-[#FF5E14] transition-all cursor-pointer">UNII-3 (5.7-5.8G)</button>
             <button type="button" onclick="cambiarZoomEspectroRF_('UNII-5')" id="btnZoom_UNII-5" class="px-2 py-0.5 rounded-lg border font-bold text-[10px] bg-white border-slate-200 text-slate-700 hover:border-[#FF5E14] hover:text-[#FF5E14] transition-all cursor-pointer">UNII-5 (5.9-6.4G)</button>
             <button type="button" onclick="restablecerZoomEspectroRF_()" id="btnResetBoxRF" class="hidden px-2 py-0.5 rounded-lg border font-bold text-[10px] bg-indigo-50 border-indigo-200 text-indigo-700 shadow-2xs transition-all items-center gap-1 cursor-pointer">
@@ -213,8 +213,8 @@
           <span id="lblResumenFiltroActivo" class="text-[10px] font-mono text-slate-500 font-normal"></span>
         </div>
 
-        <!-- Vista Tarjetas de Alta Densidad con Mini-Barra (Auto-Responsive: 1 col móvil, 2 cols tablet, 3 cols escritorio) -->
-        <div id="contenedorTarjetasFrecuenciasMovil" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+        <!-- Vista Tarjetas de Alta Densidad con Mini-Barra (Auto-Responsive: 1 col móvil, 2 cols tablet, 3-4 cols escritorio) -->
+        <div id="contenedorTarjetasFrecuenciasMovil" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5">
           <div class="col-span-full py-8 text-center text-slate-400 text-xs italic">Cargando enlaces de radiofrecuencia...</div>
         </div>
       </div>
@@ -233,7 +233,7 @@
 </div>
 
 <!-- Modal 1: Crear / Editar Frecuencia AP/PTP (Solo NOC / Admin) -->
-<div id="modalFormularioFrecuencia" class="fixed inset-0 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3" style="z-index: 99999;" onclick="if(event.target===this) cerrarFormularioFrecuencia_();">
+<div id="modalFormularioFrecuencia" class="fixed inset-0 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 z-[99999]" onclick="if(event.target===this) cerrarFormularioFrecuencia_();">
   <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 border-t-4 border-t-[#FF5E14] w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95 duration-150">
     <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 text-slate-800 flex items-center justify-between">
       <h3 class="text-sm font-bold font-['Space_Grotesk',sans-serif] text-slate-900 flex items-center gap-2"><span class="material-symbols-outlined text-[18px] text-[#FF5E14]">settings_input_antenna</span> <span id="lblTituloFormFrec">Nuevo Enlace de Radiofrecuencia</span></h3>
@@ -289,7 +289,7 @@
 </div>
 
 <!-- Modal 2: Crear Nueva Torre / Infraestructura Sincronizada -->
-<div id="modalNuevaTorreInfra" class="fixed inset-0 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3" style="z-index: 99999;" onclick="if(event.target===this) cerrarModalNuevaTorreRF_();">
+<div id="modalNuevaTorreInfra" class="fixed inset-0 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 z-[99999]" onclick="if(event.target===this) cerrarModalNuevaTorreRF_();">
   <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 border-t-4 border-t-[#FF5E14] w-full max-w-md overflow-hidden animate-in fade-in zoom-in-95 duration-150">
     <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 text-slate-800 flex items-center justify-between">
       <h3 class="text-sm font-bold font-['Space_Grotesk',sans-serif] text-slate-900 flex items-center gap-2"><span class="material-symbols-outlined text-[18px] text-[#FF5E14]">domain_add</span> <span>Nueva Torre / Nodo Infraestructura</span></h3>

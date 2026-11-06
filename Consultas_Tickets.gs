@@ -397,6 +397,14 @@ function listarTicketsPaginado(f){
   ).toLowerCase().indexOf(q) >= 0);
   if (fPrioridad) regs = regs.filter(t => String(t.prioridad || '').toUpperCase().trim() === fPrioridad);
   if (fTipo) regs = regs.filter(t => tipoTicketInferido_(t) === fTipo);
+  if (f.desde) {
+    const dStr = String(f.desde).slice(0, 10);
+    regs = regs.filter(t => String(t.fecha_creacion || t.creado_en || t.fecha_programada || '').slice(0, 10) >= dStr);
+  }
+  if (f.hasta) {
+    const hStr = String(f.hasta).slice(0, 10);
+    regs = regs.filter(t => String(t.fecha_creacion || t.creado_en || t.fecha_programada || '').slice(0, 10) <= hStr);
+  }
 
   // Mapa maestro (RAM / ScriptCache distribuido, < 15ms)
   const mapa = maestroEntidades_();
