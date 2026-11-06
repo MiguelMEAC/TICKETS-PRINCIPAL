@@ -170,10 +170,14 @@
   <aside id="mainSidebar" class="fixed left-0 top-0 h-screen w-64 bg-surface-container-lowest shadow-[0_1px_8px_rgba(0,0,0,0.04)] border-r border-slate-200/80 z-50 flex flex-col justify-between select-none -translate-x-full lg:translate-x-0 transition-transform duration-300 overflow-y-auto">
     <div class="flex flex-col">
       <!-- HEADER DEL SIDEBAR OCA TICS -->
-      <div class="h-16 px-space-md flex items-center justify-between border-b border-surface-container-high/60 bg-white">
-        <div class="flex items-center gap-2 cursor-pointer" onclick="navegar('inicio')">
-          <img id="sidebarLogoImg" src="" alt="OCA TICS S.A.S." class="h-9 w-auto max-w-[145px] object-contain" />
-          <span class="font-data-mono text-[9px] bg-orange-50 text-orange-700 border border-orange-200 px-1 py-0.2 rounded font-bold uppercase tracking-wider">v4.5</span>
+      <div class="h-16 px-4 flex items-center justify-between border-b border-surface-container-high/60 bg-white">
+        <div class="flex items-center gap-2.5 cursor-pointer select-none" onclick="navegar('inicio')" title="OCA TICS S.A.S.">
+          <img id="sidebarLogoImg" src="" alt="OCA TICS S.A.S." class="h-10 w-auto max-w-[130px] object-contain drop-shadow-2xs" />
+          <div class="flex flex-col justify-center">
+            <span class="font-['Space_Grotesk',sans-serif] font-bold text-slate-900 text-sm leading-tight tracking-tight">OCA TICS</span>
+            <span class="text-[9px] text-slate-500 font-semibold tracking-wider uppercase">S.A.S.</span>
+          </div>
+          <span class="font-data-mono text-[9px] bg-orange-50 text-orange-700 border border-orange-200 px-1.5 py-0.5 rounded font-bold uppercase tracking-wider ml-1">v4.5</span>
         </div>
         <button class="lg:hidden p-space-xs text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low rounded-lg transition-colors" onclick="toggleSidebar(false)" title="Cerrar Menú">
           <span class="material-symbols-outlined text-[18px]">close</span>
@@ -255,12 +259,17 @@
   <div id="mainLayoutWrapper" class="lg:pl-64 flex flex-col min-h-screen">
     <!-- TOPBAR INSTITUCIONAL ELEVADO GLASSMORPHISM -->
     <header class="fixed top-0 left-0 lg:left-64 right-0 h-16 bg-surface/90 backdrop-blur-md shadow-[0_1px_8px_rgba(0,0,0,0.03)] border-b border-slate-200/80 z-30 px-3 sm:px-4 md:px-space-lg flex items-center justify-between gap-2 sm:gap-space-md">
-      <div class="flex items-center gap-2 sm:gap-space-md">
+      <div class="flex items-center gap-2.5 sm:gap-3">
         <!-- BOTÓN HAMBURGUESA MÓVIL Y TABLET -->
         <button class="lg:hidden p-2 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low rounded-lg transition-colors" onclick="toggleSidebar(true)" title="Abrir Menú">
           <span class="material-symbols-outlined text-[22px]">menu</span>
         </button>
 
+        <!-- BRAND LOGO HEADER TOPBAR (OCA TICS) -->
+        <div class="flex items-center gap-2 cursor-pointer select-none" onclick="navegar('inicio')" title="OCA TICS S.A.S.">
+          <img id="headerLogoImg" src="" alt="OCA TICS S.A.S." class="h-8 sm:h-9 w-auto max-w-[125px] object-contain drop-shadow-2xs" />
+          <span class="font-bold text-slate-800 text-xs sm:text-sm tracking-tight font-['Space_Grotesk',sans-serif] hidden sm:inline-block">OCA TICS</span>
+        </div>
       </div>
 
       <!-- BUSCADOR GLOBAL Y PERFIL DE USUARIO -->

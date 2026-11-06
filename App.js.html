@@ -70,8 +70,8 @@
 
     const ejecutarConReintento = (intento = 1, maxIntentos = 3) => {
       return new Promise((resolve, reject) => {
-        const authToken = localStorage.getItem('teleops_auth_token') || '';
-        const authEmail = estado.authEmail || localStorage.getItem('teleops_auth_email') || '';
+        const authToken = sessionStorage.getItem('teleops_auth_token') || localStorage.getItem('teleops_auth_token') || '';
+        const authEmail = estado.authEmail || sessionStorage.getItem('teleops_auth_email') || localStorage.getItem('teleops_auth_email') || '';
         const authCred = authToken || authEmail;
         const runner = google.script.run
           .withSuccessHandler(res => {
@@ -300,12 +300,12 @@
         }
       } catch (_) {}
 
-      const authToken = localStorage.getItem('teleops_auth_token') || '';
-      estado.authEmail = estado.authEmail || localStorage.getItem('teleops_auth_email') || '';
+      const authToken = sessionStorage.getItem('teleops_auth_token') || localStorage.getItem('teleops_auth_token') || '';
+      estado.authEmail = estado.authEmail || sessionStorage.getItem('teleops_auth_email') || localStorage.getItem('teleops_auth_email') || '';
 
       // Hidratar sesión de caché previa a 0ms para evitar parpadeos en F5
       try {
-        const sCache = localStorage.getItem('teleops_user_session');
+        const sCache = sessionStorage.getItem('teleops_user_session') || localStorage.getItem('teleops_user_session');
         if (sCache && authToken) {
           estado.sesion = JSON.parse(sCache);
           const un = $('#userNombre');

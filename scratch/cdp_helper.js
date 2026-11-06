@@ -1,22 +1,28 @@
 const { chromium } = require("playwright");
 
 async function getAppFrame() {
-  const browser = await chromium.connectOverCDP("http://localhost:9222");
-  const page = browser.contexts()[0].pages()[0];
-  let appFrame = page.frames().find(fr => fr.name() === "userHtmlFrame");
-  let ok = false;
-  if (appFrame) {
-    try {
-      ok = await appFrame.evaluate(() => typeof abrirModalFrecuenciasNodo === "function" || typeof window.navegar === "function");
-    } catch (_) { ok = false; }
+  const browser = await chromium.connectOverCDP("http://127.0.0.1:9222");
+  const ctx = browser.contexts()[0];
+  let targetPage = ctx.pages().find(p => p.url().includes("AKfycbyBY1nud0r6oTbKxFbMqVs4EboXmFZf5nkysQT1o07m/dev")) || ctx.pages()[0];
+  let appFrame = null;
+
+  for (let i = 0; i < 20; i++) {
+    appFrame = targetPage.frames().find(f => f.name() === "userHtmlFrame");
+    if (appFrame) {
+      const isReady = await appFrame.evaluate(() => typeof estado !== 'undefined' || typeof mostrarSelectorPerfiles_ !== 'undefined').catch(() => false);
+      if (isReady) break;
+    }
+    await targetPage.waitForTimeout(1000);
   }
-  if (!appFrame || !ok) {
-    console.log("Recargando página principal de GAS...");
-    await page.reload({ waitUntil: "domcontentloaded" });
-    await page.waitForTimeout(6000);
-    appFrame = page.frames().find(fr => fr.name() === "userHtmlFrame");
+
+  if (!appFrame) {
+    console.log("Recargando dev page...");
+    await targetPage.reload({ waitUntil: "domcontentloaded" });
+    await targetPage.waitForTimeout(6000);
+    appFrame = targetPage.frames().find(f => f.name() === "userHtmlFrame");
   }
-  return { browser, page, appFrame };
+
+  return { browser, page: targetPage, appFrame };
 }
 
 module.exports = { getAppFrame };

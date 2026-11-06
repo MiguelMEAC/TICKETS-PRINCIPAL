@@ -123,7 +123,7 @@ function doGet(e) {
   }
   template.urlUser = u;
   return template.evaluate()
-    .setTitle('Gestión de Tickets')
+    .setTitle('OCA TICS · Sistema de Gestión de Tickets')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }

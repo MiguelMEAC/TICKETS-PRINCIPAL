@@ -27,6 +27,7 @@ async function mostrarSelectorPerfiles_(mensajeError) {
         
         <!-- HEADER CORPORATIVO -->
         <div class="text-center mb-6">
+          <img id="loginLogoImg" src="" alt="OCA TICS S.A.S." class="h-12 w-auto max-w-[170px] mx-auto mb-3 object-contain drop-shadow-xs" />
           <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-orange-50 border border-orange-200 text-[#FF5E14] text-[11px] font-bold uppercase tracking-wider mb-3">
             <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
             OCA TICS · Portal de Tickets
@@ -346,7 +347,7 @@ function abrirModalSimuladorAdmin_() {
 
 async function ejecutarCambioRolAdmin_(rolDestino) {
   Swal.close();
-  const token = localStorage.getItem('teleops_auth_token');
+  const token = sessionStorage.getItem('teleops_auth_token') || localStorage.getItem('teleops_auth_token');
   if (!token) {
     if (typeof mostrarToast_ === 'function') mostrarToast_('Token no encontrado', 'error');
     return;
@@ -357,8 +358,8 @@ async function ejecutarCambioRolAdmin_(rolDestino) {
     const res = await api('simularRolAdmin', token, rolDestino);
     if (!res || !res.token) throw new Error('No se pudo simular el rol.');
 
-    localStorage.setItem('teleops_auth_token', res.token);
-    localStorage.removeItem('teleops_user_session'); // Forzar rehidratación
+    sessionStorage.setItem('teleops_auth_token', res.token);
+    sessionStorage.removeItem('teleops_user_session'); // Forzar rehidratación
 
     if (typeof mostrarToast_ === 'function') {
       mostrarToast_(`Rol activo cambiado a: ${rolDestino}`);
