@@ -27,7 +27,7 @@ window.estadoFrecuenciasRF_ = estadoFrecuenciasRF_;
 
 const RANGOS_ZOOM_RF_ = {
   'TODAS':     { min: 5050, max: 6420, label: 'Espectro Completo (5.1 - 6.4 GHz)', tickStep: 100 },
-  'UNII-1-2A': { min: 5130, max: 5370, label: 'UNII-1 / 2A (5150 - 5350 MHz)', tickStep: 20 },
+  'UNII-1-2A': { min: 5050, max: 5370, label: 'UNII-1 / 2A (5100 - 5350 MHz)', tickStep: 20 },
   'UNII-2C':   { min: 5340, max: 5740, label: 'UNII-2C DFS / Ext (5350 - 5725 MHz)', tickStep: 25 },
   'UNII-3':    { min: 5710, max: 5880, label: 'UNII-3 Outdoor (5725 - 5850 MHz)', tickStep: 20 },
   'UNII-5':    { min: 5850, max: 6420, label: 'UNII-5 / 6G Ext (5850 - 6420 MHz)', tickStep: 50 }
@@ -43,7 +43,7 @@ function notificarRF_(msg, esError) {
 function calcularCanalYUniiRF_(frec) {
   const f = Number(frec || 0);
   if (f <= 0) return { canal: '—', unii: '—' };
-  let unii = f >= 5150 && f < 5250 ? 'UNII-1' :
+  let unii = f >= 5050 && f < 5250 ? 'UNII-1' :
              f >= 5250 && f < 5350 ? 'UNII-2A' :
              f >= 5350 && f <= 5725 ? 'UNII-2C DFS' :
              f > 5725 && f <= 5850 ? 'UNII-3' :
