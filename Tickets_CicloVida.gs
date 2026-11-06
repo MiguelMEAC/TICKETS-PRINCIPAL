@@ -119,7 +119,7 @@ function cancelarTicketAdmin(ticketId, motivo, evidencias) {
 // 2.1 El técnico marca el ticket como atendido y lo envía a auditoría.
 function marcarComoAuditar(ticketId, datos) {
   return conLock_(() => {
-    const u = permitir_(['ADMIN','SOPORTE','NOC','JEFE_SOPORTE','JEFE_NOC','PROGRAMACION']);
+    const u = permitir_(['ADMIN','SOPORTE','NOC','JEFE_SOPORTE','JEFE_NOC','PROGRAMACION','TECNICO']);
     // Retrocompatible: string = comentario (firma antigua); objeto = payload del
     // formulario de cierre-para-auditar (fechaActividad, horaLlegada, horaFin,
     // observacionCierre, evidencias).
