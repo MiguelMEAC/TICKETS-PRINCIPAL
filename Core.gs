@@ -114,6 +114,36 @@ function calcularPuntosTipologia_(actividad, tipoTicket, clienteOTecnologia) {
 // 2. ENTRYPOINTS DEL SERVICIO WEB (doGet, include, ejecutarApi)
 // ============================================================
 
+// Favicon Oficial OCA TICS (Símbolo Telecom 32x32 PNG optimizado)
+const OCATICS_FAVICON_BASE64_ = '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';
+
+function asegurarFaviconUrl_() {
+  try {
+    const props = PropertiesService.getScriptProperties();
+    let url = props.getProperty('OCATICS_FAVICON_URL');
+    if (url) return url;
+
+    const files = DriveApp.getFilesByName('ocaticks_favicon_32.png');
+    let file = null;
+    if (files.hasNext()) {
+      file = files.next();
+    } else {
+      const blob = Utilities.newBlob(Utilities.base64Decode(OCATICS_FAVICON_BASE64_), 'image/png', 'ocaticks_favicon_32.png');
+      file = DriveApp.createFile(blob);
+    }
+    try {
+      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    } catch (_) {}
+
+    url = 'https://drive.google.com/uc?id=' + file.getId() + '&export=download&format=png';
+    props.setProperty('OCATICS_FAVICON_URL', url);
+    return url;
+  } catch (err) {
+    Logger.log('Aviso asegurarFaviconUrl_: ' + err.message);
+    return '';
+  }
+}
+
 function doGet(e) {
   const template = HtmlService.createTemplateFromFile('Index');
   let u = (e && e.parameter && (e.parameter.u || e.parameter.user || e.parameter.email)) || '';
@@ -122,10 +152,23 @@ function doGet(e) {
     if (m) u = decodeURIComponent(m[1]);
   }
   template.urlUser = u;
-  return template.evaluate()
+  template.faviconBase64 = OCATICS_FAVICON_BASE64_;
+
+  const output = template.evaluate()
     .setTitle('OCA TICS · Sistema de Gestión de Tickets')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+
+  try {
+    const favUrl = asegurarFaviconUrl_();
+    if (favUrl) {
+      output.setFaviconUrl(favUrl);
+    }
+  } catch (errFav) {
+    Logger.log('Aviso setFaviconUrl: ' + errFav.message);
+  }
+
+  return output;
 }
 
 function ejecutarApi(fn, args, authEmail) {
