@@ -180,6 +180,35 @@ function reportePuntosTecnicos(filtros) {
   const desde = filtros.desde ? new Date(filtros.desde + 'T00:00:00') : null;
   const hasta = filtros.hasta ? new Date(filtros.hasta + 'T23:59:59') : null;
   const acumulado = {};
+
+  // 1. Cargar todos los técnicos activos del catálogo para que la nómina y el leaderboard sean 100% completos
+  let tecnicosLista = [];
+  try {
+    if (typeof catalogoActivo_ === 'function') {
+      tecnicosLista = catalogoActivo_('Tecnicos') || [];
+    }
+  } catch (_) {}
+  if (!tecnicosLista.length) {
+    tecnicosLista = rows_('Tecnicos') || [];
+  }
+
+  (tecnicosLista || []).forEach(t => {
+    const id = String(t.tecnico_id || '').trim();
+    const nom = String(t.nombre || '').trim();
+    if (!id && !nom) return;
+    const clave = id || nom;
+    acumulado[clave] = {
+      tecnicoId: id,
+      tecnico: nom || 'Técnico Desconocido',
+      zona: t.zona_cobertura || 'SANTANDER',
+      especialidad: t.especialidad || 'SOPORTE',
+      activo: String(t.activo || 'SI').toUpperCase() === 'SI',
+      ticketsCerrados: 0,
+      puntos: 0
+    };
+  });
+
+  // 2. Acumular eventos de cierre con puntos auditados desde Asignaciones
   const asigs = rows_('Asignaciones');
   for (let i = 0; i < asigs.length; i++) {
     const a = asigs[i];
@@ -192,19 +221,42 @@ function reportePuntosTecnicos(filtros) {
       if (desde && f < desde) continue;
       if (hasta && f > hasta) continue;
     }
-    const id = a.tecnico_id || a.tecnico_nombre || 'SIN_ID';
-    if (!acumulado[id]) {
-      acumulado[id] = {
-        tecnicoId: a.tecnico_id || '',
-        tecnico: a.tecnico_nombre || 'Técnico Desconocido',
+    const aId = String(a.tecnico_id || '').trim();
+    const aNom = String(a.tecnico_nombre || '').trim();
+
+    let target = null;
+    if (aId && acumulado[aId]) {
+      target = acumulado[aId];
+    } else if (aNom) {
+      const match = Object.values(acumulado).find(x => x.tecnico.toLowerCase() === aNom.toLowerCase());
+      if (match) target = match;
+    }
+
+    if (!target) {
+      const nuevaClave = aId || aNom || ('TEC_EXTRA_' + i);
+      acumulado[nuevaClave] = {
+        tecnicoId: aId,
+        tecnico: aNom || 'Técnico Desconocido',
+        zona: 'SANTANDER',
+        especialidad: 'SOPORTE',
+        activo: true,
         ticketsCerrados: 0,
         puntos: 0
       };
+      target = acumulado[nuevaClave];
     }
-    acumulado[id].ticketsCerrados++;
-    acumulado[id].puntos += pto;
+
+    target.ticketsCerrados++;
+    target.puntos = Number((target.puntos + pto).toFixed(1));
   }
-  const salida = Object.values(acumulado).sort((a, b) => b.puntos - a.puntos);
+
+  // Ordenar: primero mayor puntaje, luego más tickets cerrados, luego alfabéticamente
+  const salida = Object.values(acumulado).sort((a, b) => {
+    if (b.puntos !== a.puntos) return b.puntos - a.puntos;
+    if (b.ticketsCerrados !== a.ticketsCerrados) return b.ticketsCerrados - a.ticketsCerrados;
+    return a.tecnico.localeCompare(b.tecnico);
+  });
+
   return serializarParaCliente_(salida);
 }
 

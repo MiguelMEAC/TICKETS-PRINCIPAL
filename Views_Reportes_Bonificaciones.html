@@ -2,7 +2,8 @@
   /* ============================================================
      MÓDULO DE REPORTES & BONIFICACIONES (FASE 6 - STITCH ENTERPRISE)
      Tipografía: Inter + JetBrains Mono (tnum)
-     Componentes: Ledger Tiles (Top 3 Medallas), Tabla Densa 44px, Exportación CSV
+     Componentes: Podio Boutique Top 3 (Oro, Plata, Bronce), 
+                  Filtros SWR, Tabla Densa 44px, Exportación CSV
      ============================================================ */
 
   let repStateSeq = 0;
@@ -12,30 +13,38 @@
     hasta: '',
     preset: 'historico',
     busqueda: '',
+    soloPuntos: false,
     dataCache: null
   };
   const drilldownCache_ = new Map();
 
   /**
-   * Exporta la liquidación activa de bonificaciones a formato CSV
+   * Exporta la liquidación activa de bonificaciones a formato CSV para nómina
    */
   function exportarLiquidacionCSV_() {
     if (!repFilasCache_.length) {
       Swal.fire('Sin datos', 'No hay registros de liquidación para exportar.', 'info');
       return;
     }
-    const datos = repFilasCache_.map((x, i) => ({
-      Ranking: i + 1,
-      'Técnico Responsable': x.tecnico || '',
-      'Tickets Cerrados': x.ticketsCerrados || 0,
-      'Puntos Acumulados': x.puntos || 0,
-      'Promedio Pts/Ticket': x.ticketsCerrados > 0 ? (x.puntos / x.ticketsCerrados).toFixed(1) : '0'
-    }));
+    const datos = repFilasCache_.map((x, i) => {
+      const pts = Number(x.puntos || 0);
+      const tk = Number(x.ticketsCerrados || 0);
+      return {
+        Ranking: i + 1,
+        'Técnico Responsable': x.tecnico || '',
+        Zona: x.zona || 'Santander',
+        Especialidad: x.especialidad || 'Soporte',
+        'Tickets Cerrados': tk,
+        'Puntos Acumulados': pts,
+        'Promedio Pts/Ticket': tk > 0 ? (pts / tk).toFixed(1) : '0.0',
+        Estado: pts > 0 ? 'Con Bonificación' : 'Sin Actividad'
+      };
+    });
     generarDescargaCSV_(datos, `Liquidacion_Bonificaciones_OCATICS_${new Date().toISOString().slice(0, 10)}.csv`);
   }
 
   /**
-   * VISTA REPORTE PUNTOS: Ledger Tiles y Tabla Densa de Bonificaciones
+   * VISTA REPORTE PUNTOS: Podio Showcase y Tabla Densa de Bonificaciones
    */
   async function vistaReportePuntos(contenedorSelector = null) {
     const contenedor = contenedorSelector ? $(contenedorSelector) : $('#viewContainer');
@@ -49,11 +58,14 @@
             <span class="p-1.5 rounded-lg bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
               <span class="material-symbols-outlined text-[20px]">monetization_on</span>
             </span>
-            <h2 class="section-title m-0 text-xl font-bold tracking-tight">Reporte de Bonificaciones por Cuadrilla</h2>
+            <div>
+              <h2 class="section-title m-0 text-xl font-bold tracking-tight text-slate-900">Reporte de Bonificaciones por Cuadrilla</h2>
+              <p class="text-xs text-slate-500 m-0">Liquidación y métricas de desempeño operativo por técnico</p>
+            </div>
           </div>
           <div class="flex items-center gap-2 flex-wrap">
             <button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 active:scale-95 text-slate-700 text-xs font-semibold shadow-2xs transition-all cursor-pointer" onclick="exportarLiquidacionCSV_()" title="Descargar planilla CSV para nómina">
-              <span class="material-symbols-outlined text-[16px]">download</span> Exportar Planilla CSV
+              <span class="material-symbols-outlined text-[16px] text-emerald-700">download</span> Exportar Planilla CSV
             </button>
             <button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 active:scale-95 text-slate-700 text-xs font-semibold shadow-2xs transition-all cursor-pointer" id="btnRepRefrescar" title="Recalcular liquidación">
               <span class="material-symbols-outlined text-[16px]">sync</span> Actualizar
@@ -61,8 +73,11 @@
           </div>
         </div>
 
-        <div class="bg-emerald-50 border border-emerald-200 border-l-4 border-l-emerald-500 p-3 rounded-lg mb-4 flex items-center justify-between text-xs font-medium text-emerald-900">
-          <div><strong>Criterio de Bonificación:</strong> Se acumulan los puntos de órdenes en estado <strong>Cerrado</strong> con evento <strong>CIERRE</strong> validadas por Auditoría de Calidad.</div>
+        <div class="bg-emerald-50 border border-emerald-200 border-l-4 border-l-emerald-500 p-3 rounded-xl mb-4 flex items-center justify-between text-xs font-medium text-emerald-900">
+          <div class="flex items-center gap-2">
+            <span class="material-symbols-outlined text-[18px] text-emerald-600">verified</span>
+            <span><strong>Criterio de Bonificación:</strong> Se acumulan los puntos de órdenes en estado <strong>Cerrado</strong> con evento <strong>CIERRE</strong> validadas por Auditoría de Calidad.</span>
+          </div>
         </div>
 
         <!-- 3. BARRA BOUTIQUE DE FILTROS & PRESETS DE LIQUIDACIÓN -->
@@ -112,9 +127,9 @@
             </div>
           </div>
 
-          <!-- Fila Inferior: Presets Rápidos de Período de 1 Clic + Resumen en Vivo -->
-          <div class="mt-3.5 pt-3 border-t border-slate-100 flex items-center justify-between gap-3 overflow-x-auto no-scrollbar">
-            <div class="flex items-center gap-1.5 min-w-max" id="repPresetsContainer">
+          <!-- Fila Inferior: Presets Rápidos de Período + Selector Todos/Con Puntos + Resumen en Vivo -->
+          <div class="mt-3.5 pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar" id="repPresetsContainer">
               <button type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-2 transition-colors quick-view-pill rep-preset-btn cursor-pointer" data-preset="este_mes" onclick="aplicarPresetReporte_('este_mes')">
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                 <span class="inline-flex items-center gap-1"><span class="material-symbols-outlined text-[13px]">calendar_month</span><span>Este Mes</span></span>
@@ -133,9 +148,19 @@
               </button>
             </div>
 
-            <!-- Resumen en Vivo a la Derecha -->
-            <div class="flex items-center gap-2.5 shrink-0">
-              <span id="repContador" class="font-data-mono text-xs text-slate-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-xl font-semibold flex items-center gap-1.5">
+            <!-- Segmented Pill: Todos vs Solo con Puntos -->
+            <div class="flex items-center gap-2 shrink-0 self-end sm:self-auto">
+              <div class="flex items-center gap-1 bg-slate-100 p-0.5 rounded-xl border border-slate-200">
+                <button type="button" id="btnToggleRepTodos" onclick="toggleFiltroSoloPuntos_(false)" class="px-2.5 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer bg-white text-slate-900 shadow-2xs">
+                  <span>Plantilla Completa</span>
+                </button>
+                <button type="button" id="btnToggleRepConPuntos" onclick="toggleFiltroSoloPuntos_(true)" class="px-2.5 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer text-slate-600 hover:text-slate-900">
+                  <span>Con Bonificación</span>
+                </button>
+              </div>
+
+              <!-- Resumen en Vivo -->
+              <span id="repContador" class="font-data-mono text-xs text-slate-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-xl font-semibold flex items-center gap-1.5 whitespace-nowrap">
                 <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
                 <span>Calculando liquidación...</span>
               </span>
@@ -143,15 +168,15 @@
           </div>
         </section>
 
-        <!-- RESUMEN LEDGER TILES (DESTACADOS DEL SHOWCASE) -->
-        <div id="repLedgerTiles" class="rep-grid-tiles"></div>
+        <!-- PODIO SHOWCASE STITCH (TOP 3 LEADERBOARD BOUTIQUE) -->
+        <div id="repLedgerTiles" class="grid grid-cols-1 md:grid-cols-3 gap-3.5 mb-5"></div>
 
         <!-- TABLA DENSA OPERATIVA (44px) -->
-        <div class="table-wrap rep-table-container" id="repTabla"></div>
+        <div class="table-wrap rep-table-container bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden" id="repTabla"></div>
       </div>
     `;
 
-    // Renderiza Ledger Tiles y Tabla Densa a partir de una lista filtrada de filas
+    // Renderiza el Podio Top 3 y la Tabla Densa a partir de la lista activa
     window.renderizarReporteFilas_ = function(filas) {
       const contTabla = $('#repTabla');
       const contTiles = $('#repLedgerTiles');
@@ -163,49 +188,178 @@
         sumaTickets += Number(f.ticketsCerrados || 0);
         sumaPuntos += Number(f.puntos || 0);
       });
+      sumaPuntos = Number(sumaPuntos.toFixed(1));
 
+      // Actualizar contador del badge
       if (cnt) {
         cnt.classList.remove('hidden');
-        cnt.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span> <span class="material-symbols-outlined text-[15px] text-amber-500 align-middle">emoji_events</span> ${filas.length} técnico${filas.length !== 1 ? 's' : ''} &bull; <strong class="text-emerald-700 font-bold">${sumaPuntos} pts</strong>`;
+        cnt.innerHTML = `
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span> 
+          <span class="material-symbols-outlined text-[15px] text-amber-500 align-middle">emoji_events</span> 
+          <span>${filas.length} técnico${filas.length !== 1 ? 's' : ''}</span> 
+          <span class="text-slate-300 font-bold">&bull;</span> 
+          <strong class="text-emerald-700 font-bold font-data-mono">${sumaPuntos} pts</strong>
+        `;
       }
 
-      // 1. RENDERIZAR LEDGER TILES (Top 3 técnicos destacados con badges y trigger a drill-down)
+      // Actualizar contadores en botones de filtro
+      const totalRoster = repFilasCache_.length;
+      const totalConPuntos = repFilasCache_.filter(x => Number(x.puntos || 0) > 0).length;
+      const bTodos = $('#btnToggleRepTodos');
+      const bConPuntos = $('#btnToggleRepConPuntos');
+      if (bTodos) bTodos.querySelector('span').textContent = `Plantilla Completa (${totalRoster})`;
+      if (bConPuntos) bConPuntos.querySelector('span').textContent = `Con Bonificación (${totalConPuntos})`;
+
+      // 1. RENDERIZAR PODIO BOUTIQUE STITCH (TOP 3 LEADERBOARD)
       if (contTiles) {
-        if (filas.length > 0) {
-          const topFilas = filas.slice(0, 3);
-          const medallaBadges = [
-            '<span class="w-5 h-5 rounded-full bg-amber-400 text-amber-950 font-bold text-[10px] inline-flex items-center justify-center font-mono shrink-0 shadow-2xs">1</span>',
-            '<span class="w-5 h-5 rounded-full bg-slate-300 text-slate-800 font-bold text-[10px] inline-flex items-center justify-center font-mono shrink-0 shadow-2xs">2</span>',
-            '<span class="w-5 h-5 rounded-full bg-amber-700 text-white font-bold text-[10px] inline-flex items-center justify-center font-mono shrink-0 shadow-2xs">3</span>'
-          ];
+        // Solo incluimos en el podio a técnicos que tengan puntos > 0
+        const topFilas = repFilasCache_.filter(x => Number(x.puntos || 0) > 0).slice(0, 3);
+
+        if (topFilas.length > 0) {
           contTiles.innerHTML = topFilas.map((x, idx) => {
-            const medalla = medallaBadges[idx] || '<span class="w-5 h-5 rounded-full bg-slate-100 text-slate-700 font-bold text-[10px] inline-flex items-center justify-center font-mono shrink-0">•</span>';
-            const promPuntos = x.ticketsCerrados > 0 ? (x.puntos / x.ticketsCerrados).toFixed(1) : '0';
-            return `
-              <div class="ledger-tile approved transition-all hover:shadow-lg cursor-pointer hover:-translate-y-0.5 group border-l-4 border-l-emerald-500" 
-                   onclick="abrirDrilldownTecnico_('${escapeHtml(x.tecnicoId || '')}', '${escapeHtml(x.tecnico)}', ${idx + 1})"
-                   title="Clic para auditar desglose de tickets y bonificaciones de ${escapeHtml(x.tecnico)}">
-                <div class="ledger-tile-header flex items-center justify-between">
-                  <span class="ledger-tile-title font-semibold text-slate-900 group-hover:text-emerald-700 transition-colors flex items-center gap-1.5">${medalla} <span>${escapeHtml(x.tecnico)}</span></span>
-                  <span class="ledger-tile-points data-mono font-bold text-emerald-700 dark:text-emerald-300">+${x.puntos} pts</span>
+            const promPuntos = x.ticketsCerrados > 0 ? (x.puntos / x.ticketsCerrados).toFixed(1) : '0.0';
+            const iniciales = escapeHtml((x.tecnico || '').split(' ').map(w => w[0]).slice(0, 2).join(''));
+            const lugar = idx + 1;
+
+            if (lugar === 1) {
+              // 🥇 1er Lugar - ORO / LÍDER
+              return `
+                <div class="relative bg-gradient-to-br from-amber-50 via-white to-amber-50/40 rounded-2xl border-2 border-amber-300/90 p-4 shadow-sm hover:shadow-md transition-all cursor-pointer hover:-translate-y-0.5 flex flex-col justify-between group overflow-hidden"
+                     onclick="abrirDrilldownTecnico_('${escapeHtml(x.tecnicoId || '')}', '${escapeHtml(x.tecnico)}', 1)"
+                     title="Clic para auditar desglose de tickets y bonificaciones de ${escapeHtml(x.tecnico)}">
+                  <div class="absolute -right-4 -top-4 w-20 h-20 bg-amber-300/20 rounded-full blur-xl pointer-events-none"></div>
+                  <div>
+                    <div class="flex items-center justify-between gap-2 mb-3">
+                      <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-bold shadow-2xs">
+                        <span class="material-symbols-outlined text-[16px] text-amber-600">military_tech</span>
+                        <span>1° Puesto &bull; Oro</span>
+                      </span>
+                      <span class="font-data-mono text-2xl font-black text-amber-950 tracking-tight">
+                        +${x.puntos} <span class="text-xs font-bold text-amber-700 font-sans">pts</span>
+                      </span>
+                    </div>
+                    <div class="flex items-center gap-2.5 mb-2">
+                      <div class="w-10 h-10 rounded-xl bg-amber-200/90 text-amber-900 flex items-center justify-center font-bold text-xs shrink-0 font-mono shadow-2xs border border-amber-300">
+                        ${iniciales}
+                      </div>
+                      <div class="min-w-0">
+                        <h4 class="text-sm font-bold text-slate-900 truncate group-hover:text-amber-800 transition-colors">${escapeHtml(x.tecnico)}</h4>
+                        <span class="text-[10px] text-slate-500 font-medium flex items-center gap-1 mt-0.5">
+                          <span class="material-symbols-outlined text-[12px] text-slate-400">location_on</span>
+                          <span>${escapeHtml(x.zona || 'Santander')}</span>
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="mt-2.5 pt-2.5 border-t border-amber-200/60 flex items-center justify-between text-xs">
+                    <span class="font-data-mono text-[11px] text-slate-600 font-medium flex items-center gap-1">
+                      <span class="material-symbols-outlined text-[14px] text-emerald-600">task_alt</span>
+                      <span>${x.ticketsCerrados} cerrados &bull; ø ${promPuntos} pts/tk</span>
+                    </span>
+                    <span class="text-[11px] font-bold text-amber-800 group-hover:underline flex items-center gap-0.5">
+                      Auditar <span class="material-symbols-outlined text-[13px]">open_in_new</span>
+                    </span>
+                  </div>
                 </div>
-                <div class="ledger-tile-calc data-mono text-xs text-secondary mt-1 flex items-center justify-between">
-                  <span class="inline-flex items-center gap-1"><span class="material-symbols-outlined text-[13px] text-purple-600">confirmation_number</span><span>${x.ticketsCerrados} tickets cerrados &bull; ø ${promPuntos} pts/ticket</span></span>
-                  <span class="text-[11px] font-semibold text-emerald-600 group-hover:underline flex items-center gap-0.5">Auditar ↗</span>
+              `;
+            } else if (lugar === 2) {
+              // 🥈 2do Lugar - PLATA
+              return `
+                <div class="relative bg-gradient-to-br from-slate-50 via-white to-slate-50/50 rounded-2xl border border-slate-300 p-4 shadow-sm hover:shadow-md transition-all cursor-pointer hover:-translate-y-0.5 flex flex-col justify-between group overflow-hidden"
+                     onclick="abrirDrilldownTecnico_('${escapeHtml(x.tecnicoId || '')}', '${escapeHtml(x.tecnico)}', 2)"
+                     title="Clic para auditar desglose de tickets y bonificaciones de ${escapeHtml(x.tecnico)}">
+                  <div>
+                    <div class="flex items-center justify-between gap-2 mb-3">
+                      <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 text-slate-800 border border-slate-300 text-[11px] font-bold shadow-2xs">
+                        <span class="material-symbols-outlined text-[16px] text-slate-600">military_tech</span>
+                        <span>2° Puesto &bull; Plata</span>
+                      </span>
+                      <span class="font-data-mono text-xl font-black text-slate-900 tracking-tight">
+                        +${x.puntos} <span class="text-xs font-bold text-slate-500 font-sans">pts</span>
+                      </span>
+                    </div>
+                    <div class="flex items-center gap-2.5 mb-2">
+                      <div class="w-10 h-10 rounded-xl bg-slate-200 text-slate-800 flex items-center justify-center font-bold text-xs shrink-0 font-mono shadow-2xs border border-slate-300">
+                        ${iniciales}
+                      </div>
+                      <div class="min-w-0">
+                        <h4 class="text-sm font-bold text-slate-900 truncate group-hover:text-slate-700 transition-colors">${escapeHtml(x.tecnico)}</h4>
+                        <span class="text-[10px] text-slate-500 font-medium flex items-center gap-1 mt-0.5">
+                          <span class="material-symbols-outlined text-[12px] text-slate-400">location_on</span>
+                          <span>${escapeHtml(x.zona || 'Santander')}</span>
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="mt-2.5 pt-2.5 border-t border-slate-200 flex items-center justify-between text-xs">
+                    <span class="font-data-mono text-[11px] text-slate-600 font-medium flex items-center gap-1">
+                      <span class="material-symbols-outlined text-[14px] text-emerald-600">task_alt</span>
+                      <span>${x.ticketsCerrados} cerrados &bull; ø ${promPuntos} pts/tk</span>
+                    </span>
+                    <span class="text-[11px] font-bold text-slate-700 group-hover:underline flex items-center gap-0.5">
+                      Auditar <span class="material-symbols-outlined text-[13px]">open_in_new</span>
+                    </span>
+                  </div>
                 </div>
-              </div>
-            `;
+              `;
+            } else {
+              // 🥉 3er Lugar - BRONCE
+              return `
+                <div class="relative bg-gradient-to-br from-amber-700/5 via-white to-orange-50/40 rounded-2xl border border-amber-200 p-4 shadow-sm hover:shadow-md transition-all cursor-pointer hover:-translate-y-0.5 flex flex-col justify-between group overflow-hidden"
+                     onclick="abrirDrilldownTecnico_('${escapeHtml(x.tecnicoId || '')}', '${escapeHtml(x.tecnico)}', 3)"
+                     title="Clic para auditar desglose de tickets y bonificaciones de ${escapeHtml(x.tecnico)}">
+                  <div>
+                    <div class="flex items-center justify-between gap-2 mb-3">
+                      <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-orange-100 text-orange-900 border border-orange-200 text-[11px] font-bold shadow-2xs">
+                        <span class="material-symbols-outlined text-[16px] text-amber-700">military_tech</span>
+                        <span>3° Puesto &bull; Bronce</span>
+                      </span>
+                      <span class="font-data-mono text-xl font-black text-amber-950 tracking-tight">
+                        +${x.puntos} <span class="text-xs font-bold text-amber-700 font-sans">pts</span>
+                      </span>
+                    </div>
+                    <div class="flex items-center gap-2.5 mb-2">
+                      <div class="w-10 h-10 rounded-xl bg-orange-200/80 text-orange-900 flex items-center justify-center font-bold text-xs shrink-0 font-mono shadow-2xs border border-orange-300">
+                        ${iniciales}
+                      </div>
+                      <div class="min-w-0">
+                        <h4 class="text-sm font-bold text-slate-900 truncate group-hover:text-amber-800 transition-colors">${escapeHtml(x.tecnico)}</h4>
+                        <span class="text-[10px] text-slate-500 font-medium flex items-center gap-1 mt-0.5">
+                          <span class="material-symbols-outlined text-[12px] text-slate-400">location_on</span>
+                          <span>${escapeHtml(x.zona || 'Santander')}</span>
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="mt-2.5 pt-2.5 border-t border-orange-200/60 flex items-center justify-between text-xs">
+                    <span class="font-data-mono text-[11px] text-slate-600 font-medium flex items-center gap-1">
+                      <span class="material-symbols-outlined text-[14px] text-emerald-600">task_alt</span>
+                      <span>${x.ticketsCerrados} cerrados &bull; ø ${promPuntos} pts/tk</span>
+                    </span>
+                    <span class="text-[11px] font-bold text-amber-800 group-hover:underline flex items-center gap-0.5">
+                      Auditar <span class="material-symbols-outlined text-[13px]">open_in_new</span>
+                    </span>
+                  </div>
+                </div>
+              `;
+            }
           }).join('');
         } else {
-          contTiles.innerHTML = '';
+          contTiles.innerHTML = `
+            <div class="col-span-full p-4 rounded-2xl bg-slate-50 border border-slate-200 text-center text-xs text-slate-500">
+              <span class="material-symbols-outlined text-slate-400 text-2xl mb-1">info</span>
+              <p class="font-semibold text-slate-700">Sin bonificaciones registradas en el período seleccionado</p>
+              <p class="text-[11px] text-slate-400 mt-0.5">Los técnicos de la cuadrilla aparecerán en el podio en cuanto acumulen órdenes con evento CIERRE auditadas.</p>
+            </div>
+          `;
         }
       }
 
-      // 2. RENDERIZAR TABLA DENSA (44px con filas interactivas y botón de auditoría)
+      // 2. RENDERIZAR TABLA DENSA (44px con filas interactivas)
       if (contTabla) {
         if (!filas.length) {
           contTabla.innerHTML = `
-            <div class="rep-empty-box">
+            <div class="rep-empty-box p-8 text-center">
               <div class="mb-2"><span class="material-symbols-outlined text-4xl text-slate-300">analytics</span></div>
               <strong class="text-slate-800 text-sm">Sin registros para el criterio seleccionado</strong>
               <p class="mt-1 text-xs text-slate-500">No se encontraron técnicos que coincidan con la búsqueda o fechas indicadas.</p>
@@ -215,53 +369,80 @@
         }
 
         contTabla.innerHTML = `
-          <table class="table-dense">
+          <table class="table-dense w-full">
             <thead>
-              <tr>
-                <th class="w-12 text-center">#</th>
-                <th>Técnico Responsable</th>
-                <th class="text-right">Tickets Cerrados</th>
-                <th class="text-right">Puntos Acumulados</th>
-                <th class="text-right">Promedio</th>
-                <th class="w-28 text-center">Acción</th>
+              <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 text-[11px] uppercase tracking-wider font-semibold">
+                <th class="w-12 text-center py-2.5">#</th>
+                <th class="text-left py-2.5">Técnico Responsable</th>
+                <th class="text-right py-2.5">Tickets Cerrados</th>
+                <th class="text-right py-2.5">Puntos Acumulados</th>
+                <th class="text-right py-2.5">Promedio</th>
+                <th class="w-28 text-center py-2.5">Acción</th>
               </tr>
             </thead>
             <tbody>
               ${filas.map((x, i) => {
-                const prom = x.ticketsCerrados > 0 ? (x.puntos / x.ticketsCerrados).toFixed(1) : '0';
+                const tienePuntos = Number(x.puntos || 0) > 0;
+                const prom = x.ticketsCerrados > 0 ? (x.puntos / x.ticketsCerrados).toFixed(1) : '—';
+                const iniciales = escapeHtml((x.tecnico || '').split(' ').map(w => w[0]).slice(0, 2).join(''));
+                
+                // Medalla o Ranking Icon
+                let rankBadge = `<span class="data-mono font-semibold text-xs text-slate-500">${i + 1}</span>`;
+                if (i === 0 && tienePuntos) {
+                  rankBadge = `<span class="w-5 h-5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 font-bold text-[10px] inline-flex items-center justify-center font-mono shadow-2xs">🥇</span>`;
+                } else if (i === 1 && tienePuntos) {
+                  rankBadge = `<span class="w-5 h-5 rounded-full bg-slate-200 text-slate-700 border border-slate-300 font-bold text-[10px] inline-flex items-center justify-center font-mono shadow-2xs">🥈</span>`;
+                } else if (i === 2 && tienePuntos) {
+                  rankBadge = `<span class="w-5 h-5 rounded-full bg-orange-100 text-orange-800 border border-orange-200 font-bold text-[10px] inline-flex items-center justify-center font-mono shadow-2xs">🥉</span>`;
+                }
+
                 return `
-                  <tr class="hover:bg-emerald-50/50 transition-colors cursor-pointer group" 
-                      onclick="abrirDrilldownTecnico_('${escapeHtml(x.tecnicoId || '')}', '${escapeHtml(x.tecnico)}', ${i + 1})"
-                      title="Clic para auditar desglose de actividades de ${escapeHtml(x.tecnico)}">
-                    <td class="text-center data-mono font-semibold">${i + 1}</td>
-                    <td>
+                  <tr class="border-b border-slate-100 transition-colors ${tienePuntos ? 'hover:bg-emerald-50/50 cursor-pointer' : 'hover:bg-slate-50/80 text-slate-400'} group" 
+                      onclick="${tienePuntos ? `abrirDrilldownTecnico_('${escapeHtml(x.tecnicoId || '')}', '${escapeHtml(x.tecnico)}', ${i + 1})` : ''}"
+                      title="${tienePuntos ? `Clic para auditar desglose de actividades de ${escapeHtml(x.tecnico)}` : 'Sin actividad en este período'}">
+                    <td class="text-center py-2.5">${rankBadge}</td>
+                    <td class="py-2.5">
                       <div class="flex items-center gap-2">
-                        <span class="w-6 h-6 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center text-[10px] font-bold font-mono group-hover:bg-emerald-100 group-hover:text-emerald-800 transition-colors">
-                          ${escapeHtml((x.tecnico || '').split(' ').map(w => w[0]).slice(0, 2).join(''))}
+                        <span class="w-7 h-7 rounded-lg ${tienePuntos ? 'bg-slate-100 text-slate-700 group-hover:bg-emerald-100 group-hover:text-emerald-800' : 'bg-slate-100 text-slate-400'} flex items-center justify-center text-[10px] font-bold font-mono transition-colors">
+                          ${iniciales}
                         </span>
-                        <strong class="text-slate-900 group-hover:text-emerald-800 transition-colors">${escapeHtml(x.tecnico)}</strong>
+                        <div class="min-w-0">
+                          <strong class="${tienePuntos ? 'text-slate-900 group-hover:text-emerald-800' : 'text-slate-600'} text-xs sm:text-sm font-semibold transition-colors block truncate">${escapeHtml(x.tecnico)}</strong>
+                          <span class="text-[10px] text-slate-400 font-normal flex items-center gap-1">
+                            <span>${escapeHtml(x.zona || 'Santander')}</span>
+                            ${x.especialidad ? `<span>&bull;</span><span>${escapeHtml(x.especialidad)}</span>` : ''}
+                          </span>
+                        </div>
                       </div>
                     </td>
-                    <td class="text-right data-mono font-medium">${x.ticketsCerrados}</td>
-                    <td class="text-right data-mono"><strong class="text-emerald-700 text-sm font-bold">+${x.puntos} pts</strong></td>
-                    <td class="text-right text-slate-500 data-mono font-medium">${prom} pts/tk</td>
-                    <td class="text-center">
-                      <button type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 transition-all shadow-2xs group-hover:bg-emerald-600 group-hover:text-white cursor-pointer"
-                              onclick="event.stopPropagation(); abrirDrilldownTecnico_('${escapeHtml(x.tecnicoId || '')}', '${escapeHtml(x.tecnico)}', ${i + 1})">
-                        <span>Auditar</span>
-                        <span class="material-symbols-outlined text-[13px]">arrow_forward</span>
-                      </button>
+                    <td class="text-right py-2.5 font-data-mono font-medium ${tienePuntos ? 'text-slate-800' : 'text-slate-400'} text-xs sm:text-sm">${x.ticketsCerrados || 0}</td>
+                    <td class="text-right py-2.5 font-data-mono">
+                      ${tienePuntos 
+                        ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold text-xs">+${x.puntos} pts</span>` 
+                        : `<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-slate-100 text-slate-400 text-[11px] font-medium">0 pts</span>`}
+                    </td>
+                    <td class="text-right py-2.5 text-slate-500 font-data-mono text-xs font-medium">
+                      ${prom !== '—' ? `${prom} pts/tk` : '<span class="text-slate-300">—</span>'}
+                    </td>
+                    <td class="text-center py-2.5">
+                      ${tienePuntos 
+                        ? `<button type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 transition-all shadow-2xs group-hover:bg-emerald-600 group-hover:text-white cursor-pointer"
+                                   onclick="event.stopPropagation(); abrirDrilldownTecnico_('${escapeHtml(x.tecnicoId || '')}', '${escapeHtml(x.tecnico)}', ${i + 1})">
+                             <span>Auditar</span>
+                             <span class="material-symbols-outlined text-[13px]">arrow_forward</span>
+                           </button>`
+                        : `<span class="text-[10px] text-slate-400 italic">Sin cierres</span>`}
                     </td>
                   </tr>
                 `;
               }).join('')}
             </tbody>
             <tfoot>
-              <tr class="bg-slate-50 font-bold border-t-2 border-slate-200">
+              <tr class="bg-slate-50/90 font-bold border-t-2 border-slate-200 text-slate-800 text-xs">
                 <td colspan="2" class="p-3">TOTAL GENERAL (${filas.length} técnicos)</td>
-                <td class="text-right p-3 data-mono font-bold">${sumaTickets}</td>
-                <td class="text-right p-3 text-emerald-700 data-mono font-bold">${sumaPuntos} pts</td>
-                <td class="text-right p-3 data-mono font-bold">${sumaTickets > 0 ? (sumaPuntos / sumaTickets).toFixed(1) : 0} pts/tk</td>
+                <td class="text-right p-3 font-data-mono font-bold">${sumaTickets}</td>
+                <td class="text-right p-3 text-emerald-700 font-data-mono font-bold">+${sumaPuntos} pts</td>
+                <td class="text-right p-3 font-data-mono font-bold">${sumaTickets > 0 ? (sumaPuntos / sumaTickets).toFixed(1) : '0.0'} pts/tk</td>
                 <td></td>
               </tr>
             </tfoot>
@@ -270,32 +451,68 @@
       }
     };
 
-    window.filtrarTecnicosLocalReporte_ = function(q) {
-      repState_.busqueda = q || '';
+    /**
+     * Aplica el filtrado compuesto (búsqueda por texto + switch solo con bonificación)
+     */
+    window.aplicarFiltrosReporte_ = function() {
+      let resultado = repFilasCache_ || [];
+
+      // Filtro 1: Solo con puntos
+      if (repState_.soloPuntos) {
+        resultado = resultado.filter(x => Number(x.puntos || 0) > 0);
+      }
+
+      // Filtro 2: Búsqueda por nombre de técnico o cuadrilla
       const qNorm = (typeof normalizarBusquedaCliente === 'function')
-        ? normalizarBusquedaCliente(q)
-        : String(q || '').trim().toLowerCase();
+        ? normalizarBusquedaCliente(repState_.busqueda || '')
+        : String(repState_.busqueda || '').trim().toLowerCase();
+
       const btnClr = $('#btnRepClearSearch');
       if (btnClr) btnClr.classList.toggle('hidden', !qNorm);
 
-      if (!qNorm) {
-        window.renderizarReporteFilas_(repFilasCache_);
-        return;
+      if (qNorm) {
+        resultado = resultado.filter(x => {
+          const nom = (typeof normalizarBusquedaCliente === 'function')
+            ? normalizarBusquedaCliente(x.tecnico || '')
+            : String(x.tecnico || '').toLowerCase();
+          return nom.includes(qNorm);
+        });
       }
-      const filtrados = repFilasCache_.filter(x => {
-        const nom = (typeof normalizarBusquedaCliente === 'function')
-          ? normalizarBusquedaCliente(x.tecnico || '')
-          : String(x.tecnico || '').toLowerCase();
-        return nom.includes(qNorm);
-      });
-      window.renderizarReporteFilas_(filtrados);
+
+      window.renderizarReporteFilas_(resultado);
+    };
+
+    /**
+     * Switch entre ver toda la nómina o únicamente técnicos con puntos ganados
+     */
+    window.toggleFiltroSoloPuntos_ = function(soloPuntos) {
+      repState_.soloPuntos = Boolean(soloPuntos);
+      const btnTodos = $('#btnToggleRepTodos');
+      const btnConPuntos = $('#btnToggleRepConPuntos');
+
+      if (btnTodos && btnConPuntos) {
+        if (repState_.soloPuntos) {
+          btnConPuntos.className = 'px-2.5 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer bg-white text-slate-900 shadow-2xs';
+          btnTodos.className = 'px-2.5 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer text-slate-600 hover:text-slate-900';
+        } else {
+          btnTodos.className = 'px-2.5 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer bg-white text-slate-900 shadow-2xs';
+          btnConPuntos.className = 'px-2.5 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer text-slate-600 hover:text-slate-900';
+        }
+      }
+
+      window.aplicarFiltrosReporte_();
+    };
+
+    window.filtrarTecnicosLocalReporte_ = function(q) {
+      repState_.busqueda = q || '';
+      window.aplicarFiltrosReporte_();
     };
 
     window.limpiarBuscarReporte_ = function() {
       const inp = $('#repBuscarTecnico');
       if (inp) inp.value = '';
       repState_.busqueda = '';
-      window.filtrarTecnicosLocalReporte_('');
+      window.aplicarFiltrosReporte_();
     };
 
     window.aplicarPresetReporte_ = function(preset) {
@@ -354,7 +571,7 @@
       if (!tieneDatosPrevios) {
         if (contTabla) {
           contTabla.innerHTML = `
-            <div class="rep-loading-box">
+            <div class="rep-loading-box p-8 text-center">
               <div class="spinner mx-auto mb-2.5"></div>
               <span class="text-xs font-semibold text-slate-600">Calculando liquidación de bonificaciones...</span>
             </div>
@@ -380,16 +597,11 @@
         repFilasCache_ = filas;
         repState_.dataCache = filas;
 
-        const q = ($('#repBuscarTecnico')?.value || repState_.busqueda || '').trim();
-        if (q) {
-          window.filtrarTecnicosLocalReporte_(q);
-        } else {
-          window.renderizarReporteFilas_(filas);
-        }
+        window.aplicarFiltrosReporte_();
       } catch (e) {
         if (seq !== repStateSeq) return;
         if (contTabla && !tieneDatosPrevios) {
-          contTabla.innerHTML = `<div class="p-6 text-rose-600 font-semibold text-xs">Error: ${escapeHtml(e.message)}</div>`;
+          contTabla.innerHTML = `<div class="p-6 text-rose-600 font-semibold text-xs text-center">Error al cargar liquidación: ${escapeHtml(e.message)}</div>`;
         }
       }
     };
@@ -423,11 +635,7 @@
 
     // RENDERIZADO INMEDIATO A 0 MS (SWR RAM Cache): si ya hay datos en memoria se muestran ya
     if (repFilasCache_ && repFilasCache_.length > 0) {
-      if (repState_.busqueda) {
-        window.filtrarTecnicosLocalReporte_(repState_.busqueda);
-      } else {
-        window.renderizarReporteFilas_(repFilasCache_);
-      }
+      window.aplicarFiltrosReporte_();
     }
 
     await cargarReporte();
