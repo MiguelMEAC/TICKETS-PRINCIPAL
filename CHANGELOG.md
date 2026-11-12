@@ -4,6 +4,20 @@
 
 ---
 
+## [TANDA 175 - Nov 2026] - VERSIÓN 62 EN PRODUCCIÓN OPERATIVA
+- **Despliegue Operativo Global (v62):**
+  - Desplegado a la versión operativa `v62` en Google Apps Script (`AKfycby_X4bT2HQ1S3m6lN8Bu98tHiU7kMUgQd6Vr5i3nBBEvHX-bLPd5I7ubFpFq604Abl_BA` y `AKfycbwLVpwozFEdg9TI9lj7yHtzc2K3gJluSFOGApryHwxrmmoAFeYI0l7tDSXUc0DqyKRyVw`).
+  - La URL de producción (`/exec`) ahora incluye de inmediato todas las mejoras de la auditoría integral y fases 1 a 6.
+- **Rediseño Stitch de Analítica de Flota & Combustible:**
+  - Panel modal ejecutivo con 3 pestañas: Rendimiento por Vehículo (Km/Galón), Consumo vs Recorrido, y Desglose por Tipo de Vehículo (Motos vs Camionetas).
+  - Clarificación en KPIs maestros: odómetros individuales (`63.980 Km`, `50.217 Km`) diferenciados de `Recorrido Total Mes` (`1.314 Km`).
+- **Rediseño Stitch de Podio de Bonificaciones:**
+  - Podio Boutique Top 3 con tarjetas estilizadas Oro (1°), Plata (2°) y Bronce (3°), avatares, métricas y botón `Auditar ↗`.
+  - Inclusión de la plantilla completa de cuadrillas (15 técnicos activos) en `Admin.gs`, con estado elegante `"Sin cierres"` y `0 pts` para técnicos sin actividad en el período.
+  - Segmented controls de alternancia rápida: `Plantilla Completa (15)` vs `Con Bonificación (5)`.
+
+---
+
 ## [TANDA 172 - Nov 2026] - AUDITORÍA INTEGRAL, REFACTORIZACIÓN EN 5 PASOS Y ULTRA-FLUIDEZ CERO JANK
 - **Paso 1: Blindaje Crítico de Seguridad (P0)**
   - Reemplazo de `eval()` dinámico en `ejecutarApi` por whitelist estricta `API_PUBLICA_` y token HMAC mandatorio.
