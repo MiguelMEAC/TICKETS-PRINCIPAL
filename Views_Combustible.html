@@ -272,8 +272,8 @@ function renderizarShellCombustible_(container) {
 </div>
 
 <!-- MODAL 3: RECIBO DE COMBUSTIBLE / TANQUEADA -->
-<div id="modalTanqueadaFlota" onclick="if(event.target===this)cerrarModalesFlota_()" class="fixed inset-0 z-[9500] flex items-center justify-center p-3 bg-slate-900/60 backdrop-blur-sm hidden">
-  <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md max-h-[92vh] flex flex-col overflow-hidden animate-fadeIn">
+<div id="modalTanqueadaFlota" onclick="if(event.target===this)cerrarModalesFlota_()" class="fixed inset-0 z-[9500] flex items-center justify-center p-3 bg-slate-900/60 backdrop-blur-sm hidden overflow-hidden">
+  <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md flex flex-col overflow-hidden animate-fadeIn" style="max-height: 90vh;">
     <div class="bg-slate-50 px-4 py-3 border-b border-slate-200 flex items-center justify-between shrink-0">
       <div class="flex items-center gap-2">
         <span class="material-symbols-outlined text-[20px] text-[#FF5E14]">local_gas_station</span>
@@ -310,8 +310,8 @@ function renderizarShellCombustible_(container) {
 </div>
 
 <!-- MODAL 4: REGISTRAR / EDITAR VEHÍCULO -->
-<div id="modalNuevoVehiculoFlota" onclick="if(event.target===this)cerrarModalesFlota_()" class="fixed inset-0 z-[9500] flex items-center justify-center p-3 bg-slate-900/60 backdrop-blur-sm hidden">
-  <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md max-h-[92vh] flex flex-col overflow-hidden animate-fadeIn">
+<div id="modalNuevoVehiculoFlota" onclick="if(event.target===this)cerrarModalesFlota_()" class="fixed inset-0 z-[9500] flex items-center justify-center p-3 bg-slate-900/60 backdrop-blur-sm hidden overflow-hidden">
+  <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md flex flex-col overflow-hidden animate-fadeIn" style="max-height: 90vh;">
     <div class="bg-slate-50 px-4 py-3 border-b border-slate-200 flex items-center justify-between shrink-0">
       <div class="flex items-center gap-2">
         <span class="material-symbols-outlined text-[20px] text-primary">directions_car</span>
@@ -400,8 +400,8 @@ function renderizarShellCombustible_(container) {
 </div>
 
 <!-- MODAL 5: HISTORIAL / TELEMETRÍA DEL VEHÍCULO -->
-<div id="modalHistorialVehiculoFlota" onclick="if(event.target===this)cerrarModalesFlota_()" class="fixed inset-0 z-[9500] flex items-center justify-center p-3 bg-slate-900/60 backdrop-blur-sm hidden">
-  <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden animate-fadeIn">
+<div id="modalHistorialVehiculoFlota" onclick="if(event.target===this)cerrarModalesFlota_()" class="fixed inset-0 z-[9500] flex items-center justify-center p-3 bg-slate-900/60 backdrop-blur-sm hidden overflow-hidden">
+  <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-2xl flex flex-col overflow-hidden animate-fadeIn" style="height: 88vh; max-height: calc(100vh - 36px);">
     <div class="bg-slate-50 px-4 py-3 border-b border-slate-200 flex items-center justify-between">
       <div class="flex items-center gap-2">
         <span class="material-symbols-outlined text-[20px] text-primary">history</span>
@@ -463,8 +463,8 @@ function renderizarShellCombustible_(container) {
 </div>
 
 <!-- MODAL 6: REPORTE GLOBAL Y GRÁFICOS (STITCH EXECUTIVE ANALYTICS) -->
-<div id="modalReporteGlobalCombustible" onclick="if(event.target===this)cerrarModalesFlota_()" class="fixed inset-0 z-[9500] flex items-center justify-center p-2 sm:p-4 bg-slate-900/60 backdrop-blur-sm hidden">
-  <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-4xl max-h-[94vh] flex flex-col overflow-hidden animate-fadeIn">
+<div id="modalReporteGlobalCombustible" onclick="if(event.target===this)cerrarModalesFlota_()" class="fixed inset-0 z-[9500] flex items-center justify-center p-2.5 sm:p-5 bg-slate-900/60 backdrop-blur-sm hidden overflow-hidden">
+  <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-4xl flex flex-col overflow-hidden animate-fadeIn" style="height: 90vh; max-height: calc(100vh - 36px);">
     <!-- Header Stitch Boutique -->
     <div class="bg-slate-900 text-white px-4 py-3 border-b border-slate-800 flex items-center justify-between gap-3 shrink-0">
       <div class="flex items-center gap-2.5 min-w-0">
@@ -515,7 +515,7 @@ function renderizarShellCombustible_(container) {
     </div>
 
     <!-- Contenido Scrollable con Bento Grid y Gráficos Visuales -->
-    <div class="p-4 overflow-y-auto space-y-4 flex-1 bg-slate-50/50">
+    <div class="p-4 overflow-y-auto space-y-4 flex-1 min-h-0 bg-slate-50/50">
       <!-- 1. BENTO STATS EJECUTIVOS -->
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
         <!-- Stat 1: Km Totales -->
