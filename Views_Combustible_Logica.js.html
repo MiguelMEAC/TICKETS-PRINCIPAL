@@ -368,12 +368,12 @@
         </div>
 
         <div class="grid grid-cols-2 gap-1.5 py-1 text-center border-t border-slate-100">
-          <div class="bg-surface-container-lowest p-1.5 rounded-lg border border-slate-200/80">
-            <span class="text-[9px] font-data-mono uppercase tracking-wider text-outline block truncate">Odómetro</span>
-            <span class="font-data-mono text-[11.5px] font-bold text-on-surface [font-variant-numeric:tabular-nums] block truncate" title="Inicial base: ${Number(v.kilometraje_inicial || 0).toLocaleString('es-CO')} Km">${odometroFmt} Km</span>
+          <div class="bg-surface-container-lowest p-1.5 rounded-lg border border-slate-200/80 cursor-help" title="Odómetro actual en tablero: ${odometroFmt} Km (Kilometraje inicial base: ${Number(v.kilometraje_inicial || 0).toLocaleString('es-CO')} Km)">
+            <span class="text-[9px] font-data-mono uppercase tracking-wider text-outline block truncate">Odómetro Total</span>
+            <span class="font-data-mono text-[11.5px] font-bold text-on-surface [font-variant-numeric:tabular-nums] block truncate">${odometroFmt} Km</span>
           </div>
-          <div class="bg-surface-container-lowest p-1.5 rounded-lg border border-slate-200/80">
-            <span class="text-[9px] font-data-mono uppercase tracking-wider text-outline block truncate">Km Mes</span>
+          <div class="bg-surface-container-lowest p-1.5 rounded-lg border border-slate-200/80 cursor-help" title="Kilómetros recorridos por este vehículo en el mes en curso: ${kmMesFmt} Km">
+            <span class="text-[9px] font-data-mono uppercase tracking-wider text-outline block truncate">Km Mes Actual</span>
             <span class="font-data-mono text-[11.5px] font-bold text-blue-700 [font-variant-numeric:tabular-nums] block truncate">${kmMesFmt} Km</span>
           </div>
           <div class="bg-surface-container-lowest p-1.5 rounded-lg border border-slate-200/80">
