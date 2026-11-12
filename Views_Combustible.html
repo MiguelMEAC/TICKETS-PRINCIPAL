@@ -462,66 +462,165 @@ function renderizarShellCombustible_(container) {
   </div>
 </div>
 
-<!-- MODAL 6: REPORTE GLOBAL Y GRÁFICOS -->
-<div id="modalReporteGlobalCombustible" onclick="if(event.target===this)cerrarModalesFlota_()" class="fixed inset-0 z-[9500] flex items-center justify-center p-3 bg-slate-900/60 backdrop-blur-sm hidden">
-  <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden animate-fadeIn">
-    <div class="bg-slate-50 px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2">
-      <div class="flex items-center gap-2 min-w-0">
-        <span class="material-symbols-outlined text-[20px] text-primary">bar_chart</span>
+<!-- MODAL 6: REPORTE GLOBAL Y GRÁFICOS (STITCH EXECUTIVE ANALYTICS) -->
+<div id="modalReporteGlobalCombustible" onclick="if(event.target===this)cerrarModalesFlota_()" class="fixed inset-0 z-[9500] flex items-center justify-center p-2 sm:p-4 bg-slate-900/60 backdrop-blur-sm hidden">
+  <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-4xl max-h-[94vh] flex flex-col overflow-hidden animate-fadeIn">
+    <!-- Header Stitch Boutique -->
+    <div class="bg-slate-900 text-white px-4 py-3 border-b border-slate-800 flex items-center justify-between gap-3 shrink-0">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center text-[#FF5E14] border border-white/10 shrink-0">
+          <span class="material-symbols-outlined text-[20px]">insights</span>
+        </div>
         <div class="min-w-0">
-          <h3 class="text-sm font-bold text-slate-800 truncate">Reporte Ejecutivo de Flota &amp; Rendimiento</h3>
-          <p id="subtituloReporteGlobal" class="text-[11px] text-slate-500 truncate"></p>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h3 class="text-sm font-bold text-white tracking-tight truncate">Centro de Analítica &amp; Reportes de Flota</h3>
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">TeleOps Live</span>
+          </div>
+          <p id="subtituloReporteGlobal" class="text-[11px] text-slate-400 font-data-mono truncate mt-0.5">Cargando métricas consolidadas...</p>
         </div>
       </div>
       <div class="flex items-center gap-2 shrink-0">
-        <button type="button" id="btnExportarCsvFlota" onclick="exportarCsvFlota_()" class="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg cursor-pointer" title="Descargar tabla consolidada en CSV">
-          <span class="material-symbols-outlined text-[14px] text-emerald-700">download</span>
-          <span>CSV</span>
+        <button type="button" id="btnExportarCsvFlota" onclick="exportarCsvFlota_()" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 active:scale-95 rounded-lg shadow-sm transition-all cursor-pointer" title="Descargar datos en formato CSV para Excel">
+          <span class="material-symbols-outlined text-[15px]">download</span>
+          <span class="hidden sm:inline">Exportar CSV</span>
+          <span class="sm:hidden">CSV</span>
         </button>
-        <button type="button" onclick="cerrarModalesFlota_()" class="text-slate-400 hover:text-slate-600 text-lg font-bold cursor-pointer">&times;</button>
+        <button type="button" onclick="cerrarModalesFlota_()" class="w-8 h-8 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white flex items-center justify-center transition-colors cursor-pointer text-lg font-bold" title="Cerrar modal (Esc)">&times;</button>
       </div>
     </div>
-    <div class="px-4 py-2.5 bg-white border-b border-slate-200 flex flex-wrap items-end gap-2">
-      <div>
-        <label for="inputRepFlota_desde" class="block text-[10px] font-semibold text-slate-500 mb-0.5">Desde</label>
-        <input type="date" id="inputRepFlota_desde" class="text-xs px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#FF5E14]">
-      </div>
-      <div>
-        <label for="inputRepFlota_hasta" class="block text-[10px] font-semibold text-slate-500 mb-0.5">Hasta</label>
-        <input type="date" id="inputRepFlota_hasta" class="text-xs px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#FF5E14]">
-      </div>
-      <button type="button" id="btnAplicarFiltroRepFlota" onclick="aplicarFiltroReporteFlota_()" class="px-3 py-1 text-xs font-bold text-white bg-slate-800 hover:bg-slate-900 rounded-lg cursor-pointer">Aplicar</button>
-      <div class="flex items-center gap-1 ml-auto">
-        <button type="button" onclick="setPresetReporteFlota_('mes_actual')" class="px-2 py-1 text-[10.5px] font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-md cursor-pointer">Este mes</button>
-        <button type="button" onclick="setPresetReporteFlota_('mes_anterior')" class="px-2 py-1 text-[10.5px] font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-md cursor-pointer">Mes anterior</button>
-      </div>
-    </div>
-    <div class="p-4 overflow-y-auto space-y-4 flex-1">
-      <div id="resumenTiposFlota" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
-      <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
-        <h4 class="text-xs font-bold text-slate-700 mb-2 flex items-center gap-1.5">
-          <span class="material-symbols-outlined text-[14px] text-emerald-600">speed</span>
-          <span>Rendimiento por Vehículo (Km / Galón)</span>
-        </h4>
-        <div id="contenedorGraficoBarrasRendimiento" class="space-y-2"></div>
+
+    <!-- Barra de Filtros y Rango de Fechas -->
+    <div class="px-4 py-2 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2.5 shrink-0 text-xs">
+      <div class="flex items-center gap-2 flex-wrap">
+        <div class="flex items-center gap-1 bg-white px-2 py-1 rounded-lg border border-slate-200 shadow-2xs">
+          <label for="inputRepFlota_desde" class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Desde</label>
+          <input type="date" id="inputRepFlota_desde" class="text-xs bg-transparent border-0 focus:outline-none focus:ring-0 text-slate-800 font-data-mono">
+        </div>
+        <div class="flex items-center gap-1 bg-white px-2 py-1 rounded-lg border border-slate-200 shadow-2xs">
+          <label for="inputRepFlota_hasta" class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Hasta</label>
+          <input type="date" id="inputRepFlota_hasta" class="text-xs bg-transparent border-0 focus:outline-none focus:ring-0 text-slate-800 font-data-mono">
+        </div>
+        <button type="button" id="btnAplicarFiltroRepFlota" onclick="aplicarFiltroReporteFlota_()" class="inline-flex items-center gap-1 px-3 py-1 font-bold text-white bg-slate-800 hover:bg-slate-900 active:scale-95 rounded-lg cursor-pointer transition-all shadow-2xs">
+          <span class="material-symbols-outlined text-[14px]">filter_alt</span>
+          <span>Filtrar</span>
+        </button>
       </div>
 
-      <div>
-        <h4 class="text-xs font-bold text-slate-700 mb-2 flex items-center gap-1.5">
-          <span class="material-symbols-outlined text-[14px] text-primary">table_chart</span>
-          <span>Tabla Consolidada del Periodo</span>
-        </h4>
-        <div class="overflow-x-auto border border-slate-200 rounded-lg">
+      <!-- Presets de Fechas Rápidas -->
+      <div class="flex items-center gap-1 bg-white p-0.5 rounded-lg border border-slate-200 shadow-2xs">
+        <button type="button" onclick="setPresetReporteFlota_('hoy')" class="px-2 py-1 text-[11px] font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-md transition-colors cursor-pointer">Hoy</button>
+        <button type="button" onclick="setPresetReporteFlota_('mes_actual')" class="px-2 py-1 text-[11px] font-bold text-blue-700 bg-blue-50 rounded-md transition-colors cursor-pointer">Este Mes</button>
+        <button type="button" onclick="setPresetReporteFlota_('mes_anterior')" class="px-2 py-1 text-[11px] font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-md transition-colors cursor-pointer">Mes Anterior</button>
+      </div>
+    </div>
+
+    <!-- Contenido Scrollable con Bento Grid y Gráficos Visuales -->
+    <div class="p-4 overflow-y-auto space-y-4 flex-1 bg-slate-50/50">
+      <!-- 1. BENTO STATS EJECUTIVOS -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <!-- Stat 1: Km Totales -->
+        <div class="p-3 bg-white rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between">
+          <div class="flex items-center justify-between text-outline text-[11px] font-semibold mb-1">
+            <span class="uppercase tracking-wider font-data-mono">Recorrido Flota</span>
+            <span class="material-symbols-outlined text-[16px] text-blue-600">route</span>
+          </div>
+          <div class="font-headline-xl text-[20px] font-bold text-slate-900 font-data-mono [font-variant-numeric:tabular-nums]" id="repStatTotalKm">0 Km</div>
+          <div class="text-[10.5px] text-slate-500 font-data-mono pt-1 mt-1 border-t border-slate-100 flex justify-between" id="repStatDesgloseKm">
+            <span>Motos: 0 Km</span>
+            <span>Autos: 0 Km</span>
+          </div>
+        </div>
+
+        <!-- Stat 2: Inversión Combustible -->
+        <div class="p-3 bg-white rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between">
+          <div class="flex items-center justify-between text-outline text-[11px] font-semibold mb-1">
+            <span class="uppercase tracking-wider font-data-mono">Gasto Gasolina</span>
+            <span class="material-symbols-outlined text-[16px] text-amber-600">local_gas_station</span>
+          </div>
+          <div class="font-headline-xl text-[20px] font-bold text-slate-900 font-data-mono [font-variant-numeric:tabular-nums]" id="repStatTotalGasto">$ 0</div>
+          <div class="text-[10.5px] text-slate-500 font-data-mono pt-1 mt-1 border-t border-slate-100 flex justify-between" id="repStatGalones">
+            <span>0 galones</span>
+            <span class="text-amber-700 font-semibold" id="repStatEstadoGasto">Sin recibos</span>
+          </div>
+        </div>
+
+        <!-- Stat 3: Eficiencia de Flota -->
+        <div class="p-3 bg-white rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between">
+          <div class="flex items-center justify-between text-outline text-[11px] font-semibold mb-1">
+            <span class="uppercase tracking-wider font-data-mono">Rendimiento</span>
+            <span class="material-symbols-outlined text-[16px] text-emerald-600">speed</span>
+          </div>
+          <div class="font-headline-xl text-[20px] font-bold text-slate-900 font-data-mono [font-variant-numeric:tabular-nums]" id="repStatRendimiento">0 Km/Gal</div>
+          <div class="text-[10.5px] text-slate-500 font-data-mono pt-1 mt-1 border-t border-slate-100 truncate" id="repStatCostoKm">
+            <span>Costo Prom: $ 0 / Km</span>
+          </div>
+        </div>
+
+        <!-- Stat 4: Top Recorrido -->
+        <div class="p-3 bg-white rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between">
+          <div class="flex items-center justify-between text-outline text-[11px] font-semibold mb-1">
+            <span class="uppercase tracking-wider font-data-mono">Top Conductor</span>
+            <span class="material-symbols-outlined text-[16px] text-[#FF5E14]">emoji_events</span>
+          </div>
+          <div class="font-semibold text-[13px] text-slate-900 truncate leading-snug" id="repStatTopConductor">—</div>
+          <div class="text-[10.5px] text-blue-700 font-data-mono font-bold pt-1 mt-1 border-t border-slate-100 truncate" id="repStatTopKm">
+            0 Km en periodo
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. SELECTOR DE VISTA DE GRÁFICO (SEGMENTED TABS) -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+        <div class="px-4 py-2.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/60">
+          <div class="flex items-center gap-1.5 p-1 bg-slate-200/70 rounded-xl">
+            <button type="button" id="tabBtnRep_km" onclick="cambiarTabReporteFlota_('km')" class="tab-btn-rep px-3 py-1 rounded-lg text-xs font-bold transition-all bg-white text-slate-900 shadow-2xs cursor-pointer flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-[15px] text-blue-600">stacked_bar_chart</span>
+              <span>Kilometraje por Vehículo</span>
+            </button>
+            <button type="button" id="tabBtnRep_rend" onclick="cambiarTabReporteFlota_('rend')" class="tab-btn-rep px-3 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all cursor-pointer flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-[15px] text-emerald-600">speed</span>
+              <span>Eficiencia (Km/Gal)</span>
+            </button>
+            <button type="button" id="tabBtnRep_tipo" onclick="cambiarTabReporteFlota_('tipo')" class="tab-btn-rep px-3 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all cursor-pointer flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-[15px] text-purple-600">pie_chart</span>
+              <span>Motos vs Camionetas</span>
+            </button>
+          </div>
+          <div class="text-[11px] text-slate-500 font-data-mono hidden sm:block" id="indicadorContextoGrafico">Visualizando distancia recorrida proporcional</div>
+        </div>
+
+        <!-- Contenedor dinámico de gráficos visuales -->
+        <div class="p-4" id="contenedorDinamicoGraficosFlota">
+          <!-- Renderizado dinámico desde Views_Combustible_Export.html -->
+        </div>
+      </div>
+
+      <!-- 3. TABLA CONSOLIDADA CON FILTRO EN VIVO -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div class="flex items-center gap-2">
+            <span class="material-symbols-outlined text-[18px] text-primary">table_chart</span>
+            <h4 class="text-xs sm:text-sm font-bold text-slate-800">Desglose Detallado del Periodo</h4>
+            <span id="badgeConteoFilasReporte" class="font-data-mono text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">15 registros</span>
+          </div>
+          <div class="relative w-full sm:w-64">
+            <span class="material-symbols-outlined text-[15px] text-slate-400 absolute left-2.5 top-2 pointer-events-none">search</span>
+            <input type="text" id="filtroTablaReporteFlota" oninput="filtrarTablaReporteFlotaVivo_(this.value)" placeholder="Buscar placa, conductor, zona..." class="no-mayus w-full text-xs pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#FF5E14]">
+          </div>
+        </div>
+
+        <div class="overflow-x-auto max-h-64">
           <table class="w-full text-[11px] text-left">
-            <thead class="bg-slate-100 text-slate-600 font-bold border-b border-slate-200">
+            <thead class="bg-slate-50 text-slate-600 font-bold border-b border-slate-200 sticky top-0 z-10 shadow-2xs">
               <tr>
-                <th class="p-2">Vehículo</th>
-                <th class="p-2">Tipo</th>
-                <th class="p-2">Km Recorridos</th>
-                <th class="p-2">Galones</th>
-                <th class="p-2">Gasto Total</th>
-                <th class="p-2">Rendimiento</th>
-                <th class="p-2">Costo/Km</th>
+                <th class="p-2.5">Vehículo &amp; Conductor</th>
+                <th class="p-2.5 text-center">Tipo</th>
+                <th class="p-2.5 text-center">Zona</th>
+                <th class="p-2.5 text-right font-data-mono">Km Recorridos</th>
+                <th class="p-2.5 text-right font-data-mono">Galones</th>
+                <th class="p-2.5 text-right font-data-mono">Gasto Gasolina</th>
+                <th class="p-2.5 text-right font-data-mono">Rendimiento</th>
+                <th class="p-2.5 text-right font-data-mono">Costo / Km</th>
               </tr>
             </thead>
             <tbody id="tablaConsolidadaFlotaBody" class="divide-y divide-slate-100"></tbody>
@@ -529,8 +628,11 @@ function renderizarShellCombustible_(container) {
         </div>
       </div>
     </div>
-    <div class="bg-slate-50 px-4 py-2.5 border-t border-slate-200 flex justify-end">
-      <button type="button" onclick="cerrarModalesFlota_()" class="px-3.5 py-1.5 text-xs font-bold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg cursor-pointer">Cerrar</button>
+
+    <!-- Footer Modal -->
+    <div class="bg-white px-4 py-2.5 border-t border-slate-200 flex items-center justify-between gap-2 shrink-0">
+      <span class="text-[11px] text-slate-400 font-data-mono">TeleOps Command Interface · Stitch Analytics</span>
+      <button type="button" onclick="cerrarModalesFlota_()" class="px-4 py-1.5 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 active:scale-95 border border-slate-200 rounded-lg cursor-pointer transition-all">Cerrar</button>
     </div>
   </div>
 </div>
