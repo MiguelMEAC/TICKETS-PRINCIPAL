@@ -45,7 +45,7 @@
     }
     await Swal.fire('Guardado Exitoso', msgExito, 'success');
     if (entidad === 'Materiales') {
-      const payloadGuardado = Object.assign({}, values, { material_id: r.resultado && r.resultado.id });
+      const payloadGuardado = Object.assign({}, r.values || {}, { material_id: r.resultado && r.resultado.id });
       if (typeof sincronizarCatalogoMaterialesFrontend_ === 'function') {
         sincronizarCatalogoMaterialesFrontend_(payloadGuardado);
       }

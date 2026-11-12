@@ -122,7 +122,7 @@ function renderizarShellBodega_(container) {
           <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-[18px]">search</span>
           <input type="text" id="bodegaBuscador" placeholder="Buscar por técnico, ID de ticket, actividad o nombre de material..." 
                  class="w-full h-9 pl-9 pr-4 bg-slate-50/70 border border-slate-200/70 rounded-xl text-xs text-slate-800 placeholder:text-slate-400 focus:bg-white focus:border-orange-500 focus:ring-2 focus:ring-orange-100 transition-all outline-none"
-                 oninput="filtrarDespachosBodegaUI_()">
+                 oninput="filtrarDespachosBodegaDebounced_()">
         </div>
       </div>
 

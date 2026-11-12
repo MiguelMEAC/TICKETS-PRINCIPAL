@@ -117,19 +117,6 @@ async function mostrarSelectorPerfiles_(mensajeError) {
           </button>
         </form>
 
-        <!-- ACCESO RÁPIDO DESARROLLADOR / ADMIN -->
-        <div class="mt-6 pt-5 border-t border-slate-100 flex flex-col gap-2.5">
-          <button 
-            type="button" 
-            onclick="procesarLoginAdminDirecto_()" 
-            class="w-full py-2 px-3 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-all flex items-center justify-center gap-2"
-            title="Acceso directo para cuenta Administrador"
-          >
-            <span class="material-symbols-outlined text-amber-500 text-[16px]">admin_panel_settings</span>
-            <span>Acceso Directo Administrador (Google / Dev)</span>
-          </button>
-        </div>
-
         <!-- PIE DE SEGURIDAD -->
         <div class="mt-6 text-center text-[11px] text-slate-400 flex items-center justify-center gap-1.5">
           <span class="material-symbols-outlined text-[14px] text-emerald-600">verified_user</span>
@@ -183,7 +170,11 @@ async function procesarLoginUsuario_() {
     const res = await api('iniciarSesionUsuario', email, cred);
     if (!res || !res.token) throw new Error('Respuesta de autenticación inválida.');
 
-    // Guardar token HMAC y datos de sesión en localStorage persistente
+    // Limpiar sesión simulada previa y caché antes de persistir el nuevo usuario
+    sessionStorage.removeItem('teleops_auth_token');
+    sessionStorage.removeItem('teleops_auth_email');
+    sessionStorage.removeItem('teleops_user_session');
+    if (window.apiCache) window.apiCache.clear();
     localStorage.setItem('teleops_auth_token', res.token);
     localStorage.setItem('teleops_auth_email', res.usuario.email);
 
@@ -249,14 +240,6 @@ async function pedirCodigoAcceso_() {
       btn.innerHTML = '<span class="material-symbols-outlined text-[14px] align-middle mr-1">send</span>Enviar código al correo';
     }
   }
-}
-
-async function procesarLoginAdminDirecto_() {
-  const emailInput = document.querySelector('#authInputEmail');
-  const pinInput = document.querySelector('#authInputPin');
-  if (emailInput) emailInput.value = 'mdamiguelcossio@gmail.com';
-  if (pinInput) pinInput.value = 'admin2026';
-  await procesarLoginUsuario_();
 }
 
 /**
@@ -360,6 +343,8 @@ async function ejecutarCambioRolAdmin_(rolDestino) {
 
     sessionStorage.setItem('teleops_auth_token', res.token);
     sessionStorage.removeItem('teleops_user_session'); // Forzar rehidratación
+    localStorage.removeItem('teleops_user_session');
+    if (window.apiCache) window.apiCache.clear();
 
     if (typeof mostrarToast_ === 'function') {
       mostrarToast_(`Rol activo cambiado a: ${rolDestino}`);
@@ -376,7 +361,33 @@ async function ejecutarCambioRolAdmin_(rolDestino) {
   }
 }
 
+function cerrarSesionPorInactividad_(mensaje) {
+  sessionStorage.removeItem('teleops_auth_token');
+  sessionStorage.removeItem('teleops_auth_email');
+  sessionStorage.removeItem('teleops_user_session');
+  localStorage.removeItem('teleops_auth_token');
+  localStorage.removeItem('teleops_auth_email');
+  localStorage.removeItem('teleops_user_session');
+  if (window.apiCache) window.apiCache.clear();
+  if (typeof estado !== 'undefined') {
+    estado.sesion = null;
+    estado.authEmail = '';
+  }
+  const sb = document.querySelector('#mainSidebar');
+  const hd = document.querySelector('header');
+  const bn = document.querySelector('#mobileBottomNav');
+  const wrapper = document.querySelector('#mainLayoutWrapper');
+  if (sb) sb.classList.add('hidden');
+  if (hd) hd.classList.add('hidden');
+  if (bn) bn.classList.add('hidden');
+  if (wrapper) wrapper.classList.remove('lg:pl-64');
+  if (typeof mostrarSelectorPerfiles_ === 'function') {
+    mostrarSelectorPerfiles_(mensaje || 'Tu cuenta ha sido desactivada o tu sesión ha expirado.');
+  }
+}
+
 window.mostrarSelectorPerfiles_ = mostrarSelectorPerfiles_;
+window.cerrarSesionPorInactividad_ = cerrarSesionPorInactividad_;
 window.abrirModalSimuladorAdmin_ = abrirModalSimuladorAdmin_;
 window.ejecutarCambioRolAdmin_ = ejecutarCambioRolAdmin_;
 </script>

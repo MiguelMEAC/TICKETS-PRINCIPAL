@@ -599,5 +599,11 @@ async function confirmarFaltaMaterial_() {
     }
   }
 }
+  // Versión debounced (200ms) para búsqueda reactiva fluida
+  const filtrarDespachosBodegaDebounced_ = (typeof debounce === 'function')
+    ? debounce(filtrarDespachosBodegaUI_, 200)
+    : filtrarDespachosBodegaUI_;
+  window.filtrarDespachosBodegaDebounced_ = filtrarDespachosBodegaDebounced_;
+
 window.confirmarFaltaMaterial_ = confirmarFaltaMaterial_;
 </script>

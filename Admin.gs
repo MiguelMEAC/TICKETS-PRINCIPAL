@@ -1,4 +1,5 @@
 function autorizarTodo() {
+  permitir_(['ADMIN']);
   SpreadsheetApp.openById(SPREADSHEET_ID);
   try { MailApp.getRemainingDailyQuota(); } catch (_) {}
   try { DriveApp.getRootFolder(); } catch (_) {}
@@ -318,11 +319,16 @@ function guardarEntidadAdmin(entidad, datos) {
             email: em,
             nombre: String(nombreTec || em.split('@')[0]).trim(),
             rol: 'TECNICO',
-            activo: 'NO',
+            activo: String(datos.activo || 'SI').toUpperCase() === 'NO' ? 'NO' : 'SI',
             fecha_creacion: new Date(),
             alerta_material_email: 'SI'
           });
-          audit_(usuario, 'Usuarios', em, 'PRECARGA_TECNICO_INACTIVO', 'rol', '', 'TECNICO', 'Auto-precarga inactiva desde catálogo Técnicos');
+          audit_(usuario, 'Usuarios', em, 'PRECARGA_TECNICO', 'rol', '', 'TECNICO', 'Auto-precarga desde catálogo Técnicos');
+        } else if (datos.activo) {
+          const uExist = usrs.find(u => String(u.email || '').toLowerCase().trim() === em);
+          if (uExist && uExist.rol === 'TECNICO') {
+            update_('Usuarios', uExist._row, { activo: datos.activo });
+          }
         }
       } catch (ePrec) {}
     };
@@ -378,7 +384,13 @@ function desactivarEntidadAdmin(entidad, id, motivo) {
     if (entidad === 'Usuarios' && String(registro.email).toLowerCase() === usuario.email) throw new Error('No puede desactivar su propio usuario administrador.');
     update_(entidad, registro._row, { activo: 'NO' });
     audit_(usuario, entidad, id, 'BAJA_LOGICA', 'activo', registro.activo, 'NO', motivo || 'Baja administrativa');
-    if (entidad === 'Usuarios' && typeof invalidarCacheUsuario_ === 'function') {
+    if (entidad === 'Tecnicos' && registro.email) {
+      try {
+        const uTec = (rows_('Usuarios') || []).find(u => String(u.email || '').toLowerCase().trim() === String(registro.email).toLowerCase().trim());
+        if (uTec) update_('Usuarios', uTec._row, { activo: 'NO' });
+      } catch (_) {}
+    }
+    if ((entidad === 'Usuarios' || entidad === 'Tecnicos') && typeof invalidarCacheUsuario_ === 'function') {
       invalidarCacheUsuario_(registro.email);
     }
     invalidarCacheEntidad_(entidad);
@@ -532,7 +544,42 @@ function propagarCambiosEntidadATickets_(usuario, entidad, idEntidad, existente,
     }
   });
 
+  // Propagación en cascada de renombres de Nodos/Torres en Clientes, Escuelas y Frecuencias
+  if (entidad === 'Infraestructura' && nombreCambio) {
+    try {
+      // 1. Clientes
+      const clis = rows_('Clientes') || [];
+      clis.forEach(c => {
+        if (c._row && norm(c.nodo) === nomViejoBuscado) {
+          update_('Clientes', c._row, { nodo: nuevoNombre });
+        }
+      });
+      // 2. Escuelas
+      const escs = rows_('Escuelas') || [];
+      escs.forEach(e => {
+        if (e._row && norm(e.nodo) === nomViejoBuscado) {
+          update_('Escuelas', e._row, { nodo: nuevoNombre });
+        }
+      });
+      // 3. Frecuencias_Nodos
+      const frqs = rows_('Frecuencias_Nodos') || [];
+      frqs.forEach(f => {
+        if (f._row && norm(f.nodo_nombre) === nomViejoBuscado) {
+          update_('Frecuencias_Nodos', f._row, { nodo_nombre: nuevoNombre, fecha_actualizacion: new Date(), actualizado_por: usuario.email || 'ADMIN' });
+        }
+      });
+      invalidarCacheEntidad_('Clientes');
+      invalidarCacheEntidad_('Escuelas');
+      invalidarCacheEntidad_('Frecuencias_Nodos');
+    } catch (errCascada) {
+      console.warn('[propagarCambiosEntidadATickets_] Error en cascada de nodos:', errCascada);
+    }
+  }
+
   try {
+    if (typeof invalidarCacheProgramacion_ === 'function') {
+      invalidarCacheProgramacion_();
+    }
     const cache = CacheService.getScriptCache();
     if (cache) {
       cache.removeAll([

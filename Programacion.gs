@@ -1,6 +1,7 @@
 function listarProgramacion() {
   const u = usuario_();
   const esTecnico = u && u.rol === 'TECNICO';
+  const esBodega = u && u.rol === 'BODEGA';
   const miTecId = esTecnico ? tecnicoIdPorEmail_(u.email) : null;
 
   if (esTecnico && !miTecId) {
@@ -9,7 +10,8 @@ function listarProgramacion() {
 
   if (!esTecnico) {
     try {
-      const hit = typeof cacheGetGrandes_ === 'function' ? cacheGetGrandes_('prog_default_chunked') : null;
+      const cacheKey = esBodega ? 'prog_bodega_chunked' : 'prog_default_chunked';
+      const hit = typeof cacheGetGrandes_ === 'function' ? cacheGetGrandes_(cacheKey) : null;
       if (hit) return hit;
     } catch (e) {}
   }
@@ -199,7 +201,7 @@ function listarProgramacion() {
   if (!esTecnico) {
     try {
       if (typeof cachePutGrandes_ === 'function') {
-        cachePutGrandes_('prog_default_chunked', salida, 60);
+        cachePutGrandes_(esBodega ? 'prog_bodega_chunked' : 'prog_default_chunked', salida, 60);
       }
     } catch (e) {}
   }
@@ -210,6 +212,7 @@ function invalidarCacheProgramacion_() {
   try {
     if (typeof invalidarCacheGrandes_ === 'function') {
       invalidarCacheGrandes_('prog_default_chunked');
+      invalidarCacheGrandes_('prog_bodega_chunked');
     }
     CacheService.getScriptCache().removeAll(['prog_default']);
   } catch (e) {}

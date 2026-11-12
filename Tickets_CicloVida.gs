@@ -473,9 +473,258 @@ function actualizarPrioridadTicketsLote(ticketIds, nuevaPrioridad, motivo) {
   });
 }
 
+// =========================================================================
+// ARCHIVADO TRANSACCIONAL AUTOMÁTICO (HOT vs COLD STORAGE)
+// =========================================================================
+
 /**
- * Endpoint transversal de edición operativa de tickets.
- * Soporta firmas:
- *  - editarTicket(ticketId, { prioridad: 'Alta', ... })
- *  - editarTicket({ ticketId: 'OR-0001', prioridad: 'Alta', ... })
+ * Ejecuta el archivado atómico de tickets cerrados o cancelados con más de 90 días de antigüedad.
+ * Transfiere en bloque: Tickets -> Tickets_Historico, Asignaciones -> Asignaciones_Historico, Registro_Cambios -> Registro_Cambios_Historico.
+ * 
+ * Regla Inmutable: NUNCA se archivan tickets vivos (Creado, Programado, Pendiente, Auditar, PENDIENTE_REPROGRAMACION, etc.).
+ * @param {Object} opts { diasAntiguedad: 90, soloSimular: false }
  */
+function archivarTicketsHistoricos(opts = {}) {
+  return conLock_(() => {
+    const u = permitir_(['ADMIN']);
+    return ejecutarArchivadoTrimestral_interno_(opts, u);
+  });
+}
+
+function ejecutarArchivadoTrimestral_() {
+  return conLock_(() => {
+    const u = { email: 'SISTEMA_CRON_MENSUAL', rol: 'ADMIN' };
+    return ejecutarArchivadoTrimestral_interno_({ diasAntiguedad: 90, soloSimular: false }, u);
+  });
+}
+
+function ejecutarArchivadoTrimestral_interno_(opts, u) {
+  const diasLimite = Math.max(30, Number(opts.diasAntiguedad) || 90);
+  const soloSimular = !!opts.soloSimular;
+  const hoyMs = new Date().getTime();
+  const msPorDia = 86400000;
+  const ESTADOS_ARCHIVABLES = ['CERRADO', 'CANCELADO'];
+
+  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  const shTickets = ss.getSheetByName('Tickets');
+  if (!shTickets) throw new Error('No existe la hoja Tickets.');
+
+  // Asegurar hojas históricas
+  const shTicketsHist = ss.getSheetByName('Tickets_Historico') || ss.insertSheet('Tickets_Historico');
+  const shAsigHist = ss.getSheetByName('Asignaciones_Historico') || ss.insertSheet('Asignaciones_Historico');
+  const shCambiosHist = ss.getSheetByName('Registro_Cambios_Historico') || ss.insertSheet('Registro_Cambios_Historico');
+
+  const tickets = rows_('Tickets') || [];
+  const ticketsCandidatos = [];
+  const idsCandidatos = new Set();
+
+  tickets.forEach(t => {
+    const est = String(t.estado || '').trim().toUpperCase();
+    if (!ESTADOS_ARCHIVABLES.includes(est)) return; // Tickets vivos intocables
+
+    let fRef = t.fecha_actualizacion || t.fecha_creacion;
+    if (!(fRef instanceof Date) || isNaN(fRef.getTime())) {
+      fRef = new Date(fRef);
+    }
+    if (isNaN(fRef.getTime())) return;
+
+    const diffDias = (hoyMs - fRef.getTime()) / msPorDia;
+    if (diffDias >= diasLimite) {
+      ticketsCandidatos.push(t);
+      idsCandidatos.add(String(t.ticket_id).trim());
+    }
+  });
+
+  if (soloSimular) {
+    return {
+      ok: true,
+      simulacion: true,
+      diasLimite,
+      ticketsCandidatos: ticketsCandidatos.length,
+      ejemplos: ticketsCandidatos.slice(0, 5).map(t => ({ id: t.ticket_id, estado: t.estado, f: t.fecha_actualizacion }))
+    };
+  }
+
+  if (ticketsCandidatos.length === 0) {
+    return { ok: true, ticketsArchivados: 0, asignacionesArchivadas: 0, cambiosArchivados: 0 };
+  }
+
+  // Buscar hijas en Asignaciones y Registro_Cambios
+  const asigs = rows_('Asignaciones') || [];
+  const asigsCandidatas = asigs.filter(a => idsCandidatos.has(String(a.ticket_id).trim()));
+
+  const cambios = rows_('Registro_Cambios') || [];
+  const cambiosCandidatos = cambios.filter(c => idsCandidatos.has(String(c.entidad_id).trim()));
+
+  // 1. Escribir en lotes a las hojas históricas
+  const volcarLote_ = (shDestino, nombreHoja, items) => {
+    if (!items.length) return;
+    const cols = HEADERS[nombreHoja] || Object.keys(items[0]).filter(k => !k.startsWith('_'));
+    if (shDestino.getLastRow() === 0) {
+      shDestino.appendRow(cols);
+      try { shDestino.setFrozenRows(1); } catch (_) {}
+    }
+    const matriz = items.map(item => cols.map(c => item[c] !== undefined ? item[c] : ''));
+    shDestino.getRange(shDestino.getLastRow() + 1, 1, matriz.length, cols.length).setValues(matriz);
+  };
+
+  volcarLote_(shTicketsHist, 'Tickets_Historico', ticketsCandidatos);
+  volcarLote_(shAsigHist, 'Asignaciones_Historico', asigsCandidatas);
+  volcarLote_(shCambiosHist, 'Registro_Cambios_Historico', cambiosCandidatos);
+
+  // 2. Eliminar filas de las hojas activas en orden descendente
+  const eliminarFilasDesc_ = (shActiva, itemsEliminar) => {
+    const filasDesc = itemsEliminar.map(x => x._row).filter(r => typeof r === 'number' && r >= 2).sort((a, b) => b - a);
+    filasDesc.forEach(r => {
+      try { shActiva.deleteRow(r); } catch (e) { Logger.log('Aviso eliminando fila ' + r + ': ' + e); }
+    });
+  };
+
+  eliminarFilasDesc_(shTickets, ticketsCandidatos);
+  const shAsig = ss.getSheetByName('Asignaciones');
+  if (shAsig && asigsCandidatas.length) eliminarFilasDesc_(shAsig, asigsCandidatas);
+  const shCambios = ss.getSheetByName('Registro_Cambios');
+  if (shCambios && cambiosCandidatos.length) eliminarFilasDesc_(shCambios, cambiosCandidatos);
+
+  // 3. Registrar auditoría en Notificaciones_Log
+  try {
+    append_('Notificaciones_Log', {
+      notif_id: 'ARCHIVADO_' + Date.now(),
+      tipo: 'ARCHIVADO_HISTORICO',
+      clave: 'TRIMESTRAL',
+      ticket_id: 'LOTE_' + ticketsCandidatos.length,
+      destinatarios: u.email,
+      estado: 'COMPLETADO',
+      detalle: `Archivados: ${ticketsCandidatos.length} tickets, ${asigsCandidatas.length} asignaciones, ${cambiosCandidatos.length} cambios (> ${diasLimite} días).`,
+      fecha_registro: new Date()
+    });
+  } catch (_) {}
+
+  invalidarCacheProgramacion_();
+  return {
+    ok: true,
+    ticketsArchivados: ticketsCandidatos.length,
+    asignacionesArchivadas: asigsCandidatas.length,
+    cambiosArchivados: cambiosCandidatos.length
+  };
+}
+
+// =========================================================================
+// CIERRE AUTOMÁTICO DE JORNADA A LAS 7:00 PM (PENDIENTE_REPROGRAMACION)
+// =========================================================================
+
+/**
+ * Evalúa las órdenes en estado 'Programado' cuya fecha sea hoy o anterior y no hayan sido
+ * atendidas en campo antes de las 7:00 PM. Pasa a 'PENDIENTE_REPROGRAMACION' para la oficina.
+ */
+function ejecutarCierreJornada7PM_() {
+  return conLock_(() => {
+    const tz = Session.getScriptTimeZone();
+    const hoyStr = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+    const uSistema = { email: 'SISTEMA_7PM_AUTO', rol: 'ADMIN' };
+
+    const tickets = rows_('Tickets') || [];
+    const asignaciones = rows_('Asignaciones') || [];
+    const mapaAsig = {};
+    asignaciones.forEach(a => {
+      const tid = String(a.ticket_id || '').trim();
+      if (!mapaAsig[tid] || (a.fecha_registro && new Date(a.fecha_registro) > new Date(mapaAsig[tid].fecha_registro))) {
+        mapaAsig[tid] = a;
+      }
+    });
+
+    let reasignados = 0;
+    const ticketsProcesados = [];
+    const ahora = new Date();
+
+    tickets.forEach(t => {
+      if (String(t.estado).trim() !== 'Programado') return;
+
+      const asig = mapaAsig[String(t.ticket_id).trim()] || {};
+      let fProg = asig.fecha_programada || t.fecha_programada;
+      if (fProg instanceof Date) {
+        fProg = Utilities.formatDate(fProg, tz, 'yyyy-MM-dd');
+      } else {
+        fProg = String(fProg || '').trim();
+      }
+
+      if (fProg && fProg <= hoyStr) {
+        update_('Tickets', t._row, {
+          estado: 'PENDIENTE_REPROGRAMACION',
+          actualizado_por: uSistema.email,
+          fecha_actualizacion: ahora
+        });
+
+        append_('Asignaciones', {
+          asignacion_id: 'ASIG-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+          ticket_id: t.ticket_id,
+          evento: 'CIERRE_JORNADA_7PM',
+          fecha_programada: fProg,
+          hora_programada: '19:00',
+          tecnico_id: asig.tecnico_id || '',
+          tecnico_nombre: asig.tecnico_nombre || '',
+          estado_visita: 'PENDIENTE_REPROGRAMACION',
+          observacion: 'Cierre de jornada 7:00 PM: Orden no culminada en campo en la fecha prevista. Retornada automáticamente a Programación.',
+          puntos_otorgados: 0,
+          evidencias_url: '',
+          creado_por: uSistema.email,
+          fecha_registro: ahora
+        });
+
+        audit_(uSistema, 'Tickets', t.ticket_id, 'CIERRE_JORNADA_7PM', 'estado', 'Programado', 'PENDIENTE_REPROGRAMACION', 'Cierre automático fin de turno 7:00 PM');
+
+        try {
+          append_('Notificaciones_Log', {
+            notif_id: 'NOTIF_7PM_' + t.ticket_id + '_' + Date.now(),
+            tipo: 'ALERTA_REPROGRAMACION_7PM',
+            clave: 'REPROG_AUTO',
+            ticket_id: t.ticket_id,
+            destinatarios: 'PROGRAMACION,ADMIN',
+            estado: 'PENDIENTE_WEB_PUSH',
+            detalle: `Ticket ${t.ticket_id} no culminado por ${asig.tecnico_nombre || 'cuadrilla'}. Retornado a reprogramación.`,
+            fecha_registro: ahora
+          });
+        } catch (_) {}
+
+        reasignados++;
+        ticketsProcesados.push(t.ticket_id);
+      }
+    });
+
+    if (reasignados > 0) {
+      invalidarCacheProgramacion_();
+    }
+
+    return { ok: true, reasignados, tickets: ticketsProcesados };
+  });
+}
+
+/**
+ * Instala los triggers automáticos desatendidos del sistema:
+ * 1. Cierre diario a las 7:00 PM (19:00 horas).
+ * 2. Archivado mensual el día 1 a las 3:00 AM.
+ */
+function instalarTriggersDesatendidos() {
+  permitir_(['ADMIN']);
+  const triggersExistentes = ScriptApp.getProjectTriggers();
+  triggersExistentes.forEach(tr => {
+    const fn = tr.getHandlerFunction();
+    if (fn === 'ejecutarCierreJornada7PM_' || fn === 'ejecutarArchivadoTrimestral_') {
+      ScriptApp.deleteTrigger(tr);
+    }
+  });
+
+  ScriptApp.newTrigger('ejecutarCierreJornada7PM_')
+    .timeBased()
+    .atHour(19)
+    .everyDays(1)
+    .create();
+
+  ScriptApp.newTrigger('ejecutarArchivadoTrimestral_')
+    .timeBased()
+    .onMonthDay(1)
+    .atHour(3)
+    .create();
+
+  return { ok: true, mensaje: 'Triggers desatendidos instalados (7:00 PM diario y día 1 mensual).' };
+}

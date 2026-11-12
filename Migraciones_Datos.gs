@@ -6,6 +6,7 @@
 const HOJAS_COORDS_ = ['Clientes', 'Escuelas', 'Infraestructura'];
 
 function saneamientoDatos() {
+  permitir_(['ADMIN']);
   return actualizarBaseDeDatos();
 }
 
@@ -326,6 +327,7 @@ function normalizarValorActividad_(sh, encabezados, cuerpo) {
  * @return {{ok:true,cambios:{tipoEntidadAsignado:number}}|{ok:false,error:string}}
  */
 function poblarTipoEntidadActividades() {
+  permitir_(['ADMIN']);
   return conLock_(() => {
     try {
       const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
@@ -388,6 +390,7 @@ function poblarTipoEntidadActividades() {
  * en la hoja Tickets para todos los tickets donde esté en 0 o vacío (excepto tickets internos).
  */
 function sincronizarPuntosTickets() {
+  permitir_(['ADMIN']);
   return conLock_(() => {
     return sincronizarPuntosTickets_interno_(ss_());
   });
@@ -440,3 +443,72 @@ function sincronizarPuntosTickets_interno_(ss) {
   return actualizados;
 }
 
+/**
+ * Obtiene el conteo actual de filas y columnas de todas las hojas de la hoja de cálculo.
+ */
+function obtenerConteoHojasActual() {
+  permitir_(['ADMIN']);
+  const ss = ss_();
+  const hojas = ss.getSheets();
+  const res = {};
+  hojas.forEach(sh => {
+    res[sh.getName()] = {
+      filas: sh.getLastRow(),
+      columnas: sh.getLastColumn()
+    };
+  });
+  return res;
+}
+
+/**
+ * Sincroniza un lote de filas saneadas hacia la hoja correspondiente en Google Sheets.
+ * Protege contra sobreescritura accidental de hojas operativas vivas.
+ */
+function sincronizarCatalogoSaneado(nombreHoja, filas, reemplazar) {
+  permitir_(['ADMIN']);
+  return conLock_(() => {
+    const permitidas = ['Clientes', 'Escuelas', 'Infraestructura', 'Materiales', 'Actividades', 'Tecnicos', 'Frecuencias_Nodos', 'Usuarios'];
+    if (!permitidas.includes(nombreHoja)) {
+      throw new Error('Hoja no permitida para sincronización directa: ' + nombreHoja);
+    }
+    if (!filas || !Array.isArray(filas) || !filas.length) {
+      return { ok: false, mensaje: 'Sin filas para sincronizar' };
+    }
+    const ss = ss_();
+    let sh = ss.getSheetByName(nombreHoja);
+    if (!sh) {
+      sh = ss.insertSheet(nombreHoja);
+    }
+
+    if (reemplazar) {
+      sh.clearContents();
+    }
+
+    const startRow = reemplazar ? 1 : sh.getLastRow() + 1;
+    const numRows = filas.length;
+    const numCols = filas[0].length;
+
+    sh.getRange(startRow, 1, numRows, numCols).setValues(filas);
+
+    if (reemplazar) {
+      sh.setFrozenRows(1);
+      sh.getRange(1, 1, 1, numCols).setFontWeight('bold');
+    }
+
+    try {
+      if (typeof limpiarMemRowsCache_ === 'function') {
+        limpiarMemRowsCache_(nombreHoja);
+      }
+      if (typeof invalidarCacheEntidad_ === 'function') {
+        invalidarCacheEntidad_(nombreHoja);
+      }
+    } catch (_) {}
+
+    return {
+      ok: true,
+      hoja: nombreHoja,
+      filasInsertadas: numRows,
+      totalFilas: sh.getLastRow()
+    };
+  });
+}

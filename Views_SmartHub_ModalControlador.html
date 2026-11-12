@@ -14,6 +14,32 @@
       if (param.startsWith('{') || param.startsWith('[')) {
         try { t = JSON.parse(param); } catch (e) { t = null; }
       }
+      if (!t && typeof _shCacheTickets_ !== 'undefined' && Array.isArray(_shCacheTickets_)) {
+        const tkSh = _shCacheTickets_.find(x => String(x.ticket_id) === String(param));
+        if (tkSh) {
+          t = Object.assign({}, tkSh);
+          const as = (typeof _shCacheAsignaciones_ !== 'undefined' && _shCacheAsignaciones_[param]) || {};
+          if (as.tecnico_nombre) t.tecnico_asignado = as.tecnico_nombre;
+          if (as.fecha_programada) t.fecha_programada = as.fecha_programada;
+          if (as.hora_programada) t.hora_programada = as.hora_programada;
+          if (as.estado_visita) t.estado_visita = as.estado_visita;
+          if (as.observacion) t.ultima_observacion_visita = as.observacion;
+          if (as.evento) t.ultimo_evento = as.evento;
+        }
+      }
+      if (!t && typeof recuperarSmartHubOfflineCache_ === 'function') {
+        const offCache = recuperarSmartHubOfflineCache_();
+        if (offCache && Array.isArray(offCache.tickets)) {
+          const tkOff = offCache.tickets.find(x => String(x.ticket_id) === String(param));
+          if (tkOff) {
+            t = Object.assign({}, tkOff);
+            const as = (offCache.asignaciones && offCache.asignaciones[param]) || {};
+            if (as.tecnico_nombre) t.tecnico_asignado = as.tecnico_nombre;
+            if (as.fecha_programada) t.fecha_programada = as.fecha_programada;
+            if (as.hora_programada) t.hora_programada = as.hora_programada;
+          }
+        }
+      }
       if (!t && typeof programacionState_ !== 'undefined' && programacionState_.dataCache && Array.isArray(programacionState_.dataCache.tickets)) {
         const tkProg = programacionState_.dataCache.tickets.find(x => String(x.ticket_id) === String(param));
         if (tkProg) {
@@ -92,6 +118,11 @@
     // Consulta asíncrona no bloqueante de la última actividad del historial y carga de la bitácora
     setTimeout(async () => {
       try {
+        if (typeof estaOffline_ === 'function' && estaOffline_()) {
+          const statusEl = document.getElementById('smarthub-historial-status');
+          if (statusEl) statusEl.innerHTML = '<span class="text-amber-700 text-xs flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">cloud_off</span> Consulta en modo local</span>';
+          return;
+        }
         const d = await api('detalleTicket', tId);
         const hist = (d && d.historial) ? d.historial : [];
         const statusEl = document.getElementById('smarthub-historial-status');
@@ -189,6 +220,9 @@
     carga(true, 'Consultando orden y técnicos asignados...');
     let tecnicosAsignados = [];
     try {
+      if (typeof estaOffline_ === 'function' && estaOffline_()) {
+        throw new Error('Offline (red no disponible)');
+      }
       const d = await api('detalleTicket', ticketId);
       const historial = (d && d.historial) || [];
 
@@ -219,7 +253,19 @@
         });
       }
     } catch (e) {
-      console.error('Error obteniendo técnicos:', e);
+      console.warn('Extrayendo técnicos locales para cierre:', e);
+      if (typeof _shCacheAsignaciones_ !== 'undefined' && _shCacheAsignaciones_[ticketId]) {
+        const as = _shCacheAsignaciones_[ticketId];
+        if (as.tecnico_id || as.tecnico_nombre) {
+          tecnicosAsignados.push({ id: as.tecnico_id || 'TEC_LOCAL', nombre: as.tecnico_nombre || 'Técnico Asignado' });
+        }
+      }
+      if (!tecnicosAsignados.length && typeof _shCacheTickets_ !== 'undefined') {
+        const tk = _shCacheTickets_.find(x => String(x.ticket_id) === String(ticketId));
+        if (tk && tk.tecnico_asignado) {
+          tecnicosAsignados.push({ id: 'TEC_LOCAL', nombre: tk.tecnico_asignado });
+        }
+      }
     } finally {
       carga(false);
     }
@@ -245,7 +291,19 @@
       });
       carga(true, 'Cerrando orden...');
       try {
+        if (typeof estaOffline_ === 'function' && estaOffline_()) {
+          throw new TypeError('Failed to fetch (offline)');
+        }
         return await api('cerrarTicket', payload);
+      } catch (errApi) {
+        if (typeof encolarAccionOffline_ === 'function' && (typeof estaOffline_ === 'function' && estaOffline_() || errApi.message.includes('fetch') || errApi.message.includes('offline') || errApi.message.includes('Network'))) {
+          encolarAccionOffline_('cerrarTicket', payload);
+          if (typeof marcarTicketLocalAtendido_ === 'function') {
+            marcarTicketLocalAtendido_(ticketId, 'Cerrado');
+          }
+          return { ok: true, offline: true, mensaje: 'Cierre guardado localmente en modo offline' };
+        }
+        throw errApi;
       } finally {
         carga(false);
       }
@@ -253,9 +311,13 @@
 
     const r = await FormKit.abrir(esquema, {});
     if (r.cancelado) return;
-    await Swal.fire('Orden Cerrada', 'Se otorgaron ' + (r.resultado && r.resultado.puntosPorTecnico ? r.resultado.puntosPorTecnico : 0) + ' puntos a cada técnico participante.', 'success');
+    if (r.resultado && r.resultado.offline) {
+      await Swal.fire('Guardado en Dispositivo (Offline)', 'El cierre de la orden ' + ticketId + ' fue registrado en tu dispositivo. Se enviará automáticamente cuando recuperes cobertura.', 'info');
+    } else {
+      await Swal.fire('Orden Cerrada', 'Se otorgaron ' + (r.resultado && r.resultado.puntosPorTecnico ? r.resultado.puntosPorTecnico : 0) + ' puntos a cada técnico participante.', 'success');
+    }
     if (typeof navegar === 'function') {
-      navegar(estado.vista || 'consultar');
+      navegar(estado.vista || 'smarthub');
     }
   }
 
@@ -266,6 +328,7 @@
   var _shFiltroTecnicoModo_ = 'programadas';
   var _shCacheTickets_ = [];
   var _shCacheAsignaciones_ = {};
+  var _shEsModoOffline_ = false;
 
   function filtrarSmartHubTecnico_(modo) {
     _shFiltroTecnicoModo_ = modo || 'programadas';
@@ -290,6 +353,12 @@
     const cont = $('#smarthubLista');
     if (!cont) return;
 
+    let bannerHtml = '';
+    if (_shEsModoOffline_) {
+      const offInfo = typeof recuperarSmartHubOfflineCache_ === 'function' ? recuperarSmartHubOfflineCache_() : null;
+      bannerHtml = typeof renderizarBannerOfflineSmartHub_ === 'function' ? renderizarBannerOfflineSmartHub_(offInfo ? offInfo.count : _shCacheTickets_.length, offInfo ? offInfo.fechaHoraFmt : '') : '';
+    }
+
     const lista = (esTecnico_ && _shFiltroTecnicoModo_ === 'todas')
       ? _shCacheTickets_
       : _shCacheTickets_.filter(t => t.estado === 'Programado');
@@ -300,7 +369,7 @@
     if (cTodas) cTodas.textContent = _shCacheTickets_.length;
 
     if (!lista.length) {
-      cont.innerHTML = `
+      cont.innerHTML = bannerHtml + `
         <div class="p-8 text-center rounded-2xl bg-surface-container-low/50 border border-slate-200/80">
           <div class="w-12 h-12 rounded-2xl bg-surface-container mx-auto flex items-center justify-center text-primary mb-3">
             <span class="material-symbols-outlined text-[28px]">task_alt</span>
@@ -313,7 +382,7 @@
       return;
     }
 
-    cont.innerHTML = `
+    cont.innerHTML = bannerHtml + `
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         ${lista.map(t => {
           const asig = _shCacheAsignaciones_[t.ticket_id] || {};
@@ -415,11 +484,20 @@
     `;
 
     try {
+      if (typeof estaOffline_ === 'function' && estaOffline_()) {
+        throw new TypeError('Failed to fetch (offline)');
+      }
       const data = await api('listarProgramacion');
       const tickets = (data && data.tickets) || [];
       const asignaciones = (data && data.asignaciones) || {};
       _shCacheTickets_ = tickets;
       _shCacheAsignaciones_ = asignaciones;
+      _shEsModoOffline_ = false;
+
+      // Persistir snapshot local para disponibilidad offline
+      if (typeof guardarSmartHubOfflineCache_ === 'function') {
+        guardarSmartHubOfflineCache_(tickets, asignaciones);
+      }
 
       const cont = $('#smarthubLista');
       if (!cont) return;
@@ -449,8 +527,44 @@
 
       renderizarListaSmartHub_();
     } catch (e) {
-      const cont = $('#smarthubLista');
-      if (cont) cont.innerHTML = `<div class="p-6 text-center text-rose-600">Error al cargar SmartHub: ${escapeHtml(e.message)}</div>`;
+      console.warn('[SmartHub] Error de red o conexión:', e);
+      let datosOffline = null;
+      if (typeof recuperarSmartHubOfflineCache_ === 'function') {
+        datosOffline = recuperarSmartHubOfflineCache_();
+      }
+
+      if (datosOffline && Array.isArray(datosOffline.tickets) && datosOffline.tickets.length > 0) {
+        _shCacheTickets_ = datosOffline.tickets;
+        _shCacheAsignaciones_ = datosOffline.asignaciones || {};
+        _shEsModoOffline_ = true;
+
+        const programados = _shCacheTickets_.filter(t => t.estado === 'Programado');
+        const porConfirmar = programados.filter(t => {
+          const asig = _shCacheAsignaciones_[t.ticket_id] || {};
+          return asig.estado_visita !== 'Confirmada';
+        });
+
+        let totalPuntos = 0;
+        if (esTecnico_) {
+          _shCacheTickets_.forEach(t => {
+            if (t.estado === 'Cerrado' || String(t.estado || '').toUpperCase() === 'CERRADO') {
+              totalPuntos += Number(t.puntos_otorgados || 0);
+            }
+          });
+        } else {
+          programados.forEach(t => { totalPuntos += Number(t.puntos_otorgados || 0); });
+        }
+
+        const elTot = $('#shKpiTotal'); if (elTot) elTot.textContent = programados.length;
+        const elAtn = $('#shKpiAtencion'); if (elAtn) elAtn.textContent = esTecnico_ ? _shCacheTickets_.length : programados.length;
+        const elCnf = $('#shKpiConfirmar'); if (elCnf) elCnf.textContent = porConfirmar.length;
+        const elPts = $('#shKpiPuntos'); if (elPts) elPts.textContent = totalPuntos + ' PTS';
+
+        renderizarListaSmartHub_();
+      } else {
+        const cont = $('#smarthubLista');
+        if (cont) cont.innerHTML = `<div class="p-6 text-center text-rose-600">Error al cargar SmartHub: ${escapeHtml(e.message)}<div class="mt-2 text-xs text-slate-500">No se encontraron órdenes en caché local. Conéctate a internet para sincronizar tu agenda inicial.</div></div>`;
+      }
     }
   }
 

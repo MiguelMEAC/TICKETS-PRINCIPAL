@@ -21,21 +21,24 @@
 
   const ADMIN_CONFIG = {
     Usuarios: { clave: 'email', campos: [['email', 'email', true], ['nombre', 'text', true], ['cedula', 'text', false], ['pin', 'password', false], ['rol', 'select', true], ['activo', 'select', true]] },
-    Clientes: { clave: 'cliente_id', campos: [['nombre_completo', 'text', true], ['telefono', 'text', false], ['ancho_banda', 'text', true], ['tecnologia', 'select', true], ['municipio', 'text', true], ['zona', 'select', true], ['latitud', 'text', false], ['longitud', 'text', false], ['nodo', 'nodo_infraestructura', false], ['fallas', 'number', false], ['telefono_respaldo', 'text', false], ['contacto_respaldo_nombre', 'text', false], ['contacto_respaldo_cargo', 'text', false], ['activo', 'select', false]] },
-    Escuelas: { clave: 'escuela_id', campos: [['sede', 'text', true], ['municipio', 'text', true], ['zona', 'select', true], ['latitud', 'text', false], ['longitud', 'text', false], ['contacto_docente', 'text', true], ['telefono', 'text', false], ['ancho_banda', 'text', true], ['codigo_dane', 'text', false], ['establecimiento', 'text', false], ['tecnologia', 'select', false], ['nodo', 'nodo_infraestructura', false], ['zona_sede', 'select', false], ['fallas', 'number', false], ['telefono_respaldo', 'text', false], ['contacto_respaldo_nombre', 'text', false], ['contacto_respaldo_cargo', 'text', false], ['activo', 'select', false]] },
+    Clientes: { clave: 'cliente_id', campos: [['nombre_completo', 'text', true], ['numero_abonado', 'text', false], ['documento', 'text', false], ['direccion', 'text', false], ['telefono', 'text', false], ['ancho_banda', 'text', true], ['tecnologia', 'select', true], ['ip_wan', 'text', false], ['municipio', 'text', true], ['zona', 'select', true], ['latitud', 'text', false], ['longitud', 'text', false], ['nodo', 'nodo_infraestructura', false], ['fallas', 'number', false], ['telefono_respaldo', 'text', false], ['contacto_respaldo_nombre', 'text', false], ['contacto_respaldo_cargo', 'text', false], ['activo', 'select', false]] },
+    Escuelas: { clave: 'escuela_id', campos: [['sede', 'text', true], ['municipio', 'text', true], ['zona', 'select', true], ['latitud', 'text', false], ['longitud', 'text', false], ['contacto_docente', 'text', true], ['telefono', 'text', false], ['ancho_banda', 'text', true], ['codigo_dane', 'text', false], ['establecimiento', 'text', false], ['tecnologia', 'select', false], ['nodo', 'nodo_infraestructura', false], ['proveedor_red', 'select', false], ['zona_sede', 'select', false], ['fallas', 'number', false], ['telefono_respaldo', 'text', false], ['contacto_respaldo_nombre', 'text', false], ['contacto_respaldo_cargo', 'text', false], ['activo', 'select', false]] },
     Actividades: { clave: 'actividad_id', campos: [['nombre_actividad', 'text', true], ['valor', 'number', true], ['horas', 'number', false], ['descripcion', 'text', true], ['tipo_entidad', 'select', true], ['activo', 'select', false]] },
-    Materiales: { clave: 'material_id', campos: [['nombre', 'text', true], ['tipo', 'text', false], ['referencia', 'text', true], ['marca', 'text', false], ['tecnologia', 'select', false], ['unidad', 'text', true], ['activo', 'select', false]] },
+    Materiales: { clave: 'material_id', campos: [['nombre', 'text', true], ['tipo', 'select', true], ['referencia', 'text', true], ['marca', 'text', false], ['tecnologia', 'select', false], ['unidad', 'select', true], ['activo', 'select', false]] },
     Infraestructura: { clave: 'infra_id', campos: [['nombre', 'text', true], ['municipio', 'text', true], ['zona', 'text', true], ['nombre_contacto', 'text', true], ['telefono_contacto', 'text', false], ['latitud', 'text', false], ['longitud', 'text', false], ['depende_de', 'nodo_infraestructura', false], ['infraestructura', 'text', false], ['contratista', 'text', false], ['tipo_sistema_energia', 'text', false], ['altura', 'text', false], ['fallas', 'number', false], ['telefono_respaldo', 'text', false], ['contacto_respaldo_nombre', 'text', false], ['contacto_respaldo_cargo', 'text', false], ['activo', 'select', false]] },
     Tecnicos: { clave: 'tecnico_id', campos: [['cedula', 'text', false], ['nombre', 'text', true], ['email', 'email', false], ['celular', 'text', true], ['zona_cobertura', 'select', true], ['puntaje_actual', 'number', true], ['especialidad', 'select', false], ['activo', 'select', false]] }
   };
 
   const OPCIONES_SELECT = {
     tecnologia: ['FTTH', 'GPON', 'RADIOENLACE', 'HFC', 'COBRE', 'SATELITAL', 'N/A'],
-    zona: ['NORTE', 'SUR', 'ESTE', 'OESTE', 'CENTRO', 'URBANA', 'RURAL', 'N/A'],
-    zona_sede: ['NORTE', 'SUR', 'ESTE', 'OESTE', 'CENTRO', 'URBANA', 'RURAL', 'N/A'],
-    zona_cobertura: ['NORTE', 'SUR', 'ESTE', 'OESTE', 'CENTRO', 'URBANA', 'RURAL', 'TODAS', 'N/A'],
+    zona: ['BARBOSA', 'SAN GIL', 'BUCARAMANGA', 'PIEDECUESTA', 'FLORIDABLANCA', 'EL CARMEN DE CHUCURI', 'CIMITARRA', 'MALAGA', 'SABANA DE TORRES'],
+    zona_sede: ['BARBOSA', 'SAN GIL', 'BUCARAMANGA', 'PIEDECUESTA', 'FLORIDABLANCA', 'EL CARMEN DE CHUCURI', 'CIMITARRA', 'MALAGA', 'SABANA DE TORRES'],
+    zona_cobertura: ['BARBOSA', 'SAN GIL', 'BUCARAMANGA', 'PIEDECUESTA', 'FLORIDABLANCA', 'EL CARMEN DE CHUCURI', 'CIMITARRA', 'MALAGA', 'SABANA DE TORRES', 'TODAS'],
     especialidad: ['FIBRA OPTICA', 'RADIOENLACE', 'SOPORTE', 'INSTALACION', 'GENERAL', 'N/A'],
-    tipo_entidad: ['CLIENTE', 'ESCUELA', 'INFRAESTRUCTURA', 'INTERNO', 'TODAS']
+    tipo_entidad: ['CLIENTE', 'ESCUELA', 'INFRAESTRUCTURA', 'INTERNO', 'TODAS'],
+    tipo: ['EQUIPO', 'CONSUMIBLE', 'HERRAMIENTA'],
+    unidad: ['UND', 'MTS', 'KIT'],
+    proveedor_red: ['RED OCA', 'ATENEA', 'STARLINK', 'TERCERO']
   };
 
   let adminState = { entidad: '', pagina: 1, paginas: 1, total: 0, limite: 20, busqueda: '', zona: '', municipio: '', especifico: '', inactivos: false, registros: [], zonas: [], municipios: [], especificos: [], esRecientes: true, indice: [], indiceListo: false };
@@ -103,7 +106,12 @@
     tipo_sistema_energia: 'Sistema Energía',
     depende_de: 'Depende de / Nodo padre',
     nodo: 'Nodo / Rebote de Conexión',
-    zona_sede: 'Zona Sede'
+    zona_sede: 'Zona Sede',
+    numero_abonado: 'N° Abonado',
+    documento: 'Documento / NIT',
+    direccion: 'Dirección de Servicio',
+    ip_wan: 'IP WAN',
+    proveedor_red: 'Proveedor de Red'
   };
 
   // Spinner profesional dentro del contenedor de tarjetas
@@ -452,6 +460,7 @@
   }
 
 window.ADMIN_CONFIG = ADMIN_CONFIG;
+window.OPCIONES_SELECT = OPCIONES_SELECT;
 window.ENTIDAD_META = ENTIDAD_META;
 window.LABELS_COLUMNAS = LABELS_COLUMNAS;
 window.adminState = adminState;

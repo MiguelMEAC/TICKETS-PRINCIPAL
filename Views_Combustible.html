@@ -1,0 +1,624 @@
+<script>
+/**
+ * Views_Combustible.html — Shell HTML y Modales para Flota & Control de Combustible.
+ * Complementado por Views_Combustible_Logica.js.html y Views_Combustible_Operaciones.js.html.
+ * Sistema de Gestión de Tickets · OCA TICS
+ */
+
+async function vistaCombustible() {
+  const container = document.getElementById('viewContainer');
+  if (!container) return;
+
+  const rol = String(window.estado?.sesion?.usuario?.rol || '').toUpperCase().trim();
+  if (!['ADMIN', 'SOPORTE', 'JEFE_SOPORTE'].includes(rol)) {
+    const vistaRetorno = rol === 'TECNICO' ? 'smarthub' : (rol === 'BODEGA' ? 'bodega' : 'consultar');
+    container.innerHTML = `
+      <div class="max-w-lg mx-auto mt-10 bg-white rounded-2xl border border-rose-200 p-6 text-center shadow-sm">
+        <div class="w-12 h-12 mx-auto rounded-xl bg-rose-50 text-rose-600 border border-rose-200 flex items-center justify-center mb-3">
+          <span class="material-symbols-outlined text-[26px]">lock</span>
+        </div>
+        <h2 class="text-base font-bold text-slate-900">Módulo Restringido a Soporte</h2>
+        <p class="text-xs text-slate-600 mt-1.5">El acceso a Control de Flota &amp; Combustible está habilitado únicamente para el equipo de Soporte.</p>
+        <button type="button" onclick="navegar('${vistaRetorno}')" class="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer">
+          <span class="material-symbols-outlined text-[16px]">arrow_back</span>
+          <span>Volver a mi vista operativa</span>
+        </button>
+      </div>
+    `;
+    return;
+  }
+
+  renderizarShellCombustible_(container);
+  if (typeof aplicarFiltrosVisualesFlotaRestaurados_ === 'function') {
+    aplicarFiltrosVisualesFlotaRestaurados_();
+  }
+  const tieneDatosEnRam = Array.isArray(window.flotaState?.vehiculos) && window.flotaState.vehiculos.length > 0;
+  const esMismoDia = window.flotaState?.fechaSnapshot === (typeof hoyColombiaYMD_ === 'function' ? hoyColombiaYMD_() : '');
+  const esSyncManual = !!document.querySelector('#btnHeaderSync .animate-spin');
+
+  if (tieneDatosEnRam && esMismoDia && typeof inicializarModuloCombustible_ === 'function') {
+    if (typeof poblarSelectoresTecnicosFlota_ === 'function') poblarSelectoresTecnicosFlota_();
+    if (typeof renderizarKpisFlota_ === 'function') renderizarKpisFlota_();
+    if (typeof renderizarTarjetasVehiculos_ === 'function') renderizarTarjetasVehiculos_();
+    if (esSyncManual) {
+      window.flotaState.tecnicosSincronizados = false;
+      await inicializarModuloCombustible_(true);
+    } else {
+      void inicializarModuloCombustible_(true);
+    }
+  } else if (typeof inicializarModuloCombustible_ === 'function') {
+    await inicializarModuloCombustible_(false);
+  }
+}
+window.vistaCombustible = vistaCombustible;
+
+function renderizarShellCombustible_(container) {
+  container.innerHTML = `
+<div id="vistaCombustible" class="flex flex-col w-full pb-8 text-on-surface animate-fadeIn">
+
+  <!-- 1. ENCABEZADO Y CONTROLES SUPERIORES -->
+  <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-1 mb-3">
+    <div>
+      <h1 class="font-headline-lg text-[18px] sm:text-[22px] font-bold text-on-surface tracking-tight flex items-center gap-2 flex-wrap">
+        <span>Control de Flota &amp; Combustible</span>
+        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+          Soporte
+        </span>
+        <span id="pillSyncFlota" class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+          <span class="material-symbols-outlined text-[12px] animate-spin">sync</span>
+          <span>Actualizando</span>
+        </span>
+      </h1>
+      <p class="text-xs text-outline mt-0.5">Gestión de odómetros diarios, tanqueadas a conveniencia y rendimiento por vehículo</p>
+    </div>
+
+    <div class="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
+      <button type="button" id="btnReporteGlobalCombustible" onclick="abrirReporteGlobalCombustible()" class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 active:scale-95 text-slate-700 text-xs font-semibold shadow-2xs transition-all cursor-pointer truncate" title="Ver análisis consolidado de la flota">
+        <span class="material-symbols-outlined text-[16px] text-primary">bar_chart</span>
+        <span>Reporte &amp; Gráficos</span>
+      </button>
+
+      <button type="button" id="btnNuevoVehiculoFlota" onclick="abrirModalNuevoVehiculo()" class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-bold text-white bg-[#FF5E14] hover:bg-[#e05210] rounded-lg shadow-xs active:scale-95 transition-all cursor-pointer truncate">
+        <span class="material-symbols-outlined text-[16px]">add</span>
+        <span>Nuevo Vehículo</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 2. PANEL EJECUTIVO DE MÉTRICAS (KPIS COMPACTOS) -->
+  <section class="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 mb-3">
+    <div class="relative overflow-hidden rounded-xl bg-surface-container-lowest p-2.5 sm:p-3 border border-slate-200/80 shadow-xs hover:border-primary/50 hover:shadow-md transition-all flex flex-col justify-between">
+      <div class="flex items-start justify-between mb-1">
+        <div>
+          <span class="font-data-mono uppercase tracking-wider text-outline font-medium text-[10px] sm:text-[11px] block">Gasto Combustible</span>
+          <div class="flex items-baseline gap-1 sm:gap-1.5 mt-0.5">
+            <span class="font-headline-xl text-[18px] sm:text-[22px] font-bold text-on-surface [font-variant-numeric:tabular-nums]" id="kpiGastoCombustibleMes">$ 0</span>
+          </div>
+        </div>
+        <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-surface-container-low flex items-center justify-center text-amber-600 border border-outline-variant/20 flex-shrink-0">
+          <span class="material-symbols-outlined text-[16px] sm:text-[18px]">local_gas_station</span>
+        </div>
+      </div>
+      <div class="text-[9px] sm:text-[10px] font-data-mono text-outline pt-1 border-t border-slate-100 flex justify-between">
+        <span>Mes actual</span>
+        <span class="text-amber-800 bg-amber-50 px-1 py-0.5 rounded border border-amber-200 font-semibold font-data-mono">Inversión</span>
+      </div>
+    </div>
+
+    <div class="relative overflow-hidden rounded-xl bg-surface-container-lowest p-2.5 sm:p-3 border border-slate-200/80 shadow-xs hover:border-primary/50 hover:shadow-md transition-all flex flex-col justify-between">
+      <div class="flex items-start justify-between mb-1">
+        <div>
+          <span class="font-data-mono uppercase tracking-wider text-outline font-medium text-[10px] sm:text-[11px] block">Kilómetros Totales</span>
+          <div class="flex items-baseline gap-1 sm:gap-1.5 mt-0.5">
+            <span class="font-headline-xl text-[18px] sm:text-[22px] font-bold text-on-surface [font-variant-numeric:tabular-nums]" id="kpiKmRecorridosMes">0 Km</span>
+          </div>
+        </div>
+        <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-surface-container-low flex items-center justify-center text-blue-600 border border-outline-variant/20 flex-shrink-0">
+          <span class="material-symbols-outlined text-[16px] sm:text-[18px]">route</span>
+        </div>
+      </div>
+      <div class="text-[9px] sm:text-[10px] font-data-mono text-outline pt-1 border-t border-slate-100 flex justify-between">
+        <span>Mes actual</span>
+        <span class="text-blue-800 bg-blue-50 px-1 py-0.5 rounded border border-blue-200 font-semibold font-data-mono">Recorrido</span>
+      </div>
+    </div>
+
+    <div class="relative overflow-hidden rounded-xl bg-surface-container-lowest p-2.5 sm:p-3 border border-slate-200/80 shadow-xs hover:border-primary/50 hover:shadow-md transition-all flex flex-col justify-between">
+      <div class="flex items-start justify-between mb-1">
+        <div>
+          <span class="font-data-mono uppercase tracking-wider text-outline font-medium text-[10px] sm:text-[11px] block">Rendimiento Flota</span>
+          <div class="flex items-baseline gap-1 sm:gap-1.5 mt-0.5">
+            <span class="font-headline-xl text-[18px] sm:text-[22px] font-bold text-on-surface [font-variant-numeric:tabular-nums]" id="kpiRendimientoFlota">0 Km/Gal</span>
+          </div>
+        </div>
+        <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-surface-container-low flex items-center justify-center text-emerald-600 border border-outline-variant/20 flex-shrink-0">
+          <span class="material-symbols-outlined text-[16px] sm:text-[18px]">speed</span>
+        </div>
+      </div>
+      <div class="text-[9px] sm:text-[10px] font-data-mono text-outline pt-1 border-t border-slate-100 flex justify-between gap-1">
+        <span id="kpiRendimientoSub" class="truncate">Con tanqueo</span>
+        <span class="text-emerald-800 bg-emerald-50 px-1 py-0.5 rounded border border-emerald-200 font-semibold font-data-mono shrink-0">Eficiencia</span>
+      </div>
+    </div>
+
+    <div class="relative overflow-hidden rounded-xl bg-surface-container-lowest p-2.5 sm:p-3 border border-slate-200/80 shadow-xs hover:border-primary/50 hover:shadow-md transition-all flex flex-col justify-between">
+      <div class="flex items-start justify-between mb-1">
+        <div>
+          <span class="font-data-mono uppercase tracking-wider text-outline font-medium text-[10px] sm:text-[11px] block">Parque Automotor</span>
+          <div class="flex items-baseline gap-1 sm:gap-1.5 mt-0.5">
+            <span class="font-headline-xl text-[18px] sm:text-[22px] font-bold text-on-surface [font-variant-numeric:tabular-nums]" id="kpiTotalVehiculos">0</span>
+          </div>
+        </div>
+        <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-surface-container-low flex items-center justify-center text-primary border border-outline-variant/20 flex-shrink-0">
+          <span class="material-symbols-outlined text-[16px] sm:text-[18px]">two_wheeler</span>
+        </div>
+      </div>
+      <div class="text-[9px] sm:text-[10px] font-data-mono text-outline pt-1 border-t border-slate-100 flex justify-between items-center gap-1">
+        <span class="truncate">Activos</span>
+        <span class="text-slate-700 bg-slate-100 px-1 py-0.5 rounded border border-slate-200 font-semibold font-data-mono whitespace-nowrap shrink-0">Motos/Autos</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. BARRA DE FILTROS Y BÚSQUEDA -->
+  <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 p-2 bg-white rounded-xl border border-slate-200/80 shadow-2xs mb-3">
+    <div class="relative flex-1 max-w-md">
+      <label for="filtroBuscarVehiculo" class="sr-only">Buscar vehículo</label>
+      <span class="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-[16px] text-slate-400">search</span>
+      <input type="text" id="filtroBuscarVehiculo" oninput="filtrarTarjetasVehiculosDebounced_()" placeholder="Buscar placa, modelo, técnico..." class="no-mayus w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#FF5E14] focus:bg-white text-slate-700 font-sans">
+    </div>
+
+    <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:pb-0">
+      <button type="button" onclick="cambiarFiltroTipoVehiculo_('TODOS')" id="btnFiltroTipo_TODOS" class="filtro-tipo-btn inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold rounded-lg bg-slate-800 text-white transition-all cursor-pointer shadow-2xs whitespace-nowrap shrink-0">
+        <span>Todos</span>
+      </button>
+      <button type="button" onclick="cambiarFiltroTipoVehiculo_('MOTO')" id="btnFiltroTipo_MOTO" class="filtro-tipo-btn inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/80 transition-all cursor-pointer whitespace-nowrap shrink-0">
+        <span class="material-symbols-outlined text-[14px]">two_wheeler</span>
+        <span>Motos</span>
+      </button>
+      <button type="button" onclick="cambiarFiltroTipoVehiculo_('CAMIONETA')" id="btnFiltroTipo_CAMIONETA" class="filtro-tipo-btn inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/80 transition-all cursor-pointer whitespace-nowrap shrink-0">
+        <span class="material-symbols-outlined text-[14px]">local_shipping</span>
+        <span>Camionetas</span>
+      </button>
+      <button type="button" onclick="cambiarFiltroTipoVehiculo_('SIN_ASIGNAR')" id="btnFiltroTipo_SIN_ASIGNAR" class="filtro-tipo-btn inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/80 transition-all cursor-pointer whitespace-nowrap shrink-0">
+        <span class="material-symbols-outlined text-[14px]">inventory_2</span>
+        <span>En Reserva</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- 4. GRID DE TARJETAS DE VEHÍCULOS -->
+  <div id="gridTarjetasVehiculos" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
+    <div class="col-span-full py-12 text-center text-slate-400 text-xs">
+      <div class="inline-block animate-spin rounded-full h-8 w-8 border-2 border-slate-300 border-t-[#FF5E14] mb-2"></div>
+      <div class="font-data-mono">Cargando parque automotor y odómetros...</div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL 1: KM INICIAL (SALIDA) -->
+<div id="modalKmInicialFlota" onclick="if(event.target===this)cerrarModalesFlota_()" class="fixed inset-0 z-[9500] flex items-center justify-center p-3 bg-slate-900/60 backdrop-blur-sm hidden">
+  <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md overflow-hidden animate-fadeIn">
+    <div class="bg-slate-50 px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <span class="material-symbols-outlined text-[20px] text-emerald-600">wb_twilight</span>
+        <div>
+          <h3 class="text-xs sm:text-sm font-bold text-slate-800">Registrar Km Inicial (Salida)</h3>
+          <p id="subtituloModalKmInicial" class="text-[11px] text-slate-500 font-mono"></p>
+        </div>
+      </div>
+      <button type="button" onclick="cerrarModalesFlota_()" class="text-slate-400 hover:text-slate-600 text-lg font-bold cursor-pointer">&times;</button>
+    </div>
+    <form id="formKmInicialFlota" onsubmit="enviarKmInicialFlota_(event)" class="p-4 space-y-3">
+      <input type="hidden" id="inputKmIni_vehiculoId">
+      <div>
+        <label for="inputKmIni_fecha" class="block text-[11px] font-semibold text-slate-600 mb-1">Fecha de la Jornada (Permite retroactiva)</label>
+        <input type="date" id="inputKmIni_fecha" onchange="consultarFechaSalidaFlota_()" required class="w-full text-xs px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#FF5E14]">
+        <div id="alertaSalidaRetro" class="hidden mt-1.5 px-2.5 py-1 text-[10.5px] font-medium rounded-lg bg-amber-50 text-amber-800 border border-amber-200"></div>
+      </div>
+      <div>
+        <label for="inputKmIni_km" class="block text-[11px] font-semibold text-slate-600 mb-1">Kilometraje Inicial (Odómetro Salida)</label>
+        <input type="number" id="inputKmIni_km" min="1" step="1" required placeholder="Ej: 12500" oninput="this.dataset.userEdited='1'" class="w-full text-sm font-mono font-bold px-3 py-2 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#FF5E14]">
+        <div id="ayudaKmAnterior" class="text-[10px] text-slate-400 mt-0.5"></div>
+      </div>
+      <div>
+        <label for="inputKmIni_obs" class="block text-[11px] font-semibold text-slate-600 mb-1">Observaciones (Opcional)</label>
+        <input type="text" id="inputKmIni_obs" placeholder="Ej: Salida a mantenimiento en Barbosa" class="no-mayus w-full text-xs px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#FF5E14]">
+      </div>
+      <div class="pt-2 flex justify-end gap-2">
+        <button type="button" onclick="cerrarModalesFlota_()" class="px-3 py-1.5 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer">Cancelar</button>
+        <button type="submit" id="btnGuardarKmInicial" class="px-4 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-sm cursor-pointer">Guardar Salida</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL 2: KM FINAL (LLEGADA / CIERRE DE JORNADA) -->
+<div id="modalKmFinalFlota" onclick="if(event.target===this)cerrarModalesFlota_()" class="fixed inset-0 z-[9500] flex items-center justify-center p-3 bg-slate-900/60 backdrop-blur-sm hidden">
+  <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md overflow-hidden animate-fadeIn">
+    <div class="bg-slate-50 px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <span class="material-symbols-outlined text-[20px] text-blue-600">flag</span>
+        <div>
+          <h3 class="text-xs sm:text-sm font-bold text-slate-800">Registrar Km Final (Cierre Jornada)</h3>
+          <p id="subtituloModalKmFinal" class="text-[11px] text-slate-500 font-mono"></p>
+        </div>
+      </div>
+      <button type="button" onclick="cerrarModalesFlota_()" class="text-slate-400 hover:text-slate-600 text-lg font-bold cursor-pointer">&times;</button>
+    </div>
+    <form id="formKmFinalFlota" onsubmit="enviarKmFinalFlota_(event)" class="p-4 space-y-3">
+      <input type="hidden" id="inputKmFin_vehiculoId">
+      <div>
+        <label for="inputKmFin_fecha" class="block text-[11px] font-semibold text-slate-600 mb-1">Fecha de la Jornada (Permite retroactiva)</label>
+        <input type="date" id="inputKmFin_fecha" onchange="consultarFechaLlegadaFlota_()" required class="w-full text-xs px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#FF5E14]">
+        <div id="ayudaKmFinalBase" class="hidden mt-1.5 px-2.5 py-1 text-[10.5px] font-medium rounded-lg bg-slate-50 text-slate-700 border border-slate-200"></div>
+      </div>
+      <div>
+        <label for="inputKmFin_km" class="block text-[11px] font-semibold text-slate-600 mb-1">Kilometraje Final (Odómetro Llegada)</label>
+        <input type="number" id="inputKmFin_km" min="1" step="1" required placeholder="Ej: 12580" oninput="this.dataset.userEdited='1';calcularRecorridoEnVivo_()" class="w-full text-sm font-mono font-bold px-3 py-2 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#FF5E14]">
+        <div id="badgeRecorridoVivo" class="mt-1 px-2.5 py-1 text-xs font-bold rounded-lg bg-blue-50 text-blue-700 hidden"></div>
+      </div>
+      <div>
+        <label for="inputKmFin_obs" class="block text-[11px] font-semibold text-slate-600 mb-1">Observaciones (Opcional)</label>
+        <input type="text" id="inputKmFin_obs" placeholder="Ej: Regreso a base sin novedad" class="no-mayus w-full text-xs px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#FF5E14]">
+      </div>
+      <div class="pt-2 flex justify-end gap-2">
+        <button type="button" onclick="cerrarModalesFlota_()" class="px-3 py-1.5 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer">Cancelar</button>
+        <button type="submit" id="btnGuardarKmFinal" class="px-4 py-1.5 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-sm cursor-pointer">Cerrar Jornada</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL 3: RECIBO DE COMBUSTIBLE / TANQUEADA -->
+<div id="modalTanqueadaFlota" onclick="if(event.target===this)cerrarModalesFlota_()" class="fixed inset-0 z-[9500] flex items-center justify-center p-3 bg-slate-900/60 backdrop-blur-sm hidden">
+  <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md max-h-[92vh] flex flex-col overflow-hidden animate-fadeIn">
+    <div class="bg-slate-50 px-4 py-3 border-b border-slate-200 flex items-center justify-between shrink-0">
+      <div class="flex items-center gap-2">
+        <span class="material-symbols-outlined text-[20px] text-[#FF5E14]">local_gas_station</span>
+        <div>
+          <h3 class="text-xs sm:text-sm font-bold text-slate-800">Registrar Recibo de Combustible</h3>
+          <p id="subtituloModalTanqueo" class="text-[11px] text-slate-500 font-mono"></p>
+        </div>
+      </div>
+      <button type="button" onclick="cerrarModalesFlota_()" class="text-slate-400 hover:text-slate-600 text-lg font-bold cursor-pointer">&times;</button>
+    </div>
+    <form id="formTanqueadaFlota" onsubmit="enviarTanqueadaFlota_(event)" class="p-4 space-y-3 overflow-y-auto flex-1">
+      <input type="hidden" id="inputTanq_vehiculoId">
+      <div>
+        <label for="inputTanq_fecha" class="block text-[11px] font-semibold text-slate-600 mb-1">Fecha del Recibo (Retroactiva)</label>
+        <input type="date" id="inputTanq_fecha" required class="w-full text-xs px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#FF5E14]">
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label for="inputTanq_valor" class="block text-[11px] font-semibold text-slate-600 mb-1">Valor Total ($ COP)</label>
+          <input type="number" id="inputTanq_valor" step="1" min="1" required placeholder="Ej: 25000" oninput="calcularPrecioGalonVivo_()" class="w-full text-xs font-mono font-bold px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#FF5E14]">
+        </div>
+        <div>
+          <label for="inputTanq_galones" class="block text-[11px] font-semibold text-slate-600 mb-1">Galones (Opcional)</label>
+          <input type="number" id="inputTanq_galones" step="0.01" min="0" placeholder="Ej: 1.45" oninput="calcularPrecioGalonVivo_()" class="w-full text-xs font-mono font-bold px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#FF5E14]">
+        </div>
+      </div>
+      <div id="badgePrecioGalonVivo" class="px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px] text-slate-500 font-mono text-right">Si el recibo no indica galones, déjalo vacío.</div>
+      <div class="pt-2 flex justify-end gap-2">
+        <button type="button" onclick="cerrarModalesFlota_()" class="px-3 py-1.5 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer">Cancelar</button>
+        <button type="submit" id="btnGuardarTanqueada" class="px-4 py-1.5 text-xs font-bold text-white bg-[#FF5E14] hover:bg-[#e05210] rounded-lg shadow-sm cursor-pointer">Guardar Recibo</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL 4: REGISTRAR / EDITAR VEHÍCULO -->
+<div id="modalNuevoVehiculoFlota" onclick="if(event.target===this)cerrarModalesFlota_()" class="fixed inset-0 z-[9500] flex items-center justify-center p-3 bg-slate-900/60 backdrop-blur-sm hidden">
+  <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md max-h-[92vh] flex flex-col overflow-hidden animate-fadeIn">
+    <div class="bg-slate-50 px-4 py-3 border-b border-slate-200 flex items-center justify-between shrink-0">
+      <div class="flex items-center gap-2">
+        <span class="material-symbols-outlined text-[20px] text-primary">directions_car</span>
+        <div>
+          <h3 id="tituloModalVehiculo" class="text-xs sm:text-sm font-bold text-slate-800">Registrar Nuevo Vehículo</h3>
+          <p class="text-[11px] text-slate-500">Parque automotor oficial de OCA TICS</p>
+        </div>
+      </div>
+      <button type="button" onclick="cerrarModalesFlota_()" class="text-slate-400 hover:text-slate-600 text-lg font-bold cursor-pointer">&times;</button>
+    </div>
+    <form id="formVehiculoFlota" onsubmit="enviarVehiculoFlota_(event)" class="p-4 space-y-3 overflow-y-auto flex-1">
+      <input type="hidden" id="inputVeh_id">
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label for="inputVeh_tipo" class="block text-[11px] font-semibold text-slate-600 mb-1">Tipo de Vehículo</label>
+          <select id="inputVeh_tipo" onchange="toggleCamposTipoVehiculo_()" required class="w-full text-xs px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#FF5E14]">
+            <option value="MOTO">MOTO</option>
+            <option value="CAMIONETA">CAMIONETA</option>
+          </select>
+        </div>
+        <div>
+          <label for="inputVeh_placa" class="block text-[11px] font-semibold text-slate-600 mb-1">Placa</label>
+          <input type="text" id="inputVeh_placa" required placeholder="Ej: ABC-12D" class="w-full text-xs uppercase font-mono font-bold px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#FF5E14]">
+        </div>
+      </div>
+      <div>
+        <label for="inputVeh_nombre" class="block text-[11px] font-semibold text-slate-600 mb-1">Nombre Identificador Operativo</label>
+        <input type="text" id="inputVeh_nombre" required placeholder="Ej: CAMIONETA FIBRA BUCARAMANGA / MOTO 02" class="w-full text-xs px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#FF5E14]">
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label for="inputVeh_marca" class="block text-[11px] font-semibold text-slate-600 mb-1">Marca / Modelo</label>
+          <input type="text" id="inputVeh_marca" placeholder="Ej: Yamaha XTZ 125" class="w-full text-xs px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#FF5E14]">
+        </div>
+        <div>
+          <label for="inputVeh_zona" class="block text-[11px] font-semibold text-slate-600 mb-1">Zona Base</label>
+          <select id="inputVeh_zona" class="w-full text-xs px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#FF5E14]">
+            <option value="BUCARAMANGA">BUCARAMANGA</option>
+            <option value="SAN GIL">SAN GIL</option>
+            <option value="BARBOSA">BARBOSA</option>
+            <option value="LOS SANTOS">LOS SANTOS</option>
+            <option value="PIEDECUESTA">PIEDECUESTA</option>
+            <option value="CIMITARRA">CIMITARRA</option>
+            <option value="EL CARMEN DE CHUCURI">EL CARMEN DE CHUCURI</option>
+            <option value="MALAGA">MALAGA</option>
+            <option value="SABANA DE TORRES">SABANA DE TORRES</option>
+          </select>
+        </div>
+      </div>
+      <div id="campoVeh_tecnicoPrincipal">
+        <label for="inputVeh_tecnicoId" class="block text-[11px] font-semibold text-slate-600 mb-1" id="labelVeh_tecnicoPrincipal">Técnico Asignado (o Conductor Principal)</label>
+        <select id="inputVeh_tecnicoId" class="w-full text-xs px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#FF5E14]">
+          <option value="SIN_ASIGNAR">[Sin Asignar / En Reserva / Bodega]</option>
+        </select>
+      </div>
+      <div id="campoVeh_tecnicoSecundario" class="hidden">
+        <label for="inputVeh_tecnicoSecundarioId" class="block text-[11px] font-semibold text-slate-600 mb-1">Segundo Técnico (Acompañante / Cuadrilla Fibra)</label>
+        <select id="inputVeh_tecnicoSecundarioId" class="w-full text-xs px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#FF5E14]">
+          <option value="">[Sin Segundo Técnico]</option>
+        </select>
+      </div>
+      <div id="gridVeh_odometros" class="grid grid-cols-1 gap-2">
+        <div id="grupoVeh_kmInicial">
+          <label for="inputVeh_kmBase" id="labelVeh_kmBase" class="block text-[11px] font-semibold text-slate-600 mb-1">Kilometraje Inicial Base (Km)</label>
+          <input type="number" id="inputVeh_kmBase" min="0" step="1" required placeholder="Ej: 25400" oninput="sincronizarKmActualDesdeBaseFlota_()" class="w-full text-xs font-mono font-bold px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#FF5E14]">
+        </div>
+        <div id="grupoVeh_kmActual" class="hidden">
+          <label for="inputVeh_kmActual" class="block text-[11px] font-semibold text-slate-600 mb-1">Odómetro Actual (Km)</label>
+          <input type="number" id="inputVeh_kmActual" min="0" step="1" placeholder="Ej: 25400" oninput="marcarKmActualEditadoManual_()" class="w-full text-xs font-mono font-bold px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#FF5E14]">
+        </div>
+      </div>
+      <p id="ayudaVeh_odometros" class="text-[10px] text-slate-400 leading-snug">El Km Inicial Base define el punto de partida del vehículo antes de sus jornadas.</p>
+
+      <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+        <button type="button" id="btnBajaVehiculo" onclick="confirmarBajaVehiculoFlota_()" class="hidden inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg cursor-pointer">
+          <span class="material-symbols-outlined text-[14px]">delete</span>
+          <span>Dar de baja</span>
+        </button>
+        <div class="flex items-center gap-2 ml-auto">
+          <button type="button" onclick="cerrarModalesFlota_()" class="px-3 py-1.5 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer">Cancelar</button>
+          <button type="submit" id="btnGuardarVehiculo" class="px-4 py-1.5 text-xs font-bold text-white bg-slate-800 hover:bg-slate-900 rounded-lg shadow-sm cursor-pointer">Guardar Vehículo</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL 5: HISTORIAL / TELEMETRÍA DEL VEHÍCULO -->
+<div id="modalHistorialVehiculoFlota" onclick="if(event.target===this)cerrarModalesFlota_()" class="fixed inset-0 z-[9500] flex items-center justify-center p-3 bg-slate-900/60 backdrop-blur-sm hidden">
+  <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden animate-fadeIn">
+    <div class="bg-slate-50 px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <span class="material-symbols-outlined text-[20px] text-primary">history</span>
+        <div>
+          <h3 id="tituloHistorialVehiculo" class="text-sm font-bold text-slate-800">Historial de Odómetros y Tanqueadas</h3>
+          <p id="subtituloHistorialVehiculo" class="text-[11px] text-slate-500 font-mono"></p>
+        </div>
+      </div>
+      <button type="button" onclick="cerrarModalesFlota_()" class="text-slate-400 hover:text-slate-600 text-lg font-bold cursor-pointer">&times;</button>
+    </div>
+    <div class="p-4 overflow-y-auto space-y-4 flex-1">
+      <div>
+        <h4 class="text-xs font-bold text-slate-700 mb-2 flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-[15px] text-blue-600">route</span>
+          <span>Bitácora de Kilómetros Diarios</span>
+        </h4>
+        <div class="overflow-x-auto border border-slate-200 rounded-lg">
+          <table class="w-full text-[11px] text-left">
+            <thead class="bg-slate-100 text-slate-600 font-bold border-b border-slate-200">
+              <tr>
+                <th class="p-2">Fecha</th>
+                <th class="p-2">Técnico</th>
+                <th class="p-2">Km Inicial</th>
+                <th class="p-2">Km Final</th>
+                <th class="p-2">Recorrido</th>
+                <th class="p-2 text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="tablaHistorialJornadasBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div>
+        <h4 class="text-xs font-bold text-slate-700 mb-2 flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-[15px] text-amber-600">local_gas_station</span>
+          <span>Historial de Tanqueadas de Combustible</span>
+        </h4>
+        <div class="overflow-x-auto border border-slate-200 rounded-lg">
+          <table class="w-full text-[11px] text-left">
+            <thead class="bg-slate-100 text-slate-600 font-bold border-b border-slate-200">
+              <tr>
+                <th class="p-2">Fecha</th>
+                <th class="p-2">Valor Pagado</th>
+                <th class="p-2">Galones</th>
+                <th class="p-2">Precio/Gal</th>
+                <th class="p-2 text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="tablaHistorialTanqueadasBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="bg-slate-50 px-4 py-2.5 border-t border-slate-200 flex justify-end">
+      <button type="button" onclick="cerrarModalesFlota_()" class="px-3.5 py-1.5 text-xs font-bold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg cursor-pointer">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL 6: REPORTE GLOBAL Y GRÁFICOS -->
+<div id="modalReporteGlobalCombustible" onclick="if(event.target===this)cerrarModalesFlota_()" class="fixed inset-0 z-[9500] flex items-center justify-center p-3 bg-slate-900/60 backdrop-blur-sm hidden">
+  <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden animate-fadeIn">
+    <div class="bg-slate-50 px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="material-symbols-outlined text-[20px] text-primary">bar_chart</span>
+        <div class="min-w-0">
+          <h3 class="text-sm font-bold text-slate-800 truncate">Reporte Ejecutivo de Flota &amp; Rendimiento</h3>
+          <p id="subtituloReporteGlobal" class="text-[11px] text-slate-500 truncate"></p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button type="button" id="btnExportarCsvFlota" onclick="exportarCsvFlota_()" class="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg cursor-pointer" title="Descargar tabla consolidada en CSV">
+          <span class="material-symbols-outlined text-[14px] text-emerald-700">download</span>
+          <span>CSV</span>
+        </button>
+        <button type="button" onclick="cerrarModalesFlota_()" class="text-slate-400 hover:text-slate-600 text-lg font-bold cursor-pointer">&times;</button>
+      </div>
+    </div>
+    <div class="px-4 py-2.5 bg-white border-b border-slate-200 flex flex-wrap items-end gap-2">
+      <div>
+        <label for="inputRepFlota_desde" class="block text-[10px] font-semibold text-slate-500 mb-0.5">Desde</label>
+        <input type="date" id="inputRepFlota_desde" class="text-xs px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#FF5E14]">
+      </div>
+      <div>
+        <label for="inputRepFlota_hasta" class="block text-[10px] font-semibold text-slate-500 mb-0.5">Hasta</label>
+        <input type="date" id="inputRepFlota_hasta" class="text-xs px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#FF5E14]">
+      </div>
+      <button type="button" id="btnAplicarFiltroRepFlota" onclick="aplicarFiltroReporteFlota_()" class="px-3 py-1 text-xs font-bold text-white bg-slate-800 hover:bg-slate-900 rounded-lg cursor-pointer">Aplicar</button>
+      <div class="flex items-center gap-1 ml-auto">
+        <button type="button" onclick="setPresetReporteFlota_('mes_actual')" class="px-2 py-1 text-[10.5px] font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-md cursor-pointer">Este mes</button>
+        <button type="button" onclick="setPresetReporteFlota_('mes_anterior')" class="px-2 py-1 text-[10.5px] font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-md cursor-pointer">Mes anterior</button>
+      </div>
+    </div>
+    <div class="p-4 overflow-y-auto space-y-4 flex-1">
+      <div id="resumenTiposFlota" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+      <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+        <h4 class="text-xs font-bold text-slate-700 mb-2 flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-[14px] text-emerald-600">speed</span>
+          <span>Rendimiento por Vehículo (Km / Galón)</span>
+        </h4>
+        <div id="contenedorGraficoBarrasRendimiento" class="space-y-2"></div>
+      </div>
+
+      <div>
+        <h4 class="text-xs font-bold text-slate-700 mb-2 flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-[14px] text-primary">table_chart</span>
+          <span>Tabla Consolidada del Periodo</span>
+        </h4>
+        <div class="overflow-x-auto border border-slate-200 rounded-lg">
+          <table class="w-full text-[11px] text-left">
+            <thead class="bg-slate-100 text-slate-600 font-bold border-b border-slate-200">
+              <tr>
+                <th class="p-2">Vehículo</th>
+                <th class="p-2">Tipo</th>
+                <th class="p-2">Km Recorridos</th>
+                <th class="p-2">Galones</th>
+                <th class="p-2">Gasto Total</th>
+                <th class="p-2">Rendimiento</th>
+                <th class="p-2">Costo/Km</th>
+              </tr>
+            </thead>
+            <tbody id="tablaConsolidadaFlotaBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="bg-slate-50 px-4 py-2.5 border-t border-slate-200 flex justify-end">
+      <button type="button" onclick="cerrarModalesFlota_()" class="px-3.5 py-1.5 text-xs font-bold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg cursor-pointer">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL 7: EDITAR JORNADA DE KILOMETRAJE -->
+<div id="modalEditarJornadaFlota" onclick="if(event.target===this)cerrarModalEdicionLogFlota_('modalEditarJornadaFlota')" class="fixed inset-0 z-[9600] flex items-center justify-center p-3 bg-slate-900/60 backdrop-blur-sm hidden">
+  <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md overflow-hidden animate-fadeIn">
+    <div class="bg-slate-50 px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <span class="material-symbols-outlined text-[20px] text-blue-600">edit_calendar</span>
+        <div>
+          <h3 class="text-xs sm:text-sm font-bold text-slate-800">Editar Jornada de Kilometraje</h3>
+          <p id="subtituloModalEditJornada" class="text-[11px] text-slate-500 font-mono"></p>
+        </div>
+      </div>
+      <button type="button" onclick="cerrarModalEdicionLogFlota_('modalEditarJornadaFlota')" class="text-slate-400 hover:text-slate-600 text-lg font-bold cursor-pointer">&times;</button>
+    </div>
+    <form id="formEditJornadaFlota" onsubmit="enviarEditarJornadaFlota_(event)" class="p-4 space-y-3">
+      <input type="hidden" id="inputEditJor_registroId">
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label for="inputEditJor_fecha" class="block text-[11px] font-semibold text-slate-600 mb-1">Fecha</label>
+          <input type="date" id="inputEditJor_fecha" required class="w-full text-xs px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#FF5E14]">
+        </div>
+        <div>
+          <label for="inputEditJor_tecnicoId" class="block text-[11px] font-semibold text-slate-600 mb-1">Técnico</label>
+          <select id="inputEditJor_tecnicoId" class="w-full text-xs px-2 py-1.5 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#FF5E14]"></select>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label for="inputEditJor_kmIni" class="block text-[11px] font-semibold text-slate-600 mb-1">Km Inicial</label>
+          <input type="number" id="inputEditJor_kmIni" min="1" step="1" required class="w-full text-xs font-mono font-bold px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#FF5E14]">
+        </div>
+        <div>
+          <label for="inputEditJor_kmFin" class="block text-[11px] font-semibold text-slate-600 mb-1">Km Final (0 si abierta)</label>
+          <input type="number" id="inputEditJor_kmFin" min="0" step="1" class="w-full text-xs font-mono font-bold px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#FF5E14]">
+        </div>
+      </div>
+      <div>
+        <label for="inputEditJor_obs" class="block text-[11px] font-semibold text-slate-600 mb-1">Observaciones</label>
+        <input type="text" id="inputEditJor_obs" placeholder="Detalle o corrección" class="no-mayus w-full text-xs px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#FF5E14]">
+      </div>
+      <div class="pt-2 flex justify-end gap-2">
+        <button type="button" onclick="cerrarModalEdicionLogFlota_('modalEditarJornadaFlota')" class="px-3 py-1.5 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer">Cancelar</button>
+        <button type="submit" id="btnGuardarEditJornada" class="px-4 py-1.5 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-sm cursor-pointer">Guardar Cambios</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL 8: EDITAR RECIBO DE COMBUSTIBLE -->
+<div id="modalEditarTanqueadaFlota" onclick="if(event.target===this)cerrarModalEdicionLogFlota_('modalEditarTanqueadaFlota')" class="fixed inset-0 z-[9600] flex items-center justify-center p-3 bg-slate-900/60 backdrop-blur-sm hidden">
+  <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md max-h-[92vh] flex flex-col overflow-hidden animate-fadeIn">
+    <div class="bg-slate-50 px-4 py-3 border-b border-slate-200 flex items-center justify-between shrink-0">
+      <div class="flex items-center gap-2">
+        <span class="material-symbols-outlined text-[20px] text-[#FF5E14]">receipt_long</span>
+        <div>
+          <h3 class="text-xs sm:text-sm font-bold text-slate-800">Editar Recibo de Combustible</h3>
+          <p id="subtituloModalEditTanqueada" class="text-[11px] text-slate-500 font-mono"></p>
+        </div>
+      </div>
+      <button type="button" onclick="cerrarModalEdicionLogFlota_('modalEditarTanqueadaFlota')" class="text-slate-400 hover:text-slate-600 text-lg font-bold cursor-pointer">&times;</button>
+    </div>
+    <form id="formEditTanqueadaFlota" onsubmit="enviarEditarTanqueadaFlota_(event)" class="p-4 space-y-3 overflow-y-auto flex-1">
+      <input type="hidden" id="inputEditTanq_id">
+      <div>
+        <label for="inputEditTanq_fecha" class="block text-[11px] font-semibold text-slate-600 mb-1">Fecha del Recibo</label>
+        <input type="date" id="inputEditTanq_fecha" required class="w-full text-xs px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#FF5E14]">
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label for="inputEditTanq_valor" class="block text-[11px] font-semibold text-slate-600 mb-1">Valor Total ($ COP)</label>
+          <input type="number" id="inputEditTanq_valor" step="1" min="1" required placeholder="Ej: 25000" oninput="calcularPrecioGalonEditVivo_()" class="w-full text-xs font-mono font-bold px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#FF5E14]">
+        </div>
+        <div>
+          <label for="inputEditTanq_galones" class="block text-[11px] font-semibold text-slate-600 mb-1">Galones (Opcional)</label>
+          <input type="number" id="inputEditTanq_galones" step="0.01" min="0" placeholder="Ej: 1.45" oninput="calcularPrecioGalonEditVivo_()" class="w-full text-xs font-mono font-bold px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#FF5E14]">
+        </div>
+      </div>
+      <div id="badgeEditPrecioGalonVivo" class="px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px] text-slate-500 font-mono text-right">Si el recibo no indica galones, déjalo vacío.</div>
+      <div class="pt-2 flex justify-end gap-2">
+        <button type="button" onclick="cerrarModalEdicionLogFlota_('modalEditarTanqueadaFlota')" class="px-3 py-1.5 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer">Cancelar</button>
+        <button type="submit" id="btnGuardarEditTanqueada" class="px-4 py-1.5 text-xs font-bold text-white bg-[#FF5E14] hover:bg-[#e05210] rounded-lg shadow-sm cursor-pointer">Guardar Cambios</button>
+      </div>
+    </form>
+  </div>
+</div>
+  `;
+}
+</script>

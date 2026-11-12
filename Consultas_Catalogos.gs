@@ -431,9 +431,22 @@ function invalidarCacheEntidad_(entidad){
     _memMaestroZonas = null;
   } catch (e) {}
 }
+const CAMPOS_SELECT_PERMITIDOS_ = {
+  Clientes: ['zona', 'municipio', 'tecnologia', 'nodo', 'ancho_banda'],
+  Escuelas: ['zona', 'municipio', 'tecnologia', 'nodo', 'ancho_banda', 'proveedor_red'],
+  Infraestructura: ['zona', 'municipio', 'infraestructura', 'contratista', 'tipo_sistema_energia'],
+  Actividades: ['tipo_entidad'],
+  Materiales: ['tipo', 'unidad', 'marca', 'tecnologia'],
+  Tecnicos: ['zona_cobertura', 'especialidad'],
+  Frecuencias_Nodos: ['nodo_nombre', 'canal_mhz', 'referencia_equipo', 'estado']
+};
+
 function obtenerOpcionesSelect(entidad, campo){
   usuario_();
-  if (!HEADERS[entidad] || HEADERS[entidad].indexOf(campo) < 0) throw new Error('Campo no válido: ' + entidad + '.' + campo);
+  const permitidos = CAMPOS_SELECT_PERMITIDOS_[entidad];
+  if (!permitidos || permitidos.indexOf(campo) < 0) {
+    throw new Error('Campo no permitido para selector: ' + entidad + '.' + campo);
+  }
   const key = 'opts_' + entidad + '_' + campo;
   let cache = null;
   try { cache = CacheService.getScriptCache(); const hit = cache.get(key); if (hit) return JSON.parse(hit); } catch (e) {}

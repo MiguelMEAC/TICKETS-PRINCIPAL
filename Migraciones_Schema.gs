@@ -303,8 +303,13 @@ function actualizarBaseDeDatos() {
         'puntajes_tecnicos',
         'mapa_zonas_entidades',
         'mapa_telefonos_entidades',
-        'mapa_telefonos_entidades_v2'
+        'mapa_telefonos_entidades_v2',
+        'flota_schema_ok_v1',
+        'usr_activos_v1'
       ]);
+      if (typeof invalidarCacheFlota_ === 'function') {
+        invalidarCacheFlota_();
+      }
       Logger.log('[OK] Cachés de servidor invalidadas.');
     } catch (e) {
       Logger.log('[-] Aviso invalidando cachés: ' + e.message);

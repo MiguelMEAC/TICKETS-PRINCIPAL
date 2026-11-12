@@ -4,6 +4,233 @@
 
 ---
 
+## [TANDA 172 - Nov 2026] - AUDITORÍA INTEGRAL, REFACTORIZACIÓN EN 5 PASOS Y ULTRA-FLUIDEZ CERO JANK
+- **Paso 1: Blindaje Crítico de Seguridad (P0)**
+  - Reemplazo de `eval()` dinámico en `ejecutarApi` por whitelist estricta `API_PUBLICA_` y token HMAC mandatorio.
+  - Eliminación de contraseñas hardcodeadas (`admin2026`, `prueba`), autorregistros silenciosos y fallback en texto plano.
+  - Retiro del botón de bypass administrativo público en `Views_Auth_Perfiles.html`.
+  - Aislamiento de endpoints administrativos y catálogos con `permitir_(['ADMIN'])`, `conLock_()` y `CAMPOS_SELECT_PERMITIDOS_`.
+- **Paso 2: Corrección de Bugs Críticos (P1) y Fugas RBAC**
+  - Corrección de `ReferenceError: values is not defined` en `Views_Admin_CRUD.html` para Materiales.
+  - Corrección de template literals rotos `\${opcionesPrioridad}` en `Views_Dashboard_Filtros.html`.
+  - Mitigación de fugas de datos en Bodega: ofuscación de direcciones de servicio, teléfonos y coordenadas GPS en DTOs.
+  - Preservación de evidencias históricas en Drive sin enviar a la papelera archivos anteriores.
+  - Generación de IDs atómicos (`id_()`) en `Modulo_Frecuencias.gs` eliminando colisiones `FRQ-NaN`.
+- **Paso 3: Integridad de Base de Datos y Sincronización en Cascada**
+  - Desacoplamiento de columnas no canónicas en `Tickets`: la edición de tickets sincroniza directamente las tablas maestras (`Clientes`, `Escuelas`, `Infraestructura`) e invalida caché.
+  - Normalización de prefijo canónico `CLI-` en `registrarNuevoCliente`.
+  - Propagación en cascada de renombramiento de nodos desde `Infraestructura.nombre` hacia `Clientes.nodo`, `Escuelas.nodo` y `Frecuencias_Nodos.nodo_nombre`.
+- **Paso 4: Fluidez Extrema "Cero-Jank" y Caché Inteligente**
+  - Reemplazo de invalidación indiscriminada de caché por mapeo granular por dominio de mutación (`prog_`, `tk_mesa_`, `flota_`).
+  - Utilización de `structuredClone` nativo con fallback seguro.
+  - Implementación de `debounce()` (200ms) en barras de búsqueda de Programación, Bodega y Flota/Combustible.
+  - Persistencia de modo de vista de tarjetas en `localStorage` (`teleops_dashboard_view_mode`).
+- **Paso 5: Modularización Estricta (<800L), Offline Aislado y Validación Final**
+  - Desacoplamiento de sparklines SVG a `Views_Dashboard_Sparklines.html` (171 líneas), reduciendo `Views_Dashboard_Filtros.html` de 794 a 630 líneas.
+  - Desacoplamiento de exportación y modales a `Views_Combustible_Export.html` (62 líneas), reduciendo `Views_Combustible_Logica.js.html` de 792 a 736 líneas.
+  - Reducción de `App.js.html` a 795 líneas. CERO archivos >= 800 líneas en todo el proyecto.
+  - Aislamiento estricto de caché offline por usuario en `App_OfflineManager.html`.
+  - Verificación transversal en Google Chrome CDP con 0 errores JavaScript de consola y captura en `capturas/172_paso5_modularizacion_final/`.
+
+---
+
+## [TANDA 158 - Nov 2026] - MÓDULO INTEGRAL DE CONTROL DE FLOTA, KILOMETRAJE Y COMBUSTIBLE (CARDS INTERACTIVAS)
+- **1. Arquitectura y Modelo de Datos (`Core.gs` y `Modulo_Combustible.gs`):**
+  - **Esquemas Idempotentes:** Creación automática y aseguramiento de 3 nuevas hojas en Google Sheets: `Vehiculos` (12 columnas), `Control_Kilometraje` (10 columnas) y `Control_Combustible` (11 columnas).
+  - **Cálculo de Rendimiento Matemático Consolidado:** Métricas de rendimiento agrupadas por período `Σ(Km Recorridos) / Σ(Galones)` y costo `Σ(COP) / Σ(Km)`, eliminando distorsiones por tanqueadas parciales o a conveniencia ($15.000, $30.000, 1.2 gal).
+  - **Endpoint Nativo de Técnicos (`obtenerTecnicosParaFlota`):** Serialización robusta y consumo directo sin colisión de permisos.
+- **2. Interfaz Canónica y Experiencia de Usuario (UI/UX):**
+  - **Acceso Exclusivo de Oficina en Sidebar:** Nueva pestaña dedicada `🚗 Flota & Combustible` con badge de estado.
+  - **Bento KPIs Ejecutivos:** Tarjetas resumen de Inversión Total en Combustible, Kilómetros Recorridos en el Mes, Rendimiento Promedio de Flota (Km/Gal) y Parque Automotor Activo.
+  - **Diseño de Tarjetas por Vehículo (Card Standard):** En lugar de formularios planos repetitivos, cada vehículo cuenta con su tarjeta interactiva con odómetro actual, técnico asignado, rendimiento del mes y botones contextuales directos: `[🌅 Salida]`, `[🏁 Llegada]`, `[⛽ Tanqueo]` y `[📊 Detalle]`.
+  - **Soporte de Fechas Retroactivas:** Modales de Km Inicial, Km Final y Tanqueada permiten seleccionar fechas pasadas (arranque desde 1 de Noviembre 2026).
+  - **Cálculos en Tiempo Real en Modal:** Cálculo dinámico de recorrido diario en vivo al escribir odómetro de llegada y cálculo de precio por galón en vivo al escribir valor y galones.
+- **3. Verificación E2E y Smoke Test Transversal en Vivo (CDP):**
+  - Smoke test transversal de las 4 vistas maestras: Mesa de Tickets, Programación & Agenda, SmartHub Cuadrillas y Auditoría & Cierres operando al 100%.
+  - Flujo completo verificado: Creación de vehículo `CAMIONETA FIBRA BUCARAMANGA` (`OPQ-456`), registro de salida (45.000 Km), registro de llegada (45.085 Km, 85 Km de jornada), registro de tanqueo (2.50 Gal, $40.000 COP a $16.000/Gal) y consulta de historial.
+  - CERO errores de consola en la ejecución.
+  - Evidencia fotográfica documentada en `capturas/158_modulo_flota_combustible/` (12 capturas).
+
+---
+
+## [TANDA 157 - Nov 2026] - CARGA Y SINCRONIZACIÓN MAESTRA DE BASE DE DATOS SANEADA A GOOGLE SHEETS EN LA NUBE
+- **1. Inyección Atómica y Segura por Lotes a Google Sheets:**
+  - **Canal Seguro RPC:** Conexión a través del endpoint transaccional `sincronizarCatalogoSaneado` en `Migraciones_Datos.gs` ejecutado desde sesión autenticada de Administrador (`mdamiguelcossio@gmail.com`).
+  - **Inyección por Bloques de 350 Filas:** División y subida escalonada de 5,749 registros maestros para garantizar latencia controlada y cero pérdida de paquetes.
+  - **Blindaje Estricto de Hojas Vivas Operativas:** Las hojas con tickets vivos (`Tickets` con 15 órdenes, `Asignaciones` con 62 eventos y `Registro_Cambios` con 194 bitácoras) se mantuvieron 100% INTACTAS y protegidas.
+- **2. Resultados de Sincronización Exacta (100% Coincidencia):**
+  - **Usuarios:** 9 filas × 7 columnas (8 usuarios activos con cédula y roles configurados).
+  - **Tecnicos:** 13 filas × 8 columnas (12 cuadrillas con cédula, teléfono a 10 dígitos y zona).
+  - **Actividades:** 33 filas × 7 columnas (32 actividades con ortografía corregida y las 4 internas).
+  - **Materiales:** 540 filas × 8 columnas (539 materiales oficiales con unidades y tipo select).
+  - **Infraestructura:** 411 filas × 19 columnas (410 nodos con coordenadas 100% decimales).
+  - **Frecuencias_Nodos:** 227 filas × 13 columnas (226 radioenlaces homologados con nodos de infra).
+  - **Clientes:** 1,683 filas × 20 columnas (1,682 clientes con abonado, documento, dirección, IP WAN y nodos amarrados).
+  - **Escuelas:** 1,593 filas × 21 columnas (1,592 sedes educativas con código DANE íntegro de 12 dígitos y `proveedor_red`).
+- **3. Ejecución de Rutinas de Saneamiento y Metadatos:**
+  - Ejecución de `actualizarBaseDeDatos()` en backend GAS, normalizando claves, refrescando cachés en memoria y validando integridad en 24.42 segundos (`ok: true`).
+- **4. Despliegue y Verificación en Vivo (Versión @45):**
+  - Despliegue en producción con `clasp push --force` y `clasp deploy` versión 45 (`AKfycby_X4bT2HQ1S3m6lN8Bu98tHiU7kMUgQd6Vr5i3nBBEvHX-bLPd5I7ubFpFq604Abl_BA`).
+  - Smoke test transversal en navegador con CDP:
+    - Mesa de Tickets cargada con tarjetas unificadas canónicas y datos operativos intactos.
+    - Programación & Agenda, SmartHub Cuadrillas y Auditoría & Cierres operando normalmente.
+    - Catálogos & CRUDs: Clientes, Escuelas y Materiales validados visualmente con los nuevos datos saneados.
+    - CERO errores de consola (`[]`).
+  - Evidencias gráficas registradas en `capturas/157_sincronizacion_maestra_bd/`.
+
+---
+
+## [TANDA 156 - Nov 2026] - HOMOLOGACIÓN DE ESQUEMAS MAESTROS SANEADOS, ZONAS CANÓNICAS DE SANTANDER Y ESTUDIO DE VIABILIDAD
+- **1. Sincronización y Blindaje de Esquemas en Backend (`Core.gs`):**
+  - **Ampliación de `HEADERS.Clientes`:** Incorporación de las columnas `numero_abonado`, `documento`, `direccion` e `ip_wan`.
+  - **Ampliación de `HEADERS.Escuelas`:** Incorporación de la columna `proveedor_red` (`RED OCA`, `ATENEA`, `STARLINK`, `TERCERO`).
+  - Cumplimiento de regla inmutable: 412 líneas (< 800 líneas).
+- **2. Parametrización y Restricción Estricta en Catálogos & CRUDs (`Views_Admin_Filtros.html`):**
+  - **`ADMIN_CONFIG.Clientes` y `ADMIN_CONFIG.Escuelas`:** Sincronización de nuevos campos para renderizado dinámico en tablas y formularios de edición.
+  - **Restricción a Select en Materiales:** `tipo` (`EQUIPO`, `CONSUMIBLE`, `HERRAMIENTA`) y `unidad` (`UND`, `MTS`, `KIT`) convertidos a dropdown `<select>` inalterable por texto libre.
+  - **Homologación de 9 Zonas Canónicas de Santander:** Actualización de `OPCIONES_SELECT.zona` con `BARBOSA`, `SAN GIL`, `BUCARAMANGA`, `PIEDECUESTA`, `FLORIDABLANCA`, `EL CARMEN DE CHUCURI`, `CIMITARRA`, `MALAGA`, `SABANA DE TORRES`.
+  - **Exportación Global:** `window.OPCIONES_SELECT = OPCIONES_SELECT;` para garantizar fallback en FormKit.
+  - Cumplimiento de regla inmutable: 486 líneas (< 800 líneas).
+- **3. Blindaje de Formularios Dinámicos (`FormEsquemas_Tickets.js.html`):**
+  - Actualización de `GRUPOS_ENTIDAD.Clientes` y `GRUPOS_ENTIDAD.Escuelas` con los nuevos campos de negocio.
+  - Forzado de opciones de catálogo (`select`) en `construirEsquemaEntidad` para `Materiales` y `Escuelas`.
+  - Compactación de exportaciones globales vía `Object.assign(window, ...)` manteniendo el archivo estrictamente en 776 líneas (< 780 líneas).
+- **4. Despliegue y Verificación en Vivo (Versión @44):**
+  - Sincronización con GAS: `clasp push --force` (55 archivos sincronizados sin colisiones).
+  - Despliegue en producción: `clasp deploy` versión 44 (`AKfycby_X4bT2HQ1S3m6lN8Bu98tHiU7kMUgQd6Vr5i3nBBEvHX-bLPd5I7ubFpFq604Abl_BA`).
+  - Verificación transversal en navegador Chrome con CDP:
+    - Autenticación administrativa con usuario real `mdamiguelcossio@gmail.com` y credencial de sistema.
+    - Recorrido completo en las 4 vistas principales: Mesa de Tickets, Programación Bento/Kanban, SmartHub Cuadrillas y Auditoría & Cierres.
+    - Inspección en Catálogos & CRUDs: Clientes con 20 registros reales cargados (`CLI-0219`, `CLI-0205`), tab Materiales abierto, y modal FormKit de Creación con selectores `<select>` validados.
+    - CERO errores en consola JavaScript (`[]`).
+    - Evidencias gráficas almacenadas en subcarpeta dedicada `capturas/156_esquemas_maestros_saneados/`.
+- **5. Documento Ejecutivo: Análisis del Problema y Estudio de Viabilidad:**
+  - Creación del artefacto `ANALISIS_PROBLEMA_Y_ESTUDIO_VIABILIDAD.md` detallando la transición del Excel monolítico hacia TeleOps, silos de datos, baches de información (54.9% sin teléfono, 53.7% sin nodo, 26.3% sin GPS), matriz comparativa y viabilidad técnica, operativa, económica y legal.
+
+---
+
+## [03:55 AM - Nov 2026] - IMPLEMENTACIÓN INTEGRAL DEL PLAN MAESTRO DE BLINDAJE (HOT/COLD, CIERRE 7:00 PM, WEB PUSH Y COMPRESIÓN)
+- **1. Infraestructura de Almacenamiento Dual (Hot vs Cold Storage):**
+  - **Ampliación de Esquemas en `Core.gs`:** Declaración canónica de `Tickets_Historico`, `Asignaciones_Historico` y `Registro_Cambios_Historico` con exactamente las mismas cabeceras.
+  - **Sincronización Automática en `Migraciones_Schema.gs`:** Creación idempotente de las 3 hojas históricas en `BD TICKETS` con inmovilización de fila 1 y estilo canónico `#0d6efd`.
+- **2. Motor de Archivado Transaccional y Cierre Automático a las 7:00 PM:**
+  - **Archivado Atómico con `LockService` en `Tickets_CicloVida.gs`:** Función `ejecutarArchivadoTrimestral_interno_` que extrae en lote tickets `'Cerrado'` o `'Cancelado'` con más de 90 días, transfiere sus asignaciones e historial pericial, y purga la hoja activa en orden descendente. Los tickets vivos NUNCA se mueven.
+  - **Cierre Diario de Jornada 7:00 PM:** Función `ejecutarCierreJornada7PM_()` que detecta órdenes con `fecha_programada <= hoy` en estado `'Programado'`, las pasa automáticamente a `'PENDIENTE_REPROGRAMACION'` con registro en `Asignaciones` y bitácora, alertando a Programación en oficina para su reagendamiento.
+  - **Instalador de Triggers Desatendidos:** Función `instalarTriggersDesatendidos()` que programa el cierre a las 19:00 horas diario y el archivado el día 1 de cada mes a las 3:00 AM.
+- **3. Búsqueda Transparente con Fallback Histórico (`Consultas_Tickets.gs` & `Views_SmartHub_ModalMarkup.html`):**
+  - Si un ticket no existe en la hoja activa `Tickets`, `detalleTicket(id)` consulta automáticamente en `Tickets_Historico` y sus eventos en `Asignaciones_Historico`.
+  - Despliegue del badge distintivo `[📁 Registro Histórico Archivado]` en el modal SmartHub con protección estricta en modo de solo lectura inmutable (sin botones de edición/cancelación).
+- **4. Purgado Total de Correos Operativos y Sistema Web Push:**
+  - **Eliminación Física en `Notificaciones.gs`:** `MailApp.sendEmail` fue erradicado de `enviarEmailSeguro_`, reservando el 100% de la cuota de `MailApp` para el PIN OTP de inicio de sesión en `Seguridad_Sesion.gs`.
+  - **Notificaciones Web Push Nativas en `UI_CentroNotificaciones.html`:** Integración de `Notification.requestPermission()`, disparador de notificaciones nativas en el sistema operativo / móvil PWA (`emitirNotificacionWebPush_`) y sintetizador de audio Chime vía Web Audio API (cero dependencias externas, 100% offline).
+- **5. Compresión Client-Side de Fotos en Oficina (`FormKit_TicketsWidgets.js.html`):**
+  - Calibración de `tfRedimensionarImagen`: límite de dimensión máxima a `1200px` (para fotos verticales y horizontales) con calidad Canvas JPEG `0.72` e interpolación de alta calidad. Reduce imágenes de 4 MB a ~180 KB antes de viajar a Google Drive.
+- **6. Verificación Transversal en Navegador (Edge CDP):**
+  - Modal SmartHub con ticket histórico: badge `📁 Registro Histórico Archivado` y aviso de Cold Storage verificados visualmente.
+  - Web Push & Chime Audio: verificados y ejecutados con éxito en la consola (`chimeRunsOk: true`).
+  - Smoke test transversal en 4 vistas principales (Mesa, Programación, SmartHub, Auditoría) con CERO errores en consola (`[]`).
+  - Evidencias gráficas guardadas en `capturas/155_blindaje_hot_cold_y_webpush/`.
+
+---
+
+## [02:35 AM - Nov 2026] - AUDITORÍA ARQUITECTÓNICA EXHAUSTIVA DE ESTILOS Y MATRIZ DE RIESGOS POST-REESTRUCTURACIÓN ESTÁTICA
+- **1. Análisis Exhaustivo de Casos Análogos en Todo el Código Fuente:**
+  - **Identificación de 4 Categorías Críticas de Riesgo:**
+    1. *Clases Dinámicas Construidas en JavaScript:* Funciones auxiliares (`obtenerBadgeEstadoTicket_`, `obtenerBadgePrioridadTicket_`, simulador de roles, etc.) que asignan clases dinámicas como strings.
+    2. *Valores Arbitrarios con Sintaxis de Corchetes (`[#...]`):* Clases personalizadas como `bg-[#FF5E14]`, `text-[#FF5E14]`, `border-t-[#FF5E14]`.
+    3. *Colisión de Especificidad y Directivas `!important`:* Reglas en CSS inline/componentes que sobrepasaban la especificidad responsiva (`.hidden { display: none !important; }` vs `sm:block`).
+    4. *Visibilidad Condicional Responsiva vs Dispositivos Móviles:* Elementos que requerían `@media` explícito para evitar fugas entre resoluciones móviles (<1024px) y PC (>=1024px).
+  - **Extracción de Tokens de Todo el Proyecto:** Análisis de 54 archivos (`.gs` y `.html`), procesando 5,018 tokens candidatos y consolidando 1,277 reglas válidas en `Tailwind_Static.html`.
+- **2. Cobertura Total y Blindaje Implementado:**
+  - Inclusión de paletas de roles de simulación (`bg-violet-600`, `bg-lime-700`, `bg-teal-600`, `bg-cyan-800`), conectores de timeline (`bg-emerald-300`), estados operativos y badges compactos.
+  - Normalización de reglas inline de `Index.html`: retiro de `!important` en `.hidden` para permitir que modificadores `sm:`, `md:`, `lg:` funcionen sin conflicto.
+  - Estricta separación responsive de barra inferior móvil: oculta al 100% en pantallas >= 1024px y activa en <= 1023px.
+- **3. Verificación Transversal Automatizada en Navegador (Edge CDP):**
+  - **Pruebas en PC (1440×900):** `#mobileBottomNav` con `display: none`, `#btnCrearTicket` con `rgb(255, 94, 20)` y texto blanco, analizador RF AirView con SVG activo y 33 enlaces.
+  - **Simulador de Roles:** Todos los 8 badges con colores exactos renderizados (`rgb(124, 58, 237)`, `rgb(77, 124, 15)`, `rgb(13, 148, 136)`, etc.).
+  - **Pruebas en Móvil (390×844):** Barra inferior táctil con 7 botones activa y padding-bottom compensado.
+  - **Smoke Test de 4 Vistas:** Mesa de Tickets, Programación Bento/Kanban, SmartHub Cuadrillas y Auditoría sin ningún error en consola (`[]`).
+  - Evidencias gráficas: subcarpeta `capturas/154_auditoria_exhaustiva_estilos/`.
+
+---
+
+## [02:25 AM - Nov 2026] - CORRECCIÓN INTEGRAL DE ESTÉTICA DESKTOP (PC), BOTÓN + NUEVO TICKET Y ANALIZADOR ESPECTRAL RF AIRVIEW
+- **1. Ocultamiento Estricto de Barra Táctil Móvil en Vista PC / Escritorio:**
+  - **Aislamiento en `CSS_Components.html`:** Adición de reglas `@media (min-width: 1024px) { .bottom-nav-mobile { display: none !important; } }` y `@media (max-width: 1023px) { .bottom-nav-mobile { display: flex !important; } body { padding-bottom: 56px; } }`.
+  - **Doble blindaje en `Index.html`:** Incorporación de la clase `lg:hidden` en el elemento `<nav id="mobileBottomNav">`.
+  - **Resultado:** En pantallas de PC / escritorio (>= 1024px), la barra inferior móvil desaparece completamente, evitando sobreponerse o tapar las tarjetas de tickets.
+- **2. Corrección del Botón "+ Nuevo Ticket" (`#btnCrearTicket`):**
+  - **Causa Raíz:** El token `bg-[#FF5E14]` no había sido procesado por el extractor de clases estático debido a la exclusión del carácter `#`, provocando que el botón se renderizara con fondo transparente y texto blanco invisible.
+  - **Solución:** Re-compilación exhaustiva del motor estático `Tailwind_Static.html` incorporando los 1,486 tokens completos del proyecto (incluyendo clases arbitrarias `#FF5E14`, `#0B132B`, `border-t-[#FF5E14]`, etc.).
+  - **Resultado:** El botón "+ Nuevo Ticket" se renderiza en naranja telecom oficial `#FF5E14` (`rgb(255, 94, 20)`) con texto blanco nítido, sombra y comportamiento reactivo.
+- **3. Restauración del Analizador de Espectro RF AirView (`#seccionTabEspectro`):**
+  - **Causa Raíz:** En `Index.html`, la regla inline `.hidden { display: none !important; }` forzaba `!important` sobre la clase `.hidden`, impidiendo que las reglas responsivas de Tailwind (`sm:block`) de `<section id="seccionTabEspectro" class="hidden sm:block">` anularan el ocultamiento en pantallas de escritorio.
+  - **Solución:** Retiro de `!important` en `.hidden { display: none; }` en `Index.html`, permitiendo la cascada CSS responsiva natural.
+  - **Resultado:** El gráfico de espectro RF AirView en SVG (curvas Gaussianas de canales UNII-1/2A, UNII-2C DFS, UNII-3 y UNII-5/6G, píldoras de colisión y barras de zoom) se visualiza y opera inmediatamente al abrir cualquier torre o nodo.
+- **4. Verificación Transversal Automatizada (Edge CDP):**
+  - `bNavDisplay`: `"none"` en escritorio (`bNavHiddenOnDesktop: true`).
+  - `bNavDisplay`: `"flex"` en móvil 390×844 con 7 botones táctiles.
+  - `btnBg`: `"rgb(255, 94, 20)"` y `btnColor: "rgb(255, 255, 255)"`.
+  - `secDisplay`: `"block"` y `hasSvg: true` con `viewBox: "0 0 1200 230"`.
+  - Cero errores de consola (`[]`) recorriendo las 4 vistas (Mesa, Programación, SmartHub, Auditoría).
+  - Evidencias gráficas guardadas en `capturas/153_estetica_pc_y_frecuencias_spectrum/`.
+
+---
+
+## [02:05 AM - Nov 2026] - BLINDAJE DEFINITIVO ANTI-MALA COBERTURA: TAILWIND CSS ESTÁTICO PRE-COMPILADO (CERO DEPENDENCIAS EXTERNAS, ZERO-FOUC)
+- **1. Arquitectura de Estilos 100% Determinista (Sin Fluctuación ni Latencia Externa):**
+  - **Eliminación Total de `cdn.tailwindcss.com`:** Se suprimió la dependencia externa de red hacia los servidores de Cloudflare de Tailwind. La aplicación ya NO descarga un compilador JIT de 400 KB en tiempo de ejecución.
+  - **Pre-compilación Estática Completa (`Tailwind_Static.html`):** Se compilaron estáticamente las más de 1,320 clases y utilidades CSS utilizadas por todas las vistas del proyecto (preflight reset, layout flexbox/grid, espaciados, bordes, estados responsivos `@media lg:`, y paleta oficial OCA TICS).
+  - **Inyección Directa en el Payload Servido por Google Apps Script:** Mediante `<?!= include('Tailwind_Static'); ?>`, el CSS completo (99.5 KB) viaja embebido dentro del HTML entregado por GAS. El navegador móvil del técnico recibe el 100% de los estilos en 0ms sin requerir ni una sola petición HTTP saliente adicional.
+  - **Doble Escudo Crítico Anti-FOUC (`<head>` en `Index.html`):** Reglas CSS inline críticas que restringen el logotipo a `max-height: 40px`, ocultan el sidebar móvil antes del parseo de scripts y garantizan que `.hidden` se aplique de inmediato incluso durante los primeros 5 milisegundos de carga.
+- **2. Resultados de Auditoría y Verificación en Navegador (Edge CDP):**
+  - `hasExternalCdnScript`: `false` (cero llamadas externas).
+  - `hasStaticTailwindStyle`: `true` (99,503 bytes de CSS estático embebido).
+  - `logoBounds`: `{ w: 74, h: 40 }` (dimensiones exactas sin desbordamiento).
+  - `bottomNavFound`: `true` con 7 elementos interactivos.
+  - `classesWork`: `display: "none"`, `padding: "16px"`, `borderRadius: "16px"` verificadas con `getComputedStyle`.
+  - Smoke test transversal en 4 vistas (Mesa, Programación, SmartHub, Auditoría) con CERO errores de consola (`[]`).
+  - Evidencias gráficas registradas en `capturas/152_blindaje_tailwind_local_embebido/`.
+
+---
+
+## [01:45 AM - Nov 2026] - MODO OFFLINE-FIRST PWA RESILIENTE (SMARTHUB), REDISEÑO PROPORCIONAL DE MODALES Y BARRA TÁCTIL MÓVIL
+- **1. Modo Offline-First para Técnicos en Terreno (SmartHub PWA Resiliente):**
+  - **Persistencia Local Segura (`App_OfflineManager.html`):** Almacenamiento no volátil en `localStorage` (`teleops_sh_offline_tickets`) de órdenes descargadas, datos completos de abonados, cuadrillas asignadas, teléfonos de contacto directo y coordenadas GPS.
+  - **Arranque Resiliente sin Cobertura (`manejarArranqueOffline_`):** Corrección del flujo de arranque en `App.js.html`. Si la Web App se abre o se recarga sin conexión celular, el sistema ya NO destruye la sesión ni expulsa al técnico; restaura la sesión local hidratada y navega directo a la agenda descargada.
+  - **Ficha Técnica y Detalle de Orden sin Internet:** Apertura instantánea del modal SmartHub consumiendo la caché local cuando no hay red, garantizando acceso a números de teléfono (click-to-copy) y coordenadas para navegación.
+  - **Buzón de Salida Local (`teleops_sh_offline_outbox`):** Registro de cierres de orden y atenciones en campo sin cobertura encolados localmente, con marcado visual de la tarjeta como atendida.
+  - **Sincronización Automática con Google Sheets:** Detección de conectividad restaurada (`window.addEventListener('online')` y ejecución de `sincronizarOutboxOffline_`), enviando todas las órdenes pendientes y notificando al usuario.
+  - **Caché de Contingencia en Mesa de Tickets:** Respaldo automático de tickets en `teleops_mesa_offline_cache` que previene pantallas de error si la red falla en el dashboard.
+- **2. Rediseño Proporcional y Ergonómico del Modal SmartHub:**
+  - **Eliminación de Altura Fija Rígida:** Reemplazo de `height: 90vh !important` por `height: auto !important; max-height: 92vh !important;` en `CSS_Components.html`.
+  - **Eliminación de Vacíos Blancos Redundantes:** En órdenes compactas (ej: `#INT-0010`), la altura se adaptó de 754px a 529px (diferencia de solo 2px contra el contenido), eliminando 225 píxeles de espacio blanco muerto.
+  - **Supresión de Doble Contenedor:** Eliminación del marco duplicado (`border`, `rounded-2xl`, `shadow-modal`) en `Views_SmartHub_ModalMarkup.html`, integrando la tarjeta de forma orgánica con el popup de SweetAlert2.
+  - **Alineación Natural de Acciones:** Retiro de `justify-between` en la columna derecha para evitar que los bloques tácticos se dispersen artificialmente.
+- **3. Barra de Navegación Inferior Táctil Móvil (`#mobileBottomNav`):**
+  - **Reglas CSS Nativas Fijas:** Implementación en `CSS_Components.html` de `.bottom-nav-mobile` (`position: fixed; bottom: 0; left: 0; right: 0; height: 56px; z-index: 50;`) y `.bottom-nav-item` con soporte de `safe-area-inset-bottom`.
+  - **Distribución Ergonómica en Columna:** Ícono centrado arriba (20px) y texto de vista abajo (10px) con distribución uniforme `flex: 1` para uso con una sola mano.
+  - **Conjunto Completo de Botones Táctiles:**
+    - `Tickets` (`consultar`)
+    - `Agenda` (`programar`)
+    - `SmartHub` (`smarthub`)
+    - `Auditoría` (`auditoria`)
+    - `Catálogos` (`admin`, con control reactivo de permisos por rol)
+    - `Menú` (`toggleSidebar(true)`, acceso directo al menú lateral completo y Frecuencias RF)
+  - **Estado Activo Reactivo:** Resaltado automático en color naranja telecom (`#ea580c`) con ícono ampliado al navegar entre vistas.
+- **4. Identidad Oficial OCA TICS y Filtros RF:**
+  - **Favicon Oficial:** Ícono SVG con símbolo de telecomunicaciones y triple arco concéntrico en naranja OCA TICS (`#FF5E14`) + PNGs 32x32 y 64x64.
+  - **Rango Espectral 5100 MHz:** Corrección del filtro en el motor de frecuencias para incluir 5100 MHz dentro de UNII-1.
+- **5. Diagnóstico y Arquitectura de Blindaje Anti-FOUC:**
+  - Análisis técnico del Flash of Unstyled Content derivado del peso del script JIT de Tailwind CDN (400 KB) bajo redes 2G/3G lentas.
+  - Definición de estrategia de CSS crítico nativo y almacenamiento local de motor de estilos.
+- **6. Verificación en Vivo y Calidad:**
+  - Desplegado a Google Apps Script con `npx @google/clasp push --force` (54 archivos sincronizados).
+  - Smoke test transversal en navegador Edge vía CDP recorriendo las 4 vistas con CERO errores de consola (`[]`).
+  - Evidencias guardadas en `capturas/150_modo_offline_pwa_resiliente/` y `capturas/151_modal_proporcional_y_bottom_nav_mobile/`.
+
+---
+
 ## [09:35 PM] - ZOOM POR ZONAS ESPECTRALES AIRVIEW, INSPECTOR DE APs EN ZONA Y MODO PANTALLA COMPLETA
 - **1. Selector Interactivo de Zoom por Banda Espectral (Toolbar de Enfoque):**
   - Incorporación de píldoras de acceso rápido para expandir zonas de alta densidad de radiofrecuencia:

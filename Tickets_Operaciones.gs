@@ -200,12 +200,10 @@ function editarTicketAdmin(d) {
       }
     }
 
-    // 6. Evidencias: se REEMPLAZAN (las anteriores van a la papelera de Drive)
+    // 6. Evidencias: se conservan los archivos históricos en Drive y se actualiza el enlace vigente
     if (Array.isArray(d.evidencias) && d.evidencias.length > 0) {
       const urlPrev = String(t.evidencias_url || '').trim();
-      if (urlPrev) eliminarEvidenciasDrive_(urlPrev.split(/\n+/));
       const nuevasUrls = guardarEvidencias_(d.evidencias, t.ticket_id);
-      // SOBRESCRIBIR (no concatenar) el listado vigente de evidencias del ticket.
       const urlFinal = nuevasUrls.join('\n');
       audit_(u, 'Tickets', t.ticket_id, 'MODIFICACION_ADMIN', 'evidencias_url', urlPrev, urlFinal, motivo);
       cambios.evidencias_url = urlFinal;
@@ -344,21 +342,35 @@ function editarTicket(ticketIdOObjeto, datos, motivo) {
         cambios.direccion_servicio = dir;
         huboCambios = true;
       }
-      if (tel && tel !== t.telefono_entidad) {
-        cambios.telefono_entidad = tel;
-        huboCambios = true;
-      }
-      if (zona && zona !== t.zona) {
-        cambios.zona = zona;
-        huboCambios = true;
-      }
-      if (lat && lat !== t.latitud) {
-        cambios.latitud = lat;
-        huboCambios = true;
-      }
-      if (lng && lng !== t.longitud) {
-        cambios.longitud = lng;
-        huboCambios = true;
+
+      // Sincronizar actualización de contacto y georreferencia en la entidad maestra (modelo normalizado)
+      if (nuevoTipoEntidad !== 'INTERNO' && nuevoEntidadId) {
+        try {
+          const mapaHojaEnt = { CLIENTE: 'Clientes', ESCUELA: 'Escuelas', INFRAESTRUCTURA: 'Infraestructura' };
+          const nombreHoja = mapaHojaEnt[nuevoTipoEntidad];
+          if (nombreHoja) {
+            const filasEnt = rows_(nombreHoja);
+            const claveId = (nuevoTipoEntidad === 'CLIENTE') ? 'cliente_id' : (nuevoTipoEntidad === 'ESCUELA' ? 'escuela_id' : 'infra_id');
+            const entReg = filasEnt.find(x => normId(x[claveId]) === normId(nuevoEntidadId) || (nuevoTipoEntidad === 'ESCUELA' && normId(x.codigo_dane) === normId(nuevoEntidadId)));
+            if (entReg && entReg._row) {
+              const updatesEnt = {};
+              if (tel && String(entReg.telefono || entReg.telefono_contacto || '') !== tel) {
+                if (nuevoTipoEntidad === 'INFRAESTRUCTURA') updatesEnt.telefono_contacto = tel;
+                else updatesEnt.telefono = tel;
+              }
+              if (zona && String(entReg.zona || '') !== zona) updatesEnt.zona = zona;
+              if (lat && String(entReg.latitud || '') !== lat) updatesEnt.latitud = lat;
+              if (lng && String(entReg.longitud || '') !== lng) updatesEnt.longitud = lng;
+
+              if (Object.keys(updatesEnt).length > 0) {
+                update_(nombreHoja, entReg._row, updatesEnt);
+                invalidarCacheEntidad_(nombreHoja);
+              }
+            }
+          }
+        } catch (errSyncEnt) {
+          console.warn('[editarTicket] Aviso actualizando entidad maestra:', errSyncEnt);
+        }
       }
     }
 
@@ -466,25 +478,29 @@ function registrarNuevoCliente(datos) {
     if (!nombre) throw new Error('El nombre del cliente es obligatorio.');
 
     const registros = rows_('Clientes');
-    const id = id_('CLI', 'Clientes', 'cliente_id', registros);
+    const id = id_('CLI-', 'Clientes', 'cliente_id', registros);
 
     const nuevoCliente = {
       cliente_id: id,
       nombre_completo: nombre,
-      identificacion: String(datos.identificacion || '').trim(),
+      documento: String(datos.documento || datos.identificacion || '').trim(),
       direccion: String(datos.direccion || '').trim(),
       municipio: String(datos.municipio || '').trim(),
       zona: String(datos.zona || '').trim(),
       telefono: String(datos.telefono || datos.celular || '').trim(),
-      email: String(datos.email || '').trim(),
-      coordenadas: String(datos.coordenadas || '').trim(),
+      telefono_respaldo: String(datos.telefono_respaldo || '').trim(),
+      contacto_respaldo_nombre: String(datos.contacto_respaldo_nombre || '').trim(),
+      contacto_respaldo_cargo: String(datos.contacto_respaldo_cargo || '').trim(),
       latitud: String(datos.latitud || '').trim(),
       longitud: String(datos.longitud || '').trim(),
       nodo: String(datos.nodo || '').trim(),
       tecnologia: String(datos.tecnologia || '').trim(),
       ancho_banda: String(datos.ancho_banda || '').trim(),
-      estado_servicio: String(datos.estado_servicio || 'ACTIVO').trim(),
-      activo: 'SI'
+      numero_abonado: String(datos.numero_abonado || '').trim(),
+      ip_wan: String(datos.ip_wan || '').trim(),
+      fallas: '',
+      activo: 'SI',
+      fecha_creacion: new Date()
     };
 
     append_('Clientes', nuevoCliente);
@@ -516,8 +532,15 @@ function guardarEvidencias_(files, ticket, fechaRef) {
   const fMes = folder_(fAnio, mes);
   const dest = folder_(fMes, ticket);
 
+  const MAX_BYTES_EVIDENCIA = 25 * 1024 * 1024;
   return files.map(f => {
-    const file = dest.createFile(Utilities.newBlob(Utilities.base64Decode(f.base64), f.mimeType, String(f.nombre).replace(/[\\/:*?"<>|]/g, '_')));
+    if (!f || !f.base64) throw Error('Archivo de evidencia inválido o vacío.');
+    const bytes = Utilities.base64Decode(f.base64);
+    if (bytes.length > MAX_BYTES_EVIDENCIA) {
+      throw Error('El archivo "' + String(f.nombre || 'adjunto') + '" supera el límite máximo permitido de 25 MB.');
+    }
+    const nombreSeguro = String(f.nombre || 'evidencia').replace(/[\\/:*?"<>|]/g, '_');
+    const file = dest.createFile(Utilities.newBlob(bytes, f.mimeType || 'application/octet-stream', nombreSeguro));
     try { file.setSharing(DriveApp.Access.DOMAIN_WITH_LINK, DriveApp.Permission.VIEW); }
     catch (e1) {
       try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); }

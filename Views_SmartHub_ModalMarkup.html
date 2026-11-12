@@ -271,8 +271,14 @@ function renderizarSmartHubModalHtml_(p) {
       btnCancelar = '';
     }
 
+    if (t._esHistorico) {
+      btnPrincipal = '<div class="p-3 rounded-xl bg-slate-100 border border-slate-300 text-center text-xs text-slate-700 shadow-2xs"><div class="font-bold flex items-center justify-center gap-1.5"><span class="material-symbols-outlined text-[15px] text-slate-600">inventory_2</span><span>Registro Histórico en Cold Storage</span></div><div class="text-[11px] text-slate-500 mt-1">Ticket auditado y resguardado. Modo de solo lectura inmutable.</div></div>';
+      btnEditar = '';
+      btnCancelar = '';
+    }
+
     const modalHtml = [
-      '<main class="w-full max-w-3xl bg-white rounded-2xl shadow-modal border border-slate-200/80 overflow-hidden flex flex-col transition-all duration-200 text-left font-sans" data-purpose="unified-ticket-modal" id="ticket-modal">',
+      '<main class="w-full flex-1 flex flex-col text-left font-sans bg-white overflow-hidden" data-purpose="unified-ticket-modal" id="ticket-modal">',
       '  <!-- BEGIN: ModalHeader (Compacto, sin saturar con nombre de escuela) -->',
       '  <header class="px-4 py-3 sm:px-5 sm:py-3.5 border-b border-slate-100 bg-white shrink-0">',
       '    <div class="flex items-center justify-between gap-2">',
@@ -280,6 +286,7 @@ function renderizarSmartHubModalHtml_(p) {
       '        <span class="font-mono font-bold text-xs sm:text-[13px] px-2.5 py-1 rounded-md bg-blue-50 text-brand-700 border border-blue-200/80 shadow-2xs shrink-0 tracking-tight">',
       '          #' + tId,
       '        </span>',
+      (t._esHistorico ? '        <span class="inline-flex items-center gap-1 font-mono font-bold text-[11px] px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 border border-slate-300 shadow-2xs shrink-0"><span class="material-symbols-outlined text-[13px] text-slate-600">archive</span>📁 Registro Histórico Archivado</span>' : ''),
       '        <span class="text-slate-300 font-light select-none">•</span>',
       '        <span class="text-xs text-slate-500 font-medium truncate">',
       '          Orden de Despacho &bull; <strong class="font-normal font-tabular text-slate-600">' + fCreacion + '</strong>',
@@ -378,7 +385,7 @@ function renderizarSmartHubModalHtml_(p) {
       ].join('') : ''),
       '      </div>',
       '      <!-- Right Column: Operational Action Center (5 cols) -->',
-      '      <div class="md:col-span-5 flex flex-col justify-between space-y-3.5">',
+      '      <div class="md:col-span-5 flex flex-col space-y-3.5">',
       '        <!-- Cuadrilla Asignada -->',
       '        <div class="flex items-center justify-between text-xs px-3.5 py-2.5 bg-slate-50/90 rounded-xl border border-slate-200/80">',
       '          <div class="flex items-center gap-2 min-w-0">',

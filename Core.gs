@@ -48,8 +48,8 @@ function validarTransicion(estadoActual, nuevoEstado, rol) {
 
 const HEADERS = {
   Usuarios:['email','nombre','rol','activo','fecha_creacion','alerta_material_email','cedula'],
-  Clientes:['cliente_id','nombre_completo','municipio','tecnologia','ancho_banda','nodo','latitud','longitud','telefono','zona','fallas','activo','fecha_creacion','telefono_respaldo','contacto_respaldo_nombre','contacto_respaldo_cargo'],
-  Escuelas:['escuela_id','codigo_dane','establecimiento','sede','municipio','tecnologia','ancho_banda','nodo','latitud','longitud','telefono','contacto_docente','zona_sede','zona','fallas','activo','fecha_creacion','telefono_respaldo','contacto_respaldo_nombre','contacto_respaldo_cargo'],
+  Clientes:['cliente_id','nombre_completo','municipio','tecnologia','ancho_banda','nodo','latitud','longitud','telefono','zona','fallas','activo','fecha_creacion','telefono_respaldo','contacto_respaldo_nombre','contacto_respaldo_cargo','numero_abonado','documento','direccion','ip_wan'],
+  Escuelas:['escuela_id','codigo_dane','establecimiento','sede','municipio','tecnologia','ancho_banda','nodo','latitud','longitud','telefono','contacto_docente','zona_sede','zona','fallas','activo','fecha_creacion','telefono_respaldo','contacto_respaldo_nombre','contacto_respaldo_cargo','proveedor_red'],
   Actividades:['actividad_id','nombre_actividad','valor','horas','descripcion','tipo_entidad','activo'],
   Materiales:['material_id','nombre','tipo','referencia','marca','tecnologia','unidad','activo'],
   Infraestructura:['infra_id','municipio','nombre','zona','infraestructura','contratista','tipo_sistema_energia','altura','latitud','longitud','depende_de','nombre_contacto','telefono_contacto','fallas','activo','fecha_creacion','telefono_respaldo','contacto_respaldo_nombre','contacto_respaldo_cargo'],
@@ -59,7 +59,13 @@ const HEADERS = {
   Registro_Cambios:['cambio_id','fecha','usuario_email','entidad','entidad_id','accion','campo','valor_anterior','valor_nuevo','detalle'],
   Config_Notificaciones:['clave','valor','fecha_actualizacion','actualizado_por'],
   Notificaciones_Log:['notif_id','tipo','clave','ticket_id','destinatarios','estado','detalle','fecha_registro'],
-  Frecuencias_Nodos:['frecuencia_id','nodo_nombre','ap_nombre','canal_mhz','frecuencia_mhz','min_mhz','max_mhz','referencia_equipo','azimut','estado','activo','actualizado_por','fecha_actualizacion']
+  Frecuencias_Nodos:['frecuencia_id','nodo_nombre','ap_nombre','canal_mhz','frecuencia_mhz','min_mhz','max_mhz','referencia_equipo','azimut','estado','activo','actualizado_por','fecha_actualizacion'],
+  Tickets_Historico:['ticket_id','tipo_ticket','fecha_creacion','tipo_entidad','entidad_id','entidad_nombre','actividad_id','actividad_nombre','descripcion','direccion_servicio','prioridad','estado','puntos_otorgados','materiales','evidencias_url','creado_por','actualizado_por','fecha_actualizacion','personal_requerido'],
+  Asignaciones_Historico:['asignacion_id','ticket_id','evento','fecha_programada','hora_programada','tecnico_id','tecnico_nombre','estado_visita','observacion','puntos_otorgados','evidencias_url','creado_por','fecha_registro'],
+  Registro_Cambios_Historico:['cambio_id','fecha','usuario_email','entidad','entidad_id','accion','campo','valor_anterior','valor_nuevo','detalle'],
+  Vehiculos:['vehiculo_id','tipo','placa','marca_modelo','nombre_identificador','tecnico_id','tecnico_nombre','kilometraje_inicial','kilometraje_actual','zona_base','activo','fecha_creacion','tecnico_secundario_id','tecnico_secundario_nombre'],
+  Control_Kilometraje:['registro_id','fecha','vehiculo_id','placa','tipo_vehiculo','tecnico_id','tecnico_nombre','km_inicial','km_final','km_recorridos','observaciones','registrado_por','fecha_registro'],
+  Control_Combustible:['tanqueada_id','fecha','vehiculo_id','placa','tipo_vehiculo','tecnico_id','tecnico_nombre','km_odometro','galones','valor_total','valor_galon','estacion_servicio','observaciones','registrado_por','fecha_registro']
 };
 
 const ENTIDADES_ADMIN = {
@@ -114,34 +120,11 @@ function calcularPuntosTipologia_(actividad, tipoTicket, clienteOTecnologia) {
 // 2. ENTRYPOINTS DEL SERVICIO WEB (doGet, include, ejecutarApi)
 // ============================================================
 
-// Favicon Oficial OCA TICS (Símbolo Telecom 32x32 PNG optimizado)
-const OCATICS_FAVICON_BASE64_ = 'iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAACXBIWXMAAA7DAAAOwwHHb6hkAAAGsklEQVRYhbVXfWwTZRjfRBKN8TMhMdGY+I8aRXp37/vedV0/dr2263rtrnTtWGepWweLJZvo+JBUSJlIYDCIxDBYFnExBpMBJoZEswS/SFDRGaMS9R+CJEr8RJ0aun7cY55rbzkgfMl4kuv17nne9/n+vc/V1V2CAKA+kUjMM58nJycffPbZVX0dHR0HFy9efDIej0MgEKiEwyosWdJRiMViH/T29u7ctGmTGwDm45p8Pn8TXnXXSvnqImPhzp07aXt7+1s+n6/gdLlAkiSd53l94cKFZZvNVl60aBFeFVEUocHh0D0eD4RV9ZvVq1dnTUOsjlyREjVhXdfv6O7uHmtqagJKCPAcVyGEnCOUzBAigCSJwBgz7pRS4Hm+jHxBEEqCIOgNDQ2gqqGvXnpp2In7eTyem69G/zz8GRkZeTgSiXzncDQAbsgYLQgCX0FlTpez0tLS8ncgEPhU07RPgsHgsZaWlh9kWa5U5XkghBSrhhLwKkpx7dq1a68YiUSNuX///qCqqgXOxmG4i5SSEm6sKMovqXRq9+bNm+UzZ84sAIDZ3ALA7ePj44/19/c/o2naN263CwRCKpJdKgpEKLndbkgmkxsvaUS+Viijr776SCQS+dNms4EoikWO4yqyLMOyZZm9p06duqsmXm+5m9csAcDN69ev71LD6s+YGkppief5Iqakr68vb420uaDe9KIt1va1IBCw2+1FIgjo9XQul1NNhZhH9MBcY90DnUC+6cyJEyfu7ezsnBIEAVOCRpQVxQv5fD58YSTm4U+mO/OyJEqG51h0zc3N/+zZs6cJeYSQ+RcqvRzl83mj4ADg1mQy+R4TGYiSWMSaiEQiJwHgnvMWjI6OPu7xuAsCz2MRVbCVNmzYoCGvt7fXaKVrJdNDAFigadFvGaPo3AymIpVKvXCecGdn5xgyKKMFUWTQmercey2tc6VIbN261Y/tTAip8DwPiuL9GVNkCE1NTT0QCPinsbcxRMFg8N+jR48+VNvg2lHsYjIi0d7e/iahFHUUXC4XrFmzZqXBXbXqmScbGx1YrQV7gx16enpeqS28Lu8vTEU1Ch7UU0TUTCQS7xoCXV1dr+ELBA6Xyw1DQ0Ot1oXXS5Yuu0XTtJNYC5gGfyDwtyEQjUanEFLxZXNz8x/T09MLrAvniAxnurq6DhrOElKSJLtucCKRyFmETwQNTYt+bUG4OTPALOZkMjlgt9uBUVYihFQNaI20gs1mKyEjGAwetlo8V2R2w7p1655GWGaU4oEFBjOkhoDjuJLdLkFIDd1QAzZu3LjSOF0RngW+aoCmaQWO43SsAy2qfVZ3A8hMQTr9xErsOCZiCmoRiITDXyD4YBGqauhXALjzRhVhJpMZR12U0RITWbUGUktTb2IBEkqKmJ+hoSHXXLahlaLR6OeiJGLKK4qilI2XAwMDAwjDiFAN9gYEoh1zAcMmmWi6b98+hkc7pbTCKINodHE13RMTE496vd4ijlFYB4HmwA+nT5++ew7TYDiydOnSvbg/Im5jYyNks9nnZyXS6fQ7yMTTCseuTCYzNBdRmJiYMNI4Pj5OfIqCTuJsqft8vuKBAwcemxUcHh5WvF4ZeIEvC4SAp8kzs2vXLvl6jKiFvh4n446OJR8jAoqSOIP35cuXv26VvakWhTeqU640QxnmKPr74cOHbf9nIKkVsLFvrC22D0GuOl9ShPvfPpycfHBWGGobHzly5L5Ia+v3qBxHMs5mg3A4/Nfu3bs9pqGWkesiY3Afc2SrPd/ZFmt7A5Uj8FBCihjlXC6XsRhZJfNhdGTE5/f7izzP6ZIoGjmTvXKhv79/CwDccZmh1PqubnBw0B+Px09idzHGcBQr4mSdTqWHrfrOIzPXfX19LbLcZMz0drs0wxgtO51O0DTtl0wm8+KOHTtsAHDbBUftfPx0y+Vyy1pbW9838J4xHSOJ3qMh2Wz2IE7Mtbqovyxmb9u2LaCqoZ+Mk4uxImNsBj/HJEkCWZb1UCh0Oh6PH8tmnzqeTqc/Cqnqlxg5p5Opi8z4UkKkwy8o3ef3Q3dPz6aaiosm6ktG4tChQ/enUqm33R43EEHQBUEoU0bPUUrLCKdoDA4XTBSN/3i8EkrOEUJmEFMcDgeoYfXM4OBg5KqV19WoliNDePv27bH2RPtxr1cuOV1OQxnH2SrYsoSSMhqGH6hojMPh0HHsCoVCP2aWZZ47e/asca5Y97tqwmq3FsvY2NiiFStW5BNLEu8lEvGCoijQ2NiICvVYLAbxePzLnp7uPVu2bNHMGkGlVzpT/gN0+1mVOXqd+AAAAABJRU5ErkJggg==';
+// Favicon Oficial OCA TICS (Símbolo Telecom 32x32 PNG Naranja Corporativo #FF5E14)
+const OCATICS_FAVICON_BASE64_ = 'iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAHZklEQVR4nKVXa3BU5Rl+3u+cvbLZXNiQC4wEoaFmQG4BIiKkgFRjy0BgUy0IbYLBatE2BGwwzGahtaReQGjtpDpMmRaYJlYwCnRgqtJWLgq9xBQ1AhErRMiNLLt79uw553v7I8HpOMlC0uffmTnnPM/7vM/3fe9H+D/A9X4FJQ2SAAYAKHZEX980Wu1oyuCkrNuZHWecy579hBlE1PfOV0BDIgYIfghqgAWoiP5+1d2O621LZKRrNsUjXxfSSqZhNpiauHotb8E43+Jnw2CgPxHqoMkDAUHBoEQDWdrLKwuVSGvAdvF4IVwMoQhAVSAth8kxs4vsSU2+EdPNRP8blAM3yFtbW53Z+0uft0U7HiM1DsAJE7bT0uU9zO6Mk47s0ed6vMntKXOqu8HWYGscmBwAIgdqs41fzDnFW8YzB3PZrC04ru/5gZ+Zh9TOW/roRuWRA7XZjg9ePaoY3XlSuE0jeVSw+Z6Dtfn5ZICZPt28bJ471HafTY9M8GjtKV12X9OxEdVr/TUlxkAhvGkGmEEoCVJLS4vD8Yey1xW9O0/aUyx91NRV7tLf7AUIFwJLFiWvnVyVFrtaACUOEAFOAU8sVODFiSpB6OrN4FBCWOIX1NBg6RPLtynxK/mSXaae1Ut+iNkxq2JGrffSqSeJYpDSibBj5PuaI+mEbURmqCOCI/cFt3clWoaJq/f7FQC4tmPlDKtqgsU/Gcexn87fBAD1zPZw5cxGLk9nLkvn0No73/zw56sKQfZB8wwsIAABEtCrph7k6lw2Nt11pp5ZARHan5i5jcvTObYq3bxaOedpUK+Zl043umN1i+83dxev03Y9OA+g3jYOFvV91Yd/vWaSVZln8frxHNu5YikAfB5YtIBXZzOXpfMXP5q1sfcLgrbzgXJz28yP+bkJzC/msrV1Encd3ZoMYEARYiAB/ryrBADKpX8vEzYpTPKcPfeNRW+AWQzruLgFFMN1V9bRzB3vPcPMpNfOq3WGP61TYh25ls5xqWacM+2el1JTU6OJMjBwCIPHLGYma8P0hRAWpNd3aMKEkvhHWx6e7Ym1z7DIZV3OKdgM2YRYbdH3nPqVDbAk4u6M/XHfyEBbeX1LLgkdeDeh0/06wMxEAIeP/C4dlpmLuAA7PCcAIKP73L2qzRCaMuyf49fVvcuNdW61s20TIlE2bMMbHVWni5PWNHyQS6RzgAd0OKEA1NT09qvpzRFKLJbClh3kzfwEAGRcmwJiaJ7094iIY/86OEs142OkNczQsqZtII6D66bZABAFIYcm4OzZvsDYfCCGJUmLDM8JAYAz3OEBCbhikY8BgCRPBVtsSfs5b9n28xIgWnPGQD+bTn/oNwPv9AXQUhx2QIAtttggCQCqjDOYoLJhAICEYofFgBDyVkn/F/06UIhCCQBKV1sb4hZUgift2sUkALielBUHJLpdaeMJAGtaE3RBQtfG9uyqGg2AOBC45WN+gAwEGQD08XO7LeEIw9Khf/FZDgAI1d4MZnij7dOYFLgnFv7VlPZ2JR51OpuOBQkkKRg0CQD7oQxJABGYAAxf8VSbJNFKJEG6fhcAhFNy/ixNG5xGaPr5p4sn0vKqbsOVthVkJ0eoc0W84u7dsZer72Bm6p2YhuIAAOmHQkQWPMNPAAIU6ixiZrF/5s/eDttSP1KEZh/R9WENIHB2x9s79ZScvTAlbB2XVqqn9p82f5x/Rl9/z4vN9fX2RFtxgnXqBwBYyVn7YBBEtHtyePPSuU8W5erXkkfXAE54YleLL64rfDSfyHC+cGS5lpxTabl9lxRpuZVozxSlp+uJbJxxEYGHdB5wACLALPTSiSe5dJzUHy14C0IBmKnjh9P28CM+jpeNslrXFT6Gvnb3nHpteGzTkiXxQHG1tuU7CwFCIJCo0EQCbhxIG5fez9+/g/nhsRypuPdxAAjU1blDpaP/xKvTmMsyuGvt5H2fVy+aktDUfnBTW9jvV+jVP1qx8vx9Dq3jQZOcmpaZu9Bbe+BvdYGAu7jrjVd8ettDkBoMy23G3SnHY87Uk5BGy4WUrzXNqNn3PrPsdxq6NQGBgEAwiNBru1Pdh3ccV8MduZZ9WHfUN26x9/nGvwAqzm8sKvX1nF/njXfmQRiAEIBlISxTzcPTN/hK1qzpGWgku6lfFAzKBr+fkotXdYYmzS82vZmdih5Odbe3HNIqvvk4BGPsM427XlnenH85ferikGfcr0Iy7a24M/OCqTr24vJljbl/8kHhRh6ub6+80yib0szLxzA/dDvHV+cf1mpL53+1lrnM6q3kYXAXE79foYYG69qel1Kdx377S0ek+7sgCyA7DNX1DpJSDyM947h5W+5nrvS0K/StCh0y8V406LX55dUMApH1RYvVzv88ZY+FCyAsAAJgFaawhVXIbsOV/HfbgooSlJQYQw5hvyIYBAIRIKGoiK1/oEiEOpcIPTIb0cgYhS0H7AIm20Pqt5eNpJJgeKAQDknAl0L6WnLjuZXZ6dv2yFjb9ehtDht8Ebu32VNZ9w9mHnAm/C/40oi2pYAevQAAAABJRU5ErkJggg==';
 
 function asegurarFaviconUrl_() {
-  try {
-    const props = PropertiesService.getScriptProperties();
-    let url = props.getProperty('OCATICS_FAVICON_URL');
-    if (url) return url;
-
-    const files = DriveApp.getFilesByName('ocaticks_favicon_32.png');
-    let file = null;
-    if (files.hasNext()) {
-      file = files.next();
-    } else {
-      const blob = Utilities.newBlob(Utilities.base64Decode(OCATICS_FAVICON_BASE64_), 'image/png', 'ocaticks_favicon_32.png');
-      file = DriveApp.createFile(blob);
-    }
-    try {
-      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-    } catch (_) {}
-
-    url = 'https://drive.google.com/uc?id=' + file.getId() + '&export=download&format=png';
-    props.setProperty('OCATICS_FAVICON_URL', url);
-    return url;
-  } catch (err) {
-    Logger.log('Aviso asegurarFaviconUrl_: ' + err.message);
-    return '';
-  }
+  return 'https://i.imgur.com/IErwNi5.png';
 }
 
 function doGet(e) {
@@ -171,18 +154,36 @@ function doGet(e) {
   return output;
 }
 
-function ejecutarApi(fn, args, authEmail) {
-  if (authEmail && typeof establecerUsuarioSesion_ === 'function') {
-    establecerUsuarioSesion_(authEmail);
+const API_PUBLICA_ = new Set([
+  'actualizarPrioridadTicketsLote', 'altaRapidaCliente', 'aprobarTicketJefe', 'auditoria',
+  'cambiarEstadoRadioAP', 'cancelarTicketAdmin', 'cerrarTicket', 'confirmarVisitaTicket',
+  'crearNodoInfraestructuraRF', 'crearTicket', 'desactivarEntidadAdmin', 'desactivarVehiculoFlota',
+  'detalleLiquidacionTecnico', 'detalleTicket', 'editarJornadaKmFlota', 'editarTanqueadaFlota',
+  'editarTicket', 'editarTicketAdmin', 'eliminarJornadaKmFlota', 'eliminarTanqueadaFlota',
+  'guardarConfigNotificacionesBodega', 'guardarEntidadAdmin', 'guardarFrecuenciaNodo',
+  'guardarPreferenciaBodega', 'guardarVehiculoFlota', 'listarDespachosBodega',
+  'listarEntidadAdminPaginado', 'listarProgramacion', 'listarTicketsPaginado',
+  'marcarComoAuditar', 'marcarNovedadVisitaTicket', 'obtenerArranque', 'obtenerCatalogo',
+  'obtenerConfigNotificacionesBodega', 'obtenerDatosInicialesFlota', 'obtenerFrecuenciasPorNodo',
+  'obtenerHistorialVehiculoFlota', 'obtenerIndiceEntidadAdmin', 'obtenerJornadaPorFechaFlota',
+  'obtenerNodosInfraestructura', 'obtenerNotificacionesInApp', 'obtenerOpcionesSelect',
+  'obtenerResumenFlotaCombustible', 'obtenerResumenNodosFrecuencias', 'obtenerTecnicosParaFlota',
+  'obtenerVersionEstado', 'posponerTicket', 'programarTicket', 'rechazarTicketJefe',
+  'registrarKmFinalFlota', 'registrarKmInicialFlota', 'registrarTanqueadaFlota',
+  'reportarFaltaMaterial', 'reportePuntosTecnicos', 'subsanarEvidenciasTicket'
+]);
+
+function ejecutarApi(fn, args, authToken) {
+  const nombreFn = String(fn || '').trim();
+  if (!API_PUBLICA_.has(nombreFn)) {
+    throw Error('Operación de API no autorizada: ' + nombreFn);
   }
-  let target = null;
-  try {
-    target = eval(fn);
-  } catch (_) {
-    target = (typeof globalThis !== 'undefined' && globalThis[fn]) || this[fn];
+  if (typeof establecerUsuarioSesion_ === 'function') {
+    establecerUsuarioSesion_(authToken);
   }
+  const target = (typeof globalThis !== 'undefined' && globalThis[nombreFn]) || this[nombreFn];
   if (typeof target !== 'function') {
-    throw Error('Función de backend no encontrada: ' + fn);
+    throw Error('Función de backend no encontrada: ' + nombreFn);
   }
   return target.apply(null, Array.isArray(args) ? args : []);
 }
@@ -215,18 +216,24 @@ function sh_(n) {
 }
 
 let _memRowsCache_ = {};
+let _memHeadersCache_ = {};
 
-function limpiarMemRowsCache_(n) {
+function limpiarMemRowsCache_(n, incluirHeaders) {
   if (n) {
     delete _memRowsCache_[n];
+    if (incluirHeaders) delete _memHeadersCache_[n];
   } else {
     _memRowsCache_ = {};
+    if (incluirHeaders) _memHeadersCache_ = {};
   }
 }
 
 function rows_(n) {
   if (_memRowsCache_[n]) return _memRowsCache_[n];
   const v = sh_(n).getDataRange().getValues();
+  if (v.length >= 1) {
+    _memHeadersCache_[n] = v[0];
+  }
   if (v.length < 2) {
     _memRowsCache_[n] = [];
     return [];
@@ -250,12 +257,16 @@ function rows_(n) {
 function append_(n, o) {
   limpiarMemRowsCache_(n);
   const sh = sh_(n);
-  const ultCol = sh.getLastColumn();
-  if (ultCol < 1) {
-    sh.appendRow((HEADERS[n] || []).map(h => o[h] ?? ''));
-    return;
+  let headers = _memHeadersCache_[n];
+  if (!headers || !headers.length) {
+    const ultCol = sh.getLastColumn();
+    if (ultCol < 1) {
+      sh.appendRow((HEADERS[n] || []).map(h => o[h] ?? ''));
+      return;
+    }
+    headers = sh.getRange(1, 1, 1, ultCol).getValues()[0];
+    _memHeadersCache_[n] = headers;
   }
-  const headers = sh.getRange(1, 1, 1, ultCol).getValues()[0];
   const fila = headers.map(h => {
     const rawH = String(h || '').trim();
     const normH = rawH.toLowerCase();
@@ -271,9 +282,13 @@ function append_(n, o) {
 function update_(n, row, o) {
   limpiarMemRowsCache_(n);
   const sh = sh_(n);
-  const ultCol = sh.getLastColumn();
+  let headers = _memHeadersCache_[n];
+  let ultCol = (headers && headers.length) ? headers.length : sh.getLastColumn();
   if (ultCol < 1) return;
-  const headers = sh.getRange(1, 1, 1, ultCol).getValues()[0];
+  if (!headers || !headers.length) {
+    headers = sh.getRange(1, 1, 1, ultCol).getValues()[0];
+    _memHeadersCache_[n] = headers;
+  }
   const filaRango = sh.getRange(row, 1, 1, ultCol);
   const filaValores = filaRango.getValues()[0];
   let modificado = false;

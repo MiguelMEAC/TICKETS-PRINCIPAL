@@ -15,7 +15,7 @@
     zona: '',
     prioridad: '',
     tipo: '',
-    vistaModo: 'tarjetas',
+    vistaModo: (typeof localStorage !== 'undefined' && localStorage.getItem('teleops_dashboard_view_mode')) || 'tarjetas',
     seleccionados: new Set(),
     ticketsActuales: []
   };
@@ -200,10 +200,28 @@
         dashboardTicketsState.paginas = (r && r.paginas) || 1;
         dashboardTicketsState.total = (r && r.total) || 0;
         dashboardTicketsState.ticketsActuales = (r && r.tickets) || [];
+        if (typeof guardarMesaOfflineCache_ === 'function') {
+          guardarMesaOfflineCache_(r && r.tickets);
+        }
         renderizarVistaTickets_(esAdmin);
         pintarPaginacionTickets_(dashboardTicketsState.total, dashboardTicketsState.pagina, dashboardTicketsState.paginas);
         actualizarEstadoVisualFiltrosDashboard_();
       } catch (e) {
+        if (typeof recuperarMesaOfflineCache_ === 'function') {
+          const cached = recuperarMesaOfflineCache_();
+          if (Array.isArray(cached) && cached.length > 0) {
+            dashboardTicketsState.pagina = 1;
+            dashboardTicketsState.paginas = 1;
+            dashboardTicketsState.total = cached.length;
+            dashboardTicketsState.ticketsActuales = cached;
+            renderizarVistaTickets_(esAdmin);
+            pintarPaginacionTickets_(cached.length, 1, 1);
+            if (typeof mostrarToast_ === 'function') {
+              mostrarToast_('📶 Modo Sin Conexión: Mostrando tickets guardados en tu dispositivo.');
+            }
+            return;
+          }
+        }
         Swal.fire('Error', e.message, 'error');
       } finally {
         carga(false);

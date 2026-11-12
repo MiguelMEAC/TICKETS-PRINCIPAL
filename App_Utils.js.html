@@ -15,6 +15,21 @@
   }
   window.escapeHtml = escapeHtml;
 
+  /**
+   * Generador de función debounced para optimización de inputs y filtros (Zero-Jank UI).
+   */
+  function debounce(fn, waitMs = 200) {
+    let timeoutId = null;
+    return function (...args) {
+      if (timeoutId) clearTimeout(timeoutId);
+      timeoutId = setTimeout(() => {
+        timeoutId = null;
+        fn.apply(this, args);
+      }, waitMs);
+    };
+  }
+  window.debounce = debounce;
+
   // =========================================================================
   // MOTOR UNIVERSAL DE PORTAPAPELES (ROBUSTO ANTE IFRAMES Y MÓVIL)
   // =========================================================================

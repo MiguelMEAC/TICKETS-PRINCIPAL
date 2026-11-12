@@ -76,9 +76,12 @@ function renderizarTicketCardUniversal_(t, opts = {}) {
   const urlsEv = fnEv ? fnEv(t) : String(t.evidencias_url || '').split(/[\n,]+/).map(u => u.trim()).filter(u => u.startsWith('http:') || u.startsWith('https:'));
 
   // Estado Badge
-  const badgeEstadoHtml = (typeof obtenerBadgeEstadoTicket_ === 'function')
+  let badgeEstadoHtml = (typeof obtenerBadgeEstadoTicket_ === 'function')
     ? obtenerBadgeEstadoTicket_(t.estado || t.Estado)
     : `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700">${esc(t.estado || 'Creado')}</span>`;
+  if (t._pendienteSincronizacion) {
+    badgeEstadoHtml += `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300 animate-pulse" title="Atendido localmente. Pendiente de sincronizar al volver en línea"><span class="material-symbols-outlined text-[12px]">cloud_sync</span><span>Pendiente Sinc</span></span>`;
+  }
 
   const isAud = (contexto === 'auditoria');
 
@@ -165,7 +168,7 @@ function renderizarTicketCardUniversal_(t, opts = {}) {
     const jsonUrls = JSON.stringify(urlsEv).replace(/"/g, '&quot;');
     const imgs = urlsEv.slice(0, 3).map((u, i) => {
       const thumb = (typeof obtenerDriveThumbnail_ === 'function') ? obtenerDriveThumbnail_(u, 80) : u;
-      return `<img src="${thumb}" alt="Evidencia" class="w-7 h-7 object-cover rounded border border-slate-200 cursor-pointer hover:scale-105 transition-transform" onclick="mostrarEvidenciasModal('${esc(t.ticket_id)}', ${jsonUrls}, ${i})" title="Ampliar foto ${i+1}">`;
+      return `<img src="${esc(thumb)}" alt="Evidencia" class="w-7 h-7 object-cover rounded border border-slate-200 cursor-pointer hover:scale-105 transition-transform" onclick="mostrarEvidenciasModal('${esc(t.ticket_id)}', ${jsonUrls}, ${i})" title="Ampliar foto ${i+1}">`;
     }).join('');
     const mas = urlsEv.length > 3 ? `<span class="text-[10px] font-mono text-blue-700 font-bold bg-blue-50 px-1 py-0.5 rounded border border-blue-200 cursor-pointer hover:bg-blue-100" onclick="mostrarEvidenciasModal('${esc(t.ticket_id)}', ${jsonUrls}, 3)" title="Ver más fotos">+${urlsEv.length - 3}</span>` : '';
     evidenciasThumbnailsHtml = `<div class="pt-1.5 border-t border-slate-100 flex items-center gap-1.5 flex-wrap" onclick="event.stopPropagation()"><span class="text-[10px] font-mono text-slate-500 font-semibold cursor-pointer inline-flex items-center gap-1" onclick="mostrarEvidenciasModal('${esc(t.ticket_id)}', ${jsonUrls}, 0)" title="Ver evidencias"><span class="material-symbols-outlined text-[13px] text-blue-600">photo_camera</span><span>Evidencias (${urlsEv.length}):</span></span>${imgs}${mas}</div>`;
@@ -224,7 +227,7 @@ function renderizarTicketCardUniversal_(t, opts = {}) {
   const dataFecha = isAud ? `data-fecha="${esc(t.fecha_creacion || '')}"` : '';
 
   return `
-    <div class="bg-white rounded-xl border border-slate-200/80 shadow-xs hover:border-blue-400 hover:shadow-md transition-all p-3.5 flex flex-col justify-between gap-2.5 h-full ${glowClass} ${audCardClass}" ${dataSearch} ${dataZona} ${dataHasFotos} ${dataPuntos} ${dataFecha}>
+    <div class="bg-white rounded-xl border border-slate-200/80 shadow-xs hover:border-blue-400 hover:shadow-md transition-all p-3.5 flex flex-col justify-between gap-2.5 h-full ${glowClass} ${audCardClass}" data-ticket-id="${esc(t.ticket_id)}" ${dataSearch} ${dataZona} ${dataHasFotos} ${dataPuntos} ${dataFecha}>
       <!-- 1. Header Tarjeta -->
       <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
         <div class="flex items-center gap-2">

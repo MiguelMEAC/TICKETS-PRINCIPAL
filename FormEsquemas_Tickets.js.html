@@ -100,8 +100,8 @@
       { titulo: 'Auditoría y Justificación', campos: ['motivo'], columna: 2, icono: 'history_edu' }
     ],
     Clientes: [
-      { titulo: 'Identificación del Cliente', campos: ['nombre_completo', 'municipio'], columna: 1, icono: 'person' },
-      { titulo: 'Parámetros de Conectividad', campos: ['tecnologia', 'ancho_banda', 'nodo'], columna: 1, icono: 'router' },
+      { titulo: 'Identificación del Cliente', campos: ['nombre_completo', 'numero_abonado', 'documento', 'direccion', 'municipio'], columna: 1, icono: 'person' },
+      { titulo: 'Parámetros de Conectividad', campos: ['tecnologia', 'ancho_banda', 'nodo', 'ip_wan'], columna: 1, icono: 'router' },
       { titulo: 'Ubicación Cartográfica', campos: ['latitud', 'longitud', 'zona'], columna: 1, icono: 'pin_drop' },
       { titulo: 'Canales de Contacto', campos: ['telefono', 'telefono_respaldo', 'contacto_respaldo_nombre', 'contacto_respaldo_cargo'], columna: 2, icono: 'contact_phone' },
       { titulo: 'Estado y Diagnóstico', campos: ['fallas', 'activo'], columna: 2, icono: 'health_and_safety' },
@@ -110,7 +110,7 @@
     Escuelas: [
       { titulo: 'Identificación Institucional', campos: ['codigo_dane', 'establecimiento', 'sede'], columna: 1, icono: 'school' },
       { titulo: 'Ubicación Geográfica', campos: ['municipio', 'zona', 'zona_sede', 'latitud', 'longitud'], columna: 1, icono: 'map' },
-      { titulo: 'Conectividad y Red', campos: ['tecnologia', 'ancho_banda', 'nodo'], columna: 1, icono: 'wifi' },
+      { titulo: 'Conectividad y Red', campos: ['tecnologia', 'ancho_banda', 'nodo', 'proveedor_red'], columna: 1, icono: 'wifi' },
       { titulo: 'Directorio y Contacto', campos: ['telefono', 'contacto_docente', 'telefono_respaldo', 'contacto_respaldo_nombre', 'contacto_respaldo_cargo'], columna: 2, icono: 'call' },
       { titulo: 'Estado de Servicio', campos: ['fallas', 'activo'], columna: 2, icono: 'checklist' },
       { titulo: 'Auditoría', campos: ['motivo'], columna: 2, icono: 'history_edu' }
@@ -167,7 +167,12 @@
       nodo: 'Nodo / Rebote de Conexión',
       depende_de: 'Depende de / Nodo padre',
       rol: 'Rol',
-      activo: 'Activo'
+      activo: 'Activo',
+      numero_abonado: 'N° Abonado',
+      documento: 'Documento / NIT',
+      direccion: 'Dirección de Servicio',
+      ip_wan: 'IP WAN',
+      proveedor_red: 'Proveedor de Red'
     };
 
     const etiqueta = n => {
@@ -234,6 +239,10 @@
           c.valorInicial = 'SI';
         } else if (nombre === 'tipo_entidad') {
           c.opciones = (OPCIONES_SELECT.tipo_entidad || []).slice();
+        } else if (entidad === 'Materiales' && (nombre === 'tipo' || nombre === 'unidad')) {
+          c.opciones = (OPCIONES_SELECT[nombre] || []).slice();
+        } else if (nombre === 'proveedor_red') {
+          c.opciones = (OPCIONES_SELECT.proveedor_red || []).slice();
         } else {
           c.opciones = { endpoint: 'obtenerOpcionesSelect', args: [entidad, nombre], respaldo: OPCIONES_SELECT[nombre] || [] };
           c.vacio = true;
@@ -757,18 +766,11 @@
   }
 
   // ===== EXPOSICIÓN GLOBAL =====
-  window.FLUJO_ESTADOS_TICKET = FLUJO_ESTADOS_TICKET;
-  window.construirOpcionesEstado = construirOpcionesEstado;
-  window.parsearDescripcionTicket = parsearDescripcionTicket;
-  window.construirEsquemaEntidad = construirEsquemaEntidad;
-  window.construirEsquemaEditarTicket = construirEsquemaEditarTicket;
-  window.construirEsquemaTicket = construirEsquemaTicket;
-  window.construirEsquemaProgramar = construirEsquemaProgramar;
-  window.construirEsquemaCerrar = construirEsquemaCerrar;
-  window.construirEsquemaAtendido = construirEsquemaAtendido;
-  window.construirEsquemaPosponer = construirEsquemaPosponer;
-  window.construirEsquemaSubsanarEvidencias = construirEsquemaSubsanarEvidencias;
-  window.construirEsquemaConfirmarVisita = construirEsquemaConfirmarVisita;
-  window.construirEsquemaNovedadVisita = construirEsquemaNovedadVisita;
-  window.construirEsquemaAnular = construirEsquemaAnular;
+  Object.assign(window, {
+    FLUJO_ESTADOS_TICKET, construirOpcionesEstado, parsearDescripcionTicket,
+    construirEsquemaEntidad, construirEsquemaEditarTicket, construirEsquemaTicket,
+    construirEsquemaProgramar, construirEsquemaCerrar, construirEsquemaAtendido,
+    construirEsquemaPosponer, construirEsquemaSubsanarEvidencias,
+    construirEsquemaConfirmarVisita, construirEsquemaNovedadVisita, construirEsquemaAnular
+  });
 </script>

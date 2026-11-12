@@ -452,4 +452,9 @@
     renderizarBentoProgramacion_(cont, tickets, asigs);
   }
 
+  // Versión debounced (200ms) para respuesta visual fluida sin re-renderizar por tecla
+  const filtrarProgramacionDebounced_ = (typeof debounce === 'function')
+    ? debounce(filtrarProgramacion_, 200)
+    : filtrarProgramacion_;
+  window.filtrarProgramacionDebounced_ = filtrarProgramacionDebounced_;
 </script>

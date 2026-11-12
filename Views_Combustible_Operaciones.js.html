@@ -1,0 +1,689 @@
+<script>
+/**
+ * Views_Combustible_Operaciones.js.html — Operación Diaria de Odómetros, Tanqueadas y Edición/Eliminación de Bitácora.
+ * Sistema de Gestión de Tickets · OCA TICS
+ */
+
+let _flotaSalidaLookupSeq_ = 0;
+let _flotaLlegadaLookupSeq_ = 0;
+
+// ============================================================
+// 1. SALIDA (KM INICIAL) Y LLEGADA (KM FINAL) CON 0MS PARA HOY
+// ============================================================
+
+function aplicarUISalidaFechaLocal_(v, fechaStr) {
+  const inputKm = document.getElementById('inputKmIni_km');
+  const inputObs = document.getElementById('inputKmIni_obs');
+  const alerta = document.getElementById('alertaSalidaRetro');
+  const elAyuda = document.getElementById('ayudaKmAnterior');
+  const odoPrev = v.odometro_previo_hoy !== undefined ? Number(v.odometro_previo_hoy || 0) : Number(v.kilometraje_actual || 0);
+
+  if (elAyuda) elAyuda.innerText = `Odómetro previo al ${fechaStr}: ${odoPrev.toLocaleString('es-CO')} Km`;
+
+  if (v.jornada_hoy_inicial > 0) {
+    if (inputKm) { inputKm.value = v.jornada_hoy_inicial; inputKm.dataset.userEdited = ''; }
+    if (inputObs) inputObs.value = v.jornada_hoy_obs || '';
+    if (alerta) {
+      const cierreTxt = v.jornada_hoy_final > 0
+        ? ` y cierre en ${Number(v.jornada_hoy_final).toLocaleString('es-CO')} Km`
+        : ' (abierta sin cierre)';
+      alerta.innerText = `Esta fecha ya tiene Salida registrada en ${Number(v.jornada_hoy_inicial).toLocaleString('es-CO')} Km${cierreTxt}. Guardar actualizará este valor.`;
+      alerta.classList.remove('hidden');
+    }
+  } else {
+    if (inputKm) { inputKm.value = odoPrev > 0 ? odoPrev : ''; inputKm.dataset.userEdited = ''; }
+    if (inputObs) inputObs.value = '';
+    if (alerta) {
+      if (v.jornada_abierta_previa) {
+        alerta.innerText = `Aviso: existe jornada previa sin cerrar del ${v.jornada_abierta_previa.fecha} (Salida: ${Number(v.jornada_abierta_previa.km_inicial).toLocaleString('es-CO')} Km).`;
+        alerta.classList.remove('hidden');
+      } else {
+        alerta.innerText = '';
+        alerta.classList.add('hidden');
+      }
+    }
+  }
+}
+
+function abrirModalKmInicial_(vehiculoId) {
+  const v = flotaState.vehiculos.find(item => String(item.vehiculo_id) === String(vehiculoId));
+  if (!v) return;
+
+  flotaState.vehiculoActivo = v;
+  _flotaSalidaLookupSeq_++;
+  document.getElementById('inputKmIni_vehiculoId').value = v.vehiculo_id;
+  document.getElementById('subtituloModalKmInicial').innerText = `${v.placa} • ${v.nombre_identificador} (${v.tecnico_nombre})`;
+
+  const hoyStr = hoyColombiaYMD_();
+  const inputFecha = document.getElementById('inputKmIni_fecha');
+  if (inputFecha) inputFecha.value = hoyStr;
+
+  if (flotaState.fechaSnapshot === hoyStr) {
+    aplicarUISalidaFechaLocal_(v, hoyStr);
+  } else {
+    void consultarFechaSalidaFlota_();
+  }
+  document.getElementById('modalKmInicialFlota').classList.remove('hidden');
+}
+window.abrirModalKmInicial_ = abrirModalKmInicial_;
+
+async function consultarFechaSalidaFlota_() {
+  const vId = document.getElementById('inputKmIni_vehiculoId')?.value;
+  const fecha = document.getElementById('inputKmIni_fecha')?.value;
+  if (!vId || !fecha) return;
+
+  const seq = ++_flotaSalidaLookupSeq_;
+  if (fecha === hoyColombiaYMD_()) {
+    const vLocal = flotaState.vehiculos.find(item => String(item.vehiculo_id) === String(vId));
+    if (vLocal) {
+      aplicarUISalidaFechaLocal_(vLocal, fecha);
+      return;
+    }
+  }
+
+  const inputKm = document.getElementById('inputKmIni_km');
+  const inputObs = document.getElementById('inputKmIni_obs');
+  const alerta = document.getElementById('alertaSalidaRetro');
+  const elAyuda = document.getElementById('ayudaKmAnterior');
+  if (inputKm) inputKm.dataset.userEdited = '';
+  if (elAyuda) elAyuda.innerText = `Consultando historial del ${fecha}...`;
+
+  try {
+    const res = await window.api('obtenerJornadaPorFechaFlota', vId, fecha);
+    if (seq !== _flotaSalidaLookupSeq_) return;
+
+    const odoPrev = Number(res?.odometro_previo || 0);
+    if (elAyuda) elAyuda.innerText = `Odómetro previo al ${res.fecha}: ${odoPrev.toLocaleString('es-CO')} Km`;
+
+    if (res?.jornada_fecha) {
+      if (inputKm && inputKm.dataset.userEdited !== '1') {
+        inputKm.value = res.jornada_fecha.km_inicial > 0 ? res.jornada_fecha.km_inicial : '';
+      }
+      if (inputObs && res.jornada_fecha.observaciones) inputObs.value = res.jornada_fecha.observaciones;
+      if (alerta) {
+        const cierreTxt = res.jornada_fecha.km_final > 0 ? ` y cierre en ${Number(res.jornada_fecha.km_final).toLocaleString('es-CO')} Km` : ' (abierta sin cierre)';
+        alerta.innerText = `Esta fecha ya tiene Salida registrada en ${Number(res.jornada_fecha.km_inicial).toLocaleString('es-CO')} Km${cierreTxt}. Guardar actualizará este valor.`;
+        alerta.classList.remove('hidden');
+      }
+    } else {
+      if (inputKm && inputKm.dataset.userEdited !== '1') {
+        inputKm.value = odoPrev > 0 ? odoPrev : '';
+      }
+      if (alerta) {
+        if (res?.jornada_abierta_previa) {
+          alerta.innerText = `Aviso: existe jornada previa sin cerrar del ${res.jornada_abierta_previa.fecha} (Salida: ${Number(res.jornada_abierta_previa.km_inicial).toLocaleString('es-CO')} Km).`;
+          alerta.classList.remove('hidden');
+        } else {
+          alerta.innerText = '';
+          alerta.classList.add('hidden');
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('Error consultando fecha salida:', err);
+  }
+}
+window.consultarFechaSalidaFlota_ = consultarFechaSalidaFlota_;
+
+function aplicarUILlegadaFechaLocal_(v, fechaStr) {
+  const inputKm = document.getElementById('inputKmFin_km');
+  const inputObs = document.getElementById('inputKmFin_obs');
+  const ayuda = document.getElementById('ayudaKmFinalBase');
+  const odoPrev = v.odometro_previo_hoy !== undefined ? Number(v.odometro_previo_hoy || 0) : Number(v.kilometraje_actual || 0);
+
+  flotaState.odometroFechaBase = odoPrev;
+
+  if (v.jornada_hoy_inicial > 0) {
+    flotaState.jornadaFechaActiva = {
+      km_inicial: Number(v.jornada_hoy_inicial || 0),
+      km_final: Number(v.jornada_hoy_final || 0),
+      observaciones: v.jornada_hoy_obs || ''
+    };
+    if (inputKm) {
+      inputKm.value = v.jornada_hoy_final > 0 ? v.jornada_hoy_final : v.jornada_hoy_inicial;
+      inputKm.dataset.userEdited = '';
+    }
+    if (inputObs) inputObs.value = v.jornada_hoy_obs || '';
+    if (ayuda) {
+      const yaCerrada = v.jornada_hoy_final > 0;
+      ayuda.className = 'mt-1.5 px-2.5 py-1 text-[10.5px] font-medium rounded-lg border ' +
+        (yaCerrada ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-blue-50 text-blue-800 border-blue-200');
+      ayuda.innerText = yaCerrada
+        ? `Ya existe cierre del ${fechaStr} (${Number(v.jornada_hoy_inicial).toLocaleString('es-CO')} -> ${Number(v.jornada_hoy_final).toLocaleString('es-CO')} Km). Guardar actualizará el Km Final.`
+        : `Salida abierta del ${fechaStr}: ${Number(v.jornada_hoy_inicial).toLocaleString('es-CO')} Km.`;
+      ayuda.classList.remove('hidden');
+    }
+  } else {
+    flotaState.jornadaFechaActiva = null;
+    if (inputKm) {
+      inputKm.value = odoPrev > 0 ? odoPrev : '';
+      inputKm.dataset.userEdited = '';
+    }
+    if (inputObs) inputObs.value = '';
+    if (ayuda) {
+      ayuda.className = 'mt-1.5 px-2.5 py-1 text-[10.5px] font-medium rounded-lg border ' +
+        (odoPrev > 0 ? 'bg-slate-50 text-slate-700 border-slate-200' : 'bg-rose-50 text-rose-700 border-rose-200');
+      ayuda.innerText = odoPrev > 0
+        ? `Sin Salida el ${fechaStr}. Cierre directo tomará odómetro previo: ${odoPrev.toLocaleString('es-CO')} Km.`
+        : `Sin Salida ni odómetro base previo al ${fechaStr}. Registra primero Salida o edita el vehículo.`;
+      ayuda.classList.remove('hidden');
+    }
+  }
+  calcularRecorridoEnVivo_();
+}
+
+function abrirModalKmFinal_(vehiculoId) {
+  const v = flotaState.vehiculos.find(item => String(item.vehiculo_id) === String(vehiculoId));
+  if (!v) return;
+
+  flotaState.vehiculoActivo = v;
+  _flotaLlegadaLookupSeq_++;
+  document.getElementById('inputKmFin_vehiculoId').value = v.vehiculo_id;
+  document.getElementById('subtituloModalKmFinal').innerText = `${v.placa} • ${v.nombre_identificador} (${v.tecnico_nombre})`;
+
+  const hoyStr = hoyColombiaYMD_();
+  const inputFecha = document.getElementById('inputKmFin_fecha');
+  if (inputFecha) inputFecha.value = hoyStr;
+
+  if (flotaState.fechaSnapshot === hoyStr) {
+    aplicarUILlegadaFechaLocal_(v, hoyStr);
+  } else {
+    void consultarFechaLlegadaFlota_();
+  }
+  document.getElementById('modalKmFinalFlota').classList.remove('hidden');
+}
+window.abrirModalKmFinal_ = abrirModalKmFinal_;
+
+async function consultarFechaLlegadaFlota_() {
+  const vId = document.getElementById('inputKmFin_vehiculoId')?.value;
+  const fecha = document.getElementById('inputKmFin_fecha')?.value;
+  if (!vId || !fecha) return;
+
+  const seq = ++_flotaLlegadaLookupSeq_;
+  if (fecha === hoyColombiaYMD_()) {
+    const vLocal = flotaState.vehiculos.find(item => String(item.vehiculo_id) === String(vId));
+    if (vLocal) {
+      aplicarUILlegadaFechaLocal_(vLocal, fecha);
+      return;
+    }
+  }
+
+  const inputKm = document.getElementById('inputKmFin_km');
+  const inputObs = document.getElementById('inputKmFin_obs');
+  const ayuda = document.getElementById('ayudaKmFinalBase');
+  if (inputKm) inputKm.dataset.userEdited = '';
+  if (ayuda) {
+    ayuda.className = 'mt-1.5 px-2.5 py-1 text-[10.5px] font-medium rounded-lg border bg-slate-50 text-slate-500 border-slate-200';
+    ayuda.innerText = `Consultando jornada del ${fecha}...`;
+    ayuda.classList.remove('hidden');
+  }
+
+  try {
+    const res = await window.api('obtenerJornadaPorFechaFlota', vId, fecha);
+    if (seq !== _flotaLlegadaLookupSeq_) return;
+
+    flotaState.jornadaFechaActiva = res?.jornada_fecha || null;
+    flotaState.odometroFechaBase = Number(res?.odometro_previo || 0);
+
+    if (res?.jornada_fecha) {
+      const jf = res.jornada_fecha;
+      if (inputKm && inputKm.dataset.userEdited !== '1') {
+        inputKm.value = jf.km_final > 0 ? jf.km_final : (jf.km_inicial > 0 ? jf.km_inicial : '');
+      }
+      if (inputObs && jf.observaciones) inputObs.value = jf.observaciones;
+      if (ayuda) {
+        ayuda.className = 'mt-1.5 px-2.5 py-1 text-[10.5px] font-medium rounded-lg border ' +
+          (jf.km_final > 0 ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-blue-50 text-blue-800 border-blue-200');
+        ayuda.innerText = jf.km_final > 0
+          ? `Ya existe cierre del ${res.fecha} (${Number(jf.km_inicial).toLocaleString('es-CO')} -> ${Number(jf.km_final).toLocaleString('es-CO')} Km). Guardar actualizará el Km Final.`
+          : `Salida abierta del ${res.fecha}: ${Number(jf.km_inicial).toLocaleString('es-CO')} Km.`;
+        ayuda.classList.remove('hidden');
+      }
+    } else {
+      const odoPrev = Number(res?.odometro_previo || 0);
+      if (inputKm && inputKm.dataset.userEdited !== '1') {
+        inputKm.value = odoPrev > 0 ? odoPrev : '';
+      }
+      if (ayuda) {
+        ayuda.className = 'mt-1.5 px-2.5 py-1 text-[10.5px] font-medium rounded-lg border ' +
+          (odoPrev > 0 ? 'bg-slate-50 text-slate-700 border-slate-200' : 'bg-rose-50 text-rose-700 border-rose-200');
+        ayuda.innerText = odoPrev > 0
+          ? `Sin Salida el ${res.fecha}. Cierre directo tomará odómetro previo: ${odoPrev.toLocaleString('es-CO')} Km.`
+          : `Sin Salida ni odómetro base previo al ${res.fecha}. Registra primero Salida o edita el vehículo.`;
+        ayuda.classList.remove('hidden');
+      }
+    }
+    calcularRecorridoEnVivo_();
+  } catch (err) {
+    console.warn('Error consultando fecha llegada:', err);
+  }
+}
+window.consultarFechaLlegadaFlota_ = consultarFechaLlegadaFlota_;
+
+function calcularRecorridoEnVivo_() {
+  const inputKm = document.getElementById('inputKmFin_km');
+  const badge = document.getElementById('badgeRecorridoVivo');
+  if (!inputKm || !badge) return;
+
+  const kmIni = flotaState.jornadaFechaActiva
+    ? Number(flotaState.jornadaFechaActiva.km_inicial || 0)
+    : Number(flotaState.odometroFechaBase || flotaState.vehiculoActivo?.kilometraje_actual || 0);
+  const kmFin = Number(inputKm.value || 0);
+
+  if (kmFin > 0 && kmIni > 0 && kmFin >= kmIni) {
+    const diff = kmFin - kmIni;
+    badge.className = 'mt-1 px-2.5 py-1 text-xs font-bold rounded-lg bg-blue-50 text-blue-700';
+    badge.innerHTML = `<span class="material-symbols-outlined text-[13px] align-middle mr-1 text-blue-700">route</span>Recorrido calculado: ${diff.toLocaleString('es-CO')} Km (Base: ${kmIni.toLocaleString('es-CO')} Km)`;
+    badge.classList.remove('hidden');
+  } else if (kmFin > 0 && kmIni > 0 && kmFin < kmIni) {
+    badge.className = 'mt-1 px-2.5 py-1 text-xs font-bold rounded-lg bg-rose-50 text-rose-700 border border-rose-200';
+    badge.innerText = `El Km Final (${kmFin.toLocaleString('es-CO')}) no puede ser menor a ${kmIni.toLocaleString('es-CO')} Km.`;
+    badge.classList.remove('hidden');
+  } else {
+    badge.classList.add('hidden');
+  }
+}
+window.calcularRecorridoEnVivo_ = calcularRecorridoEnVivo_;
+
+// ============================================================
+// 2. RECIBO DE COMBUSTIBLE (TANQUEADA)
+// ============================================================
+
+function actualizarBadgePrecioGalon_(valRaw, galRaw, badgeEl) {
+  if (!badgeEl) return;
+  const val = Number(valRaw || 0);
+  const gal = Number(galRaw || 0);
+  const baseCls = 'px-2.5 py-1.5 rounded-lg border text-[11px] font-mono text-right ';
+  if (gal > 0 && val > 0) {
+    badgeEl.className = baseCls + 'bg-emerald-50 border-emerald-200 text-emerald-700 font-bold';
+    badgeEl.innerText = `Precio calculado: $${Math.round(val / gal).toLocaleString('es-CO')} / Galón`;
+  } else if (val > 0) {
+    badgeEl.className = baseCls + 'bg-amber-50 border-amber-200 text-amber-800';
+    badgeEl.innerText = `Se guardará solo el gasto total ($${Math.round(val).toLocaleString('es-CO')}) sin galones.`;
+  } else {
+    badgeEl.className = baseCls + 'bg-slate-50 border-slate-200 text-slate-500';
+    badgeEl.innerText = 'Si el recibo no indica galones, déjalo vacío.';
+  }
+}
+
+function abrirModalTanqueo_(vehiculoId) {
+  const v = flotaState.vehiculos.find(item => String(item.vehiculo_id) === String(vehiculoId));
+  if (!v) return;
+
+  flotaState.vehiculoActivo = v;
+  document.getElementById('inputTanq_vehiculoId').value = v.vehiculo_id;
+  document.getElementById('subtituloModalTanqueo').innerText = `${v.placa} • ${v.nombre_identificador}`;
+
+  document.getElementById('inputTanq_fecha').value = hoyColombiaYMD_();
+  document.getElementById('inputTanq_valor').value = '';
+  document.getElementById('inputTanq_galones').value = '';
+  calcularPrecioGalonVivo_();
+  document.getElementById('modalTanqueadaFlota').classList.remove('hidden');
+}
+window.abrirModalTanqueo_ = abrirModalTanqueo_;
+
+function calcularPrecioGalonVivo_() {
+  const val = document.getElementById('inputTanq_valor')?.value || '';
+  const gal = document.getElementById('inputTanq_galones')?.value || '';
+  actualizarBadgePrecioGalon_(val, gal, document.getElementById('badgePrecioGalonVivo'));
+}
+window.calcularPrecioGalonVivo_ = calcularPrecioGalonVivo_;
+
+async function enviarKmInicialFlota_(e) {
+  e.preventDefault();
+  const btn = document.getElementById('btnGuardarKmInicial');
+  btn.disabled = true;
+  btn.innerText = 'Guardando...';
+
+  try {
+    const payload = {
+      vehiculo_id: document.getElementById('inputKmIni_vehiculoId').value,
+      fecha: document.getElementById('inputKmIni_fecha').value,
+      km_inicial: document.getElementById('inputKmIni_km').value,
+      observaciones: document.getElementById('inputKmIni_obs').value
+    };
+    const res = await window.api('registrarKmInicialFlota', payload);
+    cerrarModalesFlota_();
+    if (window.Swal) Swal.fire({ icon: 'success', title: 'Salida Registrada', text: res.mensaje, timer: 1800, showConfirmButton: false });
+    if (typeof aplicarResultadoMutacionFlota_ !== 'function' || !aplicarResultadoMutacionFlota_(res)) {
+      await inicializarModuloCombustible_(true);
+    }
+  } catch (err) {
+    if (window.Swal) Swal.fire({ icon: 'error', title: 'Error', text: err.message || String(err) });
+  } finally {
+    btn.disabled = false;
+    btn.innerText = 'Guardar Salida';
+  }
+}
+window.enviarKmInicialFlota_ = enviarKmInicialFlota_;
+
+async function enviarKmFinalFlota_(e) {
+  e.preventDefault();
+  const btn = document.getElementById('btnGuardarKmFinal');
+  btn.disabled = true;
+  btn.innerText = 'Cerrando...';
+
+  try {
+    const payload = {
+      vehiculo_id: document.getElementById('inputKmFin_vehiculoId').value,
+      fecha: document.getElementById('inputKmFin_fecha').value,
+      km_final: document.getElementById('inputKmFin_km').value,
+      observaciones: document.getElementById('inputKmFin_obs').value
+    };
+    const res = await window.api('registrarKmFinalFlota', payload);
+    cerrarModalesFlota_();
+    if (window.Swal) Swal.fire({ icon: 'success', title: 'Jornada Cerrada', text: res.mensaje, timer: 2000, showConfirmButton: false });
+    if (typeof aplicarResultadoMutacionFlota_ !== 'function' || !aplicarResultadoMutacionFlota_(res)) {
+      await inicializarModuloCombustible_(true);
+    }
+  } catch (err) {
+    if (window.Swal) Swal.fire({ icon: 'error', title: 'Error', text: err.message || String(err) });
+  } finally {
+    btn.disabled = false;
+    btn.innerText = 'Cerrar Jornada';
+  }
+}
+window.enviarKmFinalFlota_ = enviarKmFinalFlota_;
+
+async function enviarTanqueadaFlota_(e) {
+  e.preventDefault();
+  const btn = document.getElementById('btnGuardarTanqueada');
+  btn.disabled = true;
+  btn.innerText = 'Guardando...';
+
+  try {
+    const payload = {
+      vehiculo_id: document.getElementById('inputTanq_vehiculoId').value,
+      fecha: document.getElementById('inputTanq_fecha').value,
+      valor_total: document.getElementById('inputTanq_valor').value,
+      galones: document.getElementById('inputTanq_galones').value
+    };
+    const res = await window.api('registrarTanqueadaFlota', payload);
+    cerrarModalesFlota_();
+    if (window.Swal) Swal.fire({ icon: 'success', title: 'Recibo Guardado', text: res.mensaje, timer: 1800, showConfirmButton: false });
+    if (typeof aplicarResultadoMutacionFlota_ !== 'function' || !aplicarResultadoMutacionFlota_(res)) {
+      await inicializarModuloCombustible_(true);
+    }
+  } catch (err) {
+    if (window.Swal) Swal.fire({ icon: 'error', title: 'Error', text: err.message || String(err) });
+  } finally {
+    btn.disabled = false;
+    btn.innerText = 'Guardar Recibo';
+  }
+}
+window.enviarTanqueadaFlota_ = enviarTanqueadaFlota_;
+
+// ============================================================
+// 3. HISTORIAL (DETALLE) + EDICIÓN Y ELIMINACIÓN AUDITADA
+// ============================================================
+
+function renderizarHistorialVehiculoDOM_(vehiculoId, res) {
+  const esc = typeof escapeHtml === 'function' ? escapeHtml : (s => String(s || ''));
+  const tbodyJornadas = document.getElementById('tablaHistorialJornadasBody');
+  const tbodyTanq = document.getElementById('tablaHistorialTanqueadasBody');
+  const jornadas = res?.jornadas || [];
+  const tanqueadas = res?.tanqueadas || [];
+  flotaState.historialActual = { vehiculoId, jornadas, tanqueadas };
+
+  if (res?.vehiculo) {
+    const vv = res.vehiculo;
+    const vLocal = flotaState.vehiculos.find(item => String(item.vehiculo_id) === String(vehiculoId));
+    const tecTxt = (vLocal && vLocal.tipo === 'CAMIONETA' && vLocal.tecnico_secundario_nombre)
+      ? `${vLocal.tecnico_nombre} • ${vLocal.tecnico_secundario_nombre}`
+      : (vLocal?.tecnico_nombre || '[Sin Asignar]');
+    const elSub = document.getElementById('subtituloHistorialVehiculo');
+    if (elSub) {
+      elSub.innerText =
+        `Técnico(s): ${tecTxt} | Km Base: ${Number(vv.kilometraje_inicial || 0).toLocaleString('es-CO')} Km | Odómetro Actual: ${Number(vv.kilometraje_actual || 0).toLocaleString('es-CO')} Km`;
+    }
+  }
+
+  if (tbodyJornadas) {
+    tbodyJornadas.innerHTML = !jornadas.length
+      ? '<tr><td colspan="6" class="p-3 text-center text-slate-400 font-data-mono">No hay jornadas registradas para este vehículo.</td></tr>'
+      : jornadas.map(j => {
+          const rid = esc(j.registro_id);
+          const obsHtml = j.observaciones ? `<div class="text-[10px] text-slate-400 truncate max-w-[140px]" title="${esc(j.observaciones)}">${esc(j.observaciones)}</div>` : '';
+          return `
+            <tr class="hover:bg-slate-50 transition-colors">
+              <td class="p-2 font-data-mono text-slate-700 whitespace-nowrap">${esc(String(j.fecha).substring(0, 10))}</td>
+              <td class="p-2 text-slate-800 font-medium"><div class="truncate max-w-[130px]">${esc(j.tecnico_nombre)}</div>${obsHtml}</td>
+              <td class="p-2 font-data-mono text-slate-600">${Number(j.km_inicial || 0).toLocaleString('es-CO')}</td>
+              <td class="p-2 font-data-mono text-slate-600">${Number(j.km_final || 0) > 0 ? Number(j.km_final).toLocaleString('es-CO') : '<span class="text-amber-600 italic">En ruta...</span>'}</td>
+              <td class="p-2 font-data-mono font-bold text-blue-700">${Number(j.km_recorridos || 0) > 0 ? Number(j.km_recorridos).toLocaleString('es-CO') + ' Km' : '—'}</td>
+              <td class="p-2 text-right whitespace-nowrap">
+                <button type="button" onclick="abrirEditarJornadaFlota_('${rid}')" class="p-1 text-slate-500 hover:text-blue-700 hover:bg-blue-50 rounded cursor-pointer" title="Editar jornada"><span class="material-symbols-outlined text-[15px]">edit</span></button>
+                <button type="button" onclick="confirmarEliminarJornadaFlota_('${rid}')" class="p-1 text-slate-500 hover:text-rose-700 hover:bg-rose-50 rounded cursor-pointer" title="Eliminar jornada"><span class="material-symbols-outlined text-[15px]">delete</span></button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+  }
+
+  if (tbodyTanq) {
+    tbodyTanq.innerHTML = !tanqueadas.length
+      ? '<tr><td colspan="5" class="p-3 text-center text-slate-400 font-data-mono">No hay recibos de combustible registrados.</td></tr>'
+      : tanqueadas.map(t => {
+          const tid = esc(t.tanqueada_id);
+          const galNum = Number(t.galones || 0);
+          const tieneGal = isFinite(galNum) && galNum > 0;
+          const galHtml = tieneGal
+            ? `<span class="font-bold text-amber-700">${esc(galNum)} gal</span>`
+            : '<span class="text-slate-400 italic">Sin gal.</span>';
+          const precioGalHtml = (tieneGal && Number(t.valor_galon || 0) > 0)
+            ? `$ ${Math.round(Number(t.valor_galon)).toLocaleString('es-CO')}`
+            : '—';
+          return `
+            <tr class="hover:bg-slate-50 transition-colors">
+              <td class="p-2 font-data-mono text-slate-700 whitespace-nowrap">${esc(String(t.fecha).substring(0, 10))}</td>
+              <td class="p-2 font-data-mono font-bold text-slate-800 whitespace-nowrap">$ ${Number(t.valor_total || 0).toLocaleString('es-CO')}</td>
+              <td class="p-2 font-data-mono whitespace-nowrap">${galHtml}</td>
+              <td class="p-2 font-data-mono text-slate-500 whitespace-nowrap">${precioGalHtml}</td>
+              <td class="p-2 text-right whitespace-nowrap">
+                <button type="button" onclick="abrirEditarTanqueadaFlota_('${tid}')" class="p-1 text-slate-500 hover:text-blue-700 hover:bg-blue-50 rounded cursor-pointer" title="Editar recibo"><span class="material-symbols-outlined text-[15px]">edit</span></button>
+                <button type="button" onclick="confirmarEliminarTanqueadaFlota_('${tid}')" class="p-1 text-slate-500 hover:text-rose-700 hover:bg-rose-50 rounded cursor-pointer" title="Eliminar recibo"><span class="material-symbols-outlined text-[15px]">delete</span></button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+  }
+}
+
+async function abrirModalHistorial_(vehiculoId) {
+  const v = flotaState.vehiculos.find(item => String(item.vehiculo_id) === String(vehiculoId));
+  if (!v) return;
+  flotaState.vehiculoActivo = v;
+
+  document.getElementById('tituloHistorialVehiculo').innerText = `Historial: ${v.placa} • ${v.nombre_identificador}`;
+  const tecHistTxt = (v.tipo === 'CAMIONETA' && v.tecnico_secundario_nombre)
+    ? `${v.tecnico_nombre} • ${v.tecnico_secundario_nombre}`
+    : (v.tecnico_nombre || '[Sin Asignar]');
+  document.getElementById('subtituloHistorialVehiculo').innerText =
+    `Técnico(s): ${tecHistTxt} | Km Base: ${Number(v.kilometraje_inicial || 0).toLocaleString('es-CO')} Km | Odómetro Actual: ${Number(v.kilometraje_actual || 0).toLocaleString('es-CO')} Km`;
+
+  const cacheHit = window.apiCache?.get('obtenerHistorialVehiculoFlota:' + JSON.stringify([v.vehiculo_id]));
+  if (cacheHit) {
+    renderizarHistorialVehiculoDOM_(v.vehiculo_id, cacheHit);
+    document.getElementById('modalHistorialVehiculoFlota').classList.remove('hidden');
+    return;
+  }
+
+  const tbodyJornadas = document.getElementById('tablaHistorialJornadasBody');
+  const tbodyTanq = document.getElementById('tablaHistorialTanqueadasBody');
+  tbodyJornadas.innerHTML = '<tr><td colspan="6" class="p-3 text-center text-slate-400">Consultando bitácora...</td></tr>';
+  tbodyTanq.innerHTML = '<tr><td colspan="5" class="p-3 text-center text-slate-400">Consultando recibos...</td></tr>';
+
+  document.getElementById('modalHistorialVehiculoFlota').classList.remove('hidden');
+  await cargarHistorialVehiculoFlota_(v.vehiculo_id);
+}
+window.abrirModalHistorial_ = abrirModalHistorial_;
+
+async function cargarHistorialVehiculoFlota_(vehiculoId) {
+  const tbodyJornadas = document.getElementById('tablaHistorialJornadasBody');
+  const tbodyTanq = document.getElementById('tablaHistorialTanqueadasBody');
+  try {
+    const res = await window.api('obtenerHistorialVehiculoFlota', vehiculoId);
+    renderizarHistorialVehiculoDOM_(vehiculoId, res);
+  } catch (e) {
+    console.error(e);
+    if (tbodyJornadas) {
+      tbodyJornadas.innerHTML = '<tr><td colspan="6" class="p-3 text-center text-red-500 font-data-mono">Error cargando historial</td></tr>';
+    }
+    if (tbodyTanq) {
+      tbodyTanq.innerHTML = '<tr><td colspan="5" class="p-3 text-center text-red-500 font-data-mono">Error cargando recibos</td></tr>';
+    }
+  }
+}
+
+async function sincronizarTrasMutacionHistorialFlota_(vId, res) {
+  const okLocal = typeof aplicarResultadoMutacionFlota_ === 'function' && aplicarResultadoMutacionFlota_(res);
+  if (res?.historial) {
+    if (window.apiCache && vId) {
+      window.apiCache.set('obtenerHistorialVehiculoFlota:' + JSON.stringify([vId]), res.historial, 30);
+    }
+    renderizarHistorialVehiculoDOM_(vId, res.historial);
+  } else {
+    await cargarHistorialVehiculoFlota_(vId);
+  }
+  if (!okLocal && typeof inicializarModuloCombustible_ === 'function') {
+    await inicializarModuloCombustible_(true);
+  }
+}
+
+function abrirEditarJornadaFlota_(registroId) {
+  const j = (flotaState.historialActual.jornadas || []).find(item => String(item.registro_id) === String(registroId));
+  if (!j) return;
+  poblarSelectoresTecnicosFlota_();
+  document.getElementById('inputEditJor_registroId').value = j.registro_id;
+  document.getElementById('subtituloModalEditJornada').innerText = `${j.placa || ''} • ${j.registro_id}`;
+  document.getElementById('inputEditJor_fecha').value = String(j.fecha || '').substring(0, 10);
+  asegurarOpcionSelectFlota_(document.getElementById('inputEditJor_tecnicoId'), j.tecnico_id || 'SIN_ASIGNAR', j.tecnico_nombre);
+  document.getElementById('inputEditJor_kmIni').value = Number(j.km_inicial || 0);
+  document.getElementById('inputEditJor_kmFin').value = Number(j.km_final || 0);
+  document.getElementById('inputEditJor_obs').value = j.observaciones || '';
+  document.getElementById('modalEditarJornadaFlota').classList.remove('hidden');
+}
+window.abrirEditarJornadaFlota_ = abrirEditarJornadaFlota_;
+
+async function enviarEditarJornadaFlota_(e) {
+  e.preventDefault();
+  const btn = document.getElementById('btnGuardarEditJornada');
+  btn.disabled = true;
+  btn.innerText = 'Guardando...';
+  try {
+    const tecSel = document.getElementById('inputEditJor_tecnicoId');
+    const tecNom = tecSel.options[tecSel.selectedIndex]?.text.split(' (')[0] || '';
+    const res = await window.api('editarJornadaKmFlota', {
+      registro_id: document.getElementById('inputEditJor_registroId').value,
+      fecha: document.getElementById('inputEditJor_fecha').value,
+      tecnico_id: tecSel.value,
+      tecnico_nombre: tecSel.value === 'SIN_ASIGNAR' ? '[Sin Asignar / En Reserva]' : tecNom,
+      km_inicial: document.getElementById('inputEditJor_kmIni').value,
+      km_final: document.getElementById('inputEditJor_kmFin').value,
+      observaciones: document.getElementById('inputEditJor_obs').value
+    });
+    cerrarModalEdicionLogFlota_('modalEditarJornadaFlota');
+    if (typeof mostrarToast_ === 'function') mostrarToast_(res.mensaje || 'Jornada actualizada.');
+    await sincronizarTrasMutacionHistorialFlota_(res.vehiculo_id || flotaState.historialActual.vehiculoId, res);
+  } catch (err) {
+    if (window.Swal) Swal.fire({ icon: 'error', title: 'Error', text: err.message || String(err) });
+  } finally {
+    btn.disabled = false;
+    btn.innerText = 'Guardar Cambios';
+  }
+}
+window.enviarEditarJornadaFlota_ = enviarEditarJornadaFlota_;
+
+async function confirmarEliminarJornadaFlota_(registroId) {
+  const j = (flotaState.historialActual.jornadas || []).find(item => String(item.registro_id) === String(registroId));
+  const seguro = await confirmar(
+    '¿Eliminar esta jornada?',
+    `Se eliminará el registro del ${j ? j.fecha : ''} (${j ? j.km_inicial + ' -> ' + (j.km_final || 0) + ' Km' : registroId}) y se recalculará el odómetro actual del vehículo.`,
+    { peligro: true, confirmButtonText: 'Sí, eliminar' }
+  );
+  if (!seguro) return;
+
+  try {
+    if (typeof carga === 'function') carga(true, 'Eliminando jornada y recalculando odómetro...');
+    const res = await window.api('eliminarJornadaKmFlota', registroId);
+    if (typeof mostrarToast_ === 'function') mostrarToast_(res.mensaje || 'Jornada eliminada.');
+    await sincronizarTrasMutacionHistorialFlota_(res.vehiculo_id || flotaState.historialActual.vehiculoId, res);
+  } catch (err) {
+    if (window.Swal) Swal.fire({ icon: 'error', title: 'Error', text: err.message || String(err) });
+  } finally {
+    if (typeof carga === 'function') carga(false);
+  }
+}
+window.confirmarEliminarJornadaFlota_ = confirmarEliminarJornadaFlota_;
+
+function abrirEditarTanqueadaFlota_(tanqueadaId) {
+  const t = (flotaState.historialActual.tanqueadas || []).find(item => String(item.tanqueada_id) === String(tanqueadaId));
+  if (!t) return;
+  const gVal = Number(t.galones || 0);
+  document.getElementById('inputEditTanq_id').value = t.tanqueada_id;
+  document.getElementById('subtituloModalEditTanqueada').innerText = `${t.placa || ''} • ${t.tanqueada_id}`;
+  document.getElementById('inputEditTanq_fecha').value = String(t.fecha || '').substring(0, 10);
+  document.getElementById('inputEditTanq_valor').value = Number(t.valor_total || 0);
+  document.getElementById('inputEditTanq_galones').value = gVal > 0 ? gVal : '';
+  calcularPrecioGalonEditVivo_();
+  document.getElementById('modalEditarTanqueadaFlota').classList.remove('hidden');
+}
+window.abrirEditarTanqueadaFlota_ = abrirEditarTanqueadaFlota_;
+
+function calcularPrecioGalonEditVivo_() {
+  const val = document.getElementById('inputEditTanq_valor')?.value || '';
+  const gal = document.getElementById('inputEditTanq_galones')?.value || '';
+  actualizarBadgePrecioGalon_(val, gal, document.getElementById('badgeEditPrecioGalonVivo'));
+}
+window.calcularPrecioGalonEditVivo_ = calcularPrecioGalonEditVivo_;
+
+async function enviarEditarTanqueadaFlota_(e) {
+  e.preventDefault();
+  const btn = document.getElementById('btnGuardarEditTanqueada');
+  btn.disabled = true;
+  btn.innerText = 'Guardando...';
+  try {
+    const res = await window.api('editarTanqueadaFlota', {
+      tanqueada_id: document.getElementById('inputEditTanq_id').value,
+      fecha: document.getElementById('inputEditTanq_fecha').value,
+      valor_total: document.getElementById('inputEditTanq_valor').value,
+      galones: document.getElementById('inputEditTanq_galones').value
+    });
+    cerrarModalEdicionLogFlota_('modalEditarTanqueadaFlota');
+    if (typeof mostrarToast_ === 'function') mostrarToast_(res.mensaje || 'Recibo actualizado.');
+    await sincronizarTrasMutacionHistorialFlota_(res.vehiculo_id || flotaState.historialActual.vehiculoId, res);
+  } catch (err) {
+    if (window.Swal) Swal.fire({ icon: 'error', title: 'Error', text: err.message || String(err) });
+  } finally {
+    btn.disabled = false;
+    btn.innerText = 'Guardar Cambios';
+  }
+}
+window.enviarEditarTanqueadaFlota_ = enviarEditarTanqueadaFlota_;
+
+async function confirmarEliminarTanqueadaFlota_(tanqueadaId) {
+  const t = (flotaState.historialActual.tanqueadas || []).find(item => String(item.tanqueada_id) === String(tanqueadaId));
+  const gVal = Number(t?.galones || 0);
+  const detalle = t
+    ? `$${Number(t.valor_total || 0).toLocaleString('es-CO')}${gVal > 0 ? ' / ' + gVal + ' gal' : ' (sin galones)'}`
+    : tanqueadaId;
+  const seguro = await confirmar(
+    '¿Eliminar este recibo de combustible?',
+    `Se eliminará el recibo del ${t ? t.fecha : ''} (${detalle}) y se recalcularán las métricas de gasto y rendimiento.`,
+    { peligro: true, confirmButtonText: 'Sí, eliminar' }
+  );
+  if (!seguro) return;
+
+  try {
+    if (typeof carga === 'function') carga(true, 'Eliminando recibo y recalculando métricas...');
+    const res = await window.api('eliminarTanqueadaFlota', tanqueadaId);
+    if (typeof mostrarToast_ === 'function') mostrarToast_(res.mensaje || 'Recibo eliminado.');
+    await sincronizarTrasMutacionHistorialFlota_(res.vehiculo_id || flotaState.historialActual.vehiculoId, res);
+  } catch (err) {
+    if (window.Swal) Swal.fire({ icon: 'error', title: 'Error', text: err.message || String(err) });
+  } finally {
+    if (typeof carga === 'function') carga(false);
+  }
+}
+window.confirmarEliminarTanqueadaFlota_ = confirmarEliminarTanqueadaFlota_;
+</script>

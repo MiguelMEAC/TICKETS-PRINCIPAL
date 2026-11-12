@@ -1,6 +1,7 @@
 # Sistema de Gestión de Tickets — TeleOps Command Interface
+### Plataforma de Telecomunicaciones, Operaciones de Campo y Control de Flota · OCA TICS
 
-Plataforma empresarial de misión crítica para la gestión operativa, despacho de cuadrillas, auditoría de calidad y control de radiofrecuencia (RF), construida sobre **Google Apps Script (V8 Engine)**, **Google Sheets** como base de datos relacional y el sistema de diseño **Stitch Design System** (*TeleOps Command Interface*).
+Plataforma empresarial de misión crítica para la gestión integral de órdenes de servicio, despacho inteligente de cuadrillas técnicas, auditoría de calidad de campo, monitoreo de espectro radiofrecuencia (RF) y control de flota vehicular, construida sobre **Google Apps Script (V8 Engine)**, **Google Sheets** como base de datos relacional y el sistema de diseño **Stitch Design System** (*TeleOps Command Interface*).
 
 ---
 
@@ -8,28 +9,32 @@ Plataforma empresarial de misión crítica para la gestión operativa, despacho 
 
 ```mermaid
 flowchart TD
-    subgraph Frontend["Frontend (Cliente Web)"]
-        UI["SPA Reactiva (HTML5 / ES6+)"]
+    subgraph Frontend["Frontend SPA Reactiva (HTML5 / ES6+)"]
+        UI["SPA Modularizada (<800L por componente)"]
         CSS["Stitch Design System + Tailwind CSS"]
-        MAPS["Leaflet Mini-Mapas In-App"]
+        MAPS["Leaflet Mini-Mapas In-App (Coordenadas Decimales)"]
         ALERTS["SweetAlert2 + Toasts Reactivos"]
-        RAM["Caché en RAM SWR (0 ms)"]
+        CACHE["Caché Inteligente por Dominio (Micro-Caché SWR)"]
+        OFFLINE["OfflineManager (Aislamiento Multi-Usuario en LocalStorage)"]
     end
 
-    subgraph Backend["Backend (Google Apps Script V8)"]
-        ROUTER["Entrypoint: doGet / ejecutarApi"]
+    subgraph Backend["Backend Transaccional (Google Apps Script V8)"]
+        ROUTER["Entrypoint: doGet / ejecutarApi (HMAC Token + Whitelist)"]
         LOCK["Candado de Concurrencia (LockService 30s)"]
-        RBAC["Control de Acceso por Roles (permitir_)"]
+        RBAC["Control de Acceso Estricto por Rol (permitir_)"]
         ORM["Micro-ORM Dinámico (rows_, append_, update_)"]
         MEM["Memoización Transaccional (_memRowsCache_)"]
+        AUDIT_SYS["Motor de Auditoría Inmutable (Registro_Cambios)"]
     end
 
-    subgraph Database["Base de Datos (Google Sheets: BD TICKETS)"]
-        TICKETS["Tickets (Estado, SLA, Puntos)"]
-        ASIG["Asignaciones (Inmutable Append-Only)"]
-        AUDIT["Registro_Cambios (Trazabilidad)"]
-        CATS["7 Catálogos Maestros (Clientes, Escuelas, etc.)"]
-        RF["Frecuencias_Nodos (399 Nodos RF)"]
+    subgraph Database["Base de Datos Relacional (Google Sheets: BD TICKETS)"]
+        TICKETS["Tickets (Órdenes OR- / Internos INT-)"]
+        ASIG["Asignaciones (Historial Inmutable Append-Only)"]
+        AUDIT["Registro_Cambios (Trazabilidad Pericial)"]
+        MAESTROS["Catálogos Maestros (Clientes, Escuelas, Infraestructura, Materiales, Actividades)"]
+        RF["Frecuencias_Nodos (Radioenlaces & Torres RF)"]
+        FLOTA["Flota & Combustible (Vehiculos, Kilometraje, Combustible)"]
+        SESIONES["Sesiones_Activas & Metricas_Cache"]
     end
 
     UI <--> ROUTER
@@ -40,79 +45,93 @@ flowchart TD
 ```
 
 - **Backend:** Google Apps Script (Runtime V8).
-- **Base de Datos:** Google Sheets (`1RIac2LzWUsBUYQSEQEzvqMgtB_TDO4oVHQwcjcLxSzM`) estructurada en 12 pestañas relacionales.
-- **Frontend:** SPA modularizada incluida dinámicamente mediante `<?!= include(...) ?>`.
+- **Base de Datos:** Google Sheets (`SPREADSHEET_ID: 1RIac2LzWUsBUYQSEQEzvqMgtB_TDO4oVHQwcjcLxSzM`) estructurada en **19 pestañas relacionales normalizadas**.
+- **Frontend:** Single Page Application (SPA) modularizada ensamblada dinámicamente mediante `<?!= include(...) ?>`.
 - **Diseño & UI:** Stitch Design System, Material Symbols, Leaflet 1.9.4, SweetAlert2.
 - **Control de Versiones y Despliegue:** `@google/clasp` v3.4.1 y Git.
 
 ---
 
-## 2. MATRIZ DE ROLES Y PERMISOS (RBAC)
+## 2. ESQUEMA DE BASE DE DATOS (`BD TICKETS` — 19 PESTAÑAS)
 
-El sistema cuenta con un modelo estricto de control de acceso basado en 8 roles organizacionales:
+La persistencia de datos se organiza en 19 entidades relacionales protegidas por candados transaccionales:
 
-| Rol | Alcance Operativo | Permisos Clave |
-|---|---|---|
-| `ADMIN` | Control total del sistema | CRUDs de infraestructura/usuarios, edición, cancelación, reasignación, auditoría y simulación de roles. |
-| `JEFE_SOPORTE` | Supervisión de soporte técnico | Despacho, reasignación, aprobación/rechazo de auditorías, gestión de cuadrillas. |
-| `JEFE_NOC` | Supervisión de infraestructura & NOC | Control de frecuencias RF, nodos troncales, auditoría y reasignación técnica. |
-| `PROGRAMACION` | Despacho y asignación horaria | Programar tickets, asignar técnicos, alertas fuera de zona, auditoría de campo. |
-| `SOPORTE` | Operación de mesa de ayuda | Creación y tipificación de tickets, consulta de estados, diagnóstico inicial. |
-| `NOC` | Operación de red | Apertura de incidentes de infraestructura, enlaces RF y conmutación de radios. |
-| `TECNICO` | Cuadrillas en campo (Modo Reducido) | SmartHub: Visualización de ruta, marcar en ruta, llegada y reporte atendido en sitio. |
-| `BODEGA` | Alistamiento de materiales | Despacho de insumos, reporte de falta de material (DTO con coordenadas GPS y teléfonos suprimidos). |
+| # | Pestaña / Entidad | Propósito y Naturaleza | Clave Primaria / Regla |
+|:---:|:---|:---|:---|
+| 1 | **`Tickets`** | Órdenes de servicio (`OR-XXXX`) e incidentes internos (`INT-XXXX`). Estados: `Creado`, `Programado`, `Pendiente`, `Auditar`, `Cerrado`, `Cancelado`. | `ticket_id` |
+| 2 | **`Asignaciones`** | Historial cronológico de programación y cierre de cuadrillas. | **Append-Only Inmutable** (prohibido UPDATE o DELETE). |
+| 3 | **`Registro_Cambios`** | Bitácora pericial de auditoría de todas las transiciones del sistema. | `id` autoincremental |
+| 4 | **`Usuarios`** | Directorio de usuarios autorizados, roles, estado activo/inactivo y canal de autenticación. | `email` / `cedula` |
+| 5 | **`Clientes`** | Catálogo comercial de abonados (nodos asociados, coordenadas decimales, teléfonos, IP WAN). | `cliente_id` (`CLI-XXXX`) |
+| 6 | **`Escuelas`** | Directorio de sedes educativas conectadas a la red pública (código DANE de 12 dígitos, nodo, zona). | `codigo_dane` |
+| 7 | **`Infraestructura`** | Nodos, torres, casetas y POPs georreferenciados (con propagación en cascada de cambios de nombre). | `nodo_id` / `nombre` |
+| 8 | **`Materiales`** | Maestro oficial de insumos de ferretería, cableado y fibra óptica (código, unidad, stock). | `material_id` |
+| 9 | **`Actividades`** | Tipificación operativa y baremo de ponderación de bonificación en puntos para técnicos. | `actividad_id` |
+| 10 | **`Tecnicos`** | Cuadrillas operativas de campo, cédula, teléfono a 10 dígitos y zona de adscripción. | `tecnico_id` / `cedula` |
+| 11 | **`Frecuencias_Nodos`** | Asignación de canales, anchos de banda, frecuencias (MHz) y enlaces AP/Estación. | `frecuencia_id` (`FRQ-XXXX`) |
+| 12 | **`Config_Notificaciones`** | Parámetros de envío de digests, correos de alerta y receptores por rol. | `clave_config` |
+| 13 | **`Registro_Notificaciones`**| Trazabilidad de correos y alertas emitidas para evitar duplicidad (idempotencia). | `evento_id` |
+| 14 | **`Metricas_Cache`** | Valores agregados precalculados para acelerar dashboards de KPIs ejecutivos. | `clave` |
+| 15 | **`Sesiones_Activas`** | Control de tokens de sesión, dispositivos conectados y marcas temporales. | `token` |
+| 16 | **`Migraciones_Log`** | Registro histórico de ejecuciones de scripts de saneamiento y estructura. | `version` |
+| 17 | **`Vehiculos`** | Parque automotor de la empresa (placa, marca, tipo, odómetro inicial y técnico asignado). | `placa` |
+| 18 | **`Control_Kilometraje`** | Bitácora de recorridos diarios (odómetro de salida, odómetro de llegada y cálculo de Km). | `registro_id` |
+| 19 | **`Control_Combustible`** | Registro de tanqueadas (estación, valor total COP, galones suministrados y precio/galón). | `tanqueo_id` |
 
 ---
 
-## 3. ESTRUCTURA DE LA BASE DE DATOS (`BD TICKETS`)
+## 3. MATRIZ DE ROLES Y PERMISOS (RBAC)
 
-1. **`Tickets`**: Registro maestro de órdenes de servicio (`OR-XXXX`) y tickets internos (`INT-XXXX`). Control de estados: `Creado`, `Programado`, `Pendiente`, `Auditar`, `Cerrado`, `Cancelado`, `PENDIENTE_REPROGRAMACION`.
-2. **`Asignaciones`** *(Regla Inmutable Append-Only)*: Historial cronológico de programación y reasignación de cuadrillas. **PROHIBIDO** editar o eliminar filas; cada evento genera una nueva inserción.
-3. **`Registro_Cambios`**: Bitácora pericial de auditoría de todas las transiciones operativas.
-4. **`Usuarios`**: Directorio de cuentas, roles, estado activo/inactivo y preferencias de notificación.
-5. **`Clientes`**: Catálogo comercial (1,274 registros) con datos de contacto, coordenadas y zona.
-6. **`Escuelas`**: Catálogo de sedes educativas (1,593 registros) conectadas a la red.
-7. **`Infraestructura`**: Nodos, torres y POPs (410 registros) georreferenciados.
-8. **`Materiales`**: Maestro de referencias e insumos de ferretería y fibra óptica (531 registros).
-9. **`Actividades`**: Tipificación oficial con ponderación de bonificación en puntos (27 registros).
-10. **`Tecnicos`**: Directorio de personal operativo de campo y zona de adscripción (12 técnicos).
-11. **`Frecuencias_Nodos`**: Base de datos de canales y puntos de acceso RF (399 torres).
-12. **`Config_Notificaciones`**: Parámetros de envío de digests y correos de alerta.
+El sistema opera bajo una política de permisos estricta validada tanto en frontend como en backend (`permitir_`):
+
+| Rol | Alcance Operativo | Capacidades Clave |
+|:---|:---|:---|
+| **`ADMIN`** | Control total de la plataforma | CRUDs de infraestructura/usuarios/materiales, edición integral de tickets, auditoría administrativa, configuración de catálogo y monitoreo global. |
+| **`JEFE_SOPORTE`** | Supervisión de soporte técnico y campo | Despacho prioritario, reasignación de cuadrillas, aprobación/rechazo de auditorías con cálculo de puntos. |
+| **`JEFE_NOC`** | Supervisión de red troncal y RF | Administración del espectro electromagnético, nodos de infraestructura, radioenlaces y mitigación de interferencias. |
+| **`PROGRAMACION`**| Despacho y asignación horaria | Programación de tickets en agenda interactiva, asignación de cuadrillas con alerta automática de fuera de zona. |
+| **`SOPORTE`** | Mesa de ayuda al cliente | Creación y tipificación de incidentes, validación de coordenadas, seguimiento de estado y comunicación inicial. |
+| **`NOC`** | Operación técnica de red | Apertura de fallas masivas en nodos, visualización del espectro RF y reconfiguración de frecuencias. |
+| **`TECNICO`** | Cuadrillas en campo (Modo Móvil SmartHub) | 스마트Hub: Ruta diaria asignada, marcar "En Ruta", registro de hora de llegada/fin, adjunto de evidencias y cierre en sitio (con soporte offline). |
+| **`BODEGA`** | Alistamiento de insumos | Visualización de materiales requeridos, confirmación de despacho e informe de falta de stock (con DTOs seguros que ocultan datos privados de clientes). |
 
 ---
 
 ## 4. ESTÁNDARES Y REGLAS DE ORO DE DESARROLLO
 
 ### 📏 1. Límite Estricto de Líneas (<800L por archivo)
-- NINGÚN archivo (`.gs` o `.html`) puede exceder las 800 líneas. Si un componente crece, debe modularizarse aplicando el Principio de Responsabilidad Única (SRP), separando markup declarativo de controladores JS.
+* **NINGÚN** archivo (`.gs` o `.html`) puede superar las **800 líneas**.
+* Los componentes visuales y la lógica se dividen por responsabilidad única (SRP), utilizando submódulos como `Views_Dashboard_Sparklines.html` o `Views_Combustible_Export.html`.
 
 ### 🎴 2. Tarjeta Sencilla Universal de Alta Densidad
-- `UI_TicketCard.html` es la **única fuente de verdad** para la visualización de órdenes en todas las vistas (Mesa, Programación Bento/Kanban, SmartHub y Auditoría).
-- En la Mesa de Tickets, la vista por defecto **DEBE SER SIEMPRE `'tarjetas'`** persistiendo en `localStorage`.
+* [UI_TicketCard.html](file:///c:/Users/OCA/Documents/PROGRAMACION/SistemaGestionTickets/SistemaGestionTickets%20PRINCIPAL/UI_TicketCard.html) es la **única fuente canónica de renderizado** de tickets en toda la plataforma (Mesa de Tickets, Programación, SmartHub y Auditoría).
+* La vista predeterminada de la Mesa de Tickets es `'tarjetas'`, y se recuerda automáticamente en `localStorage`.
 
-### 🔒 3. Concurrencia con `LockService`
-- Todas las operaciones de mutación (`append_`, `update_`) deben ejecutarse encapsuladas dentro de `conLock_(() => { ... })` con un timeout de 30 segundos (`l.tryLock(30000)`) y liberación garantizada en bloque `finally`.
+### ⚡ 3. Arquitectura Ultra-Fluida Cero-Jank
+* **Debounce Reactivo:** Todos los buscadores de texto (en Programación, Bodega y Flota) aplican un retraso inteligente de `200ms` para evitar bloqueos del hilo principal.
+* **Caché Granular:** La mutación de un dato en un módulo solo invalida la caché de ese dominio específico (`prog_`, `tk_mesa_` o `flota_`), sin purgar la memoria innecesariamente.
 
-### 🛡️ 4. Anti-Colisión Global en GAS
-- Debido a que todos los `<script>` incluidos en GAS comparten el objeto global `window`, está terminantemente prohibido declarar variables o constantes con nombres que colisionen con funciones globales.
-
-### 🚫 5. Prohibición de Scripts `.cjs`
-- Prohibido crear o ejecutar archivos `.cjs` o scripts Node temporales sueltos en el workspace.
+### 🛡️ 4. Seguridad de Grado Bancario (Zero Trust)
+* **Prohibición de `eval()`:** Todas las llamadas API pasan por la función central `ejecutarApi` con verificación de firma HMAC y lista blanca estricta `API_PUBLICA_`.
+* **Autenticación Diferenciada:** Los técnicos de campo acceden mediante su documento de identidad (cédula), mientras que el personal administrativo y de oficina valida su identidad mediante sesión corporativa de Google o token OTP por correo.
+* **Concurrencia Atómica:** Toda inserción o actualización crítica se ejecuta dentro del candado `conLock_(() => { ... }, 30000)` garantizando consistencia ACID.
 
 ---
 
-## 5. FLUJO DE TRABAJO Y SINCRONIZACIÓN
+## 5. FLUJO DE TRABAJO Y COMANDOS DE DESPLIEGUE
 
-```bash
+En entornos Windows PowerShell, ejecute siempre los comandos usando `npx.cmd` para asegurar la correcta resolución de políticas de script:
+
+```powershell
 # 1. Empujar cambios a Google Apps Script
-npx @google/clasp push --force
+npx.cmd @google/clasp push --force
 
-# 2. Crear una nueva versión de despliegue
-npx @google/clasp deploy --description "Release V4.x"
+# 2. Desplegar nueva versión a producción
+npx.cmd @google/clasp deploy --description "Release V5.0 - Ultra Fluid & Secure"
 
-# 3. Inspección en navegador (Edge / Chrome CDP en puerto 9222)
-# Verificar siempre CERO errores en consola (SyntaxError, TypeError, ReferenceError)
+# 3. Validación en navegador (Chrome DevTools Protocol - Puerto 9222)
+# Verificar CERO errores de consola con list_console_messages antes de dar por cerrada cualquier tarea.
 ```
 
 ---
-*Documentación consolidada por Lead Full-Stack Architect durante el Turno Nocturno Autónomo.*
+*Documentación técnica consolidada · TeleOps Command Interface · OCA TICS.*

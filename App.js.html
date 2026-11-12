@@ -34,26 +34,50 @@
   window.apiCache = apiCache;
 
   const FUNCIONES_CACHEABLES = {
-    obtenerVersionEstado: 5,
-    listarTicketsPaginado: 25,
-    listarProgramacion: 35,
-    listarEntidadAdminPaginado: 45,
-    obtenerNodosInfraestructura: 120,
-    obtenerResumenNodosFrecuencias: 60,
-    obtenerFrecuenciasPorNodo: 30,
-    obtenerOpcionesSelect: 300,
-    obtenerIndiceEntidadAdmin: 300,
-    reportePuntosTecnicos: 60,
-    detalleLiquidacionTecnico: 60
+    obtenerVersionEstado: 5, listarTicketsPaginado: 25, listarProgramacion: 35,
+    listarEntidadAdminPaginado: 45, obtenerNodosInfraestructura: 120,
+    obtenerResumenNodosFrecuencias: 60, obtenerFrecuenciasPorNodo: 30,
+    obtenerOpcionesSelect: 300, obtenerIndiceEntidadAdmin: 300,
+    reportePuntosTecnicos: 60, detalleLiquidacionTecnico: 60,
+    obtenerDatosInicialesFlota: 20, obtenerJornadaPorFechaFlota: 30,
+    obtenerHistorialVehiculoFlota: 30, obtenerResumenFlotaCombustible: 30
   };
 
-  const MUTATING_FUNCTIONS = new Set([
-    'crearTicket', 'editarTicket', 'programarTicket', 'reasignarTicket',
-    'confirmarVisita', 'confirmarVisitaTicket', 'registrarNovedadVisita', 'marcarNovedadVisitaTicket', 'posponerTicket',
-    'aprobarYCerrar', 'rechazarTicket', 'marcarComoAtendido', 'cancelarTicket',
-    'guardarEntidadAdmin', 'desactivarEntidadAdmin', 'guardarFrecuenciaNodo',
-    'reportarFaltaMaterial', 'guardarPreferenciaBodega', 'guardarConfigNotificacionesBodega'
-  ]);
+  const MUTATING_FUNCTIONS = {
+    crearTicket: ['listarTicketsPaginado', 'listarProgramacion', 'obtenerVersionEstado'],
+    editarTicket: ['listarTicketsPaginado', 'listarProgramacion', 'detalleTicket', 'obtenerVersionEstado'],
+    editarTicketAdmin: ['listarTicketsPaginado', 'listarProgramacion', 'detalleTicket', 'obtenerVersionEstado'],
+    programarTicket: ['listarTicketsPaginado', 'listarProgramacion', 'obtenerVersionEstado'],
+    reasignarTicket: ['listarTicketsPaginado', 'listarProgramacion', 'obtenerVersionEstado'],
+    confirmarVisita: ['listarTicketsPaginado', 'listarProgramacion'],
+    confirmarVisitaTicket: ['listarTicketsPaginado', 'listarProgramacion'],
+    registrarNovedadVisita: ['listarTicketsPaginado', 'listarProgramacion'],
+    marcarNovedadVisitaTicket: ['listarTicketsPaginado', 'listarProgramacion'],
+    posponerTicket: ['listarTicketsPaginado', 'listarProgramacion'],
+    aprobarYCerrar: ['listarTicketsPaginado', 'listarProgramacion', 'reportePuntosTecnicos', 'detalleLiquidacionTecnico', 'obtenerVersionEstado'],
+    rechazarTicket: ['listarTicketsPaginado', 'listarProgramacion', 'obtenerVersionEstado'],
+    marcarComoAuditar: ['listarTicketsPaginado', 'listarProgramacion', 'obtenerVersionEstado'],
+    marcarComoAtendido: ['listarTicketsPaginado', 'listarProgramacion', 'obtenerVersionEstado'],
+    cancelarTicket: ['listarTicketsPaginado', 'listarProgramacion', 'obtenerVersionEstado'],
+    actualizarPrioridadTicketsLote: ['listarTicketsPaginado', 'listarProgramacion', 'obtenerVersionEstado'],
+    subsanarEvidenciasTicket: ['listarTicketsPaginado', 'listarProgramacion', 'detalleTicket'],
+    guardarEntidadAdmin: ['listarEntidadAdminPaginado', 'obtenerIndiceEntidadAdmin', 'obtenerOpcionesSelect', 'obtenerCatalogo', 'obtenerNodosInfraestructura'],
+    desactivarEntidadAdmin: ['listarEntidadAdminPaginado', 'obtenerIndiceEntidadAdmin', 'obtenerOpcionesSelect', 'obtenerCatalogo'],
+    guardarFrecuenciaNodo: ['obtenerFrecuenciasPorNodo', 'obtenerResumenNodosFrecuencias', 'listarEntidadAdminPaginado'],
+    reportarFaltaMaterial: ['listarDespachosBodega', 'listarTicketsPaginado', 'listarProgramacion'],
+    guardarPreferenciaBodega: ['obtenerConfigNotificacionesBodega'],
+    guardarConfigNotificacionesBodega: ['obtenerConfigNotificacionesBodega'],
+    guardarVehiculoFlota: ['obtenerDatosInicialesFlota', 'obtenerHistorialVehiculoFlota', 'obtenerResumenFlotaCombustible'],
+    desactivarVehiculoFlota: ['obtenerDatosInicialesFlota', 'obtenerResumenFlotaCombustible'],
+    reasignarTecnicoVehiculoFlota: ['obtenerDatosInicialesFlota'],
+    registrarKmInicialFlota: ['obtenerDatosInicialesFlota', 'obtenerJornadaPorFechaFlota', 'obtenerResumenFlotaCombustible'],
+    registrarKmFinalFlota: ['obtenerDatosInicialesFlota', 'obtenerJornadaPorFechaFlota', 'obtenerResumenFlotaCombustible'],
+    registrarTanqueadaFlota: ['obtenerDatosInicialesFlota', 'obtenerHistorialVehiculoFlota', 'obtenerResumenFlotaCombustible'],
+    editarJornadaKmFlota: ['obtenerDatosInicialesFlota', 'obtenerJornadaPorFechaFlota', 'obtenerResumenFlotaCombustible'],
+    eliminarJornadaKmFlota: ['obtenerDatosInicialesFlota', 'obtenerJornadaPorFechaFlota', 'obtenerResumenFlotaCombustible'],
+    editarTanqueadaFlota: ['obtenerDatosInicialesFlota', 'obtenerHistorialVehiculoFlota', 'obtenerResumenFlotaCombustible'],
+    eliminarTanqueadaFlota: ['obtenerDatosInicialesFlota', 'obtenerHistorialVehiculoFlota', 'obtenerResumenFlotaCombustible']
+  };
 
   const api = (funcion, ...args) => {
     const ttl = FUNCIONES_CACHEABLES[funcion];
@@ -63,7 +87,7 @@
         cacheKey = funcion + ':' + JSON.stringify(args);
         const hit = apiCache.get(cacheKey);
         if (hit !== null) {
-          return Promise.resolve(JSON.parse(JSON.stringify(hit)));
+          return Promise.resolve(typeof structuredClone === 'function' ? structuredClone(hit) : JSON.parse(JSON.stringify(hit)));
         }
       } catch (e) {}
     }
@@ -71,11 +95,12 @@
     const ejecutarConReintento = (intento = 1, maxIntentos = 3) => {
       return new Promise((resolve, reject) => {
         const authToken = sessionStorage.getItem('teleops_auth_token') || localStorage.getItem('teleops_auth_token') || '';
-        const authEmail = estado.authEmail || sessionStorage.getItem('teleops_auth_email') || localStorage.getItem('teleops_auth_email') || '';
-        const authCred = authToken || authEmail;
         const runner = google.script.run
           .withSuccessHandler(res => {
-            if (MUTATING_FUNCTIONS.has(funcion)) {
+            const invalidarLista = MUTATING_FUNCTIONS[funcion];
+            if (Array.isArray(invalidarLista)) {
+              invalidarLista.forEach(prefix => apiCache.invalidate(prefix));
+            } else if (MUTATING_FUNCTIONS[funcion] !== undefined) {
               apiCache.clear();
             } else if (ttl && cacheKey) {
               apiCache.set(cacheKey, res, ttl);
@@ -91,15 +116,18 @@
                 ejecutarConReintento(intento + 1, maxIntentos).then(resolve).catch(reject);
               }, 800 * intento);
             } else {
+              if (msg.includes('inactivo') || msg.includes('no autorizado')) {
+                if (typeof window.cerrarSesionPorInactividad_ === 'function') window.cerrarSesionPorInactividad_(msg);
+              }
               reject(new Error(e.message || e));
             }
           });
 
-        const funcionesNativas = ['ejecutarApi', 'verificarUsuarioEmail', 'listarUsuariosActivosLogin', 'iniciarSesionUsuario', 'solicitarCodigoAcceso', 'verificarSesionToken', 'simularRolAdmin'];
+        const funcionesNativas = ['ejecutarApi', 'iniciarSesionUsuario', 'solicitarCodigoAcceso', 'verificarSesionToken', 'simularRolAdmin'];
         if (funcionesNativas.includes(funcion)) {
           runner[funcion](...args);
         } else {
-          runner.ejecutarApi(funcion, args, authCred);
+          runner.ejecutarApi(funcion, args, authToken);
         }
       });
     };
@@ -259,18 +287,22 @@
 
   // Toggle para sidebar móvil y tablet (en escritorio/laptop >= 1024px el CSS lg:translate-x-0 lo mantiene visible permanentemente)
   function toggleSidebar(abrir) {
-    const sb = $('#mainSidebar');
-    const bd = $('#sidebarBackdrop');
+    const sb = document.getElementById('mainSidebar');
+    const bd = document.getElementById('sidebarBackdrop');
     if (!sb) return;
     if (window.innerWidth >= 1024) {
       if (bd) bd.classList.add('hidden');
+      sb.classList.remove('sidebar-abierto');
       return;
     }
-    const mostrar = abrir !== undefined ? abrir : sb.classList.contains('-translate-x-full');
+    const estaCerrado = sb.classList.contains('-translate-x-full') || !sb.classList.contains('sidebar-abierto');
+    const mostrar = abrir !== undefined ? abrir : estaCerrado;
     if (mostrar) {
       sb.classList.remove('-translate-x-full');
+      sb.classList.add('sidebar-abierto', 'translate-x-0');
       if (bd) bd.classList.remove('hidden');
     } else {
+      sb.classList.remove('sidebar-abierto', 'translate-x-0');
       sb.classList.add('-translate-x-full');
       if (bd) bd.classList.add('hidden');
     }
@@ -278,12 +310,14 @@
 
   // Listener responsivo para reajuste dinámico de sidebar entre tablet/móvil y escritorio
   window.addEventListener('resize', () => {
-    const bd = $('#sidebarBackdrop');
-    const sb = $('#mainSidebar');
+    const bd = document.getElementById('sidebarBackdrop');
+    const sb = document.getElementById('mainSidebar');
     if (window.innerWidth >= 1024) {
       if (bd) bd.classList.add('hidden');
-    } else if (sb && !sb.classList.contains('-translate-x-full')) {
+      if (sb) sb.classList.remove('sidebar-abierto');
+    } else if (sb && sb.classList.contains('sidebar-abierto')) {
       if (bd && bd.classList.contains('hidden')) {
+        sb.classList.remove('sidebar-abierto');
         sb.classList.add('-translate-x-full');
       }
     }
@@ -329,13 +363,12 @@
       try {
         arranque = await api('obtenerArranque');
       } catch (errArranque) {
+        if (typeof manejarArranqueOffline_ === 'function' && await manejarArranqueOffline_(errArranque)) {
+          return;
+        }
         carga(false);
-        localStorage.removeItem('teleops_auth_token');
-        localStorage.removeItem('teleops_auth_email');
-        localStorage.removeItem('teleops_user_session');
-        estado.authEmail = '';
-        if (typeof window.mostrarSelectorPerfiles_ === 'function') {
-          return await window.mostrarSelectorPerfiles_(errArranque?.message || 'Sesión expirada o no autorizada.');
+        if (typeof window.cerrarSesionPorInactividad_ === 'function') {
+          return window.cerrarSesionPorInactividad_(errArranque?.message || 'Sesión expirada o no autorizada.');
         }
         $('#viewContainer').innerHTML = `<div class="card p-6 bg-surface-container-lowest rounded-xl shadow-sm max-w-lg mx-auto text-center mt-12"><h2 class="font-headline-sm text-error font-bold">Acceso no disponible</h2><p class="text-body-md text-on-surface-variant mt-2">${escapeHtml(errArranque?.message)}</p></div>`;
         return;
@@ -344,9 +377,11 @@
       const sb = $('#mainSidebar');
       const hd = $('header');
       const bn = $('#mobileBottomNav');
+      const wrapper = $('#mainLayoutWrapper');
       if (sb) sb.classList.remove('hidden');
       if (hd) hd.classList.remove('hidden');
       if (bn) bn.classList.remove('hidden');
+      if (wrapper) wrapper.classList.add('lg:pl-64');
 
       estado.sesion = arranque.sesion;
       estado.authEmail = estado.sesion?.usuario?.email || estado.authEmail;
@@ -425,6 +460,7 @@
       { key: 'cerrar', icon: 'task_alt', label: 'Cierre Definitivo de Orden', desc: 'Certificación y liquidación contable' },
       { key: 'bodega', icon: 'inventory_2', label: 'Gestión de Despachos (Bodega)', desc: 'Alistamiento de kits y reporte de faltas' },
       { key: 'campo', icon: 'engineering', label: 'Operación de Campo (SmartHub)', desc: 'Itinerario técnico y órdenes asignadas' },
+      { key: 'flota', icon: 'local_gas_station', label: 'Control de Flota & Combustible', desc: 'Gestión de odómetros, tanqueadas y rendimiento' },
       { key: 'admin', icon: 'admin_panel_settings', label: 'Catálogos Maestros (CRUDs)', desc: 'Acceso a infraestructura y usuarios' }
     ];
 
@@ -553,9 +589,13 @@
   async function cerrarSesion_() {
     const seguro = await confirmar('¿Cerrar Sesión?', 'Saldrás de tu cuenta en este dispositivo.');
     if (!seguro) return;
+    sessionStorage.removeItem('teleops_auth_token');
+    sessionStorage.removeItem('teleops_auth_email');
+    sessionStorage.removeItem('teleops_user_session');
     localStorage.removeItem('teleops_auth_token');
     localStorage.removeItem('teleops_auth_email');
     localStorage.removeItem('teleops_user_session');
+    if (window.apiCache) window.apiCache.clear();
     estado.sesion = null;
     estado.authEmail = '';
     const sb = $('#mainSidebar');
@@ -577,55 +617,41 @@
     const p = (estado.sesion && estado.sesion.permisos) || {};
     const rol = (estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol) || '';
     const u = (estado.sesion && estado.sesion.usuario) || {};
-    const ok = (sel, cond) => { const el = document.querySelector(sel); if (el) el.classList.toggle('hidden', !cond); };
+    const ok = (sel, cond) => { document.querySelectorAll(sel).forEach(e => e.classList.toggle('hidden', !cond)); };
 
     // Botón de Simulación de Rol en Header: estrictamente visible SOLO para ADMIN REAL
     const esAdminReal = !!(u.esAdminReal || u.rolReal === 'ADMIN');
     ok('#btnCambiarRolHeader', esAdminReal);
 
-    // Acceso a Catálogos & CRUDs (todos los roles operativos salvo TECNICO y BODEGA según contexto_global_de_roles.md §2)
+    // Acceso a Catálogos & CRUDs y Reportes
     const puedeCatalogos = !!p.admin || ['JEFE_SOPORTE', 'JEFE_NOC', 'PROGRAMACION', 'SOPORTE', 'NOC'].includes(rol);
     const puedeReportes = !!p.admin || ['JEFE_SOPORTE', 'JEFE_NOC', 'PROGRAMACION'].includes(rol);
-    ok('#seccionAdminHeader', puedeCatalogos || puedeReportes);
-    ok('#navAdmin', puedeCatalogos || puedeReportes);
-    ok('a[data-view="admin"]', puedeCatalogos);
-    ok('a[data-view="reportes"]', puedeReportes);
+    ok('#seccionAdminHeader, #navAdmin', puedeCatalogos || puedeReportes);
+    ok('a[data-view="admin"], .bottom-nav-item[data-view="admin"]', puedeCatalogos);
+    ok('a[data-view="reportes"], .bottom-nav-item[data-view="reportes"]', puedeReportes);
 
-    // Auditoría (Jefaturas, Admin y Programación)
+    // Auditoría, Programación, Mesa de Tickets y SmartHub
     const puedeAudit = rol === 'JEFE_SOPORTE' || rol === 'JEFE_NOC' || !!p.admin || rol === 'PROGRAMACION';
-    ok('a[data-view="auditoria"]', puedeAudit);
-    ok('.bottom-nav-item[data-view="auditoria"]', puedeAudit);
+    ok('a[data-view="auditoria"], .bottom-nav-item[data-view="auditoria"]', puedeAudit);
+    ok('a[data-view="programar"], .bottom-nav-item[data-view="programar"]', !!p.programar);
+    ok('a[data-view="consultar"], .bottom-nav-item[data-view="consultar"]', rol !== 'TECNICO' && rol !== 'BODEGA');
+    ok('a[data-view="smarthub"], .bottom-nav-item[data-view="smarthub"]', rol !== 'BODEGA');
 
-    // Programación
-    ok('a[data-view="programar"]', !!p.programar);
-    ok('.bottom-nav-item[data-view="programar"]', !!p.programar);
-
-    // Mesa de Tickets
-    const puedeTickets = rol !== 'TECNICO' && rol !== 'BODEGA';
-    ok('a[data-view="consultar"]', puedeTickets);
-    ok('.bottom-nav-item[data-view="consultar"]', puedeTickets);
-
-    // SmartHub Cuadrillas
-    const puedeSmartHub = rol !== 'BODEGA';
-    ok('a[data-view="smarthub"]', puedeSmartHub);
-    ok('.bottom-nav-item[data-view="smarthub"]', puedeSmartHub);
-
-    // Módulo Bodega (visible para BODEGA y ADMIN según §11 MODULO_BODEGA.md)
+    // Bodega, Frecuencias RF y Flota & Combustible
     const puedeBodega = rol === 'BODEGA' || !!p.admin;
-    ok('a[data-view="bodega"]', puedeBodega);
-    ok('.bottom-nav-item[data-view="bodega"]', rol === 'BODEGA');
-
-    // Frecuencias RF Torres: estrictamente para NOC, SOPORTE, sus jefaturas y ADMIN
+    ok('a[data-view="bodega"], .bottom-nav-item[data-view="bodega"]', puedeBodega);
     const puedeFrecuencias = ['ADMIN', 'NOC', 'JEFE_NOC', 'SOPORTE', 'JEFE_SOPORTE'].includes(rol);
-    ok('#navItemFrecuencias', puedeFrecuencias);
+    ok('#navItemFrecuencias, .bottom-nav-item[data-view="frecuencias"]', puedeFrecuencias);
+    const puedeCombustible = !!p.flota || ['ADMIN', 'SOPORTE', 'JEFE_SOPORTE'].includes(rol);
+    ok('#navItemCombustible, .bottom-nav-item[data-view="combustible"]', puedeCombustible);
 
-    // TECNICO: solo SmartHub en el sidebar
     if (rol === 'TECNICO') {
       document.querySelectorAll('#navOperaciones .nav-item:not([data-view="smarthub"])').forEach(e => e.classList.add('hidden'));
+      document.querySelectorAll('#mobileBottomNav .bottom-nav-item[data-view]:not([data-view="smarthub"])').forEach(e => e.classList.add('hidden'));
     }
-    // BODEGA: solo Despachos Bodega en el sidebar
     if (rol === 'BODEGA') {
       document.querySelectorAll('#navOperaciones .nav-item:not([data-view="bodega"])').forEach(e => e.classList.add('hidden'));
+      document.querySelectorAll('#mobileBottomNav .bottom-nav-item[data-view]:not([data-view="bodega"])').forEach(e => e.classList.add('hidden'));
     }
   }
 
@@ -642,6 +668,9 @@
       vista = 'smarthub';
     } else if (rolNav === 'BODEGA' && vista !== 'bodega') {
       vista = 'bodega';
+    } else if (vista === 'combustible' && !['ADMIN', 'SOPORTE', 'JEFE_SOPORTE'].includes(rolNav)) {
+      if (typeof mostrarToast_ === 'function') mostrarToast_('Acceso restringido: Flota & Combustible habilitado solo para Soporte.');
+      vista = 'consultar';
     }
     estado.vista = vista;
     try { window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); } catch (e) {}
@@ -682,6 +711,7 @@
         reportes: () => (typeof vistaReportePuntos === 'function' ? vistaReportePuntos() : Promise.reject(new Error('La vista de Reportes no está disponible.'))),
         smarthub: () => (typeof vistaSmartHub === 'function' ? vistaSmartHub() : Promise.reject(new Error('La vista SmartHub no está disponible.'))),
         bodega: () => (typeof vistaBodega === 'function' ? vistaBodega() : Promise.reject(new Error('La vista Bodega no está disponible.'))),
+        combustible: () => (typeof vistaCombustible === 'function' ? vistaCombustible() : Promise.reject(new Error('La vista de Flota y Combustible no está disponible.'))),
         usuarios: () => vistaAdminDirecta('Usuarios'),
         clientes: () => vistaAdminDirecta('Clientes'),
         escuelas: () => vistaAdminDirecta('Escuelas'),
@@ -749,6 +779,9 @@
       document.querySelectorAll('#audGrid > div, .aud-card').forEach(c => c.style.display = (!q || c.textContent.toLowerCase().includes(q)) ? '' : 'none');
     } else if (estado.vista === 'bodega') {
       const s = $('#bodegaBuscador');
+      if (s) { s.value = q; s.dispatchEvent(new Event('input')); }
+    } else if (estado.vista === 'combustible') {
+      const s = $('#filtroBuscarVehiculo');
       if (s) { s.value = q; s.dispatchEvent(new Event('input')); }
     }
   }

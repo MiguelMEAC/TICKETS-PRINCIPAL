@@ -453,7 +453,7 @@ function guardarFrecuenciaNodo(datos) {
       ]]);
     } else {
       // Inserción nuevo enlace
-      idFrecuencia = 'FRQ-' + String(valores.length).padStart(4, '0');
+      idFrecuencia = id_('FRQ-', 'Frecuencias_Nodos', 'frecuencia_id');
       sh.appendRow([
         idFrecuencia, nodo, ap, canal, frec, min, max,
         datos.referencia_equipo || '', datos.azimut || '',

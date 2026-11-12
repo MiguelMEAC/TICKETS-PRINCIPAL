@@ -347,14 +347,30 @@
     esquema.onGuardar = async function (values) {
       carga(true, 'Registrando atención...');
       try {
+        if (typeof estaOffline_ === 'function' && estaOffline_()) {
+          throw new TypeError('Failed to fetch (offline)');
+        }
         return await api('marcarComoAuditar', ticketId, values);
+      } catch (errApi) {
+        if (typeof encolarAccionOffline_ === 'function' && (typeof estaOffline_ === 'function' && estaOffline_() || errApi.message.includes('fetch') || errApi.message.includes('offline') || errApi.message.includes('Network'))) {
+          encolarAccionOffline_('marcarComoAuditar', { ticketId: ticketId, values: values });
+          if (typeof marcarTicketLocalAtendido_ === 'function') {
+            marcarTicketLocalAtendido_(ticketId, 'Auditar');
+          }
+          return { ok: true, offline: true, mensaje: 'Guardado localmente sin conexión' };
+        }
+        throw errApi;
       } finally {
         carga(false);
       }
     };
     const r = await FormKit.abrir(esquema, {});
     if (r.cancelado) return;
-    await Swal.fire('Ticket atendido', 'El ticket ' + ticketId + ' fue enviado a auditoría con sus datos de atención.', 'success');
+    if (r.resultado && r.resultado.offline) {
+      await Swal.fire('Guardado en Dispositivo (Offline)', 'La orden ' + ticketId + ' fue guardada localmente sin conexión. Se sincronizará automáticamente cuando recuperes cobertura de red.', 'info');
+    } else {
+      await Swal.fire('Ticket atendido', 'El ticket ' + ticketId + ' fue enviado a auditoría con sus datos de atención.', 'success');
+    }
     if (typeof navegar === 'function') {
       navegar(estado.vista);
     }

@@ -1,0 +1,62 @@
+<script>
+/**
+ * Views_Combustible_Export.html — Modal de Reporte Global Consolidado y Exportación CSV de Flota.
+ * Desacoplado de Views_Combustible_Logica.js.html para respetar la regla <800 líneas por archivo (AGENTS.md).
+ */
+
+  function aplicarFiltroReporteFlota_() {
+    const desde = document.getElementById('inputRepFlota_desde')?.value || '';
+    const hasta = document.getElementById('inputRepFlota_hasta')?.value || '';
+    abrirReporteGlobalCombustible(desde, hasta);
+  }
+  window.aplicarFiltroReporteFlota_ = aplicarFiltroReporteFlota_;
+
+  function setPresetReporteFlota_(preset) {
+    const p = calcularPeriodoMes_(preset);
+    const elD = document.getElementById('inputRepFlota_desde');
+    const elH = document.getElementById('inputRepFlota_hasta');
+    if (elD) elD.value = p.inicio;
+    if (elH) elH.value = p.fin;
+    abrirReporteGlobalCombustible(p.inicio, p.fin);
+  }
+  window.setPresetReporteFlota_ = setPresetReporteFlota_;
+
+  function csvSafeCellFlota_(v) {
+    let s = String(v === null || v === undefined ? '' : v);
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    return '"' + s.replace(/"/g, '""') + '"';
+  }
+
+  function exportarCsvFlota_() {
+    const rep = flotaState.ultimoReporteGlobal;
+    if (!rep || !Array.isArray(rep.ranking_vehiculos) || !rep.ranking_vehiculos.length) {
+      if (typeof mostrarToast_ === 'function') mostrarToast_('No hay datos en el periodo actual para exportar.');
+      return;
+    }
+    const cabeceras = ['Placa', 'Vehiculo', 'Tipo', 'Zona Base', 'Km Recorridos', 'Galones', 'Gasto Total COP', 'Rendimiento Km/Gal', 'Costo por Km COP'];
+    const filas = rep.ranking_vehiculos.map(r => [
+      csvSafeCellFlota_(r.placa),
+      csvSafeCellFlota_(r.nombre),
+      csvSafeCellFlota_(r.tipo),
+      csvSafeCellFlota_(r.zona_base || ''),
+      csvSafeCellFlota_(r.km),
+      csvSafeCellFlota_(r.galones),
+      csvSafeCellFlota_(r.gasto),
+      csvSafeCellFlota_(r.rendimiento_km_galon),
+      csvSafeCellFlota_(r.costo_por_km)
+    ].join(','));
+
+    const contenido = '\uFEFF' + [cabeceras.map(csvSafeCellFlota_).join(','), ...filas].join('\r\n');
+    const blob = new Blob([contenido], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Reporte_Flota_${rep.periodo.inicio}_a_${rep.periodo.fin}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    if (typeof mostrarToast_ === 'function') mostrarToast_('CSV de Flota descargado.');
+  }
+  window.exportarCsvFlota_ = exportarCsvFlota_;
+</script>

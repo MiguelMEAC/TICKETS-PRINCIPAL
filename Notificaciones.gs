@@ -63,26 +63,10 @@ function obtenerEmailsPorRoles_(roles, exigirToggleSi) {
 function enviarEmailSeguro_(opts) {
   opts = opts || {};
   const destStr = Array.isArray(opts.to) ? opts.to.join(', ') : String(opts.to || '');
-  if (!ENVIAR_CORREOS_REALES) {
-    console.log('[NOTIFICACIONES SIMULADAS] Envío bloqueado por ENVIAR_CORREOS_REALES=false. Destinatarios:', destStr);
-    registrarLogNotificacion_(opts.tipoNotif || 'GENERAL', opts.clave || '', opts.ticketId || '', destStr, 'SIMULADO_BLOQUEADO', opts.subject || '');
-    return false;
-  }
-
-  try {
-    if (destStr) {
-      MailApp.sendEmail({
-        to: destStr,
-        subject: opts.subject || 'Notificación Sistema de Tickets',
-        htmlBody: opts.htmlBody || ''
-      });
-      registrarLogNotificacion_(opts.tipoNotif || 'GENERAL', opts.clave || '', opts.ticketId || '', destStr, 'ENVIADO', opts.subject || '');
-      return true;
-    }
-  } catch (e) {
-    registrarLogNotificacion_(opts.tipoNotif || 'GENERAL', opts.clave || '', opts.ticketId || '', destStr, 'ERROR', String(e.message || e));
-  }
-  return false;
+  // BLINDAJE: Correos operativos eliminados físicamente del sistema.
+  // MailApp se reserva 100% para OTP de login. Los eventos se registran en Notificaciones_Log para Web Push e In-App.
+  registrarLogNotificacion_(opts.tipoNotif || 'OPERACION', opts.clave || '', opts.ticketId || '', destStr, 'REGISTRADO_IN_APP', opts.subject || '');
+  return true;
 }
 
 /**
@@ -248,7 +232,7 @@ function enviarDigestGlobal_(esRescate) {
   try {
     const logs = rows_('Notificaciones_Log') || [];
     const yaEnviado = logs.some(function(l) {
-      return String(l.clave || '').trim() === claveDigest && (l.estado === 'ENVIADO' || l.estado === 'SIMULADO_BLOQUEADO');
+      return String(l.clave || '').trim() === claveDigest && (l.estado === 'ENVIADO' || l.estado === 'SIMULADO_BLOQUEADO' || l.estado === 'REGISTRADO_IN_APP');
     });
     if (yaEnviado) {
       return { exito: true, omitido: true, razon: 'Digest ya procesado para la clave ' + claveDigest };
@@ -518,7 +502,7 @@ function obtenerNotificacionesInApp() {
     const aTecIds = String(a.tecnico_id || tk.tecnico_id || '').split(/[,;\s]+/).map(function(s) { return s.trim(); });
 
     // A) FALTA DE MATERIAL REPORTADA POR BODEGA
-    if (ev === 'FALTA_MATERIAL_BODEGA' || String(tk.estado || '').toUpperCase() === 'PENDIENTE_REPROGRAMACION') {
+    if (ev === 'FALTA_MATERIAL' || ev === 'FALTA_MATERIAL_BODEGA' || String(tk.estado || '').toUpperCase() === 'PENDIENTE_REPROGRAMACION') {
       if (rolesFaltaMaterial.includes(rol) || rol === 'BODEGA' || rol === 'ADMIN') {
         crearItem_('FALTA_' + tid + '_' + (a.asignacion_id || fProg), tid, 'FALTA_MATERIAL', 'Falta Material', 'warning', 'rose', true, 'Alerta de Bodega', entNom, obsLimpia || 'Material no disponible. Requiere reprogramación.', matResumen ? '📦 ' + matResumen : '', fReg, tk.estado || 'Reprogramar');
       }
@@ -550,14 +534,14 @@ function obtenerNotificacionesInApp() {
     }
 
     // E) RECHAZO DE CAMPO / REPROGRAMAR
-    if (ev === 'RECHAZO_REPROGRAMAR' || ev === 'RECHAZO_AUDITORIA') {
+    if (ev === 'RECHAZO_REPROGRAMAR' || ev === 'RECHAZO_AUDITORIA' || ev === 'RECHAZO_ACTIVIDAD_INCOMPLETA') {
       if (['ADMIN', 'PROGRAMACION', 'JEFE_SOPORTE', 'JEFE_NOC'].includes(rol)) {
         crearItem_('REPROG_' + tid + '_' + (a.asignacion_id || ''), tid, 'FALTA_MATERIAL', 'Reprogramar', 'event_busy', 'rose', true, 'Reprogramación en Terreno', entNom, obsLimpia || 'Actividad incompleta en campo. Requiere nueva visita.', '', fReg, tk.estado || 'Reprogramar');
       }
     }
 
     // F) CIERRE Y LIQUIDACIÓN DE PUNTOS
-    if (ev === 'APROBACION_AUDITORIA' || ev === 'CIERRE') {
+    if (ev === 'APROBACION_AUDITORIA' || ev === 'CIERRE' || ev === 'CIERRE_AUDITADO') {
       if (rol === 'TECNICO' && miTecId && aTecIds.includes(miTecId)) {
         crearItem_('CIERRE_TEC_' + tid, tid, 'LIQUIDACION', 'Certificada', 'military_tech', 'emerald', false, 'Orden Certificada', entNom, 'Auditoría aprobada con éxito (+ ' + (a.puntos_otorgados || tk.puntos_otorgados || 0) + ' pts acreditados).', '', fReg, tk.estado || 'Cerrado');
       }
