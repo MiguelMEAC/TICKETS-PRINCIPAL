@@ -470,6 +470,10 @@ function editarTicket(ticketIdOObjeto, datos, motivo) {
  * Roles autorizados: ADMIN, SOPORTE.
  */
 
+function altaRapidaCliente(datos) {
+  return registrarNuevoCliente(datos);
+}
+
 function registrarNuevoCliente(datos) {
   return conLock_(() => {
     const usuario = permitir_(['ADMIN','SOPORTE','NOC','JEFE_SOPORTE','JEFE_NOC','PROGRAMACION']);

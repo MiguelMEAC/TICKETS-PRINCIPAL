@@ -169,7 +169,7 @@ const API_PUBLICA_ = new Set([
   'obtenerNodosInfraestructura', 'obtenerNotificacionesInApp', 'obtenerOpcionesSelect',
   'obtenerResumenFlotaCombustible', 'obtenerResumenNodosFrecuencias', 'obtenerTecnicosParaFlota',
   'obtenerVersionEstado', 'posponerTicket', 'programarTicket', 'rechazarTicketJefe',
-  'registrarKmFinalFlota', 'registrarKmInicialFlota', 'registrarTanqueadaFlota',
+  'registrarKmFinalFlota', 'registrarKmInicialFlota', 'registrarNuevoCliente', 'registrarTanqueadaFlota',
   'reportarFaltaMaterial', 'reportePuntosTecnicos', 'subsanarEvidenciasTicket'
 ]);
 
