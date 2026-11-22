@@ -266,7 +266,7 @@ function renderizarShellCombustible_(container) {
       </div>
       <div class="pt-2 flex justify-end gap-2">
         <button type="button" onclick="cerrarModalesFlota_()" class="px-3 py-1.5 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer">Cancelar</button>
-        <button type="submit" id="btnGuardarKmFinal" class="px-4 py-1.5 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-sm cursor-pointer">Cerrar Jornada</button>
+        <button type="submit" id="btnGuardarKmFinal" class="px-4 py-1.5 text-xs font-bold text-white bg-brand-600 hover:bg-brand-700 rounded-lg shadow-sm cursor-pointer">Cerrar Jornada</button>
       </div>
     </form>
   </div>
@@ -583,7 +583,7 @@ function renderizarShellCombustible_(container) {
               <span>Eficiencia (Km/Gal)</span>
             </button>
             <button type="button" id="tabBtnRep_tipo" onclick="cambiarTabReporteFlota_('tipo')" class="tab-btn-rep px-3 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all cursor-pointer flex items-center gap-1.5">
-              <span class="material-symbols-outlined text-[15px] text-purple-600">pie_chart</span>
+              <span class="material-symbols-outlined text-[15px] text-amber-700">pie_chart</span>
               <span>Motos vs Camionetas</span>
             </button>
           </div>
@@ -679,7 +679,7 @@ function renderizarShellCombustible_(container) {
       </div>
       <div class="pt-2 flex justify-end gap-2">
         <button type="button" onclick="cerrarModalEdicionLogFlota_('modalEditarJornadaFlota')" class="px-3 py-1.5 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer">Cancelar</button>
-        <button type="submit" id="btnGuardarEditJornada" class="px-4 py-1.5 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-sm cursor-pointer">Guardar Cambios</button>
+        <button type="submit" id="btnGuardarEditJornada" class="px-4 py-1.5 text-xs font-bold text-white bg-brand-600 hover:bg-brand-700 rounded-lg shadow-sm cursor-pointer">Guardar Cambios</button>
       </div>
     </form>
   </div>
@@ -1040,8 +1040,8 @@ function renderizarShellCombustible_(container) {
     grid.innerHTML = filtrados.map(v => {
       const esCamioneta = v.tipo === 'CAMIONETA';
       const tipoBadge = esCamioneta
-        ? '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full font-data-mono text-[10px] font-semibold bg-purple-50 text-purple-700 border border-purple-200"><span class="material-symbols-outlined text-[12px] text-purple-600">local_shipping</span><span>CAMIONETA</span></span>'
-        : '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full font-data-mono text-[10px] font-semibold bg-blue-50 text-blue-700 border border-blue-200"><span class="material-symbols-outlined text-[12px] text-blue-600">two_wheeler</span><span>MOTO</span></span>';
+        ? '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full font-data-mono text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200"><span class="material-symbols-outlined text-[12px] text-amber-600">local_shipping</span><span>CAMIONETA</span></span>'
+        : '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full font-data-mono text-[10px] font-semibold bg-sky-50 text-sky-800 border border-sky-200"><span class="material-symbols-outlined text-[12px] text-brand-600">two_wheeler</span><span>MOTO</span></span>';
 
       const esSinAsignar = !v.tecnico_id || v.tecnico_id === 'SIN_ASIGNAR';
       let tecBadge = '<span class="text-slate-400 italic">Sin Asignar (En Reserva)</span>';
@@ -2230,11 +2230,11 @@ function renderizarGraficosReporteFlota_() {
           const kmVal = Number(r.km || 0);
           const pct = Math.min(100, Math.max(4, Math.round((kmVal / maxKm) * 100)));
           const esCamioneta = r.tipo === 'CAMIONETA';
-          const bgGrad = esCamioneta ? 'bg-gradient-to-r from-purple-500 to-indigo-600' : 'bg-gradient-to-r from-blue-500 to-sky-600';
+          const bgGrad = esCamioneta ? 'bg-amber-600' : 'bg-brand-600';
           const icon = esCamioneta ? 'local_shipping' : 'two_wheeler';
           const badgeType = esCamioneta
-            ? '<span class="text-[9px] font-mono px-1.5 py-0.2 rounded bg-purple-50 text-purple-700 border border-purple-200">AUTO</span>'
-            : '<span class="text-[9px] font-mono px-1.5 py-0.2 rounded bg-blue-50 text-blue-700 border border-blue-200">MOTO</span>';
+            ? '<span class="text-[9px] font-mono px-1.5 py-0.2 rounded bg-amber-50 text-amber-800 border border-amber-200">AUTO</span>'
+            : '<span class="text-[9px] font-mono px-1.5 py-0.2 rounded bg-sky-50 text-sky-800 border border-sky-200">MOTO</span>';
           const medal = idx === 0 ? '<span class="text-amber-500 font-bold mr-1">🥇</span>' : (idx === 1 ? '<span class="text-slate-400 font-bold mr-1">🥈</span>' : (idx === 2 ? '<span class="text-amber-700 font-bold mr-1">🥉</span>' : `<span class="text-slate-400 font-mono text-[10px] w-4 inline-block mr-1">${idx + 1}.</span>`));
 
           return `
@@ -2324,14 +2324,14 @@ function renderizarGraficosReporteFlota_() {
               <span class="material-symbols-outlined text-[16px]">two_wheeler</span>
               <span>Motos (${pctM}%)</span>
             </span>
-            <span class="flex items-center gap-1.5 text-purple-700">
+            <span class="flex items-center gap-1.5 text-amber-800">
               <span>Camionetas (${pctC}%)</span>
               <span class="material-symbols-outlined text-[16px]">local_shipping</span>
             </span>
           </div>
           <div class="w-full h-4 rounded-full overflow-hidden flex bg-slate-100 p-0.5 border border-slate-200">
-            <div class="bg-gradient-to-r from-blue-500 to-indigo-600 h-full rounded-l-full transition-all duration-700" style="width: ${pctM}%"></div>
-            <div class="bg-gradient-to-r from-purple-500 to-pink-600 h-full rounded-r-full transition-all duration-700" style="width: ${pctC}%"></div>
+            <div class="bg-brand-600 h-full rounded-l-full transition-all duration-700" style="width: ${pctM}%"></div>
+            <div class="bg-amber-600 h-full rounded-r-full transition-all duration-700" style="width: ${pctC}%"></div>
           </div>
         </div>
 
@@ -2351,15 +2351,15 @@ function renderizarGraficosReporteFlota_() {
             </div>
           </div>
 
-          <div class="p-3.5 rounded-xl bg-purple-50/60 border border-purple-200 space-y-2">
+          <div class="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2">
             <div class="flex items-center justify-between">
-              <strong class="text-sm font-bold text-purple-900 flex items-center gap-1.5">
+              <strong class="text-sm font-bold text-amber-800 flex items-center gap-1.5">
                 <span class="material-symbols-outlined text-[18px]">local_shipping</span>
                 <span>Camionetas (${c.cantidad || 0} Activas)</span>
               </strong>
-              <span class="font-data-mono text-xs font-bold text-purple-800 bg-white px-2 py-0.5 rounded-full border border-purple-200">${Number(c.km || 0).toLocaleString('es-CO')} Km</span>
+              <span class="font-data-mono text-xs font-bold text-amber-800 bg-white px-2 py-0.5 rounded-full border border-amber-200">${Number(c.km || 0).toLocaleString('es-CO')} Km</span>
             </div>
-            <div class="grid grid-cols-2 gap-2 text-xs font-mono pt-2 border-t border-purple-200/60">
+            <div class="grid grid-cols-2 gap-2 text-xs font-mono pt-2 border-t border-amber-200/60">
               <div><span class="text-slate-500 block text-[10px]">Promedio por Camioneta:</span><strong>${c.cantidad > 0 ? Math.round((c.km || 0) / c.cantidad).toLocaleString('es-CO') : 0} Km</strong></div>
               <div><span class="text-slate-500 block text-[10px]">Gasto Combustible:</span><strong>$ ${Number(c.gasto || 0).toLocaleString('es-CO')}</strong></div>
             </div>
@@ -2395,8 +2395,8 @@ function renderizarTablaReporteFlota_() {
   tbody.innerHTML = filtrados.map(r => {
     const esCamioneta = r.tipo === 'CAMIONETA';
     const tipoBadge = esCamioneta
-      ? '<span class="inline-flex items-center px-1.5 py-0.5 rounded-full font-data-mono text-[9px] font-semibold bg-purple-50 text-purple-700 border border-purple-200">AUTO</span>'
-      : '<span class="inline-flex items-center px-1.5 py-0.5 rounded-full font-data-mono text-[9px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">MOTO</span>';
+      ? '<span class="inline-flex items-center px-1.5 py-0.5 rounded-full font-data-mono text-[9px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">AUTO</span>'
+      : '<span class="inline-flex items-center px-1.5 py-0.5 rounded-full font-data-mono text-[9px] font-semibold bg-sky-50 text-sky-800 border border-sky-200">MOTO</span>';
     const rendTxt = r.galones > 0 ? `${r.rendimiento_km_galon} Km/Gal` : '<span class="text-slate-400 italic font-normal">Sin recibos</span>';
     const costoTxt = r.gasto > 0 && r.km > 0 ? `$ ${r.costo_por_km}/Km` : '—';
 

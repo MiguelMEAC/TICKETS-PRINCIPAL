@@ -834,29 +834,29 @@ function renderizarDashboardShellHtml_(p) {
 
           <!-- KPI 2: Programados -->
           <div id="kpiCardProg" onclick="aplicarTabFiltro_('ruta')" title="Filtrar órdenes en ruta técnico"
-               class="relative overflow-hidden rounded-xl bg-surface-container-lowest p-2.5 sm:p-3 border border-slate-200/80 shadow-xs hover:border-indigo-400/60 hover:shadow-md hover:-translate-y-0.5 active:scale-[0.99] transition-all flex flex-col justify-between cursor-pointer group select-none">
+               class="relative overflow-hidden rounded-xl bg-surface-container-lowest p-2.5 sm:p-3 border border-slate-200/80 shadow-xs hover:border-brand-500 hover:shadow-md hover:-translate-y-0.5 active:scale-[0.99] transition-all flex flex-col justify-between cursor-pointer group select-none">
             <div class="flex items-start justify-between mb-1">
               <div>
-                <span class="font-data-mono uppercase tracking-wider text-outline font-medium text-[10px] sm:text-[11px] block group-hover:text-indigo-600 transition-colors">Programados</span>
+                <span class="font-data-mono uppercase tracking-wider text-outline font-medium text-[10px] sm:text-[11px] block group-hover:text-brand-600 transition-colors">Programados</span>
                 <div class="flex items-baseline gap-1 sm:gap-1.5 mt-0.5">
                   <span class="font-headline-xl text-[18px] sm:text-[22px] font-bold text-on-surface [font-variant-numeric:tabular-nums]" id="kpiProgNum">${r.programados || 0}</span>
-                  <span class="inline-flex items-center gap-0.5 sm:gap-1 font-data-mono text-[9px] sm:text-[10px] font-medium text-indigo-700 bg-indigo-50 px-1 py-0.5 rounded border border-indigo-200/60">
-                    <span class="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-ping"></span>
+                  <span class="inline-flex items-center gap-0.5 sm:gap-1 font-data-mono text-[9px] sm:text-[10px] font-medium text-sky-800 bg-sky-50 px-1 py-0.5 rounded border border-sky-200">
+                    <span class="w-1.5 h-1.5 rounded-full bg-brand-600 animate-ping"></span>
                     En ruta
                   </span>
                 </div>
               </div>
-              <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-surface-container-low flex items-center justify-center text-indigo-600 border border-outline-variant/20 flex-shrink-0 group-hover:bg-indigo-600 group-hover:text-white transition-colors">
+              <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-surface-container-low flex items-center justify-center text-brand-600 border border-outline-variant/20 flex-shrink-0 group-hover:bg-brand-600 group-hover:text-white transition-colors">
                 <span class="material-symbols-outlined text-[16px] sm:text-[18px]">event_available</span>
               </div>
             </div>
             <div class="pt-0.5">
               <div class="h-5 sm:h-6 w-full flex items-end justify-between gap-1 mb-0.5">
-                ${typeof renderizarSparklineKpiSvg_ === 'function' ? renderizarSparklineKpiSvg_('programados', r, '#4f46e5', 'gradKpi2', 'ruta') : ''}
+                ${typeof renderizarSparklineKpiSvg_ === 'function' ? renderizarSparklineKpiSvg_('programados', r, '#0044CC', 'gradKpi2', 'ruta') : ''}
               </div>
               <div class="flex items-center justify-between text-[9px] sm:text-[10px] font-data-mono text-outline">
                 <span>Capacidad: <strong class="text-on-surface font-semibold [font-variant-numeric:tabular-nums]">82%</strong></span>
-                <span class="text-indigo-600 font-semibold flex items-center gap-0.5">
+                <span class="text-brand-600 font-semibold flex items-center gap-0.5">
                   <span>En ruta</span>
                   <span class="material-symbols-outlined text-[11px] opacity-0 group-hover:opacity-100 transition-opacity">arrow_forward</span>
                 </span>
@@ -996,14 +996,14 @@ function renderizarDashboardShellHtml_(p) {
                 <span id="tabBadgeAsignar" class="px-1.5 py-0.5 rounded bg-amber-100/70 text-amber-900 font-mono text-[10px] font-semibold">${(r.por_asignar !== undefined ? r.por_asignar : ((r.creados || 0) + (r.pendientes || 0)))}</span>
               </button>
               <button type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors quick-view-pill filter-tab-btn cursor-pointer whitespace-nowrap" data-tab="ruta" onclick="aplicarTabFiltro_('ruta')">
-                <span class="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>
+                <span class="w-1.5 h-1.5 rounded-full bg-brand-600"></span>
                 <span>En Ruta Técnico</span>
-                <span id="tabBadgeRuta" class="px-1.5 py-0.5 rounded bg-indigo-100/70 text-indigo-900 font-mono text-[10px] font-semibold">${r.programados || 0}</span>
+                <span id="tabBadgeRuta" class="px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 font-mono text-[10px] font-semibold">${r.programados || 0}</span>
               </button>
               <button type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors quick-view-pill filter-tab-btn cursor-pointer whitespace-nowrap" data-tab="auditar" onclick="aplicarTabFiltro_('auditar')">
-                <span class="w-1.5 h-1.5 rounded-full bg-purple-500"></span>
+                <span class="w-1.5 h-1.5 rounded-full bg-amber-600"></span>
                 <span>Auditoría Técnica</span>
-                <span id="tabBadgeAuditar" class="px-1.5 py-0.5 rounded bg-purple-100/70 text-purple-900 font-mono text-[10px] font-semibold">${r.auditar || 0}</span>
+                <span id="tabBadgeAuditar" class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-mono text-[10px] font-semibold">${r.auditar || 0}</span>
               </button>
               <button type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors quick-view-pill filter-tab-btn cursor-pointer whitespace-nowrap" data-tab="cerradas" onclick="aplicarTabFiltro_('cerradas')">
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
@@ -1342,7 +1342,7 @@ window.renderizarDashboardShellHtml_ = renderizarDashboardShellHtml_;
         '        <span class="material-symbols-outlined text-[14px]">content_copy</span>',
         '        <span>Copiar</span>',
         '      </button>',
-        '      <a id="linkDriveEvidencia" href="' + escapeHtml(urlActual) + '" target="_blank" rel="noopener noreferrer" class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 transition-colors shadow-xs no-underline">',
+        '      <a id="linkDriveEvidencia" href="' + escapeHtml(urlActual) + '" target="_blank" rel="noopener noreferrer" class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 transition-colors shadow-xs no-underline">',
         '        <span>Abrir Drive</span>',
         '        <span class="material-symbols-outlined text-[14px]">open_in_new</span>',
         '      </a>',
@@ -1816,7 +1816,7 @@ window.renderizarDashboardShellHtml_ = renderizarDashboardShellHtml_;
                   <span class="material-symbols-outlined text-[15px] text-slate-400">fiber_new</span>
                 </button>
                 <button type="button" data-estado="Programado" class="chip-drawer-estado chip-filter-btn w-full" onclick="seleccionarEstadoDrawer_('Programado')">
-                  <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+                  <span class="w-2 h-2 rounded-full bg-brand-600"></span>
                   <span class="flex-1 text-left">Programado</span>
                   <span class="material-symbols-outlined text-[15px] text-slate-400">calendar_month</span>
                 </button>
@@ -1826,7 +1826,7 @@ window.renderizarDashboardShellHtml_ = renderizarDashboardShellHtml_;
                   <span class="material-symbols-outlined text-[15px] text-slate-400">pending_actions</span>
                 </button>
                 <button type="button" data-estado="Auditar" class="chip-drawer-estado chip-filter-btn w-full" onclick="seleccionarEstadoDrawer_('Auditar')">
-                  <span class="w-2 h-2 rounded-full bg-purple-500"></span>
+                  <span class="w-2 h-2 rounded-full bg-amber-600"></span>
                   <span class="flex-1 text-left">Auditar</span>
                   <span class="material-symbols-outlined text-[15px] text-slate-400">fact_check</span>
                 </button>
@@ -1928,7 +1928,7 @@ window.renderizarDashboardShellHtml_ = renderizarDashboardShellHtml_;
                   <span class="flex-1 text-left">Cliente FTTH</span>
                 </button>
                 <button type="button" data-tipo="Interno / Infraestructura" class="chip-drawer-tipo chip-filter-btn" onclick="seleccionarTipoDrawer_('Interno / Infraestructura')">
-                  <span class="material-symbols-outlined text-[16px] text-indigo-600">lan</span>
+                  <span class="material-symbols-outlined text-[16px] text-brand-600">lan</span>
                   <span class="flex-1 text-left">Interno / Infra</span>
                 </button>
               </div>
@@ -2064,7 +2064,7 @@ window.renderizarDashboardShellHtml_ = renderizarDashboardShellHtml_;
 
     const estilos = [
       { el: cTotal, activo: tab === 'todos', ring: ['ring-2', 'ring-primary', 'bg-blue-50/20', 'border-primary/60', 'shadow-xs'] },
-      { el: cProg, activo: tab === 'ruta', ring: ['ring-2', 'ring-indigo-500', 'bg-indigo-50/20', 'border-indigo-400', 'shadow-xs'] },
+      { el: cProg, activo: tab === 'ruta', ring: ['ring-2', 'ring-sky-500', 'bg-sky-50', 'border-sky-400', 'shadow-xs'] },
       { el: cPend, activo: tab === 'asignar', ring: ['ring-2', 'ring-amber-500', 'bg-amber-50/20', 'border-amber-400', 'shadow-xs'] },
       { el: cCerr, activo: tab === 'cerradas', ring: ['ring-2', 'ring-emerald-500', 'bg-emerald-50/20', 'border-emerald-400', 'shadow-xs'] }
     ];

@@ -1114,7 +1114,7 @@
   const TF_CATALOGO_ENTIDAD = { CLIENTE: 'clientes', ESCUELA: 'escuelas', INFRAESTRUCTURA: 'infraestructura' };
   const TF_ICONO_ENTIDAD = {
     CLIENTE: '<span class="material-symbols-outlined text-[18px] text-blue-600">person</span>',
-    ESCUELA: '<span class="material-symbols-outlined text-[18px] text-indigo-600">school</span>',
+    ESCUELA: '<span class="material-symbols-outlined text-[18px] text-amber-700">school</span>',
     INFRAESTRUCTURA: '<span class="material-symbols-outlined text-[18px] text-amber-600">cell_tower</span>'
   };
   window.TF_ID_ENTIDAD = TF_ID_ENTIDAD;
@@ -1767,11 +1767,11 @@
     // ESCUELAS — OPERATIVO
     { id: 'esc_falla_electrica', dominio: 'ESCUELA', modo: 'operativo', tag: 'PWR', cls: 'bg-amber-100 text-amber-800 border-amber-200', label: 'Falla Eléctrica', hint: 'Sede alarmada, PoE quemado o descarga eléctrica' },
     { id: 'esc_zona_wifi_cambium', dominio: 'ESCUELA', modo: 'operativo', tag: 'WIFI', cls: 'bg-blue-100 text-blue-800 border-blue-200', label: 'Zona Cambium', hint: 'Cambium E510 sin LAN, flapeando o sin WiFi' },
-    { id: 'esc_mikrotik_corto', dominio: 'ESCUELA', modo: 'operativo', tag: 'HW', cls: 'bg-purple-100 text-purple-700 border-purple-200', label: 'MikroTik Dañada', hint: 'Puertos en corto, bloqueada o quemada' },
+    { id: 'esc_mikrotik_corto', dominio: 'ESCUELA', modo: 'operativo', tag: 'HW', cls: 'bg-orange-100 text-orange-800 border-orange-200', label: 'MikroTik Dañada', hint: 'Puertos en corto, bloqueada o quemada' },
     { id: 'esc_senial_poda', dominio: 'ESCUELA', modo: 'operativo', tag: 'RF', cls: 'bg-emerald-100 text-emerald-800 border-emerald-200', label: 'Alineación / Poda', hint: 'Señal baja -75 a -91 dBm o desalineamiento' },
     { id: 'esc_antena_sin_lan', dominio: 'ESCUELA', modo: 'operativo', tag: 'LAN', cls: 'bg-rose-100 text-rose-800 border-rose-200', label: 'Sin LAN / UTP', hint: 'Negociando a 10 Mbps, cable trozado o RJ45 sulfatado' },
-    { id: 'esc_instalacion_sede', dominio: 'ESCUELA', modo: 'operativo', tag: 'NEW', cls: 'bg-teal-100 text-teal-800 border-teal-200', label: 'Instalación Sede', hint: 'Montaje completo de sede nueva o reinstalación' },
-    { id: 'esc_upgrade_gigabit', dominio: 'ESCUELA', modo: 'operativo', tag: 'GIGA', cls: 'bg-indigo-100 text-indigo-800 border-indigo-200', label: 'Upgrade Gigabit', hint: 'Migración a MikroTik L41G y Ruijie' },
+    { id: 'esc_instalacion_sede', dominio: 'ESCUELA', modo: 'operativo', tag: 'NEW', cls: 'bg-emerald-100 text-emerald-800 border-emerald-200', label: 'Instalación Sede', hint: 'Montaje completo de sede nueva o reinstalación' },
+    { id: 'esc_upgrade_gigabit', dominio: 'ESCUELA', modo: 'operativo', tag: 'GIGA', cls: 'bg-sky-100 text-sky-800 border-sky-200', label: 'Upgrade Gigabit', hint: 'Migración a MikroTik L41G y Ruijie' },
     { id: 'esc_traslado_obras', dominio: 'ESCUELA', modo: 'operativo', tag: 'MOV', cls: 'bg-orange-100 text-orange-800 border-orange-200', label: 'Traslado Obras', hint: 'Remodelación, Sentencia T-547 o goteras' },
     { id: 'esc_interventoria_afiches', dominio: 'ESCUELA', modo: 'operativo', tag: 'AUD', cls: 'bg-pink-100 text-pink-800 border-pink-200', label: 'Afiches / Visita', hint: 'Señalización, stickers de inventario y Colibrí' },
     { id: 'esc_falla_starlink', dominio: 'ESCUELA', modo: 'operativo', tag: 'SAT', cls: 'bg-cyan-100 text-cyan-900 border-cyan-300 font-bold', label: 'Starlink', hint: 'Equipo Starlink apagado, sin señal o soporte' },
@@ -1780,14 +1780,14 @@
     { id: 'cli_router_danado', dominio: 'CLIENTE', modo: 'operativo', tag: 'WIFI', cls: 'bg-blue-100 text-blue-800 border-blue-200', label: 'Router Dañado', hint: 'Navigator o TP-Link desconfigurado o quemado' },
     { id: 'cli_senial_poda', dominio: 'CLIENTE', modo: 'operativo', tag: 'RF', cls: 'bg-emerald-100 text-emerald-800 border-emerald-200', label: 'Alineación / Poda', hint: 'Antena desalineada o árboles obstruyendo enlace' },
     { id: 'cli_cable_sin_lan', dominio: 'CLIENTE', modo: 'operativo', tag: 'LAN', cls: 'bg-rose-100 text-rose-800 border-rose-200', label: 'Cable / RJ45', hint: 'UTP roto por guadaña o RJ45 sulfatado' },
-    { id: 'cli_instalacion_radio', dominio: 'CLIENTE', modo: 'operativo', tag: 'NEW', cls: 'bg-teal-100 text-teal-800 border-teal-200', label: 'Instalación Radio', hint: 'Alta residencial con antena CPE + Navigator' },
-    { id: 'cli_fibra_drop', dominio: 'CLIENTE', modo: 'operativo', tag: 'FO', cls: 'bg-purple-100 text-purple-800 border-purple-200', label: 'Fibra Drop', hint: 'Acometida fibra drop, fusión o soporte ONT' },
+    { id: 'cli_instalacion_radio', dominio: 'CLIENTE', modo: 'operativo', tag: 'NEW', cls: 'bg-emerald-100 text-emerald-800 border-emerald-200', label: 'Instalación Radio', hint: 'Alta residencial con antena CPE + Navigator' },
+    { id: 'cli_fibra_drop', dominio: 'CLIENTE', modo: 'operativo', tag: 'FO', cls: 'bg-sky-100 text-sky-800 border-sky-200', label: 'Fibra Drop', hint: 'Acometida fibra drop, fusión o soporte ONT' },
     { id: 'cli_traslado_mudanza', dominio: 'CLIENTE', modo: 'operativo', tag: 'MOV', cls: 'bg-orange-100 text-orange-800 border-orange-200', label: 'Traslado / WiFi', hint: 'Cambio de domicilio o extensión WiFi interna' },
-    { id: 'cli_upgrade_plan', dominio: 'CLIENTE', modo: 'operativo', tag: 'MIG', cls: 'bg-indigo-100 text-indigo-800 border-indigo-200', label: 'Upgrade Plan', hint: 'Actualización de antena o velocidad contratada' },
+    { id: 'cli_upgrade_plan', dominio: 'CLIENTE', modo: 'operativo', tag: 'MIG', cls: 'bg-sky-100 text-sky-800 border-sky-200', label: 'Upgrade Plan', hint: 'Actualización de antena o velocidad contratada' },
     // INFRAESTRUCTURA — OPERATIVO
     { id: 'inf_sistema_solar_sfv', dominio: 'INFRAESTRUCTURA', modo: 'operativo', tag: 'SFV', cls: 'bg-yellow-100 text-yellow-800 border-yellow-200', label: 'Sistema Solar', hint: 'Baterías 24V descargadas o controlador MPPT' },
     { id: 'inf_nodo_caido_tormenta', dominio: 'INFRAESTRUCTURA', modo: 'operativo', tag: 'NOC', cls: 'bg-red-100 text-red-800 border-red-200', label: 'Nodo Caído', hint: 'Pérdida de gestión de torre o daño por tormenta' },
-    { id: 'inf_mikrotik_switch_torre', dominio: 'INFRAESTRUCTURA', modo: 'operativo', tag: 'HW', cls: 'bg-purple-100 text-purple-700 border-purple-200', label: 'Equipo Quemado', hint: 'RB960PGS o radio en corto' },
+    { id: 'inf_mikrotik_switch_torre', dominio: 'INFRAESTRUCTURA', modo: 'operativo', tag: 'HW', cls: 'bg-orange-100 text-orange-800 border-orange-200', label: 'Equipo Quemado', hint: 'RB960PGS o radio en corto' },
     { id: 'inf_alineacion_ptp', dominio: 'INFRAESTRUCTURA', modo: 'operativo', tag: 'RF', cls: 'bg-emerald-100 text-emerald-800 border-emerald-200', label: 'Alineación PTP', hint: 'Platos de alta ganancia movidos o poda troncal' },
     { id: 'inf_radio_sin_lan', dominio: 'INFRAESTRUCTURA', modo: 'operativo', tag: 'LAN', cls: 'bg-rose-100 text-rose-800 border-rose-200', label: 'Sin LAN / 10M', hint: 'Cuello de botella LAN o pigtail RF defectuoso' },
     { id: 'inf_independizacion_ap', dominio: 'INFRAESTRUCTURA', modo: 'operativo', tag: 'PTP', cls: 'bg-cyan-100 text-cyan-800 border-cyan-200', label: 'Nuevo AP / PTP', hint: 'Independización de AP o enlace dedicado Mimosa/Plato' },
@@ -4091,7 +4091,7 @@
       '<div><span class="text-slate-500 text-[11px] font-bold uppercase tracking-wider">Cliente / Entidad</span><br><strong class="text-slate-900 text-sm font-semibold">' + escapeHtml(t.entidad_nombre || 'Sin cliente') + '</strong></div>' +
       '<div><span class="text-slate-500 text-[11px] font-bold uppercase tracking-wider">Actividad</span><br><strong class="text-slate-900 text-sm font-semibold">' + escapeHtml(t.actividad_nombre || 'Sin actividad') + '</strong></div>' +
       '<div><span class="text-slate-500 text-[11px] font-bold uppercase tracking-wider">Zona de Atención</span><br><span class="badge inline-flex items-center gap-1 bg-sky-600 text-white font-bold text-xs px-2 py-0.5 rounded whitespace-nowrap mt-0.5"><span class="material-symbols-outlined text-[13px]">location_on</span>' + escapeHtml(zona) + '</span></div>' +
-      '<div><span class="text-slate-500 text-[11px] font-bold uppercase tracking-wider">Personal Requerido</span><br><span class="badge inline-flex items-center gap-1 bg-indigo-600 text-white font-bold text-xs px-2 py-0.5 rounded whitespace-nowrap mt-0.5"><span class="material-symbols-outlined text-[13px]">groups</span>' + personalReq + ' Técnico(s)</span></div>' +
+      '<div><span class="text-slate-500 text-[11px] font-bold uppercase tracking-wider">Personal Requerido</span><br><span class="badge inline-flex items-center gap-1 bg-brand-600 text-white font-bold text-xs px-2 py-0.5 rounded whitespace-nowrap mt-0.5"><span class="material-symbols-outlined text-[13px]">groups</span>' + personalReq + ' Técnico(s)</span></div>' +
     '</div>';
 
     return {

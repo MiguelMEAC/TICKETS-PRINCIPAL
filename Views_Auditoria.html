@@ -27,7 +27,7 @@
       const act = btn.dataset.mode === modo;
       btn.classList.toggle('active', act);
       btn.classList.toggle('bg-white', act);
-      btn.classList.toggle('text-purple-700', act);
+      btn.classList.toggle('text-amber-800', act);
       btn.classList.toggle('shadow-2xs', act);
       btn.classList.toggle('text-slate-500', !act);
     });
@@ -152,7 +152,7 @@
     const currentZ = ($('#audFiltroZona')?.value || '');
     let html = `
       <button type="button" data-zona="" class="chip-drawer-aud-zona chip-filter-btn ${!currentZ ? 'active' : ''} col-span-2 w-full" onclick="seleccionarZonaAudDrawer_('')">
-        <span class="material-symbols-outlined text-[16px] text-purple-600">travel_explore</span>
+        <span class="material-symbols-outlined text-[16px] text-amber-700">travel_explore</span>
         <span class="flex-1 text-left font-medium">Todas las zonas</span>
       </button>
     `;
@@ -336,7 +336,7 @@
           <!-- Topbar Boutique -->
           <div class="fk-bento-topbar flex items-center justify-between p-3.5 px-4 sm:px-5 bg-white border-b border-slate-200 sticky top-0 z-10">
             <div class="flex items-center gap-2.5">
-              <div class="w-8 h-8 rounded-xl bg-purple-50 text-purple-700 border border-purple-200 flex items-center justify-center shadow-2xs">
+              <div class="w-8 h-8 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 flex items-center justify-center shadow-2xs">
                 <span class="material-symbols-outlined text-[20px]">verified</span>
               </div>
               <div>
@@ -371,7 +371,7 @@
             <button type="button" class="inline-flex items-center justify-center px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 transition-all cursor-pointer" onclick="Swal.close()">
               Cancelar
             </button>
-            <button type="button" class="bg-purple-700 hover:bg-purple-800 text-white text-xs font-bold px-4 py-2 rounded-xl inline-flex items-center gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer" onclick="Swal.clickConfirm()">
+            <button type="button" class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-4 py-2 rounded-xl inline-flex items-center gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer whitespace-nowrap" onclick="Swal.clickConfirm()">
               <span class="material-symbols-outlined text-[15px]">verified</span>
               <span>Aprobar ${ids.length} Tickets</span>
             </button>
@@ -449,14 +449,14 @@
         <!-- HEADER MAESTRO CON RESUMEN Y CONTADORES -->
         <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3 mb-3 pb-3 border-b border-slate-200/80">
           <div class="flex items-center gap-2 min-w-0">
-            <span class="p-1.5 rounded-lg bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300 shrink-0">
+            <span class="p-1.5 rounded-lg bg-amber-100 text-amber-800 shrink-0">
               <span class="material-symbols-outlined text-[20px]">verified</span>
             </span>
             <h2 class="section-title m-0 text-xl font-bold tracking-tight">Auditoría de Calidad &amp; Liquidación de Cuadrillas</h2>
           </div>
           <div class="flex items-center gap-2 flex-wrap shrink-0">
-            <span id="audContador" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-purple-50 text-purple-700 border border-purple-200 shadow-sm whitespace-nowrap" style="display:none;">
-              <span class="status-dot dot-purple pulse"></span> <span id="audContadorTexto" class="data-mono font-bold">0</span> por auditar
+            <span id="audContador" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200 shadow-sm whitespace-nowrap" style="display:none;">
+              <span class="w-2 h-2 rounded-full bg-amber-600"></span> <span id="audContadorTexto" class="data-mono font-bold">0</span> por auditar
             </span>
             <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-sm whitespace-nowrap">
               <span class="material-symbols-outlined text-[15px]">verified</span> Meta: ≥98.5%
@@ -478,14 +478,14 @@
             ${esAdminAud_ ? `
             <div class="flex items-center gap-2 flex-shrink-0">
               <label class="h-10 px-3 rounded-xl bg-slate-50 hover:bg-slate-100/80 border border-slate-200/70 text-slate-700 text-xs font-semibold cursor-pointer select-none transition-all flex items-center gap-2">
-                <input type="checkbox" id="audCheckAll" class="w-4 h-4 rounded text-purple-600 focus:ring-purple-500 border-slate-300 bg-white cursor-pointer" onchange="toggleSelectAllAuditoria_(this.checked)">
+                <input type="checkbox" id="audCheckAll" class="w-4 h-4 rounded accent-primary text-brand-600 focus:ring-brand-500 border-slate-300 bg-white cursor-pointer" onchange="toggleSelectAllAuditoria_(this.checked)">
                 <span class="max-sm:hidden inline">Seleccionar todos</span>
                 <span class="sm:hidden">Todos</span>
               </label>
-              <span id="audSelectedBadge" class="hidden font-mono text-[11px] bg-purple-50 text-purple-700 px-2.5 py-1 rounded-xl font-bold border border-purple-200">
+              <span id="audSelectedBadge" class="hidden font-mono text-[11px] bg-amber-50 text-amber-800 px-2.5 py-1 rounded-xl font-bold border border-amber-200">
                 0 seleccionados
               </span>
-              <button id="btnAudAprobarLote" class="h-10 px-3.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white flex items-center gap-1.5 opacity-50 cursor-not-allowed transition-all shadow-xs active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed" disabled onclick="aprobarSeleccionadosLoteUI_()" title="Aprobar todos los tickets seleccionados en lote">
+              <button id="btnAudAprobarLote" class="h-10 px-3.5 rounded-xl text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 text-white flex items-center gap-1.5 opacity-50 cursor-not-allowed transition-all shadow-xs active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap" disabled onclick="aprobarSeleccionadosLoteUI_()" title="Aprobar todos los tickets seleccionados en lote">
                 <span class="material-symbols-outlined text-[17px] text-amber-300">bolt</span>
                 <span class="tracking-tight">Aprobar Lote</span>
               </button>
@@ -494,10 +494,10 @@
 
             <!-- Buscador Amplio con Icono y Atajo ⌘K -->
             <div class="relative flex-1 group min-w-0">
-              <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-purple-600 transition-colors text-[18px] pointer-events-none">
+              <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-brand-600 transition-colors text-[18px] pointer-events-none">
                 search
               </span>
-              <input class="w-full h-10 pl-9 pr-16 bg-slate-50/70 border border-slate-200/70 rounded-xl text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:bg-white focus:border-purple-600 focus:ring-2 focus:ring-purple-100 transition-all font-normal outline-none no-mayus" 
+              <input class="w-full h-10 pl-9 pr-16 bg-slate-50/70 border border-slate-200/70 rounded-xl text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:bg-white focus:border-brand-600 focus:ring-2 focus:ring-sky-100 transition-all font-normal outline-none no-mayus" 
                      id="audFiltroBuscar" 
                      placeholder="Buscar por ID, abonado, actividad, técnico..." 
                      type="text"
@@ -510,7 +510,7 @@
 
             <!-- Selector de Ordenamiento, Switcher de Vista y Botón Filtros -->
             <div class="flex items-center gap-2 shrink-0 justify-between sm:justify-end flex-wrap">
-              <select id="selectOrdenarAuditoria" onchange="cambiarOrdenAuditoria_(this.value)" class="h-10 px-3 rounded-xl bg-slate-50 hover:bg-slate-100/80 border border-slate-200/70 text-slate-700 text-xs font-medium cursor-pointer outline-none focus:ring-2 focus:ring-purple-100">
+              <select id="selectOrdenarAuditoria" onchange="cambiarOrdenAuditoria_(this.value)" class="h-10 px-3 rounded-xl bg-slate-50 hover:bg-slate-100/80 border border-slate-200/70 text-slate-700 text-xs font-medium cursor-pointer outline-none focus:ring-2 focus:ring-sky-100">
                 <option value="sla">Ordenar: SLA Próximo</option>
                 <option value="recientes">Ordenar: Más recientes</option>
                 <option value="puntos">Ordenar: Mayor bonificación</option>
@@ -521,7 +521,7 @@
               <button type="button" class="h-10 px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium flex items-center gap-2 transition-all shadow-sm active:scale-[0.98] cursor-pointer" id="btnAbrirFiltrosAuditoria" onclick="toggleDrawerFiltrosAuditoria_(true)">
                 <span class="material-symbols-outlined text-[17px] text-slate-200">tune</span>
                 <span class="tracking-tight font-medium">Filtros</span>
-                <span id="badgeFiltrosActivosAuditoria" class="hidden min-w-[18px] h-4.5 px-1 rounded-full bg-purple-500 text-white font-mono text-[10px] flex items-center justify-center font-bold">
+                <span id="badgeFiltrosActivosAuditoria" class="hidden min-w-[18px] h-4.5 px-1 rounded-full bg-brand-600 text-white font-mono text-[10px] flex items-center justify-center font-bold">
                   0
                 </span>
               </button>
@@ -533,7 +533,7 @@
             <div class="flex flex-wrap items-center gap-1.5">
               <button type="button" class="px-3 py-1 rounded-lg text-xs font-medium flex items-center gap-2 transition-colors quick-view-pill active aud-tab-btn cursor-pointer whitespace-nowrap" data-tab="todos" onclick="aplicarTabFiltroAuditoria_('todos')">
                 <span>Todos en Auditoría</span>
-                <span id="tabBadgeAudTodos" class="px-1.5 py-0.5 rounded bg-purple-100/70 text-purple-900 font-mono text-[10px] font-semibold">0</span>
+                <span id="tabBadgeAudTodos" class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-mono text-[10px] font-semibold">0</span>
               </button>
               <button type="button" class="px-3 py-1 rounded-lg text-xs font-medium flex items-center gap-2 transition-colors quick-view-pill aud-tab-btn cursor-pointer whitespace-nowrap" data-tab="fotos" onclick="aplicarTabFiltroAuditoria_('fotos')">
                 <span class="material-symbols-outlined text-[15px] text-emerald-600">photo_library</span>
@@ -544,7 +544,7 @@
                 <span>Sin Evidencias</span>
               </button>
               <button type="button" class="px-3 py-1 rounded-lg text-xs font-medium flex items-center gap-2 transition-colors quick-view-pill aud-tab-btn cursor-pointer whitespace-nowrap" data-tab="alta_bonif" onclick="aplicarTabFiltroAuditoria_('alta_bonif')">
-                <span class="material-symbols-outlined text-[15px] text-purple-600">military_tech</span>
+                <span class="material-symbols-outlined text-[15px] text-amber-700">military_tech</span>
                 <span>Alta Bonificación (+1 pt)</span>
               </button>
             </div>
@@ -552,7 +552,7 @@
               <span class="text-xs text-slate-500 font-mono">
                 Mostrando <strong id="audContadorTextoVisible" class="text-slate-800 font-bold">0</strong> tickets
               </span>
-              <button type="button" id="btnResetFiltrosAuditoria" class="text-xs text-purple-600 hover:text-purple-800 font-semibold underline underline-offset-2 hidden cursor-pointer" onclick="resetearTodosFiltrosAuditoria_()">
+              <button type="button" id="btnResetFiltrosAuditoria" class="text-xs text-brand-600 hover:text-brand-700 font-semibold underline underline-offset-2 hidden cursor-pointer" onclick="resetearTodosFiltrosAuditoria_()">
                 Restablecer
               </button>
             </div>
@@ -565,7 +565,7 @@
           <div class="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/60">
             <div>
               <div class="flex items-center gap-2">
-                <span class="material-symbols-outlined text-purple-600 text-[20px]">tune</span>
+                <span class="material-symbols-outlined text-amber-700 text-[20px]">tune</span>
                 <h2 class="text-base font-bold text-slate-900 tracking-tight">Filtros de Auditoría</h2>
               </div>
               <p class="text-xs text-slate-400 mt-0.5">Control de calidad y certificación por zonas</p>
@@ -579,7 +579,7 @@
             <div class="space-y-2">
               <div class="flex items-center justify-between">
                 <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Zona Operativa</span>
-                <span id="lblDrawerAudZonaSeleccionada" class="text-[11px] text-purple-600 font-semibold font-mono">Todas</span>
+                <span id="lblDrawerAudZonaSeleccionada" class="text-[11px] text-amber-800 font-semibold font-mono">Todas</span>
               </div>
               <div id="drawerAudZonasContainer" class="grid grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-1"></div>
             </div>
@@ -854,12 +854,12 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
                 <strong class="data-mono text-base text-blue-700">Ticket ${escapeHtml(ticketId)}</strong>
                 <span class="text-slate-500 text-xs ml-1.5">${escapeHtml(typeof sanearNombreEntidad_ === 'function' ? sanearNombreEntidad_(tObj?.entidad_nombre, tObj) : (tObj?.entidad_nombre || ''))}</span>
               </div>
-              <span class="badge bg-purple-100 text-purple-700 border border-purple-300 text-xs font-bold">AUDITORÍA DE CALIDAD</span>
+              <span class="badge bg-amber-100 text-amber-800 border border-amber-300 text-xs font-bold">AUDITORÍA DE CALIDAD</span>
             </div>
             <div class="mt-1 text-xs text-slate-600 flex items-center gap-1.5 flex-wrap">
               <span><strong>Actividad:</strong> ${escapeHtml(tObj?.actividad_nombre || 'General')}</span>
               <span>&bull;</span>
-              <span class="inline-flex items-center gap-0.5"><span class="material-symbols-outlined text-[13px] text-blue-600">location_on</span>${escapeHtml(tObj?.zona || 'Sin Zona')}</span>
+              <span class="inline-flex items-center gap-0.5"><span class="material-symbols-outlined text-[13px] text-brand-600">location_on</span>${escapeHtml(tObj?.zona || 'Sin Zona')}</span>
             </div>
           </div>
 
@@ -1217,7 +1217,7 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
     carga(false);
     await Swal.fire({
       title: '¡Certificado y Liquidado!',
-      html: `El ticket <strong class="data-mono text-purple-700">#TICK-${escapeHtml(ticketId)}</strong> fue aprobado satisfactoriamente.<br><span class="text-xs text-slate-600 font-medium">${ptsOficiales === 0 ? 'Liquidado con <strong>0 pts (Regla #7)</strong>.' : `Se liquidaron <strong>+${ptsOficiales} pts</strong> a la cuadrilla.`}</span>`,
+      html: `El ticket <strong class="data-mono text-emerald-700">#TICK-${escapeHtml(ticketId)}</strong> fue aprobado satisfactoriamente.<br><span class="text-xs text-slate-600 font-medium">${ptsOficiales === 0 ? 'Liquidado con <strong>0 pts (Regla #7)</strong>.' : `Se liquidaron <strong>+${ptsOficiales} pts</strong> a la cuadrilla.`}</span>`,
       icon: 'success',
       timer: 2000,
       showConfirmButton: false
@@ -1237,9 +1237,9 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
     window.auditoriaTicketActivoId_ = ticketId;
     document.querySelectorAll('.aud-ticket-row').forEach(row => {
       const isAct = (row.dataset.id === String(ticketId));
-      row.classList.toggle('bg-purple-50/90', isAct);
+      row.classList.toggle('bg-sky-50', isAct);
       row.classList.toggle('border-l-4', isAct);
-      row.classList.toggle('border-l-purple-600', isAct);
+      row.classList.toggle('border-l-brand-600', isAct);
       row.classList.toggle('font-medium', isAct);
     });
     renderizarInspectorAuditoria_(ticketId);
@@ -1299,12 +1299,12 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
       <div class="shrink-0 p-3.5 bg-white border-b border-slate-200/80 shadow-2xs flex flex-col gap-2">
         <div class="flex items-start justify-between gap-3">
           <div class="flex items-center gap-2.5 min-w-0">
-            <div class="w-10 h-10 rounded-full bg-purple-100 text-purple-700 font-bold flex items-center justify-center text-xs shrink-0 border border-purple-200">
+            <div class="w-10 h-10 rounded-full bg-slate-100 text-slate-800 font-bold flex items-center justify-center text-xs shrink-0 border border-slate-200">
               ${initials}
             </div>
             <div class="flex flex-col min-w-0">
               <span class="font-bold text-slate-900 text-xs sm:text-sm truncate leading-tight">${tech}</span>
-              <span class="text-[11px] text-slate-500 truncate mt-0.5">Cuadrilla de Campo • Cel: ${tel ? `<button type="button" onclick="copiarTelefono_(event, '${esc(tel)}')" class="inline-flex items-center gap-1 font-mono text-purple-700 bg-purple-50 hover:bg-purple-100 px-1.5 py-0.2 rounded cursor-pointer border border-purple-200"><span class="material-symbols-outlined text-[12px]">call</span>${esc(tel)}</button>` : '—'}</span>
+              <span class="text-[11px] text-slate-500 truncate mt-0.5">Cuadrilla de Campo • Cel: ${tel ? `<button type="button" onclick="copiarTelefono_(event, '${esc(tel)}')" class="inline-flex items-center gap-1 font-mono text-brand-700 bg-sky-50 hover:bg-sky-100 px-1.5 py-0.2 rounded cursor-pointer border border-sky-200"><span class="material-symbols-outlined text-[12px]">call</span>${esc(tel)}</button>` : '—'}</span>
             </div>
           </div>
           <div class="flex flex-col items-end shrink-0">
@@ -1317,7 +1317,7 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
         <!-- Tira de Referencia del Ticket -->
         <div class="p-2 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between text-xs font-mono">
           <div class="flex items-center gap-1.5 truncate text-slate-800">
-            <span class="material-symbols-outlined text-[15px] text-purple-600">router</span>
+            <span class="material-symbols-outlined text-[15px] text-brand-600">router</span>
             <strong class="font-bold">#TICK-${tId}</strong>
             <span class="text-slate-400">•</span>
             <span class="truncate text-slate-600">${cli} (${dir})</span>
@@ -1332,11 +1332,11 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
         <div class="space-y-1.5">
           <div class="flex items-center justify-between">
             <span class="text-[11px] font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1">
-              <span class="material-symbols-outlined text-[15px] text-purple-600">photo_library</span>
+              <span class="material-symbols-outlined text-[15px] text-brand-600">photo_library</span>
               Expediente Fotográfico (${urls.length})
             </span>
             ${urls.length > 0 ? `
-              <button type="button" class="text-[11px] font-semibold text-purple-700 hover:text-purple-900 cursor-pointer flex items-center gap-0.5" onclick="mostrarEvidenciasModal('${tId}', ${jsonUrls}, 0)">
+              <button type="button" class="text-[11px] font-semibold text-brand-700 hover:text-brand-800 cursor-pointer flex items-center gap-0.5" onclick="mostrarEvidenciasModal('${tId}', ${jsonUrls}, 0)">
                 <span class="material-symbols-outlined text-[13px]">zoom_in</span> Ver Completo
               </button>
             ` : ''}
@@ -1351,11 +1351,11 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
                 const thumb = (typeof obtenerDriveThumbnail_ === 'function') ? obtenerDriveThumbnail_(u, 180) : u;
                 const label = etiquetasFotos[i] || `Foto ${i + 1}`;
                 return `
-                  <div class="group relative rounded-xl overflow-hidden bg-white border border-slate-200 shadow-2xs cursor-pointer hover:border-purple-400 transition-all" onclick="mostrarEvidenciasModal('${tId}', ${jsonUrls}, ${i})">
+                  <div class="group relative rounded-xl overflow-hidden bg-white border border-slate-200 shadow-2xs cursor-pointer hover:border-brand-500 transition-all" onclick="mostrarEvidenciasModal('${tId}', ${jsonUrls}, ${i})">
                     <div class="relative h-20 w-full bg-slate-100 overflow-hidden">
                       <img src="${thumb}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200" onerror="this.src='https://placehold.co/180x100?text=Foto+${i+1}';"/>
                       <span class="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-black/60 backdrop-blur-xs text-white font-mono text-[9px]">${label}</span>
-                      <span class="absolute bottom-1 right-1 p-0.5 rounded-full bg-white/90 text-slate-700 shadow-xs group-hover:bg-purple-600 group-hover:text-white transition-colors">
+                      <span class="absolute bottom-1 right-1 p-0.5 rounded-full bg-white/90 text-slate-700 shadow-xs group-hover:bg-brand-600 group-hover:text-white transition-colors">
                         <span class="material-symbols-outlined text-[12px]">zoom_in</span>
                       </span>
                     </div>
@@ -1372,7 +1372,7 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
           <div class="flex flex-wrap gap-1">
             ${arrMats.length ? arrMats.map(m => `
               <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-50 border border-slate-200 text-[10.5px] font-mono text-slate-700">
-                <span class="material-symbols-outlined text-[13px] text-amber-700">inventory_2</span><strong>${esc(m.nombre)}</strong> <span class="text-blue-600 font-bold">×${esc(m.cantidad || 1)}</span>
+                <span class="material-symbols-outlined text-[13px] text-amber-700">inventory_2</span><strong>${esc(m.nombre)}</strong> <span class="text-brand-600 font-bold">×${esc(m.cantidad || 1)}</span>
               </span>
             `).join('') : '<span class="text-xs text-slate-400 italic">Sin materiales reportados</span>'}
           </div>
@@ -1387,21 +1387,21 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
         <!-- CHECKLIST DE CALIDAD SUPERVISOR -->
         <div class="p-2.5 rounded-xl bg-white border border-slate-200/80 shadow-2xs space-y-1.5">
           <span class="text-[10.5px] font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1">
-            <span class="material-symbols-outlined text-[14px] text-purple-600">checklist</span>
+            <span class="material-symbols-outlined text-[14px] text-brand-600">checklist</span>
             Checklist de Auditoría Normativa
           </span>
           <div class="space-y-1 text-xs">
             <label class="flex items-center justify-between p-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 cursor-pointer select-none">
-              <span class="text-slate-700 text-[11px] inline-flex items-center gap-1"><span class="material-symbols-outlined text-[14px] text-blue-600">inventory_2</span><span>Materiales y seriales verificados</span></span>
-              <input type="checkbox" checked class="w-3.5 h-3.5 rounded text-purple-600 cursor-pointer">
+              <span class="text-slate-700 text-[11px] inline-flex items-center gap-1"><span class="material-symbols-outlined text-[14px] text-brand-600">inventory_2</span><span>Materiales y seriales verificados</span></span>
+              <input type="checkbox" checked class="w-3.5 h-3.5 rounded accent-primary text-brand-600 cursor-pointer">
             </label>
             <label class="flex items-center justify-between p-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 cursor-pointer select-none">
-              <span class="text-slate-700 text-[11px] inline-flex items-center gap-1"><span class="material-symbols-outlined text-[14px] text-indigo-600">draw</span><span>Firma digital de cliente y acta OK</span></span>
-              <input type="checkbox" checked class="w-3.5 h-3.5 rounded text-purple-600 cursor-pointer">
+              <span class="text-slate-700 text-[11px] inline-flex items-center gap-1"><span class="material-symbols-outlined text-[14px] text-sky-700">draw</span><span>Firma digital de cliente y acta OK</span></span>
+              <input type="checkbox" checked class="w-3.5 h-3.5 rounded accent-primary text-brand-600 cursor-pointer">
             </label>
             <label class="flex items-center justify-between p-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 cursor-pointer select-none">
               <span class="text-slate-700 text-[11px] inline-flex items-center gap-1"><span class="material-symbols-outlined text-[14px] text-amber-500">bolt</span><span>Potencia óptica dentro de norma</span></span>
-              <input type="checkbox" checked class="w-3.5 h-3.5 rounded text-purple-600 cursor-pointer">
+              <input type="checkbox" checked class="w-3.5 h-3.5 rounded accent-primary text-brand-600 cursor-pointer">
             </label>
           </div>
         </div>
@@ -1410,24 +1410,24 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
         <div class="space-y-1.5">
           <span class="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 block">Observaciones del Auditor</span>
           <div class="flex flex-wrap gap-1">
-            <button type="button" class="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600 hover:border-purple-300 font-mono text-[10px] cursor-pointer" onclick="insertarNotaRapidaAuditoria_('Instalación Impecable')">+ Impecable</button>
-            <button type="button" class="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600 hover:border-purple-300 font-mono text-[10px] cursor-pointer" onclick="insertarNotaRapidaAuditoria_('Falta Rotulado')">+ Rotulado</button>
-            <button type="button" class="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600 hover:border-purple-300 font-mono text-[10px] cursor-pointer" onclick="insertarNotaRapidaAuditoria_('Revisar Mufa')">+ Mufa</button>
-            <button type="button" class="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600 hover:border-purple-300 font-mono text-[10px] cursor-pointer" onclick="insertarNotaRapidaAuditoria_('Potencia al Límite')">+ Potencia</button>
+            <button type="button" class="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600 hover:border-brand-400 font-mono text-[10px] cursor-pointer" onclick="insertarNotaRapidaAuditoria_('Instalación Impecable')">+ Impecable</button>
+            <button type="button" class="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600 hover:border-brand-400 font-mono text-[10px] cursor-pointer" onclick="insertarNotaRapidaAuditoria_('Falta Rotulado')">+ Rotulado</button>
+            <button type="button" class="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600 hover:border-brand-400 font-mono text-[10px] cursor-pointer" onclick="insertarNotaRapidaAuditoria_('Revisar Mufa')">+ Mufa</button>
+            <button type="button" class="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600 hover:border-brand-400 font-mono text-[10px] cursor-pointer" onclick="insertarNotaRapidaAuditoria_('Potencia al Límite')">+ Potencia</button>
           </div>
-          <textarea id="audInspectorFeedback" class="w-full p-2 bg-white rounded-xl border border-slate-200 text-xs text-slate-800 placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-purple-100 focus:border-purple-500 transition-all resize-none" rows="2" placeholder="Observaciones de calidad (opcional)..."></textarea>
+          <textarea id="audInspectorFeedback" class="w-full p-2 bg-white rounded-xl border border-slate-200 text-xs text-slate-800 placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-sky-100 focus:border-brand-500 transition-all resize-none" rows="2" placeholder="Observaciones de calidad (opcional)..."></textarea>
         </div>
       </div>
 
       <!-- BOTTOM DUAL ACTION DOCK (STICKY FOOTER) -->
       <div class="shrink-0 p-3 bg-white border-t border-slate-200/80 shadow-md flex items-center gap-2">
-        <button type="button" class="flex-1 h-9 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold flex items-center justify-center gap-1 transition-all active:scale-[0.99] cursor-pointer" onclick="rechazarTicketUI('${tId}')">
+        <button type="button" class="flex-1 h-9 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold flex items-center justify-center gap-1 transition-all active:scale-[0.99] cursor-pointer whitespace-nowrap" onclick="rechazarTicketUI('${tId}')">
           <span class="material-symbols-outlined text-[16px]">cancel</span>
           <span>Rechazar</span>
         </button>
-        <button type="button" class="flex-1 h-9 px-3 rounded-xl bg-gradient-to-r from-purple-700 to-indigo-700 hover:from-purple-800 hover:to-indigo-800 text-white text-xs font-semibold flex items-center justify-center gap-1 shadow-sm transition-all active:scale-[0.99] cursor-pointer" onclick="aprobarAuditoriaInlineUI_('${tId}')">
+        <button type="button" class="flex-1 h-9 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold flex items-center justify-center gap-1 shadow-sm transition-all active:scale-[0.99] cursor-pointer whitespace-nowrap" onclick="aprobarAuditoriaInlineUI_('${tId}')">
           <span class="material-symbols-outlined text-[16px] text-amber-300">check_circle</span>
-          <span>Aprobar (+${pts} Pts)</span>
+          <span>${Number(pts) > 0 ? ('Aprobar (+' + pts + ' pts)') : 'Aprobar Cierre'}</span>
         </button>
       </div>
     `;

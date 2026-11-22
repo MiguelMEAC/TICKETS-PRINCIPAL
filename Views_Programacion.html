@@ -79,7 +79,7 @@
               <span class="font-mono text-[10px] sm:text-[11px] text-blue-700 font-semibold" id="progCapacidadSub">--</span>
             </div>
             <div class="w-full bg-slate-100 rounded-full h-1.5 mt-2 overflow-hidden">
-              <div id="progCapacidadBar" class="bg-blue-600 h-1.5 rounded-full transition-all duration-500 w-0"></div>
+              <div id="progCapacidadBar" class="bg-brand-600 h-1.5 rounded-full transition-all duration-500 w-0"></div>
             </div>
           </div>
 
@@ -209,7 +209,7 @@
                 <span>Con Novedad</span>
               </button>
               <button type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-2 transition-colors tab-prog-btn text-slate-600 hover:text-slate-900 cursor-pointer whitespace-nowrap" data-tab="atendidas" onclick="filtrarTabProgramacion_('atendidas')">
-                <span class="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>
+                <span class="w-1.5 h-1.5 rounded-full bg-brand-600"></span>
                 <span>Atendidas</span>
               </button>
               <button type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-2 transition-colors tab-prog-btn text-slate-600 hover:text-slate-900 cursor-pointer whitespace-nowrap" data-tab="cerradas" onclick="filtrarTabProgramacion_('cerradas')">
@@ -915,7 +915,7 @@ function generarHtmlMaterialesModal_(ticket) {
             Materiales y Equipos precargados
           </span>
           ${hasMore ? `
-            <button class="text-blue-600 hover:text-blue-700 font-semibold cursor-pointer text-[11px] flex items-center gap-0.5" id="toggleMaterialsBtn" type="button">
+            <button class="text-brand-600 hover:text-brand-700 font-semibold cursor-pointer text-[11px] flex items-center gap-0.5" id="toggleMaterialsBtn" type="button">
               <span id="toggleMaterialsBtnTxt">Ver los ${arr.length} ítems</span>
               <span class="material-symbols-outlined text-[14px]" id="toggleIcon">expand_more</span>
             </button>
@@ -1095,18 +1095,18 @@ function renderizarModalProgramarHtml(p) {
               <button class="btn-quick-day py-2 px-3 rounded-xl border border-slate-200 hover:border-slate-300 text-xs font-medium text-slate-700 text-center transition cursor-pointer" data-day="hoy" type="button">
                 Hoy
               </button>
-              <button class="btn-quick-day py-2 px-3 rounded-xl border-2 border-blue-600 bg-blue-50/50 text-xs font-semibold text-blue-700 text-center transition cursor-pointer shadow-xs" data-day="manana" type="button">
+              <button class="btn-quick-day py-2 px-3 rounded-xl border-2 border-brand-600 bg-sky-50 text-xs font-semibold text-brand-700 text-center transition cursor-pointer shadow-xs" data-day="manana" type="button">
                 Mañana <span class="text-[11px] opacity-80">(${escapeHtml(mananaHumana)})</span>
               </button>
               <div class="relative">
-                <input class="w-full py-1.5 px-2 text-xs font-medium border border-slate-200 rounded-xl text-slate-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 outline-none" id="progFecha" type="date" value="${defaultFecha}"/>
+                <input class="w-full py-1.5 px-2 text-xs font-medium border border-slate-200 rounded-xl text-slate-700 focus:ring-2 focus:ring-sky-100 focus:border-brand-600 outline-none" id="progFecha" type="date" value="${defaultFecha}"/>
               </div>
             </div>
 
             <!-- Turnos limpios -->
             <div class="grid grid-cols-3 gap-2">
-              <button class="slot-pill py-2.5 px-3 rounded-xl border-2 border-blue-600 bg-blue-50/40 text-left transition cursor-pointer" data-slot="08:00" data-label="Mañana 8:00 AM" type="button">
-                <div class="text-[11px] font-medium text-blue-700 flex items-center gap-1">
+              <button class="slot-pill py-2.5 px-3 rounded-xl border-2 border-brand-600 bg-sky-50 text-left transition cursor-pointer" data-slot="08:00" data-label="Mañana 8:00 AM" type="button">
+                <div class="text-[11px] font-medium text-brand-700 flex items-center gap-1">
                   <span class="material-symbols-outlined text-[14px] text-amber-500">light_mode</span>
                   Mañana
                 </div>
@@ -1268,7 +1268,7 @@ function renderizarModalProgramarHtml(p) {
             Cancelar
           </button>
           ${(String(ticket.estado || '').trim().toUpperCase() === 'AUDITAR') ? `
-            <button class="px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-purple-700 opacity-60 cursor-not-allowed flex items-center gap-2" id="progBtnSubmit" type="button" disabled title="Bloqueado: La orden está en Auditoría y no puede programarse.">
+            <button class="px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-amber-700 opacity-75 cursor-not-allowed flex items-center gap-2 whitespace-nowrap" id="progBtnSubmit" type="button" disabled title="Bloqueado: La orden está en Auditoría y no puede programarse.">
               <span class="material-symbols-outlined text-[16px]">lock</span>
               <span id="progBtnSubmitText">Bloqueado en Auditoría</span>
             </button>
@@ -1340,13 +1340,13 @@ async function abrirModalProgramar(ticketParam) {
       html: `
         <div class="text-xs text-slate-600 text-left leading-relaxed">
           La orden <b class="font-mono text-slate-900">${escapeHtml(ticket.ticket_id)}</b> ya fue ejecutada en campo y se encuentra actualmente en <b>revisión de auditoría</b>.<br><br>
-          <div class="p-2.5 rounded-lg bg-purple-50 border border-purple-200 text-purple-900 text-[11.5px]">
+          <div class="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11.5px]">
             <b>Regla Operativa TeleOps:</b> No se permite despachar ni programar cuadrillas para tickets en auditoría. Si se requiere una nueva visita técnica, el supervisor debe <b>Rechazar</b> la orden desde el módulo de <b>Auditoría & Cierres</b> hacia <em>Pendiente de Reprogramación</em>.
           </div>
         </div>
       `,
       confirmButtonText: 'Entendido',
-      confirmButtonColor: '#7e22ce'
+      confirmButtonColor: '#0B132B'
     });
     return;
   }
@@ -1526,7 +1526,7 @@ async function abrirModalProgramar(ticketParam) {
           dayButtons.forEach(b => {
             b.className = 'btn-quick-day py-2 px-3 rounded-xl border border-slate-200 hover:border-slate-300 text-xs font-medium text-slate-700 text-center transition cursor-pointer';
           });
-          btn.className = 'btn-quick-day py-2 px-3 rounded-xl border-2 border-blue-600 bg-blue-50/50 text-xs font-semibold text-blue-700 text-center transition cursor-pointer shadow-xs';
+          btn.className = 'btn-quick-day py-2 px-3 rounded-xl border-2 border-brand-600 bg-sky-50 text-xs font-semibold text-brand-700 text-center transition cursor-pointer shadow-xs';
           const day = btn.getAttribute('data-day');
           if (day === 'hoy') {
             inputFecha.value = hoyISO;
@@ -1549,11 +1549,11 @@ async function abrirModalProgramar(ticketParam) {
           });
           if (inputFecha.value === hoyISO) {
             const b = popup.querySelector('.btn-quick-day[data-day="hoy"]');
-            if (b) b.className = 'btn-quick-day py-2 px-3 rounded-xl border-2 border-blue-600 bg-blue-50/50 text-xs font-semibold text-blue-700 text-center transition cursor-pointer shadow-xs';
+            if (b) b.className = 'btn-quick-day py-2 px-3 rounded-xl border-2 border-brand-600 bg-sky-50 text-xs font-semibold text-brand-700 text-center transition cursor-pointer shadow-xs';
             selectedDayText = 'Hoy';
           } else if (inputFecha.value === mananaISO) {
             const b = popup.querySelector('.btn-quick-day[data-day="manana"]');
-            if (b) b.className = 'btn-quick-day py-2 px-3 rounded-xl border-2 border-blue-600 bg-blue-50/50 text-xs font-semibold text-blue-700 text-center transition cursor-pointer shadow-xs';
+            if (b) b.className = 'btn-quick-day py-2 px-3 rounded-xl border-2 border-brand-600 bg-sky-50 text-xs font-semibold text-brand-700 text-center transition cursor-pointer shadow-xs';
             selectedDayText = 'Mañana';
           } else {
             selectedDayText = inputFecha.value;
@@ -1570,11 +1570,11 @@ async function abrirModalProgramar(ticketParam) {
       slotButtons.forEach(btn => {
         btn.onclick = () => {
           slotButtons.forEach(b => {
-            b.classList.remove('border-2', 'border-blue-600', 'bg-blue-50/40');
+            b.classList.remove('border-2', 'border-brand-600', 'bg-sky-50');
             b.classList.add('border', 'border-slate-200', 'bg-white');
           });
           btn.classList.remove('border', 'border-slate-200', 'bg-white');
-          btn.classList.add('border-2', 'border-blue-600', 'bg-blue-50/40');
+          btn.classList.add('border-2', 'border-brand-600', 'bg-sky-50');
 
           const slot = btn.getAttribute('data-slot');
           selectedSlotText = btn.getAttribute('data-label') || slot;
@@ -1638,10 +1638,10 @@ async function abrirModalProgramar(ticketParam) {
           fDotCls = 'bg-emerald-500';
           canSubmit = true;
         } else if (c > personalReq) {
-          badgeCls = 'bg-indigo-50 text-indigo-700 border-indigo-200';
-          dotCls = 'bg-indigo-500';
+          badgeCls = 'bg-sky-50 text-sky-800 border-sky-200';
+          dotCls = 'bg-brand-600';
           badgeTxt = `${c} asignados (+${c - personalReq} Refuerzo)`;
-          fDotCls = 'bg-indigo-500';
+          fDotCls = 'bg-brand-600';
           canSubmit = true;
         } else if (c === 0) {
           badgeCls = 'bg-rose-50 text-rose-700 border-rose-200';
@@ -1731,7 +1731,7 @@ async function abrirModalProgramar(ticketParam) {
           return `
             <div class="tech-item-alt flex items-center justify-between p-2.5 rounded-xl border ${isSel ? 'border-blue-400 bg-blue-50/50 shadow-2xs' : 'border-slate-200 bg-white hover:border-slate-300'} transition cursor-pointer select-none text-xs" data-id="${escapeHtml(t.tecnico_id)}">
               <div class="flex items-center gap-2.5 min-w-0 flex-1">
-                <div class="w-8 h-8 rounded-lg ${isSel ? 'bg-blue-600 text-white' : 'bg-slate-200 text-slate-700'} font-semibold text-xs flex items-center justify-center shrink-0">
+                <div class="w-8 h-8 rounded-lg ${isSel ? 'bg-brand-600 text-white' : 'bg-slate-200 text-slate-700'} font-semibold text-xs flex items-center justify-center shrink-0">
                   ${escapeHtml(ini)}
                 </div>
                 <div class="min-w-0 flex-1">
@@ -1743,7 +1743,7 @@ async function abrirModalProgramar(ticketParam) {
                   </div>
                 </div>
               </div>
-              <button class="btn-select-alt text-[11px] font-semibold px-2.5 py-1 rounded-lg border transition shrink-0 ml-2 ${isSel ? 'bg-blue-600 text-white border-blue-600' : 'bg-slate-50 text-slate-600 hover:text-blue-600 border-slate-200 hover:bg-blue-50 hover:border-blue-200'}" type="button">
+              <button class="btn-select-alt text-[11px] font-semibold px-2.5 py-1 rounded-lg border transition shrink-0 ml-2 ${isSel ? 'bg-brand-600 text-white border-brand-600' : 'bg-slate-50 text-slate-600 hover:text-brand-600 border-slate-200 hover:bg-sky-50 hover:border-sky-200'}" type="button">
                 ${isSel ? '<span class="material-symbols-outlined text-[13px] mr-0.5 align-middle">check</span> Elegido' : 'Elegir'}
               </button>
             </div>
@@ -2136,7 +2136,7 @@ window.abrirModalProgramar = abrirModalProgramar;
       } else if (ev === 'RECHAZO_AUDITORIA' || ev === 'RECHAZO' || ev === 'RECHAZO_REPROGRAMAR') {
         return '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-800 border border-rose-200"><span class="material-symbols-outlined text-[13px]">cancel</span> Rechazo</span>';
       } else if (ev === 'SUBSANACION_EVIDENCIAS' || ev === 'SUBSANACION') {
-        return '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200"><span class="material-symbols-outlined text-[13px]">edit_document</span> Subsanación</span>';
+        return '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-sky-800 border border-sky-200"><span class="material-symbols-outlined text-[13px]">edit_document</span> Subsanación</span>';
       } else if (ev === 'AUDITORIA_APROBADA' || ev === 'CIERRE' || ev === 'APROBADO' || ev === 'CIERRE_AUDITADO') {
         return '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300"><span class="material-symbols-outlined text-[13px]">task_alt</span> Aprobado</span>';
       }
@@ -2293,7 +2293,7 @@ window.abrirModalProgramar = abrirModalProgramar;
       } else if (ev === 'RECHAZO_AUDITORIA' || ev === 'RECHAZO') {
         return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-800 border border-rose-200"><span class="material-symbols-outlined text-[12px]">cancel</span> Rechazo</span>';
       } else if (ev === 'AUDITORIA_APROBADA' || ev === 'CIERRE' || ev === 'APROBADO') {
-        return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200"><span class="material-symbols-outlined text-[12px]">task_alt</span> Aprobada</span>';
+        return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200"><span class="material-symbols-outlined text-[12px]">task_alt</span> Aprobada</span>';
       }
       return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">' + escapeHtml(ev) + '</span>';
     };

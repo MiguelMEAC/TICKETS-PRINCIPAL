@@ -180,7 +180,7 @@
 <body class="bg-background font-body-md text-on-surface antialiased">
 
   <!-- TOP LINEAR PROGRESS BAR BOUTIQUE -->
-  <div id="topProgressBar" class="fixed top-0 left-0 h-[3px] bg-gradient-to-r from-blue-600 via-indigo-600 to-emerald-500 z-[99999] pointer-events-none transition-all duration-300 w-0 opacity-0"></div>
+  <div id="topProgressBar" class="fixed top-0 left-0 h-[3px] bg-gradient-to-r from-brand-600 via-sky-500 to-emerald-500 z-[99999] pointer-events-none transition-all duration-300 w-0 opacity-0"></div>
 
   <!-- OVERLAY MÓVIL Y TABLET PARA SIDEBAR -->
   <div id="sidebarBackdrop" class="fixed inset-0 bg-black/40 z-40 hidden lg:hidden transition-opacity" onclick="toggleSidebar(false)"></div>
@@ -245,10 +245,10 @@
         </a>
         <a href="#" id="navItemFrecuencias" class="nav-item flex items-center justify-between px-space-md py-space-sm rounded-lg text-on-surface-variant font-label-md text-[13px] hover:bg-surface-container-low hover:text-on-surface transition-all" onclick="event.preventDefault(); toggleSidebar(false); abrirModalFrecuenciasNodo();">
           <div class="flex items-center gap-space-md min-w-0">
-            <span class="material-symbols-outlined text-[20px] flex-shrink-0 w-6 text-center text-indigo-600">sensors</span>
+            <span class="material-symbols-outlined text-[20px] flex-shrink-0 w-6 text-center text-brand-600">sensors</span>
             <span class="text-[13px] truncate">Frecuencias RF</span>
           </div>
-          <span class="font-data-mono text-[10px] bg-indigo-50 text-indigo-700 border border-indigo-200 px-1.5 py-0.5 rounded font-bold flex-shrink-0">Torres</span>
+          <span class="font-data-mono text-[10px] bg-sky-50 text-sky-800 border border-sky-200 px-1.5 py-0.5 rounded font-bold flex-shrink-0">Torres</span>
         </a>
         <a href="#" id="navItemCombustible" class="nav-item flex items-center justify-between px-space-md py-space-sm rounded-lg text-on-surface-variant font-label-md text-[13px] hover:bg-surface-container-low hover:text-on-surface transition-all" data-view="combustible" onclick="navegarClick(event, 'combustible')">
           <div class="flex items-center gap-space-md min-w-0">
@@ -327,7 +327,7 @@
         </div>
 
         <!-- BOTÓN CAMBIAR ROL / PERFIL (EXCLUSIVO ADMINISTRADOR) -->
-        <button id="btnCambiarRolHeader" onclick="cambiarPerfil_()" class="min-h-[44px] min-w-[44px] text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors flex items-center justify-center hidden" title="Simular Rol (Solo Administrador)">
+        <button id="btnCambiarRolHeader" onclick="cambiarPerfil_()" class="min-h-[44px] min-w-[44px] text-slate-400 hover:text-brand-600 hover:bg-sky-50 rounded-lg transition-colors flex items-center justify-center hidden" title="Simular Rol (Solo Administrador)">
           <span class="material-symbols-outlined text-[20px]">switch_account</span>
         </button>
         <script>
@@ -424,7 +424,7 @@
         <span>Auditoría</span>
       </button>
       <button class="bottom-nav-item" data-view="frecuencias" onclick="event.preventDefault(); toggleSidebar(false); abrirModalFrecuenciasNodo();">
-        <span class="material-symbols-outlined text-[20px] text-indigo-600">sensors</span>
+        <span class="material-symbols-outlined text-[20px] text-brand-600">sensors</span>
         <span>Torres RF</span>
       </button>
       <button class="bottom-nav-item hidden" data-view="bodega" onclick="navegarClick(event, 'bodega')">

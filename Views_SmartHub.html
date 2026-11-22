@@ -142,8 +142,8 @@
     if (esSolPendiente) {
       if (estUpperTk === 'AUDITAR') {
         htmlPartes.push([
-          '<div class="flex items-center gap-2 p-2.5 rounded-xl bg-purple-50 border border-purple-200 text-purple-900 text-xs font-medium">',
-          '  <span class="material-symbols-outlined text-[17px] text-purple-600 shrink-0">verified</span>',
+          '<div class="flex items-center gap-2 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium">',
+          '  <span class="material-symbols-outlined text-[17px] text-amber-600 shrink-0">verified</span>',
           '  <span>Intervención en terreno finalizada — En proceso de auditoría y certificación</span>',
           '</div>'
         ].join(''));
@@ -220,7 +220,7 @@
         dot = '<span class="w-2.5 h-2.5 rounded-full bg-emerald-500 flex-shrink-0" title="' + e + ' (Completado)"></span>';
       } else if (i === idxValido) {
         const isAud = (e === 'Auditar');
-        const ringCol = isAud ? 'bg-purple-700 ring-purple-100' : 'bg-brand-600 ring-blue-100';
+        const ringCol = isAud ? 'bg-amber-600 ring-amber-100' : 'bg-brand-600 ring-sky-100';
         dot = '<span class="w-3.5 h-3.5 rounded-full ' + ringCol + ' ring-4 flex-shrink-0 animate-pulse" title="' + e + ' (Actual)"></span>';
       } else {
         dot = '<span class="w-2.5 h-2.5 rounded-full bg-slate-300 flex-shrink-0" title="' + e + ' (Pendiente)"></span>';
@@ -236,8 +236,8 @@
       let stepContent = '';
       if (i === idxValido) {
         const isAud = (e === 'Auditar');
-        const txtCol = isAud ? 'text-purple-700 font-bold' : 'text-brand-600 font-semibold';
-        const ringCol = isAud ? 'bg-purple-700 ring-purple-100' : 'bg-brand-500 ring-blue-100';
+        const txtCol = isAud ? 'text-amber-800 font-bold' : 'text-brand-600 font-semibold';
+        const ringCol = isAud ? 'bg-amber-600 ring-amber-100' : 'bg-brand-500 ring-sky-100';
         stepContent = [
           '<div class="flex items-center gap-1.5 ' + txtCol + ' shrink-0">',
           '  <span class="w-2.5 h-2.5 rounded-full ' + ringCol + ' ring-4 flex-shrink-0 animate-pulse"></span>',
@@ -275,7 +275,7 @@
       '    </div>',
       '    <div class="flex items-center justify-between text-[11px] pt-1 border-t border-slate-100">',
       '      <span class="text-slate-400 font-medium">Etapa ' + (idxValido + 1) + ' de 5:</span>',
-      '      <span class="font-bold ' + (estados[idxValido] === 'Auditar' ? 'text-purple-700' : 'text-slate-800') + ' flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full ' + (estados[idxValido] === 'Auditar' ? 'bg-purple-700' : 'bg-brand-500') + '"></span>' + estados[idxValido] + extraTagMobile + '</span>',
+      '      <span class="font-bold ' + (estados[idxValido] === 'Auditar' ? 'text-amber-800' : 'text-slate-800') + ' flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full ' + (estados[idxValido] === 'Auditar' ? 'bg-amber-600' : 'bg-brand-500') + '"></span>' + estados[idxValido] + extraTagMobile + '</span>',
       '    </div>',
       '  </div>',
       '  <!-- Vista Tablet/Desktop Expandida (max-sm:hidden previene conflictos con .hidden) -->',
@@ -329,10 +329,10 @@
           bColor = '#0284c7'; bBg = 'bg-sky-50'; bBorder = 'border-sky-200'; bText = 'text-sky-800'; evIcon = 'pause_circle';
           labelEvento = 'VISITA PARCIAL / POSPUESTO';
         } else if (evStr === 'SUBSANACION_EVIDENCIAS') {
-          bColor = '#6366f1'; bBg = 'bg-indigo-50'; bBorder = 'border-indigo-200'; bText = 'text-indigo-700'; evIcon = 'edit_note';
+          bColor = '#0284c7'; bBg = 'bg-sky-50'; bBorder = 'border-sky-200'; bText = 'text-sky-800'; evIcon = 'edit_note';
           labelEvento = 'SUBSANACIÓN SOPORTE';
         } else if (evStr === 'AUDITORIA_SOLICITADA' || evStr === 'ATENCION_EN_SITIO' || evStr === 'EN_SITIO') {
-          bColor = '#8b5cf6'; bBg = 'bg-purple-50'; bBorder = 'border-purple-200'; bText = 'text-purple-700'; evIcon = 'construction';
+          bColor = '#d97706'; bBg = 'bg-amber-50'; bBorder = 'border-amber-200'; bText = 'text-amber-800'; evIcon = 'construction';
           labelEvento = 'ATENDIDO EN CAMPO';
         } else if (evStr === 'CIERRE_AUDITADO' || evStr === 'CIERRE') {
           bColor = '#10b981'; bBg = 'bg-emerald-50'; bBorder = 'border-emerald-200'; bText = 'text-emerald-800'; evIcon = 'task_alt';
@@ -344,7 +344,7 @@
           bColor = '#f59e0b'; bBg = 'bg-amber-50'; bBorder = 'border-amber-200'; bText = 'text-amber-800'; evIcon = 'report_problem';
           labelEvento = 'NOVEDAD REGISTRADA';
         } else if (evStr === 'REPROGRAMADO') {
-          bColor = '#8b5cf6'; bBg = 'bg-purple-50'; bBorder = 'border-purple-200'; bText = 'text-purple-700'; evIcon = 'sync';
+          bColor = '#0369a1'; bBg = 'bg-sky-50'; bBorder = 'border-sky-200'; bText = 'text-sky-800'; evIcon = 'sync';
           labelEvento = 'REPROGRAMADO';
         } else if (evStr === 'PROGRAMADO') {
           bColor = '#3b82f6'; bBg = 'bg-blue-50'; bBorder = 'border-blue-200'; bText = 'text-blue-700'; evIcon = 'calendar_month';
@@ -375,8 +375,8 @@
         const evNorm = String(x.estado_visita || '').toUpperCase();
         if (evNorm.includes('CONFIRMAD')) badgeVisitaColor = 'bg-emerald-50 text-emerald-700 border-emerald-200';
         else if (evNorm.includes('PENDIENTE') || evNorm.includes('POR_CONFIRMAR')) badgeVisitaColor = 'bg-amber-50 text-amber-700 border-amber-200';
-        else if (evNorm.includes('PROGRAMAD')) badgeVisitaColor = 'bg-indigo-50 text-indigo-700 border-indigo-200';
-        else if (evNorm.includes('AUDITAR')) badgeVisitaColor = 'bg-purple-50 text-purple-700 border-purple-200';
+        else if (evNorm.includes('PROGRAMAD')) badgeVisitaColor = 'bg-sky-50 text-sky-800 border-sky-200';
+        else if (evNorm.includes('AUDITAR')) badgeVisitaColor = 'bg-amber-50 text-amber-800 border-amber-200';
         else if (evNorm.includes('CANCELAD')) badgeVisitaColor = 'bg-rose-50 text-rose-700 border-rose-200';
 
         const badgeVisita = x.estado_visita ? (
@@ -617,7 +617,7 @@ function renderizarSmartHubModalHtml_(p) {
         '      </div>',
         '    </div>',
         '  </div>',
-        (puedeProgramarBanner ? '  <button class="px-3 py-1.5 rounded-lg text-[11px] font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-xs transition-colors shrink-0 flex items-center gap-1" onclick=\'Swal.close(); abrirModalProgramar("' + tId + '")\' type="button"><span class="material-symbols-outlined text-[14px]">calendar_month</span><span>Reprogramar Visita</span></button>' : ''),
+        (puedeProgramarBanner ? '  <button class="px-3 py-1.5 rounded-lg text-[11px] font-bold text-white bg-brand-600 hover:bg-brand-700 shadow-xs transition-colors shrink-0 flex items-center gap-1" onclick=\'Swal.close(); abrirModalProgramar("' + tId + '")\' type="button"><span class="material-symbols-outlined text-[14px]">calendar_month</span><span>Reprogramar Visita</span></button>' : ''),
         '</div>'
       ].join('');
     } else if (esVisitaParcial) {
@@ -715,7 +715,7 @@ function renderizarSmartHubModalHtml_(p) {
         }
         return [
           '<div class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-slate-50 border border-slate-200/90 rounded-lg text-xs font-mono text-slate-800 shadow-2xs whitespace-normal break-words">',
-          '  <span class="w-1.5 h-1.5 rounded-full ' + (m.tipo === 'EQUIPO' ? 'bg-blue-600' : 'bg-emerald-600') + '"></span>',
+          '  <span class="w-1.5 h-1.5 rounded-full ' + (m.tipo === 'EQUIPO' ? 'bg-brand-600' : 'bg-emerald-600') + '"></span>',
           '  <span class="font-semibold text-slate-900">' + escapeHtml(m.nombre || 'Material') + '</span>',
           '  <span class="px-1.5 py-0.2 rounded bg-white text-blue-700 font-bold border border-slate-200 text-[11px]">× ' + escapeHtml(m.cantidad || 1) + '</span>',
           '</div>'
@@ -779,11 +779,12 @@ function renderizarSmartHubModalHtml_(p) {
       ].filter(Boolean).join('');
     } else if (t.estado === 'Auditar') {
       if (['ADMIN', 'JEFE_SOPORTE', 'JEFE_NOC', 'PROGRAMACION'].includes(rol)) {
+        const lblAprobarHub = Number(puntos) > 0 ? ('Aprobar (+' + puntos + ' pts)') : 'Aprobar Cierre';
         btnPrincipal = [
           btnSubsanar,
-          '<div class="grid grid-cols-2 gap-2 w-full">' +
-            '<button class="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition-all cursor-pointer active:scale-95 shadow-2xs" onclick=\'Swal.close(); rechazarTicketUI("' + tId + '")\' type="button" title="Rechazar auditoría por evidencias o calidad"><span class="material-symbols-outlined text-[15px]">cancel</span><span>Rechazar</span></button>' +
-            '<button class="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold text-white bg-purple-700 hover:bg-purple-800 shadow-sm transition-all cursor-pointer active:scale-95" onclick=\'Swal.close(); typeof aprobarYCerrarUI === "function" ? aprobarYCerrarUI("' + tId + '") : aprobarAuditoriaInlineUI_("' + tId + '")\' type="button" title="Auditar fotos, calidad y certificar cierre"><span class="material-symbols-outlined text-[15px]">verified</span><span>Aprobar (+' + puntos + ' pts)</span></button>' +
+          '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full">' +
+            '<button class="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition-all cursor-pointer active:scale-95 shadow-2xs whitespace-nowrap" onclick=\'Swal.close(); rechazarTicketUI("' + tId + '")\' type="button" title="Rechazar auditoría por evidencias o calidad"><span class="material-symbols-outlined text-[15px]">cancel</span><span>Rechazar</span></button>' +
+            '<button class="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-bold text-white bg-emerald-700 hover:bg-emerald-800 shadow-sm transition-all cursor-pointer active:scale-95 whitespace-nowrap" onclick=\'Swal.close(); typeof aprobarYCerrarUI === "function" ? aprobarYCerrarUI("' + tId + '") : aprobarAuditoriaInlineUI_("' + tId + '")\' type="button" title="Auditar fotos, calidad y certificar cierre"><span class="material-symbols-outlined text-[15px]">verified</span><span>' + lblAprobarHub + '</span></button>' +
           '</div>'
         ].filter(Boolean).join('');
       } else {
@@ -865,7 +866,9 @@ function renderizarSmartHubModalHtml_(p) {
             ? '        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60 font-mono"><span class="material-symbols-outlined text-[12px] text-emerald-600">verified</span>+' + puntos + ' pts desembolsados</span>'
             : '        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium bg-slate-100 text-slate-500 border border-slate-200 font-mono italic" title="Puntos sujetos a validación de auditoría"><span class="material-symbols-outlined text-[11px] text-slate-400">hourglass_empty</span>Puntos tras auditoría</span>'
           )
-        : '        <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60 font-mono">+' + puntos + ' pts</span>',
+        : (Number(puntos) > 0
+            ? '        <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60 font-mono">+' + puntos + ' pts</span>'
+            : '        <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200 font-mono">0 pts</span>'),
       '        <button aria-label="Cerrar modal (Esc)" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100 transition-colors focus:outline-none focus:ring-2 focus:ring-slate-300 shrink-0 ml-1" onclick="Swal.close()" title="Cerrar (Esc)" type="button">',
       '          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6l12 12" stroke-linecap="round" stroke-linejoin="round"></path></svg>',
       '        </button>',
@@ -953,25 +956,25 @@ function renderizarSmartHubModalHtml_(p) {
       '      <!-- Right Column: Operational Action Center (5 cols) -->',
       '      <div class="md:col-span-5 flex flex-col space-y-3.5">',
       '        <!-- Cuadrilla Asignada -->',
-      '        <div class="flex items-center justify-between text-xs px-3.5 py-2.5 bg-slate-50/90 rounded-xl border border-slate-200/80">',
-      '          <div class="flex items-center gap-2 min-w-0">',
-      '            <span class="material-symbols-outlined text-slate-500 text-[18px]">engineering</span>',
-      '            <div class="min-w-0">',
+      '        <div class="flex items-start justify-between gap-2 text-xs px-3.5 py-2.5 bg-slate-50/90 rounded-xl border border-slate-200/80">',
+      '          <div class="flex items-start gap-2 min-w-0 flex-1">',
+      '            <span class="material-symbols-outlined text-slate-500 text-[18px] mt-0.5 shrink-0">engineering</span>',
+      '            <div class="min-w-0 flex-1">',
       '              <span class="text-[10px] uppercase font-bold text-slate-400 block">Cuadrilla Asignada</span>',
-      '              <span id="smarthub-tecnico-asignado" class="font-semibold text-slate-900 truncate block">' + tecAsignado + '</span>',
+      '              <span id="smarthub-tecnico-asignado" class="font-semibold text-slate-900 line-clamp-2 break-words leading-snug block" title="' + tecAsignado + '">' + tecAsignado + '</span>',
       '            </div>',
       '          </div>',
-      '          <span class="inline-flex items-center gap-1 text-[11px] font-medium text-purple-700 bg-purple-50 px-2 py-0.5 rounded-full border border-purple-200 shrink-0">',
-      '            <span class="material-symbols-outlined text-[14px]">groups</span><span>' + tecReq + ' Requerido</span>',
+      '          <span class="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200 shrink-0 whitespace-nowrap">',
+      '            <span class="material-symbols-outlined text-[14px] text-slate-500">groups</span><span>' + tecReq + ' Requerido</span>',
       '          </span>',
       '        </div>',
       '        <!-- Botonera Táctica -->',
       '        <div class="space-y-2.5 bg-slate-50/60 p-3.5 rounded-xl border border-slate-200/80">',
       '          <span class="text-[10.5px] font-mono font-bold uppercase tracking-wider text-slate-400 block">Centro de Operaciones</span>',
       '          ' + btnPrincipal,
-      '          <button class="w-full inline-flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold text-blue-700 bg-blue-50/70 hover:bg-blue-100/80 border border-blue-200/80 shadow-2xs transition-all cursor-pointer active:scale-95" onclick="conmutarTabSmartHub_(\'trazabilidad\')" type="button">',
-      '            <span class="flex items-center gap-1.5"><span class="material-symbols-outlined text-[16px] text-blue-600">history_edu</span><span>Ver Bitácora de Eventos</span></span>',
-      '            <span id="btnEventosBadgeSmartHub" class="px-2 py-0.2 rounded-full text-[10px] font-mono font-bold bg-white text-blue-800 border border-blue-200">' + ((t.historial && t.historial.length) ? (t.historial.length + ' eventos') : '... eventos') + '</span>',
+      '          <button class="w-full inline-flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold text-brand-700 bg-sky-50/80 hover:bg-sky-100 border border-sky-200/80 shadow-2xs transition-all cursor-pointer active:scale-95 whitespace-nowrap" onclick="conmutarTabSmartHub_(\'trazabilidad\')" type="button">',
+      '            <span class="flex items-center gap-1.5"><span class="material-symbols-outlined text-[16px] text-brand-600">history_edu</span><span>Ver Bitácora de Eventos</span></span>',
+      '            <span id="btnEventosBadgeSmartHub" class="px-2 py-0.2 rounded-full text-[10px] font-mono font-bold bg-white text-brand-700 border border-sky-200">' + ((t.historial && t.historial.length) ? (t.historial.length + ' eventos') : '... eventos') + '</span>',
       '          </button>',
       '          <!-- Discrete Footer Action Links -->',
       '          <div class="pt-2 border-t border-slate-200/80 flex items-center justify-center gap-3 text-xs font-medium text-center">',
@@ -979,6 +982,26 @@ function renderizarSmartHubModalHtml_(p) {
       (btnEditar && btnCancelar ? '            <span class="text-slate-300">•</span>' : ''),
       (btnCancelar ? '            ' + btnCancelar : ''),
       '          </div>',
+      '        </div>',
+      '        <!-- Resumen Operativo & Regla #7 -->',
+      '        <div class="flex-1 bg-slate-50/80 p-3.5 rounded-xl border border-slate-200/80 flex flex-col justify-between gap-2.5">',
+      '          <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-200/70">',
+      '            <span class="text-[10.5px] font-mono font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1 min-w-0"><span class="material-symbols-outlined text-[14px] text-brand-600 shrink-0">policy</span><span class="truncate">Resumen Operativo &amp; Regla #7</span></span>',
+      '            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white text-slate-700 border border-slate-200 uppercase shrink-0 whitespace-nowrap">' + escapeHtml(String(t.tipo_entidad || 'GENERAL')) + '</span>',
+      '          </div>',
+      '          <div class="grid grid-cols-2 gap-2 text-[11px]">',
+      '            <div class="bg-white p-2 rounded-lg border border-slate-200/70">',
+      '              <span class="text-[10px] text-slate-400 uppercase font-bold block">Estado Orden</span>',
+      '              <span class="font-semibold text-slate-800">' + escapeHtml(t.estado || 'Abierto') + '</span>',
+      '            </div>',
+      '            <div class="bg-white p-2 rounded-lg border border-slate-200/70">',
+      '              <span class="text-[10px] text-slate-400 uppercase font-bold block">Liquidación Baremo</span>',
+      (Number(puntos) > 0
+        ? '              <span class="font-mono font-bold text-emerald-700">+' + puntos + ' pts Liquidables</span>'
+        : '              <span class="font-semibold text-amber-800">Excluido (Regla #7)</span>'),
+      '            </div>',
+      '          </div>',
+      '          <p class="text-[10.5px] text-slate-500 leading-relaxed">' + (Number(puntos) > 0 ? 'Los puntos certificados se acreditarán a la cuadrilla al aprobar auditoría.' : 'Las órdenes internas o sin puntaje no suman bonificación ni conteo en liquidación técnica.') + (esRetiroHub ? ' Incluye reingreso de material retirado a Bodega.' : '') + '</p>',
       '        </div>',
       '      </div>',
       '    </div>',
@@ -1244,11 +1267,11 @@ window.renderizarSmartHubModalHtml_ = renderizarSmartHubModalHtml_;
                 } else if (ev === 'VISITA_PARCIAL_PENDIENTE') {
                   colorTag = 'bg-sky-50 text-sky-800 border-sky-200'; nombreTag = 'Parcial / Pendiente';
                 } else if (ev === 'REPROGRAMADO') {
-                  colorTag = 'bg-purple-50 text-purple-700 border-purple-200'; nombreTag = 'Reprogramado';
+                  colorTag = 'bg-amber-50 text-amber-800 border-amber-200'; nombreTag = 'Reprogramado';
                 } else if (ev === 'SUBSANACION_EVIDENCIAS') {
-                  colorTag = 'bg-indigo-50 text-indigo-700 border-indigo-200'; nombreTag = 'Subsanado';
+                  colorTag = 'bg-sky-50 text-sky-800 border-sky-200'; nombreTag = 'Subsanado';
                 } else if (ev === 'AUDITORIA_SOLICITADA') {
-                  colorTag = 'bg-blue-50 text-blue-700 border-blue-200'; nombreTag = 'Atendido';
+                  colorTag = 'bg-sky-50 text-sky-800 border-sky-200'; nombreTag = 'Atendido';
                 } else if (ev === 'CIERRE_AUDITADO') {
                   colorTag = 'bg-emerald-50 text-emerald-700 border-emerald-200'; nombreTag = 'Cerrado';
                 }
@@ -1455,7 +1478,7 @@ window.renderizarSmartHubModalHtml_ = renderizarSmartHubModalHtml_;
           </div>
           <h3 class="text-base font-bold text-on-surface">${esTecnico_ ? 'No tienes órdenes programadas para hoy' : 'No hay órdenes programadas pendientes para hoy'}</h3>
           <p class="text-xs text-on-surface-variant max-w-md mx-auto mt-1 mb-4">${esTecnico_ ? 'Tu agenda de campo se encuentra al día. Consulta con Programación para nuevas asignaciones.' : 'Todas las cuadrillas han completado sus servicios o aún no se han asignado turnos en la agenda.'}</p>
-          ${esTecnico_ ? '' : '<button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-semibold shadow-xs transition-all cursor-pointer" onclick="navegar(\'programar\')">Abrir Agenda y Programar</button>'}
+          ${esTecnico_ ? '' : '<button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 active:scale-95 text-white text-xs font-semibold shadow-xs transition-all cursor-pointer" onclick="navegar(\'programar\')">Abrir Agenda y Programar</button>'}
         </div>
       `;
       return;
@@ -1496,7 +1519,7 @@ window.renderizarSmartHubModalHtml_ = renderizarSmartHubModalHtml_;
       </label>
     ` : '';
     const btnAgendaHtml = puedeVerAgenda_ ? `
-      <button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-semibold shadow-xs transition-all cursor-pointer" onclick="navegar('programar')">
+      <button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 active:scale-95 text-white text-xs font-semibold shadow-xs transition-all cursor-pointer" onclick="navegar('programar')">
         <span class="material-symbols-outlined text-[16px]">calendar_month</span> Ver Agenda
       </button>
     ` : '';

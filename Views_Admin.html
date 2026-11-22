@@ -1127,7 +1127,7 @@ window.restablecerFiltrosAdmin_ = restablecerFiltrosAdmin_;
               <!-- Switch Inactivos Boutique -->
               <label class="h-11 px-3 sm:px-4 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/70 flex items-center gap-2 cursor-pointer transition-all select-none text-xs font-medium text-slate-700" title="Activa para consultar también registros dados de baja">
                 <input class="sr-only peer" type="checkbox" id="adminInactivos" ${adminState.inactivos ? 'checked' : ''} onchange="toggleInactivosAdmin_(this.checked)"/>
-                <div class="w-7 h-4 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-blue-600 relative"></div>
+                <div class="w-7 h-4 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-brand-600 relative"></div>
                 <span class="max-sm:hidden inline">Mostrar inactivos</span>
                 <span class="sm:hidden">Inactivos</span>
               </label>
@@ -1158,7 +1158,7 @@ window.restablecerFiltrosAdmin_ = restablecerFiltrosAdmin_;
               <span class="text-xs text-slate-500 font-mono" id="adminFooterCountLabel">
                 Mostrando <strong id="adminCountVisible" class="text-slate-800 font-bold">${adminState.total || 20}</strong> registros
               </span>
-              <button type="button" id="btnResetFiltrosAdmin" class="text-xs text-blue-600 hover:text-blue-800 font-semibold underline underline-offset-2 hidden cursor-pointer" onclick="resetearTodosFiltrosAdmin_()">
+              <button type="button" id="btnResetFiltrosAdmin" class="text-xs text-brand-600 hover:text-brand-700 font-semibold underline underline-offset-2 hidden cursor-pointer" onclick="resetearTodosFiltrosAdmin_()">
                 Restablecer
               </button>
             </div>
@@ -1652,10 +1652,10 @@ window.vistaAdminSeccion = vistaAdminSeccion;
               </thead>
               <tbody>
                 ${tickets.map(t => {
-                  let glowClass = 'border-l-indigo-500';
+                  let glowClass = 'border-l-brand-600';
                   if (t.estado === 'Cerrado') glowClass = 'border-l-emerald-500';
                   else if (t.estado === 'Pendiente') glowClass = 'border-l-amber-500';
-                  else if (t.estado === 'Auditar') glowClass = 'border-l-purple-500';
+                  else if (t.estado === 'Auditar') glowClass = 'border-l-amber-600';
                   else if (t.estado === 'Cancelado') glowClass = 'border-l-rose-500';
                   return `
                     <tr class="hover:bg-surface-container-low transition-colors border-l-[3px] ${glowClass}">
