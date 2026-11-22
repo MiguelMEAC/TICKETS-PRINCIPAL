@@ -535,18 +535,47 @@ window.vistaInicio = vistaInicio;
     });
     if (!nuevaPrio) return;
 
-    carga(true, 'Actualizando prioridad en lote...');
-    try {
-      await api('actualizarPrioridadTicketsLote', ids, nuevaPrio);
-      mostrarToast_('Prioridad cambiada a ' + nuevaPrio + ' para ' + ids.length + ' tickets');
-      deseleccionarTodosTickets_();
-      if (typeof window.cargarTicketsDashboard_ === 'function') {
-        window.cargarTicketsDashboard_();
+    const snapsPrio = {};
+    ids.forEach(tid => {
+      const tCur = (dashboardTicketsState.ticketsActuales || []).find(x => x.ticket_id === tid);
+      if (tCur) {
+        snapsPrio[tid] = tCur.prioridad;
+        tCur.prioridad = nuevaPrio;
       }
+      if (typeof TeleOpsStore !== 'undefined' && TeleOpsStore.getTicket) {
+        const memT = TeleOpsStore.getTicket(tid);
+        if (memT) TeleOpsStore.upsertTickets([Object.assign({}, memT, { prioridad: nuevaPrio, _optimistic: true })]);
+      }
+    });
+    deseleccionarTodosTickets_();
+    const esAdminLote = !!(estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol === 'ADMIN');
+    if (typeof renderizarVistaTickets_ === 'function') renderizarVistaTickets_(esAdminLote);
+    mostrarToast_('Prioridad aplicada a ' + ids.length + ' tickets. Guardando...');
+
+    try {
+      await TeleOpsStore.optimisticMutate({
+        fn: 'actualizarPrioridadTicketsLote',
+        args: [ids, nuevaPrio]
+      });
+      ids.forEach(tid => {
+        if (typeof TeleOpsStore !== 'undefined' && TeleOpsStore.getTicket) {
+          const memT = TeleOpsStore.getTicket(tid);
+          if (memT && memT._optimistic) { delete memT._optimistic; }
+        }
+      });
+      if (typeof TeleOpsStore !== 'undefined') TeleOpsStore.persistToLocal();
+      mostrarToast_('Prioridad confirmada para ' + ids.length + ' tickets');
     } catch (e) {
+      ids.forEach(tid => {
+        const tCur = (dashboardTicketsState.ticketsActuales || []).find(x => x.ticket_id === tid);
+        if (tCur && snapsPrio[tid] !== undefined) tCur.prioridad = snapsPrio[tid];
+        if (typeof TeleOpsStore !== 'undefined' && snapsPrio[tid] !== undefined) {
+          const memT = TeleOpsStore.getTicket(tid);
+          if (memT) TeleOpsStore.upsertTickets([Object.assign({}, memT, { prioridad: snapsPrio[tid] })]);
+        }
+      });
+      if (typeof renderizarVistaTickets_ === 'function') renderizarVistaTickets_(esAdminLote);
       Swal.fire('Error en lote', e.message, 'error');
-    } finally {
-      carga(false);
     }
   }
 
@@ -920,7 +949,7 @@ function renderizarDashboardShellHtml_(p) {
                      type="text">
               <div class="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
                 <button id="btnClearSearchDashboard" type="button" class="text-slate-400 hover:text-slate-600 w-5 h-5 rounded-full hover:bg-slate-200/60 flex items-center justify-center text-xs hidden cursor-pointer font-bold transition-colors" onclick="limpiarBusquedaDashboard_()" title="Borrar búsqueda"><span class="material-symbols-outlined text-[13px]">close</span></button>
-                <kbd class="hidden sm:inline-block px-1.5 py-0.5 rounded-md bg-white border border-slate-200 text-slate-400 font-mono text-[9px] shadow-xs pointer-events-none">
+                <kbd class="max-sm:hidden inline-block px-1.5 py-0.5 rounded-md bg-white border border-slate-200 text-slate-400 font-mono text-[9px] shadow-xs pointer-events-none">
                   ⌘K
                 </kbd>
               </div>
@@ -1019,7 +1048,7 @@ function renderizarDashboardShellHtml_(p) {
                 <span id="selectedCounter" class="font-data-mono text-emerald-400 font-bold">0</span> órdenes seleccionadas
               </span>
             </div>
-            <div class="h-4 w-px bg-white/20 hidden sm:block"></div>
+            <div class="h-4 w-px bg-white/20 max-sm:hidden block"></div>
             <div class="flex items-center gap-1.5 flex-wrap">
               <button class="flex items-center gap-1 px-2.5 py-1 rounded-md bg-white/10 hover:bg-white/20 text-inverse-primary text-[11px] font-medium transition-colors border border-white/10" onclick="accionLotePrioridad_()">
                 <span class="material-symbols-outlined text-[14px]">label</span>
@@ -1054,7 +1083,8 @@ window.renderizarDashboardShellHtml_ = renderizarDashboardShellHtml_;
   function mostrarPopoverFlotanteTicket_(ev, ticketId) {
     const pop = $('#floatingTicketPopover');
     if (!pop || !dashboardTicketsState.ticketsActuales) return;
-    const t = dashboardTicketsState.ticketsActuales.find(x => String(x.ticket_id) === String(ticketId));
+    const t = ((typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.getTicket === 'function') ? TeleOpsStore.getTicket(ticketId) : null)
+      || (dashboardTicketsState.ticketsActuales || []).find(x => String(x.ticket_id) === String(ticketId));
     if (!t) return;
 
     const est = String(t.estado || t.Estado || 'Creado').trim();
