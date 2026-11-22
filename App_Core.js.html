@@ -2402,12 +2402,13 @@ window.abrirModalAltaCliente = abrirModalAltaCliente;
     // 1. Mesa de Tickets: Total de tickets activos en operación
     if (bt) bt.textContent = res.activas !== undefined ? res.activas : (res.total || 0);
 
-    // 2. Programación & Agenda: Tickets pendientes de agendar (Creados) + Programados
-    const cantProg = (res.creados || 0) + (res.programados || 0);
+    // 2. Programación & Agenda: Tickets por asignar (Creados/Pendientes) + Programados
+    const porAsigNav = res.por_asignar !== undefined ? Number(res.por_asignar || 0) : ((res.creados || 0) + (res.pendientes || 0));
+    const cantProg = porAsigNav + (res.programados || 0);
     if (bp) bp.textContent = cantProg > 0 ? cantProg : (res.programados || 0);
 
-    // 3. SmartHub Cuadrillas: Tickets con cuadrillas en terreno (Pendientes)
-    if (bs) bs.textContent = res.pendientes || 0;
+    // 3. SmartHub Cuadrillas: Órdenes programadas activas para cuadrillas en terreno
+    if (bs) bs.textContent = res.programados !== undefined ? res.programados : (res.pendientes || 0);
 
     // 4. Auditoría & Cierres: Tickets en estado 'Auditar' pendientes de validación
     if (ba) ba.textContent = res.auditar !== undefined ? res.auditar : 0;

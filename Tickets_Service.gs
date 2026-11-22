@@ -10,9 +10,13 @@
  */
 
 function resumenTickets_(tickets){
-  const r = { total: 0, creados: 0, programados: 0, pendientes: 0, auditar: 0, cerrados: 0, cancelados: 0, activas: 0, bodega: 0, por_asignar: 0, criticos: 0 };
+  const r = { total: 0, creados: 0, programados: 0, pendientes: 0, auditar: 0, cerrados: 0, cancelados: 0, activas: 0, bodega: 0, por_asignar: 0, criticos: 0, hoy: 0, cobertura_ruta: 0, tasa_cierre: 0 };
   const list = Array.isArray(tickets) ? tickets : tableCachedO1_('Tickets', 120);
   if (!Array.isArray(list) || list.length === 0) return r;
+
+  const hoyColIso = (typeof Utilities !== 'undefined' && Utilities && typeof Utilities.formatDate === 'function')
+    ? Utilities.formatDate(new Date(), 'America/Bogota', 'yyyy-MM-dd')
+    : new Date(Date.now() - 5 * 3600000).toISOString().slice(0, 10);
 
   for (let i = 0; i < list.length; i++) {
     const t = list[i];
@@ -21,6 +25,17 @@ function resumenTickets_(tickets){
     if (!rawE) continue;
     const e = rawE.toUpperCase();
     r.total++;
+
+    const rawFc = t.fecha_creacion || t.creado_en || '';
+    let fcIso = '';
+    if (rawFc instanceof Date && !isNaN(rawFc.getTime())) {
+      fcIso = (typeof Utilities !== 'undefined' && Utilities && typeof Utilities.formatDate === 'function')
+        ? Utilities.formatDate(rawFc, 'America/Bogota', 'yyyy-MM-dd')
+        : new Date(rawFc.getTime() - 5 * 3600000).toISOString().slice(0, 10);
+    } else if (rawFc) {
+      fcIso = String(rawFc).trim().slice(0, 10);
+    }
+    if (fcIso === hoyColIso) r.hoy++;
 
     if (e === 'CREADO') { r.creados++; r.por_asignar++; }
     else if (e === 'PROGRAMADO') r.programados++;
@@ -41,6 +56,8 @@ function resumenTickets_(tickets){
   }
 
   r.activas = r.total - r.cerrados - r.cancelados;
+  r.cobertura_ruta = r.activas > 0 ? Math.round((r.programados / r.activas) * 100) : 0;
+  r.tasa_cierre = r.total > 0 ? Math.round((r.cerrados / r.total) * 100) : 0;
   return r;
 }
 function obtenerArranque(omitirCatalogos){
@@ -63,9 +80,9 @@ function obtenerArranque(omitirCatalogos){
   // Pre-carga del primer lote paginado de tickets para arranque instantáneo (0 roundtrips adicionales)
   const primerLote = listarTicketsPaginado({ pagina: 1, limite: 20, estado: 'activas' });
   const resumen = u.rol === 'BODEGA'
-    ? { total: (primerLote && primerLote.total) || 0, programados: 0, pendientes: 0, cerrados: 0, activas: (primerLote && primerLote.total) || 0, bodega: (primerLote && primerLote.total) || 0 }
+    ? { total: (primerLote && primerLote.total) || 0, creados: 0, programados: 0, pendientes: 0, auditar: 0, cerrados: 0, activas: (primerLote && primerLote.total) || 0, bodega: (primerLote && primerLote.total) || 0, por_asignar: 0, criticos: 0, hoy: 0, cobertura_ruta: 0, tasa_cierre: 0 }
     : (u.rol === 'TECNICO'
-      ? { total: (primerLote && primerLote.total) || 0, programados: (primerLote && primerLote.total) || 0, pendientes: (primerLote && primerLote.total) || 0, cerrados: 0, activas: (primerLote && primerLote.total) || 0, bodega: 0 }
+      ? { total: (primerLote && primerLote.total) || 0, creados: 0, programados: (primerLote && primerLote.total) || 0, pendientes: (primerLote && primerLote.total) || 0, auditar: 0, cerrados: 0, activas: (primerLote && primerLote.total) || 0, bodega: 0, por_asignar: 0, criticos: 0, hoy: 0, cobertura_ruta: ((primerLote && primerLote.total) || 0) > 0 ? 100 : 0, tasa_cierre: 0 }
       : ((primerLote && primerLote.resumen) || resumenTickets_(tableCachedO1_('Tickets', 120))));
   return serializarParaCliente_({
     sesion: {
@@ -131,9 +148,9 @@ function obtenerDeltaSync(clientVersion) {
 
   const lote = listarTicketsPaginado({ pagina: 1, limite: 50, estado: 'activas' });
   const resumen = u.rol === 'BODEGA'
-    ? { total: (lote && lote.total) || 0, programados: 0, pendientes: 0, cerrados: 0, activas: (lote && lote.total) || 0, bodega: (lote && lote.total) || 0 }
+    ? { total: (lote && lote.total) || 0, creados: 0, programados: 0, pendientes: 0, auditar: 0, cerrados: 0, activas: (lote && lote.total) || 0, bodega: (lote && lote.total) || 0, por_asignar: 0, criticos: 0, hoy: 0, cobertura_ruta: 0, tasa_cierre: 0 }
     : (u.rol === 'TECNICO'
-      ? { total: (lote && lote.total) || 0, programados: (lote && lote.total) || 0, pendientes: (lote && lote.total) || 0, cerrados: 0, activas: (lote && lote.total) || 0, bodega: 0 }
+      ? { total: (lote && lote.total) || 0, creados: 0, programados: (lote && lote.total) || 0, pendientes: (lote && lote.total) || 0, auditar: 0, cerrados: 0, activas: (lote && lote.total) || 0, bodega: 0, por_asignar: 0, criticos: 0, hoy: 0, cobertura_ruta: ((lote && lote.total) || 0) > 0 ? 100 : 0, tasa_cierre: 0 }
       : ((lote && lote.resumen) || resumenTickets_(tableCachedO1_('Tickets', 120))));
 
   return serializarParaCliente_({

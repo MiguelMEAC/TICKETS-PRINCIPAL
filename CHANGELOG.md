@@ -4,6 +4,20 @@
 
 ---
 
+## [AUDITORÍA CONTINUA WAVE 18 M121–M125 - Nov 2026] - VERSIÓN 106 (@106): TELEMETRÍA REAL DE KPIs EN DASHBOARD, CONTADOR SMARTHUB REAL, ANTI-TRUNCADO FORMKIT Y CDP INTERACTIVO DE MODALES
+- **Telemetría Real en KPIs Bento de Mesa de Tickets (`Tickets_Service.gs` L12–L59, L82–L86, L150–L154; `Views_Dashboard.html` L112–L151, L795–L946, L2131–L2158):**
+  - `resumenTickets_()` calcula en la misma pasada O(1) (0 lecturas extra a Google Sheets) los indicadores reales `hoy` (órdenes radicadas hoy hora Colombia), `cobertura_ruta` (`Math.round(programados / activas * 100)`) y `tasa_cierre` (`Math.round(cerrados / total * 100)`), exponiéndolos también con valores consistentes para `BODEGA`/`TECNICO` en `obtenerArranque()` y `obtenerDeltaSync()`.
+  - Erradicadas las 7 métricas estáticas simuladas de `renderizarDashboardShellHtml_()` (`+12 hoy`, `+4.2%`, `Capacidad: 82%`, `Espera: 24 min`, `96.4% SLA`, `+2.4%`, `7 días:`) reemplazándolas por spans reactivos (`#kpiHoyTxt`, `#kpiActivasSub`, `#kpiAuditarBadge`, `#kpiCoberturaSub`, `#kpiCriticosSub`, `#kpiTasaCierreBadge`, `#kpiAuditarSub`) hidratados en tiempo real tanto en render inicial como en `sincronizarMetricasDashboard_()`.
+  - Corregido `calcularSerie7DiasKpi_()` para usar fecha calendario local Colombia (evitando corrimiento UTC nocturno) y mostrar `0` real cuando hay tickets cargados en lugar de inventar curvas sintéticas por día vacío.
+- **Sincronización Real del Sidebar SmartHub & Programación (`App_Core.js.html` L2405–L2411):**
+  - Corregido `#badgeNavSmart` (`SmartHub Cuadrillas`) en `actualizarContadoresSidebar_()` para reflejar `res.programados` (las órdenes `'Programado'` que realmente lista SmartHub) y `#badgeNavProg` para sumar `res.por_asignar + res.programados`.
+- **Anti-Truncado en Botones de Actividad FormKit (`FormKit_Core.js.html` L1755–L1774):**
+  - Ajustado `sintetizarNombreActividadDB_()` elevando el umbral de síntesis de `30` a `36` caracteres y abreviando `Mantenimiento -> Mant.` solo cuando supera `34` caracteres, eliminando el corte visual `"Mantenimiento Fibra Óptica FT…"` detectado en la inspección CDP de Nueva Orden.
+- **Compuertas & Certificación CDP Interactiva (`M123`–`M125`):**
+  - Gatekeeper `m110_gatekeeper.mjs` (`M110_GATEKEEPER_ALL_PASSED=true`, `SYNTAX ok=54 err=0`, `MISSING_CSSOM_*=0`), suite unitaria `m123_vm_suite.mjs` **`46/46 PASS`**, y certificación CDP interactiva `m124_wave18_cdp.mjs` (4 capturas `1440x900`: KPIs reales Dashboard + modal FormKit Nueva Orden + modal Despachar Orden + Centro de Analítica Reporte Flota, `totalIssues=0`, watchdog 90s) desplegada a **`@106`** en los 3 Deployment IDs.
+
+---
+
 ## [AUDITORÍA CONTINUA WAVE 17 M116–M120 - Nov 2026] - VERSIÓN 105 (@105): DTO `TECNICO` `prioridad`/`fecha`, RESUMEN `BODEGA`/`TECNICO`, TABS SMARTHUB `44px` 1 LÍNEA, MARQUEE RF PRESERVADO Y CDP 8/8 ROLES
 - **DTO `TECNICO` Completo y Contadores Sidebar por Rol (`Tickets_Service.gs` L65–L70, L131–L138, L663–669, `Views_Bodega.html` L425–428):**
   - Incluidos `prioridad` y `fecha_creacion` en la proyección segura de `proyectarTicketsPorRol_` para `TECNICO`, corrigiendo el fallback `'MEDIA'` que ocultaba órdenes `'CRÍTICA'` en SmartHub móvil.

@@ -1752,15 +1752,14 @@
     const sinSufijo = palabrasRaw.length >= 3
       ? sinParen.replace(/\s+(?:(?:DE|EN|PARA)\s+)?(?:ESCUELAS?|CLIENTES?|INFRAESTRUCTURA)\s*$/i, '').trim()
       : sinParen;
-    const compacto = (sinSufijo || clean).replace(/^MAT?ENIMIENTO\b/i, 'Mant.');
+    const baseStr = sinSufijo || clean;
     const SIGLAS_RF = new Set(['RF', 'FTTH', 'GPON', 'PTP', 'ONU', 'ONT', 'OLT', 'UPS', 'NOC', 'IP', 'CPE', 'AP', 'AC', 'DC', 'POE', 'UTP', 'LED', 'LAN', 'WAN', 'GPS', 'LTE', '4G', '5G', 'WIFI', 'MHZ', 'GHZ', 'SFV', 'TV', 'CCTV']);
     const CONECTORES = new Set(['de', 'en', 'y', 'a', 'con', 'sin', 'por', 'para']);
-    const titulo = compacto
+    let titulo = baseStr
       .split(' ')
       .filter(Boolean)
       .slice(0, 4)
       .map((w, idx) => {
-        if (w === 'Mant.') return 'Mant.';
         const up = w.toUpperCase();
         if (SIGLAS_RF.has(up)) return up;
         const lw = w.toLowerCase();
@@ -1768,7 +1767,10 @@
         return lw.charAt(0).toUpperCase() + lw.slice(1);
       })
       .join(' ');
-    return titulo.length > 30 ? titulo.slice(0, 29).trim() + '…' : (titulo || clean.slice(0, 30));
+    if (titulo.length > 34) {
+      titulo = titulo.replace(/^Man?tenimiento\b/i, 'Mant.');
+    }
+    return titulo.length > 36 ? titulo.slice(0, 35).trim() + '…' : (titulo || clean.slice(0, 36));
   }
   window.sintetizarNombreActividadDB_ = sintetizarNombreActividadDB_;
 

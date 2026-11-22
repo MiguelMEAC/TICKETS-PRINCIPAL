@@ -1,6 +1,6 @@
 # Roadmap Operativo y Backlog de Mejoras Futuras
 ### Sistema de Gestión de Tickets · TeleOps OCA TICS
-**Última actualización:** Noviembre 2026 (Auditoría Continua M01–M120 · Wave 17 · v105 / @105)
+**Última actualización:** Noviembre 2026 (Auditoría Continua M01–M125 · Wave 18 · v106 / @106)
 
 ---
 
@@ -13,13 +13,15 @@ El sistema se encuentra en un estado robusto, seguro y altamente optimizado tras
 - [x] **Integridad y Cascada de Datos:** Modelo relacional normalizado. Cascada automática de nombres de nodos en `Infraestructura` hacia `Clientes`, `Escuelas` y `Frecuencias_Nodos`. Homologación canónica de unidades (`UND`/`MTS`/`KIT`) y zonas (`EL CARMEN DE CHUCURI`).
 - [x] **Fluidez Extrema (`~1ms` UI + O(1) Backend):** Motor `window.TeleOpsStore` multi-dominio con lectura RAM O(1), hidratación `localStorage` SWR (Tickets, Programación, SmartHub, Auditoría, Bodega, Combustible, Frecuencias, Admin, Reportes), Optimistic UI con rollback, `obtenerBootstrapInicial` + `obtenerDeltaSync`, índice de filas O(1) en `Core.gs` (`leerFilaPorIdO1_`, `tableCachedO1_`), **0 llamadas** `readTable_(` / `getDataRange(` en los 9 `.gs` y liberación micro-atómica de `conLock_()`.
 - [x] **Consolidación Arquitectónica (62 -> 27 Módulos de Runtime):** Arquitectura unificada en **9 `.gs` + 18 `.html`** con 17 `include()` en `Index.html` (`Migraciones_Historicas.gs` archivado en `tools/migraciones/`, fuera de la raíz de Clasp).
-- [x] **Pulido Mobile First, Paleta OCA TICS & Paridad 100% CSSOM:** Cero scrollbars horizontales (`overflow-x: hidden !important`), `0` clases responsivas/arbitrarias/`shadow-[]`/pseudo-clases faltantes en `CSS_Bundle.html` (`sm:min-h-[28px]`, `sm:max-w-none`, `-left-[17/24px]`, `sm:-left-[23/30px]`, `sm:p-1`, `min-w-[720px]`, `shadow-[0_1px_...]`, `peer-checked:bg-brand-600`, `max-sm:hidden`, `max-md:hidden`), objetivos táctiles `min-h-[44px]` en móvil, paleta corporativa estricta (`#0B132B`, `#FF5E14`, `#00A8E8`, `#10b981` con `0` `purple`/`violet`/`fuchsia`/`indigo`), DTO `TECNICO` con `prioridad`/`fecha_creacion`, contadores sidebar reales `BODEGA`/`TECNICO`, tabs SmartHub móvil `44px` en 1 línea, preservación `#svgMountRF`/`#selectionMarqueeRF` en Frecuencias RF, contadores reales y `formatearAnchoBandaAdmin_` sin `'300M Mbps'` en Admin, `total_en_cola` O(1) sin `'...'` + singular/plural en Bodega, `reasignarTecnicoVehiculoFlota` en `API_PUBLICA_`, cabecera CSV Flota `Vehículo`, notificaciones deduplicadas, certificación CDP completa **8/8 roles**, validación inline `#top-layer` `<dialog>`, toasts `mostrarToast_` y suite `43/43 PASS`.
+- [x] **Pulido Mobile First, Paleta OCA TICS & Paridad 100% CSSOM:** Cero scrollbars horizontales (`overflow-x: hidden !important`), `0` clases responsivas/arbitrarias/`shadow-[]`/pseudo-clases faltantes en `CSS_Bundle.html`, objetivos táctiles `min-h-[44px]` en móvil, paleta corporativa estricta (`#0B132B`, `#FF5E14`, `#00A8E8`, `#10b981` con `0` `purple`/`violet`/`fuchsia`/`indigo`), **KPIs 100% reales en Dashboard** (`hoy`, `activas`, `cobertura_ruta`, `criticos`, `tasa_cierre`, `auditar`, sparklines sin día sintético falso, contador `#badgeNavSmart` sincronizado a `programados`), anti-truncado `sintetizarNombreActividadDB_` en FormKit (`Mantenimiento Fibra Óptica FTTH` completo), DTO `TECNICO` con `prioridad`/`fecha_creacion`, tabs SmartHub móvil `44px` en 1 línea, preservación `#svgMountRF`/`#selectionMarqueeRF` en Frecuencias RF, certificación CDP **8/8 roles + modales interactivos FormKit / Despacho / Reporte Flota** y suite **`46/46 PASS`**.
 - [x] **Módulo Integral de Flota & Combustible:** Gestión interactiva de tarjetas por vehículo, odómetros de salida/llegada, tanqueos y cálculo de rendimiento consolidado.
 - [x] **Aislamiento Offline Multi-Usuario:** Separación estricta de cachés locales en `localStorage` para prevenir contaminación de datos entre técnicos y administradores que compartan navegador.
 
 ---
 
-## 2. Backlog de Mejoras Futuras (Fase Evolutiva Opcional)
+## 2. Backlog de Mejoras Futuras y Siguientes Pasadas Kaizen (Wave 19+)
+
+- [ ] **Wave 19 (Auditoría Crítico Interno — Modales Secundarios & Detalle):** Unificar formato de prioridad (`Crítica` vs `CRITICA`) en modal `Despachar Orden` (`Views_Programacion.html`), auditar el visor de historial/detalle de ticket (`Modal Detalle Ticket`), reporte de Bonificaciones (`Views_Reportes.html`) y Centro de Notificaciones en vivo (`UI_CentroNotificaciones.html`) bajo CDP móvil + desktop.
 
 Las siguientes iniciativas representan oportunidades de evolución técnica y operativa para futuras iteraciones:
 

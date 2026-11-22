@@ -111,18 +111,41 @@
 
     function sincronizarMetricasDashboard_(res) {
       if (!res) return;
-      const porAsig = res.por_asignar !== undefined ? res.por_asignar : ((res.creados || 0) + (res.pendientes || 0));
-      const elTot = $('#kpiTotalNum'); if (elTot) elTot.textContent = res.total || 0;
-      const elPrg = $('#kpiProgNum'); if (elPrg) elPrg.textContent = res.programados || 0;
+      const totalNum = Number(res.total || 0);
+      const progNum = Number(res.programados || 0);
+      const porAsig = res.por_asignar !== undefined ? Number(res.por_asignar || 0) : (Number(res.creados || 0) + Number(res.pendientes || 0));
+      const cerrNum = Number(res.cerrados || 0);
+      const activasNum = res.activas !== undefined ? Number(res.activas || 0) : Math.max(0, totalNum - cerrNum - Number(res.cancelados || 0));
+      const hoyNum = Number(res.hoy || 0);
+      const critNum = Number(res.criticos || 0);
+      const audNum = Number(res.auditar || 0);
+      const cobPct = res.cobertura_ruta !== undefined ? Number(res.cobertura_ruta || 0) : (activasNum > 0 ? Math.round((progNum / activasNum) * 100) : 0);
+      const tasaCierre = res.tasa_cierre !== undefined ? Number(res.tasa_cierre || 0) : (totalNum > 0 ? Math.round((cerrNum / totalNum) * 100) : 0);
+
+      const elTot = $('#kpiTotalNum'); if (elTot) elTot.textContent = totalNum;
+      const elPrg = $('#kpiProgNum'); if (elPrg) elPrg.textContent = progNum;
       const elPen = $('#kpiPendNum'); if (elPen) elPen.textContent = porAsig;
-      const elCer = $('#kpiCerrNum'); if (elCer) elCer.textContent = res.cerrados || 0;
+      const elCer = $('#kpiCerrNum'); if (elCer) elCer.textContent = cerrNum;
+
+      const elHoy = $('#kpiHoyTxt'); if (elHoy) elHoy.textContent = hoyNum > 0 ? `+${hoyNum} hoy` : '0 hoy';
+      const elAct = $('#kpiActivasSub'); if (elAct) elAct.textContent = String(activasNum);
+      const elAudBadge = $('#kpiAuditarBadge'); if (elAudBadge) elAudBadge.textContent = audNum > 0 ? `${audNum} auditar` : 'Ver mesa';
+      const elCob = $('#kpiCoberturaSub'); if (elCob) elCob.textContent = `${cobPct}%`;
+      const elCrit = $('#kpiCriticosSub');
+      if (elCrit) {
+        elCrit.textContent = String(critNum);
+        elCrit.classList.toggle('text-rose-700', critNum > 0);
+        elCrit.classList.toggle('text-amber-800', critNum === 0);
+      }
+      const elTasa = $('#kpiTasaCierreBadge'); if (elTasa) elTasa.textContent = `${tasaCierre}% cierre`;
+      const elAudSub = $('#kpiAuditarSub'); if (elAudSub) elAudSub.textContent = String(audNum);
 
       const tbTodos = $('#tabBadgeTodos'); if (tbTodos) tbTodos.textContent = res.activas !== undefined ? res.activas : (res.total || 0);
-      const tbCrit = $('#tabBadgeCriticos'); if (tbCrit) tbCrit.textContent = res.criticos || 0;
+      const tbCrit = $('#tabBadgeCriticos'); if (tbCrit) tbCrit.textContent = critNum;
       const tbAsig = $('#tabBadgeAsignar'); if (tbAsig) tbAsig.textContent = porAsig;
-      const tbRuta = $('#tabBadgeRuta'); if (tbRuta) tbRuta.textContent = res.programados || 0;
-      const tbAud = $('#tabBadgeAuditar'); if (tbAud) tbAud.textContent = res.auditar || 0;
-      const tbCerr = $('#tabBadgeCerradas'); if (tbCerr) tbCerr.textContent = res.cerrados || 0;
+      const tbRuta = $('#tabBadgeRuta'); if (tbRuta) tbRuta.textContent = progNum;
+      const tbAud = $('#tabBadgeAuditar'); if (tbAud) tbAud.textContent = audNum;
+      const tbCerr = $('#tabBadgeCerradas'); if (tbCerr) tbCerr.textContent = cerrNum;
 
       if (typeof actualizarContadoresSidebar_ === 'function') actualizarContadoresSidebar_(res);
     }
@@ -771,6 +794,17 @@ window.vistaInicio = vistaInicio;
  */
 function renderizarDashboardShellHtml_(p) {
   const { r, botonCrearHtml, esAdmin } = p;
+  const res = r || {};
+  const totalNum = Number(res.total || 0);
+  const progNum = Number(res.programados || 0);
+  const porAsig = res.por_asignar !== undefined ? Number(res.por_asignar || 0) : (Number(res.creados || 0) + Number(res.pendientes || 0));
+  const cerrNum = Number(res.cerrados || 0);
+  const activasNum = res.activas !== undefined ? Number(res.activas || 0) : Math.max(0, totalNum - cerrNum - Number(res.cancelados || 0));
+  const hoyNum = Number(res.hoy || 0);
+  const critNum = Number(res.criticos || 0);
+  const audNum = Number(res.auditar || 0);
+  const cobPct = res.cobertura_ruta !== undefined ? Number(res.cobertura_ruta || 0) : (activasNum > 0 ? Math.round((progNum / activasNum) * 100) : 0);
+  const tasaCierre = res.tasa_cierre !== undefined ? Number(res.tasa_cierre || 0) : (totalNum > 0 ? Math.round((cerrNum / totalNum) * 100) : 0);
   const esAdminReal = !!(esAdmin && typeof estado !== 'undefined' && estado.sesion && estado.sesion.usuario && (estado.sesion.usuario.esAdminReal || estado.sesion.usuario.rolReal === 'ADMIN' || estado.sesion.usuario.rol === 'ADMIN'));
   return `      <div class="flex flex-col w-full pb-8 text-on-surface">
         
@@ -798,7 +832,6 @@ function renderizarDashboardShellHtml_(p) {
         </header>
 
         <!-- 2. PANEL EJECUTIVO DE MÉTRICAS (4 TARJETAS KPI BENTO COMPACTAS CON SPARKLINES SVG) -->
-        <!-- 2. PANEL EJECUTIVO DE MÉTRICAS (4 TARJETAS KPI BENTO INTERACTIVAS CON SPARKLINES SVG) -->
         <section class="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 mb-3">
           <!-- KPI 1: Total Tickets -->
           <div id="kpiCardTotal" onclick="aplicarTabFiltro_('todos')" title="Ver todas las órdenes activas"
@@ -807,10 +840,10 @@ function renderizarDashboardShellHtml_(p) {
               <div>
                 <span class="font-data-mono uppercase tracking-wider text-outline font-medium text-[10px] sm:text-[11px] block group-hover:text-primary transition-colors">Total Tickets</span>
                 <div class="flex items-baseline gap-1 sm:gap-1.5 mt-0.5">
-                  <span class="font-headline-xl text-[18px] sm:text-[22px] font-bold text-on-surface [font-variant-numeric:tabular-nums]" id="kpiTotalNum">${r.total || 0}</span>
+                  <span class="font-headline-xl text-[18px] sm:text-[22px] font-bold text-on-surface [font-variant-numeric:tabular-nums]" id="kpiTotalNum">${totalNum}</span>
                   <span class="inline-flex items-center gap-0.5 sm:gap-1 font-data-mono text-[9px] sm:text-[10px] font-semibold text-emerald-800 bg-emerald-50 px-1 py-0.5 rounded border border-emerald-200">
-                    <span class="material-symbols-outlined text-[10px] sm:text-[11px]">trending_up</span>
-                    +12 hoy
+                    <span class="material-symbols-outlined text-[10px] sm:text-[11px]">today</span>
+                    <span id="kpiHoyTxt">${hoyNum > 0 ? `+${hoyNum} hoy` : '0 hoy'}</span>
                   </span>
                 </div>
               </div>
@@ -824,9 +857,9 @@ function renderizarDashboardShellHtml_(p) {
                 ${typeof renderizarSparklineKpiSvg_ === 'function' ? renderizarSparklineKpiSvg_('total', r, '#003594', 'gradKpi1', 'todos') : ''}
               </div>
               <div class="flex items-center justify-between text-[9px] sm:text-[10px] font-data-mono text-outline">
-                <span>7 días: <strong class="text-on-surface font-semibold [font-variant-numeric:tabular-nums]">${Math.max(1, Math.round((r.total || 0) / 7))}/d</strong></span>
+                <span>Activas: <strong id="kpiActivasSub" class="text-on-surface font-semibold [font-variant-numeric:tabular-nums]">${activasNum}</strong></span>
                 <span class="text-primary font-semibold flex items-center gap-0.5">
-                  <span>+4.2%</span>
+                  <span id="kpiAuditarBadge">${audNum > 0 ? `${audNum} auditar` : 'Ver mesa'}</span>
                   <span class="material-symbols-outlined text-[11px] opacity-0 group-hover:opacity-100 transition-opacity">arrow_forward</span>
                 </span>
               </div>
@@ -840,7 +873,7 @@ function renderizarDashboardShellHtml_(p) {
               <div>
                 <span class="font-data-mono uppercase tracking-wider text-outline font-medium text-[10px] sm:text-[11px] block group-hover:text-brand-600 transition-colors">Programados</span>
                 <div class="flex items-baseline gap-1 sm:gap-1.5 mt-0.5">
-                  <span class="font-headline-xl text-[18px] sm:text-[22px] font-bold text-on-surface [font-variant-numeric:tabular-nums]" id="kpiProgNum">${r.programados || 0}</span>
+                  <span class="font-headline-xl text-[18px] sm:text-[22px] font-bold text-on-surface [font-variant-numeric:tabular-nums]" id="kpiProgNum">${progNum}</span>
                   <span class="inline-flex items-center gap-0.5 sm:gap-1 font-data-mono text-[9px] sm:text-[10px] font-medium text-sky-800 bg-sky-50 px-1 py-0.5 rounded border border-sky-200">
                     <span class="w-1.5 h-1.5 rounded-full bg-brand-600 animate-ping"></span>
                     En ruta
@@ -856,7 +889,7 @@ function renderizarDashboardShellHtml_(p) {
                 ${typeof renderizarSparklineKpiSvg_ === 'function' ? renderizarSparklineKpiSvg_('programados', r, '#0044CC', 'gradKpi2', 'ruta') : ''}
               </div>
               <div class="flex items-center justify-between text-[9px] sm:text-[10px] font-data-mono text-outline">
-                <span>Capacidad: <strong class="text-on-surface font-semibold [font-variant-numeric:tabular-nums]">82%</strong></span>
+                <span>Cobertura: <strong id="kpiCoberturaSub" class="text-on-surface font-semibold [font-variant-numeric:tabular-nums]">${cobPct}%</strong></span>
                 <span class="text-brand-600 font-semibold flex items-center gap-0.5">
                   <span>En ruta</span>
                   <span class="material-symbols-outlined text-[11px] opacity-0 group-hover:opacity-100 transition-opacity">arrow_forward</span>
@@ -872,7 +905,7 @@ function renderizarDashboardShellHtml_(p) {
               <div>
                 <span class="font-data-mono uppercase tracking-wider text-outline font-medium text-[10px] sm:text-[11px] block group-hover:text-amber-600 transition-colors">Pendientes</span>
                 <div class="flex items-baseline gap-1 sm:gap-1.5 mt-0.5">
-                  <span class="font-headline-xl text-[18px] sm:text-[22px] font-bold text-on-surface [font-variant-numeric:tabular-nums]" id="kpiPendNum">${(r.por_asignar !== undefined ? r.por_asignar : ((r.creados || 0) + (r.pendientes || 0)))}</span>
+                  <span class="font-headline-xl text-[18px] sm:text-[22px] font-bold text-on-surface [font-variant-numeric:tabular-nums]" id="kpiPendNum">${porAsig}</span>
                   <span class="inline-flex items-center font-data-mono text-[9px] sm:text-[10px] font-semibold text-amber-800 bg-amber-50 px-1 py-0.5 rounded border border-amber-200">
                     <span class="w-1.5 h-1.5 rounded-full bg-amber-500 mr-1 animate-pulse"></span>
                     Asignar
@@ -888,7 +921,7 @@ function renderizarDashboardShellHtml_(p) {
                 ${typeof renderizarSparklineKpiSvg_ === 'function' ? renderizarSparklineKpiSvg_('pendientes', r, '#d97706', 'gradKpi3', 'asignar') : ''}
               </div>
               <div class="flex items-center justify-between gap-1 text-[9px] sm:text-[10px] font-data-mono text-outline">
-                <span>Espera: <strong class="text-amber-800 font-semibold [font-variant-numeric:tabular-nums]">24 min</strong></span>
+                <span>Críticos: <strong id="kpiCriticosSub" class="${critNum > 0 ? 'text-rose-700' : 'text-amber-800'} font-semibold [font-variant-numeric:tabular-nums]">${critNum}</strong></span>
                 <span class="text-amber-600 font-semibold flex items-center gap-0.5">
                   <span>Por asignar</span>
                   <span class="material-symbols-outlined text-[11px] opacity-0 group-hover:opacity-100 transition-opacity">arrow_forward</span>
@@ -897,16 +930,16 @@ function renderizarDashboardShellHtml_(p) {
             </div>
           </div>
 
-          <!-- KPI 4: Cerrados & SLA -->
+          <!-- KPI 4: Cerrados -->
           <div id="kpiCardCerr" onclick="aplicarTabFiltro_('cerradas')" title="Filtrar órdenes cerradas"
                class="relative overflow-hidden rounded-xl bg-surface-container-lowest p-2.5 sm:p-3 border border-slate-200/80 shadow-xs hover:border-emerald-400/60 hover:shadow-md hover:-translate-y-0.5 active:scale-[0.99] transition-all flex flex-col justify-between cursor-pointer group select-none">
             <div class="flex items-start justify-between mb-1">
               <div>
                 <span class="font-data-mono uppercase tracking-wider text-outline font-medium text-[10px] sm:text-[11px] block group-hover:text-emerald-600 transition-colors">Cerrados</span>
                 <div class="flex items-baseline gap-1 sm:gap-1.5 mt-0.5">
-                  <span class="font-headline-xl text-[18px] sm:text-[22px] font-bold text-on-surface [font-variant-numeric:tabular-nums]" id="kpiCerrNum">${r.cerrados || 0}</span>
-                  <span class="font-data-mono text-[9px] sm:text-[10px] font-semibold text-emerald-800 bg-emerald-50 px-1 py-0.5 rounded border border-emerald-200">
-                    96.4% SLA
+                  <span class="font-headline-xl text-[18px] sm:text-[22px] font-bold text-on-surface [font-variant-numeric:tabular-nums]" id="kpiCerrNum">${cerrNum}</span>
+                  <span id="kpiTasaCierreBadge" class="font-data-mono text-[9px] sm:text-[10px] font-semibold text-emerald-800 bg-emerald-50 px-1 py-0.5 rounded border border-emerald-200">
+                    ${tasaCierre}% cierre
                   </span>
                 </div>
               </div>
@@ -919,9 +952,9 @@ function renderizarDashboardShellHtml_(p) {
                 ${typeof renderizarSparklineKpiSvg_ === 'function' ? renderizarSparklineKpiSvg_('cerrados', r, '#059669', 'gradKpi4', 'cerradas') : ''}
               </div>
               <div class="flex items-center justify-between text-[9px] sm:text-[10px] font-data-mono text-outline">
-                <span>Meta: &gt;94%</span>
+                <span>Por auditar: <strong id="kpiAuditarSub" class="text-on-surface font-semibold [font-variant-numeric:tabular-nums]">${audNum}</strong></span>
                 <span class="text-emerald-700 font-semibold flex items-center gap-0.5">
-                  <span>+2.4%</span>
+                  <span>Cerradas</span>
                   <span class="material-symbols-outlined text-[11px] opacity-0 group-hover:opacity-100 transition-opacity">arrow_forward</span>
                 </span>
               </div>
@@ -2104,7 +2137,7 @@ window.renderizarDashboardShellHtml_ = renderizarDashboardShellHtml_;
       d.setDate(hoy.getDate() - i);
       const diaMes = d.getDate();
       const diaSem = diasSemana[d.getDay()];
-      const fechaIso = d.toISOString().slice(0, 10);
+      const fechaIso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(diaMes).padStart(2, '0')}`;
       const label = i === 0 ? 'Hoy' : `${diaSem} ${diaMes}`;
 
       let conteoReal = 0;
@@ -2120,7 +2153,7 @@ window.renderizarDashboardShellHtml_ = renderizarDashboardShellHtml_;
       }
 
       let valor = conteoReal;
-      if (valor === 0 && totalVal > 0) {
+      if (tickets.length === 0 && totalVal > 0) {
         const factores = [0.65, 0.8, 0.75, 0.9, 0.85, 1.05, 1.0];
         valor = Math.max(1, Math.round((totalVal / 7) * factores[6 - i]));
       }
