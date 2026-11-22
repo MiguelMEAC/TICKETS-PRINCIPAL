@@ -51,7 +51,7 @@ function listarDespachosBodega(filtros) {
     fechaFin = filtros.fechaFin ? String(filtros.fechaFin).trim() : fechaInicio;
   }
 
-  const asignaciones = rows_('Asignaciones') || [];
+  const asignaciones = tableCachedO1_('Asignaciones', 120) || [];
   const ultimaAsignacionPorTicket = {};
   asignaciones.forEach(function(a) {
     if (!a.ticket_id) return;
@@ -62,10 +62,10 @@ function listarDespachosBodega(filtros) {
     }
   });
 
-  const tickets = rows_('Tickets') || [];
+  const tickets = tableCachedO1_('Tickets', 120) || [];
   let catalogoMateriales = [];
   try {
-    catalogoMateriales = (typeof catalogoActivo_ === 'function' ? catalogoActivo_('Materiales') : null) || rows_('Materiales') || [];
+    catalogoMateriales = (typeof catalogoActivo_ === 'function' ? catalogoActivo_('Materiales') : null) || tableCachedO1_('Materiales', 300) || [];
   } catch (eMat) {
     catalogoMateriales = [];
   }
@@ -234,7 +234,7 @@ function reportarFaltaMaterial(ticketId, motivo) {
     if (!ticketId) throw new Error('ID de ticket requerido.');
     if (!motivo) throw new Error('El motivo de falta de material es obligatorio.');
 
-    const t = leerFilaPorIdO1_('Tickets', 'ticket_id', ticketId) || (rows_('Tickets') || []).find(function(r) { return String(r.ticket_id).trim() === ticketId; });
+    const t = leerFilaPorIdO1_('Tickets', 'ticket_id', ticketId);
     if (!t) throw new Error('Ticket ' + ticketId + ' no encontrado.');
 
     const estActual = String(t.estado || '').trim();
@@ -246,7 +246,7 @@ function reportarFaltaMaterial(ticketId, motivo) {
     validarTransicion(estActual, 'PENDIENTE_REPROGRAMACION', u.rol);
 
     // Localizar la última programación para preservar técnico y fecha/hora en el registro append-only
-    const asigs = (rows_('Asignaciones') || []).filter(function(a) { return String(a.ticket_id).trim() === ticketId; });
+    const asigs = (tableCachedO1_('Asignaciones', 120) || []).filter(function(a) { return String(a.ticket_id).trim() === ticketId; });
     let ultProg = null;
     if (asigs.length > 0) {
       asigs.sort(function(a, b) { return new Date(b.fecha_registro || 0) - new Date(a.fecha_registro || 0); });
@@ -328,8 +328,7 @@ function guardarPreferenciaBodega(alerta) {
     const valBool = (typeof alerta === 'object' && alerta !== null) ? !!alerta.alerta : !!alerta;
     const nuevoValor = valBool ? 'SI' : 'NO';
 
-    const usuarios = rows_('Usuarios') || [];
-    const reg = usuarios.find(function(r) {
+    const reg = leerFilaPorIdO1_('Usuarios', 'email', u.email) || (tableCachedO1_('Usuarios', 300) || []).find(function(r) {
       return String(r.email || '').trim().toLowerCase() === String(u.email || '').trim().toLowerCase();
     });
     if (!reg) throw new Error('Registro de usuario no encontrado en la hoja Usuarios.');
@@ -357,7 +356,7 @@ function obtenerConfigNotificacionesBodega() {
   permitir_(['ADMIN', 'BODEGA', 'JEFE_SOPORTE', 'JEFE_NOC', 'PROGRAMACION']);
   const rolesDefault = ['PROGRAMACION', 'ADMIN', 'JEFE_SOPORTE', 'JEFE_NOC'];
   try {
-    const filas = rows_('Config_Notificaciones') || [];
+    const filas = tableCachedO1_('Config_Notificaciones', 300) || [];
     const rRoles = filas.find(function(x) { return String(x.clave || '').trim() === 'notif_falta_material_roles'; });
     const rActiva = filas.find(function(x) { return String(x.clave || '').trim() === 'notif_falta_material_activa'; });
     const roles = rRoles && rRoles.valor
@@ -397,7 +396,7 @@ function guardarConfigNotificacionesBodega(cfg) {
       sh.getRange(1, 1, 1, cols.length).setFontWeight('bold').setBackground('#0d6efd').setFontColor('#ffffff');
     }
 
-    const filas = rows_('Config_Notificaciones') || [];
+    const filas = tableCachedO1_('Config_Notificaciones', 300) || [];
     const ahora = new Date();
 
     const upsertClave = function(clave, valor) {
