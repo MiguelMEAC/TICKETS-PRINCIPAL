@@ -93,7 +93,7 @@ function renderizarShellBodega_(container) {
             <button id="btnBodegaCola" onclick="cambiarFiltroFechaBodega_('cola')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all whitespace-nowrap flex items-center gap-1.5">
               <span class="material-symbols-outlined text-[15px]">pending_actions</span>
               <span>En Cola / Por Programar</span>
-              <span id="badgeBodegaColaNum" class="px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold bg-orange-100 text-orange-800">...</span>
+              <span id="badgeBodegaColaNum" class="px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold bg-orange-100 text-orange-800">0</span>
             </button>
             <button id="btnBodegaRango" onclick="cambiarFiltroFechaBodega_('rango')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all whitespace-nowrap flex items-center gap-1.5">
               <span class="material-symbols-outlined text-[15px]">date_range</span>
@@ -383,41 +383,46 @@ function actualizarKpisBodega_(data) {
     }
   }
 
+  const nTec = tecnicosSet.size;
   if (_bodegaModoFiltro_ === 'cola') {
     if (titTickets) titTickets.textContent = 'Tickets en Cola con Material';
     if (titTecnicos) titTecnicos.textContent = 'Cuadrillas con Asignación';
-    if (subTecnicos) subTecnicos.textContent = 'técnicos involucrados';
+    if (subTecnicos) subTecnicos.textContent = nTec === 1 ? 'técnico involucrado' : 'técnicos involucrados';
     if (titUnidades) titUnidades.textContent = 'Total Unidades Demandadas';
-    if (subUnidades) subUnidades.textContent = 'unidades en requerimiento';
+    if (subUnidades) subUnidades.textContent = totalUnd === 1 ? 'unidad en requerimiento' : 'unidades en requerimiento';
     if (kpiBadge) kpiBadge.textContent = 'Todas las órdenes activas';
   } else if (_bodegaModoFiltro_ === 'rango') {
     if (titTickets) titTickets.textContent = 'Tickets en Periodo';
     if (titTecnicos) titTecnicos.textContent = 'Cuadrillas en Rango';
-    if (subTecnicos) subTecnicos.textContent = 'cuadrillas registradas';
+    if (subTecnicos) subTecnicos.textContent = nTec === 1 ? 'cuadrilla registrada' : 'cuadrillas registradas';
     if (titUnidades) titUnidades.textContent = 'Total Unidades Históricas';
     if (subUnidades) subUnidades.textContent = 'despachadas / consumidas';
     if (kpiBadge) kpiBadge.textContent = `${data.fecha_filtro_inicio || 'Inicio'} al ${data.fecha_filtro_fin || 'Hoy'}`;
   } else if (_bodegaModoFiltro_ === 'hoy') {
     if (titTickets) titTickets.textContent = 'Tickets para Hoy';
     if (titTecnicos) titTecnicos.textContent = 'Técnicos con Despacho';
-    if (subTecnicos) subTecnicos.textContent = 'cuadrillas hoy';
+    if (subTecnicos) subTecnicos.textContent = nTec === 1 ? 'cuadrilla hoy' : 'cuadrillas hoy';
     if (titUnidades) titUnidades.textContent = 'Total Unidades Material';
-    if (subUnidades) subUnidades.textContent = 'unidades requeridas';
+    if (subUnidades) subUnidades.textContent = totalUnd === 1 ? 'unidad requerida' : 'unidades requeridas';
     if (kpiBadge) kpiBadge.textContent = data.fecha_filtro_inicio || 'Hoy';
   } else {
     // manana
     if (titTickets) titTickets.textContent = 'Tickets Programados Mañana';
     if (titTecnicos) titTecnicos.textContent = 'Técnicos con Despacho';
-    if (subTecnicos) subTecnicos.textContent = 'cuadrillas asignadas';
+    if (subTecnicos) subTecnicos.textContent = nTec === 1 ? 'cuadrilla asignada' : 'cuadrillas asignadas';
     if (titUnidades) titUnidades.textContent = 'Total Unidades Material';
-    if (subUnidades) subUnidades.textContent = 'unidades requeridas';
+    if (subUnidades) subUnidades.textContent = totalUnd === 1 ? 'unidad requerida' : 'unidades requeridas';
     if (kpiBadge) kpiBadge.textContent = data.fecha_filtro_inicio || 'Mañana (D+1)';
   }
 
-  // Sincronizar badge de cola si está disponible
+  // Sincronizar badge de cola en todos los modos usando total_en_cola O(1)
   const badgeCola = document.getElementById('badgeBodegaColaNum');
-  if (badgeCola && _bodegaModoFiltro_ === 'cola') {
-    badgeCola.textContent = despachos.length;
+  if (badgeCola) {
+    if (typeof data.total_en_cola === 'number') {
+      badgeCola.textContent = data.total_en_cola;
+    } else if (_bodegaModoFiltro_ === 'cola') {
+      badgeCola.textContent = despachos.length;
+    }
   }
 }
 
@@ -686,7 +691,7 @@ function renderizarPorTecnicoBodega_(cont, despachos) {
               <!-- Desglose de Tickets del Técnico -->
               <details class="group mt-3 pt-3 border-t border-slate-100">
                 <summary class="text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer list-none flex items-center justify-between">
-                  <span>Ver ${g.tickets.length} órdenes asociadas</span>
+                  <span>Ver ${g.tickets.length} ${g.tickets.length === 1 ? 'orden asociada' : 'órdenes asociadas'}</span>
                   <span class="material-symbols-outlined text-[18px] transition-transform group-open:rotate-180">expand_more</span>
                 </summary>
                 <div class="mt-3 space-y-2 pt-1">

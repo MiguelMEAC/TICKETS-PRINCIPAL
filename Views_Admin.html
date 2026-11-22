@@ -221,16 +221,27 @@
   }
 
   function actualizarBadgeEstado() {
+    const totalReal = Number(adminState.total || 0);
+    const lim = Number(adminState.limite || 20);
     const badge = $('#adminBadgeEstado');
-    if (!badge) return;
-    if (adminState.esRecientes) {
-      badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800';
-      badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> ${adminState.limite || 20} registros más recientes`;
-    } else {
-      badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800';
-      const cant = adminState.total;
-      badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span> Filtro activo: ${cant} coincidencia${cant !== 1 ? 's' : ''}`;
+    if (badge) {
+      if (adminState.esRecientes) {
+        badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800';
+        const txtRec = totalReal > lim
+          ? `${lim} más recientes de ${totalReal}`
+          : `${totalReal} registro${totalReal === 1 ? '' : 's'}`;
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> ${txtRec}`;
+      } else {
+        badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800';
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span> Filtro activo: ${totalReal} coincidencia${totalReal !== 1 ? 's' : ''}`;
+      }
     }
+    const pillTot = $('#adminTotalPillBadge');
+    if (pillTot) pillTot.textContent = String(totalReal);
+    const cntVis = $('#adminCountVisible');
+    if (cntVis) cntVis.textContent = String(totalReal);
+    const drawerBadge = $('#drawerBadgeTotalFiltradoAdmin');
+    if (drawerBadge) drawerBadge.textContent = String(totalReal);
   }
 
   // Pobla un select estructurado y gestiona la visibilidad de su columna envolvente y chips del drawer
@@ -568,6 +579,16 @@ window.actualizarSelectorEspecifico = actualizarSelectorEspecifico;
     }
   }
 
+  function formatearAnchoBandaAdmin_(valRaw) {
+    const s = String(valRaw === null || valRaw === undefined ? '' : valRaw).trim();
+    if (!s || s === '—' || s === '-') return '—';
+    if (/\b(?:Mbps|Gbps|Kbps)\b/i.test(s)) return s;
+    if (/^\d+(?:[.,]\d+)?\s*[Mm]$/.test(s)) return s.replace(/\s*[Mm]$/, '') + ' Mbps';
+    if (/^\d+(?:[.,]\d+)?\s*[Gg]$/.test(s)) return s.replace(/\s*[Gg]$/, '') + ' Gbps';
+    if (/^\d+(?:[.,]\d+)?$/.test(s)) return s + ' Mbps';
+    return s;
+  }
+
   function formatearCeldaAdmin(campo, valor) {
     if (valor === undefined || valor === null || valor === '') return '<span class="text-slate-400">—</span>';
     const str = String(valor);
@@ -578,7 +599,7 @@ window.actualizarSelectorEspecifico = actualizarSelectorEspecifico;
         : '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-rose-50 text-rose-700 border border-rose-200"><span class="w-1 h-1 rounded-full bg-rose-500"></span> Inactivo</span>';
     }
     if (campo === 'ancho_banda') {
-      return `<span class="font-semibold text-slate-700 dark:text-slate-200">${escapeHtml(str)} Mbps</span>`;
+      return `<span class="font-semibold text-slate-700 dark:text-slate-200">${escapeHtml(formatearAnchoBandaAdmin_(str))}</span>`;
     }
     if (campo === 'zona' || campo === 'zona_sede' || campo === 'zona_cobertura') {
       return `<span class="inline-flex items-center gap-0.5 text-slate-800 dark:text-slate-200 font-medium"><span class="material-symbols-outlined text-red-500 text-xs">location_on</span>${escapeHtml(str)}</span>`;
@@ -670,7 +691,7 @@ window.actualizarSelectorEspecifico = actualizarSelectorEspecifico;
           return `
             <div class="flex items-center justify-between text-slate-500 dark:text-slate-400">
               <span class="uppercase tracking-wider text-[10px] font-medium">${label}</span>
-              <span class="font-semibold text-slate-700 dark:text-slate-200">${escapeHtml(String(valRaw || '—'))} Mbps</span>
+              <span class="font-semibold text-slate-700 dark:text-slate-200">${escapeHtml(formatearAnchoBandaAdmin_(valRaw))}</span>
             </div>
           `;
         }
@@ -1073,7 +1094,7 @@ window.restablecerFiltrosAdmin_ = restablecerFiltrosAdmin_;
                 <h1 class="text-lg font-bold text-slate-900 dark:text-white tracking-tight">${escapeHtml(meta.titulo)}</h1>
                 <span id="adminBadgeEstado" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
                   <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                  ${adminState.limite || 20} registros más recientes
+                  ${adminState.total ? (adminState.total + ' registro' + (adminState.total === 1 ? '' : 's')) : 'Cargando...'}
                 </span>
               </div>
             </div>
@@ -1148,7 +1169,7 @@ window.restablecerFiltrosAdmin_ = restablecerFiltrosAdmin_;
             <div class="flex flex-wrap items-center gap-1.5" id="adminQuickFiltersPills">
               <button type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-2 transition-colors quick-view-pill active filter-tab-btn cursor-pointer" id="tabAdminTodos" onclick="resetearTodosFiltrosAdmin_()">
                 <span>Todos los registros</span>
-                <span id="adminTotalPillBadge" class="px-1.5 py-0.5 rounded bg-blue-100/70 text-blue-900 font-mono text-[10px] font-semibold">${adminState.total || 20}</span>
+                <span id="adminTotalPillBadge" class="px-1.5 py-0.5 rounded bg-blue-100/70 text-blue-900 font-mono text-[10px] font-semibold">${adminState.total || 0}</span>
               </button>
               <div id="adminActiveFilterPillsContainer" class="flex flex-wrap items-center gap-1.5"></div>
             </div>
@@ -1156,7 +1177,7 @@ window.restablecerFiltrosAdmin_ = restablecerFiltrosAdmin_;
             <!-- Contador de Registros y Reset -->
             <div class="flex items-center gap-3 shrink-0 ml-auto">
               <span class="text-xs text-slate-500 font-mono" id="adminFooterCountLabel">
-                Mostrando <strong id="adminCountVisible" class="text-slate-800 font-bold">${adminState.total || 20}</strong> registros
+                Mostrando <strong id="adminCountVisible" class="text-slate-800 font-bold">${adminState.total || 0}</strong> registros
               </span>
               <button type="button" id="btnResetFiltrosAdmin" class="text-xs text-brand-600 hover:text-brand-700 font-semibold underline underline-offset-2 hidden cursor-pointer" onclick="resetearTodosFiltrosAdmin_()">
                 Restablecer

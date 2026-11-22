@@ -78,6 +78,7 @@ function listarDespachosBodega(filtros) {
   });
 
   const despachos = [];
+  let totalEnCola = 0;
   tickets.forEach(function(t) {
     if (!t || !t.ticket_id) return;
     const tid = String(t.ticket_id).trim();
@@ -109,6 +110,10 @@ function listarDespachosBodega(filtros) {
 
     const est = String(t.estado || '').trim();
     const estUpper = est.toUpperCase();
+
+    if ((listaMateriales.length > 0 || esRetiro) && !['CERRADO', 'CANCELADO'].includes(estUpper)) {
+      totalEnCola++;
+    }
 
     // Filtros por modo operativo (Alistamiento D+1, Hoy, En Cola o Historial)
     if (modo === 'cola' || modo === 'todos') {
@@ -209,6 +214,7 @@ function listarDespachosBodega(filtros) {
     despachos: despachos,
     total_despachos: despachos.length,
     total_con_materiales: despachos.length,
+    total_en_cola: totalEnCola,
     total_unidades: totalEquiposUnd,
     total_metros: totalMetrosCable,
     total_tecnicos: Object.keys(setTecnicos).length,

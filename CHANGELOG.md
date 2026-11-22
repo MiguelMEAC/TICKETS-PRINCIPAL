@@ -4,6 +4,18 @@
 
 ---
 
+## [AUDITORÍA CONTINUA WAVE 16 M111–M115 - Nov 2026] - VERSIÓN 104 (@104): CONTADORES REALES & `Mbps` LIMPIO EN ADMIN, `total_en_cola` O(1) EN BODEGA, SUITE `40/40` Y CDP MULTI-ROL
+- **Contadores Reales y Unidad Única `Mbps` en Catálogos Admin (`Views_Admin.html` L223–250, L571–593, L678–685, L1095–1182):**
+  - Sincronización inmediata en `actualizarBadgeEstado()` de `#adminBadgeEstado`, `#adminTotalPillBadge`, `#adminCountVisible` y `#drawerBadgeTotalFiltradoAdmin` con `adminState.total`, eliminando el falso `20` inicial (`"2 registros"` en lugar de `"20 registros más recientes"` cuando hay `2` clientes).
+  - Añadido helper `formatearAnchoBandaAdmin_()` (usado en tabla, detalle y tarjetas), convirtiendo `'300M'`/`'200M'`/`'150'`/`'1G'` en `'300 Mbps'`, `'200 Mbps'`, `'150 Mbps'`, `'1 Gbps'` y eliminando el defecto `'300M Mbps'` / `'200M Mbps'`.
+- **Contador O(1) de Cola y Concordancia Singular/Plural en Bodega (`Modulo_Bodega.gs` L80–218, `Views_Bodega.html` L96, L386–432, L694):**
+  - `listarDespachosBodega()` calcula `total_en_cola` en la misma pasada O(1) sin lecturas extra a Google Sheets.
+  - Sustituido el placeholder `'...'` de `#badgeBodegaColaNum` por `0` y sincronización inmediata vía `data.total_en_cola` en todos los modos (`Mañana D+1`, `Hoy`, `Cola`, `Rango`), más concordancia singular/plural (`1 cuadrilla asignada`, `1 unidad requerida`, `Ver 1 orden asociada`).
+- **Compuertas & Auditoría Multi-Rol (`M113`–`M115`):**
+  - Gatekeeper `m110_gatekeeper.mjs` (`M110_GATEKEEPER_ALL_PASSED=true`, `SYNTAX ok=54 err=0`), suite `m113_vm_suite.mjs` **`40/40 PASS`** (`total_en_cola` + Zero PII, `formatearAnchoBandaAdmin_`, RBAC multi-rol `PROGRAMACION`/`TECNICO`), y auditoría CDP real multi-rol `m114_wave16_cdp.mjs` (4 capturas: `ADMIN` Catálogos, `BODEGA` sin PII, `PROGRAMACION` Agenda, `TECNICO` SmartHub Móvil `390x844` con `document.fonts.ready`, `totalIssues=0`) desplegada a **`@104`** en los 3 Deployment IDs.
+
+---
+
 ## [AUDITORÍA CONTINUA WAVE 15 M106–M110 - Nov 2026] - VERSIÓN 103 (@103): ZERO `violet`/`purple` RESIDUAL, 100% CSSOM `shadow-[]`/PSEUDO-CLASES, `API_PUBLICA_` FLOTA Y SUITE `37/37`
 - **Erradicación 100% de `violet`/`purple` Residual (`M106`):**
   - `Views_Auth_Perfiles.html` (L258): botón `ADMINISTRADOR (Restaurar)` actualizado de `bg-violet-600` a Navy corporativo `bg-[#0B132B] text-white`.
