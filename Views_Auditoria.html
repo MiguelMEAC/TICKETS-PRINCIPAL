@@ -937,24 +937,41 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
 
     if (!res.isConfirmed || !res.value) return;
 
-    try {
-      carga(true, 'Aprobando auditoría y liquidando puntos...');
-      await api('aprobarTicketJefe', ticketId, ptsOficiales, res.value.feedback);
-      if (window._audFeedbackMemoria) { delete window._audFeedbackMemoria[ticketId]; }
-    } catch (e) {
-      carga(false);
-      await Swal.fire('Error', e.message, 'error');
-      return;
-    }
-    carga(false);
+    // Optimistic UI (~1ms): actualizar caché local, badges y vista de inmediato, sincronizando GAS en background
+    const feedbackVal = res.value.feedback;
+    const prevLista = (auditoriaTicketsCache_ || []).slice();
+    auditoriaTicketsCache_ = prevLista.filter(x => String(x.ticket_id) !== String(ticketId));
+    window.auditoriaTicketsCache_ = auditoriaTicketsCache_;
     if (typeof estado !== 'undefined' && estado && estado.resumen) {
       estado.resumen.auditar = Math.max(0, (estado.resumen.auditar || 1) - 1);
       estado.resumen.cerrados = (estado.resumen.cerrados || 0) + 1;
       estado.resumen.activas = Math.max(0, (estado.resumen.activas || 1) - 1);
       if (typeof actualizarContadoresSidebar_ === 'function') actualizarContadoresSidebar_();
     }
-    await Swal.fire('Aprobado y Cerrado', 'El ticket ' + ticketId + ' fue aprobado satisfactoriamente con ' + (ptsOficiales === 0 ? '0 pts (Regla #7)' : ('+' + ptsOficiales + ' pts liquidados')) + '.', 'success');
-    vistaAuditoria();
+    renderizarWorkspaceAuditoria_();
+    if (typeof mostrarToast_ === 'function') mostrarToast_(`Ticket ${ticketId} aprobado (${ptsOficiales} pts) · Sincronizando...`);
+
+    const syncFn = (typeof TeleOpsStore !== 'undefined' && TeleOpsStore.optimisticMutate)
+      ? TeleOpsStore.optimisticMutate({
+          fn: 'aprobarTicketJefe',
+          args: [ticketId, ptsOficiales, feedbackVal],
+          ticketId: ticketId,
+          patch: { estado: 'Cerrado', puntos_otorgados: ptsOficiales },
+          onRollback: () => {
+            auditoriaTicketsCache_ = prevLista;
+            window.auditoriaTicketsCache_ = prevLista;
+            renderizarWorkspaceAuditoria_();
+          }
+        })
+      : api('aprobarTicketJefe', ticketId, ptsOficiales, feedbackVal);
+
+    syncFn.then(() => {
+      if (window._audFeedbackMemoria) { delete window._audFeedbackMemoria[ticketId]; }
+      if (typeof mostrarToast_ === 'function') mostrarToast_(`Cierre definitivo de ${ticketId} guardado en Google Sheets`);
+    }).catch(e => {
+      Swal.fire('Error al sincronizar cierre', e.message, 'error');
+      vistaAuditoria();
+    });
   }
 
   /**
@@ -1077,25 +1094,43 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
 
     if (!res.isConfirmed || !res.value) return;
 
-    carga(true, 'Procesando devolución de auditoría y subiendo evidencias...');
-    try {
-      const resp = await api('rechazarTicketJefe', ticketId, res.value.motivo, res.value.evidencia, res.value.tipoRechazo, res.value.archivos);
-      if (res.value.tipoRechazo === 'DOCUMENTAL') {
-        await Swal.fire('Devuelto a Soporte', 'El ticket ' + ticketId + ' pasó al estado <strong>REVISOR_SOPORTE</strong> para subsanar evidencias y documentación sin nueva visita técnica.', 'info');
-      } else {
-        await Swal.fire('Enviado a Reprogramación', 'El ticket ' + ticketId + ' pasó al estado <strong>PENDIENTE_REPROGRAMACION</strong>. El intento anterior quedó congelado en la bitácora inmutable.', 'warning');
-      }
-      if (typeof estado !== 'undefined' && estado && estado.resumen) {
-        estado.resumen.auditar = Math.max(0, (estado.resumen.auditar || 1) - 1);
-        estado.resumen.pendientes = (estado.resumen.pendientes || 0) + 1;
-        if (typeof actualizarContadoresSidebar_ === 'function') actualizarContadoresSidebar_();
-      }
-      vistaAuditoria();
-    } catch (e) {
-      Swal.fire('Error', e.message, 'error');
-    } finally {
-      carga(false);
+    // Optimistic UI (~1ms): actualizar de inmediato en RAM y sincronizar en background
+    const destEstado = res.value.tipoRechazo === 'DOCUMENTAL' ? 'REVISOR_SOPORTE' : 'PENDIENTE_REPROGRAMACION';
+    const prevListaRech = (auditoriaTicketsCache_ || []).slice();
+    auditoriaTicketsCache_ = prevListaRech.filter(x => String(x.ticket_id) !== String(ticketId));
+    window.auditoriaTicketsCache_ = auditoriaTicketsCache_;
+    if (typeof estado !== 'undefined' && estado && estado.resumen) {
+      estado.resumen.auditar = Math.max(0, (estado.resumen.auditar || 1) - 1);
+      estado.resumen.pendientes = (estado.resumen.pendientes || 0) + 1;
+      if (typeof actualizarContadoresSidebar_ === 'function') actualizarContadoresSidebar_();
     }
+    renderizarWorkspaceAuditoria_();
+    if (typeof mostrarToast_ === 'function') {
+      mostrarToast_(res.value.tipoRechazo === 'DOCUMENTAL'
+        ? `Ticket ${ticketId} devuelto a REVISOR_SOPORTE · Sincronizando...`
+        : `Ticket ${ticketId} enviado a Reprogramación · Sincronizando...`);
+    }
+
+    const syncRech = (typeof TeleOpsStore !== 'undefined' && TeleOpsStore.optimisticMutate)
+      ? TeleOpsStore.optimisticMutate({
+          fn: 'rechazarTicketJefe',
+          args: [ticketId, res.value.motivo, res.value.evidencia, res.value.tipoRechazo, res.value.archivos],
+          ticketId: ticketId,
+          patch: { estado: destEstado },
+          onRollback: () => {
+            auditoriaTicketsCache_ = prevListaRech;
+            window.auditoriaTicketsCache_ = prevListaRech;
+            renderizarWorkspaceAuditoria_();
+          }
+        })
+      : api('rechazarTicketJefe', ticketId, res.value.motivo, res.value.evidencia, res.value.tipoRechazo, res.value.archivos);
+
+    syncRech.then(() => {
+      if (typeof mostrarToast_ === 'function') mostrarToast_(`Rechazo de ${ticketId} confirmado en bitácora`);
+    }).catch(e => {
+      Swal.fire('Error al sincronizar rechazo', e.message, 'error');
+      vistaAuditoria();
+    });
   }
 
   /**

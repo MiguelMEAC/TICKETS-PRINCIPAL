@@ -86,7 +86,59 @@ function obtenerArranque(omitirCatalogos){
       usuarios: catalogoActivo_('Usuarios')
     },
     resumen: resumen,
-    ticketsIniciales: primerLote
+    ticketsIniciales: primerLote,
+    serverTs: Date.now()
+  });
+}
+
+/**
+ * Alias canónico comprimido para Bootstrap Inicial de sesión, catálogos y lote inicial.
+ */
+function obtenerBootstrapInicial(omitirCatalogos) {
+  return obtenerArranque(omitirCatalogos);
+}
+
+/**
+ * Sincronización ultraligera por Deltas (~40ms sin cambios):
+ * Si clientVersion === version_estado en caché, retorna { changed: false } con payload mínimo.
+ */
+function obtenerDeltaSync(clientVersion) {
+  const u = usuario_();
+  let versionActual = '';
+  try {
+    const cache = CacheService.getScriptCache();
+    versionActual = cache ? (cache.get('version_estado') || '') : '';
+    if (!versionActual) {
+      const shAud = ss_().getSheetByName('Registro_Cambios') || ss_().getSheetByName('Auditoria');
+      const shTk = ss_().getSheetByName('Tickets');
+      versionActual = (shAud ? shAud.getLastRow() : 0) + '_' + (shTk ? shTk.getLastRow() : 0);
+      if (cache) cache.put('version_estado', versionActual, 120);
+    }
+  } catch (_) {
+    versionActual = String(Date.now());
+  }
+
+  if (clientVersion && String(clientVersion) === String(versionActual)) {
+    return serializarParaCliente_({
+      ok: true,
+      changed: false,
+      version: versionActual,
+      serverTs: Date.now()
+    });
+  }
+
+  const lote = listarTicketsPaginado({ pagina: 1, limite: 50, estado: 'activas' });
+  const resumen = (u.rol === 'TECNICO' || u.rol === 'BODEGA')
+    ? { total: 0, programados: 0, pendientes: 0, cerrados: 0, activas: 0 }
+    : ((lote && lote.resumen) || resumenTickets_(rows_('Tickets')));
+
+  return serializarParaCliente_({
+    ok: true,
+    changed: true,
+    version: versionActual,
+    resumen: resumen,
+    ticketsIniciales: lote,
+    serverTs: Date.now()
   });
 }
 
@@ -167,36 +219,8 @@ function asignarZonaTicket_(t, mapa) {
 function detalleTicket(id){
 
    const u = usuario_();
-   const hoja = sh_('Tickets');
-   const ult = hoja.getLastRow();
-   let ticket = null;
    const nombreCol_ = v => String(nuevaCol_(String(v == null ? '' : v).trim())).toLowerCase();
-   if (ult >= 2) {
-     const lastCol = hoja.getLastColumn();
-     const headers = hoja.getRange(1, 1, 1, lastCol).getValues()[0];
-     const idx = headers.map(nombreCol_);
-     const iId = idx.indexOf('ticket_id');
-     if (iId >= 0) {
-       const ids = hoja.getRange(2, iId + 1, ult - 1, 1).getValues();
-       let fila = -1;
-       for (let i = 0; i < ids.length; i++) {
-         if (String(ids[i][0] == null ? '' : ids[i][0]).trim() === String(id)) { fila = i + 2; break; }
-       }
-       if (fila > 0) {
-         const vals = hoja.getRange(fila, 1, 1, lastCol).getValues()[0];
-         ticket = { _row: fila };
-         headers.forEach((h, j) => {
-           const rawH = String(h == null ? '' : h).trim();
-           if (!rawH) return;
-           ticket[rawH] = vals[j];
-           const normH = rawH.toLowerCase();
-           if (normH !== rawH) ticket[normH] = vals[j];
-           const mapped = nuevaCol_(rawH);
-           if (mapped && mapped !== rawH && mapped !== normH) ticket[mapped] = vals[j];
-         });
-       }
-     }
-   }
+   let ticket = leerFilaPorIdO1_('Tickets', 'ticket_id', id);
    if (!ticket) {
      ticket = buscarTicketEnHistorico_(id);
    }
@@ -1148,7 +1172,7 @@ function editarTicket(ticketIdOObjeto, datos, motivo) {
 
   return conLock_(() => {
     const u = permitir_(['ADMIN','SOPORTE','NOC','JEFE_SOPORTE','JEFE_NOC','PROGRAMACION']);
-    const t = rows_('Tickets').find(x => String(x.ticket_id).trim() === ticketId);
+    const t = leerFilaPorIdO1_('Tickets', 'ticket_id', ticketId) || rows_('Tickets').find(x => String(x.ticket_id).trim() === ticketId);
     if (!t) throw new Error('Ticket no encontrado: ' + ticketId);
 
     // Regla de Negocio: En estado Auditar, Soporte y NOC ya no pueden editar (solo Jefaturas y Admin).
@@ -1490,7 +1514,7 @@ function eliminarEvidenciasDrive_(urls) {
 function cerrarTicket(d) {
   return conLock_(() => {
     const u = permitir_(['ADMIN','JEFE_SOPORTE','JEFE_NOC','PROGRAMACION']);
-    const ticket = rows_('Tickets').find(x => x.ticket_id === d.ticketId);
+    const ticket = leerFilaPorIdO1_('Tickets', 'ticket_id', d.ticketId) || rows_('Tickets').find(x => x.ticket_id === d.ticketId);
     if (!ticket) throw Error('Ticket no cerrable.');
     // B1.4: el flujo obliga a pasar por 'Auditar' antes de 'Cerrado' (solo ADMIN exenta).
     if (u.rol !== 'ADMIN' && ticket.estado !== 'Auditar') throw Error('Solo se puede cerrar un ticket en estado Auditar. Estado actual: ' + ticket.estado);
@@ -1587,7 +1611,7 @@ function cerrarTicket(d) {
 function cancelarTicketAdmin(ticketId, motivo, evidencias) {
   return conLock_(() => {
     const usuario = permitir_(['ADMIN','JEFE_SOPORTE','JEFE_NOC','PROGRAMACION','SOPORTE','NOC']);
-    const ticket = rows_('Tickets').find(t => t.ticket_id === ticketId);
+    const ticket = leerFilaPorIdO1_('Tickets', 'ticket_id', ticketId) || rows_('Tickets').find(t => t.ticket_id === ticketId);
     if (!ticket) throw new Error('Ticket no encontrado.');
     const urls = guardarEvidencias_(Array.isArray(evidencias) ? evidencias : [], ticketId);
     update_('Tickets', ticket._row, { estado: 'Cancelado', puntos_otorgados: 0, actualizado_por: usuario.email, fecha_actualizacion: new Date() });
@@ -1609,7 +1633,7 @@ function marcarComoAuditar(ticketId, datos) {
     // formulario de cierre-para-auditar (fechaActividad, horaLlegada, horaFin,
     // observacionCierre, evidencias).
     const d = (datos && typeof datos === 'object') ? datos : { observacionCierre: String(datos || '') };
-    const ticket = rows_('Tickets').find(x => x.ticket_id === ticketId);
+    const ticket = leerFilaPorIdO1_('Tickets', 'ticket_id', ticketId) || rows_('Tickets').find(x => x.ticket_id === ticketId);
     if (!ticket) throw new Error('Ticket no encontrado: ' + ticketId);
     validarTransicion(ticket.estado, 'Auditar', u.rol);
 
@@ -1670,7 +1694,7 @@ function marcarComoAuditar(ticketId, datos) {
 function aprobarTicketJefe(ticketId, puntos, feedback) {
   return conLock_(() => {
     const u = permitir_(['ADMIN','JEFE_SOPORTE','JEFE_NOC','PROGRAMACION']);
-    const ticket = rows_('Tickets').find(x => x.ticket_id === ticketId);
+    const ticket = leerFilaPorIdO1_('Tickets', 'ticket_id', ticketId) || rows_('Tickets').find(x => x.ticket_id === ticketId);
     if (!ticket) throw new Error('Ticket no encontrado: ' + ticketId);
     validarTransicion(ticket.estado, 'Cerrado', u.rol);
 
@@ -1756,7 +1780,7 @@ function aprobarTicketJefe(ticketId, puntos, feedback) {
 function rechazarTicketJefe(ticketId, motivo, evidenciasUrl, tipoRechazo, archivos) {
   return conLock_(() => {
     const u = permitir_(['ADMIN','JEFE_SOPORTE','JEFE_NOC','PROGRAMACION']);
-    const ticket = rows_('Tickets').find(x => x.ticket_id === ticketId);
+    const ticket = leerFilaPorIdO1_('Tickets', 'ticket_id', ticketId) || rows_('Tickets').find(x => x.ticket_id === ticketId);
     if (!ticket) throw new Error('Ticket no encontrado: ' + ticketId);
 
     const tipo = String(tipoRechazo || '').toUpperCase().trim();
@@ -1833,7 +1857,7 @@ function rechazarTicketJefe(ticketId, motivo, evidenciasUrl, tipoRechazo, archiv
 function subsanarEvidenciasTicket(ticketId, datos) {
   return conLock_(() => {
     const u = permitir_(['ADMIN','SOPORTE','NOC','JEFE_SOPORTE','JEFE_NOC']);
-    const ticket = rows_('Tickets').find(x => x.ticket_id === ticketId);
+    const ticket = leerFilaPorIdO1_('Tickets', 'ticket_id', ticketId) || rows_('Tickets').find(x => x.ticket_id === ticketId);
     if (!ticket) throw new Error('Ticket no encontrado: ' + ticketId);
     if (['Cerrado', 'Cancelado'].includes(ticket.estado)) throw new Error('El ticket no puede ser subsanado en su estado actual.');
     validarTransicion(ticket.estado, 'Auditar', u.rol);

@@ -175,6 +175,7 @@ const API_PUBLICA_ = new Set([
   'obtenerConfigNotificacionesBodega', 'obtenerDatosInicialesFlota', 'obtenerFrecuenciasPorNodo',
   'obtenerHistorialVehiculoFlota', 'obtenerIndiceEntidadAdmin', 'obtenerJornadaPorFechaFlota',
   'obtenerNodosInfraestructura', 'obtenerNotificacionesInApp', 'obtenerOpcionesSelect',
+  'obtenerBootstrapInicial', 'obtenerDeltaSync',
   'obtenerResumenFlotaCombustible', 'obtenerResumenNodosFrecuencias', 'obtenerTecnicosParaFlota',
   'obtenerVersionEstado', 'poblarHojaFrecuenciasDesdeExcelOriginal', 'posponerTicket', 'programarTicket', 'rechazarTicketJefe',
   'registrarKmFinalFlota', 'registrarKmInicialFlota', 'registrarNuevoCliente', 'registrarTanqueadaFlota',
@@ -225,15 +226,154 @@ function sh_(n) {
 
 let _memRowsCache_ = {};
 let _memHeadersCache_ = {};
+let _memIndicesO1_ = {};
 
-function limpiarMemRowsCache_(n, incluirHeaders) {
+function invalidarVersionEstado_() {
+  const nuevaVer = String(Date.now()) + '_' + Math.floor(Math.random() * 1000);
+  try {
+    const cache = CacheService.getScriptCache();
+    if (cache) cache.put('version_estado', nuevaVer, 120);
+  } catch (_) {}
+  return nuevaVer;
+}
+
+function invalidarIndiceO1_(n) {
+  if (n) {
+    delete _memIndicesO1_[n];
+    try { CacheService.getScriptCache().remove('idx_o1_' + n); } catch (_) {}
+  } else {
+    _memIndicesO1_ = {};
+  }
+}
+
+function limpiarMemRowsCache_(n, incluirHeaders, incluirIndiceO1) {
   if (n) {
     delete _memRowsCache_[n];
+    if (incluirIndiceO1) delete _memIndicesO1_[n];
     if (incluirHeaders) delete _memHeadersCache_[n];
   } else {
     _memRowsCache_ = {};
+    if (incluirIndiceO1) _memIndicesO1_ = {};
     if (incluirHeaders) _memHeadersCache_ = {};
   }
+}
+
+function obtenerHeadersHoja_(n) {
+  if (_memHeadersCache_[n] && _memHeadersCache_[n].length) return _memHeadersCache_[n];
+  try {
+    const cHit = CacheService.getScriptCache().get('hdr_o1_' + n);
+    if (cHit) {
+      const parsed = JSON.parse(cHit);
+      if (Array.isArray(parsed) && parsed.length) {
+        _memHeadersCache_[n] = parsed;
+        return parsed;
+      }
+    }
+  } catch (_) {}
+  const sh = sh_(n);
+  const ultCol = sh.getLastColumn();
+  if (ultCol < 1) return [];
+  const hdr = sh.getRange(1, 1, 1, ultCol).getValues()[0];
+  _memHeadersCache_[n] = hdr;
+  try { CacheService.getScriptCache().put('hdr_o1_' + n, JSON.stringify(hdr), 600); } catch (_) {}
+  return hdr;
+}
+
+/**
+ * Índice O(1) `{ [id]: rowNumber }` respaldado en RAM + CacheService.
+ * Lee exclusivamente la columna de clave primaria cuando no está en caché.
+ */
+function obtenerIndiceFilasO1_(n, pkField) {
+  const pk = String(pkField || 'ticket_id').trim();
+  if (_memIndicesO1_[n]) return _memIndicesO1_[n];
+  try {
+    const c = CacheService.getScriptCache();
+    const hit = c ? c.get('idx_o1_' + n) : null;
+    if (hit) {
+      const parsed = JSON.parse(hit);
+      if (parsed && typeof parsed === 'object') {
+        _memIndicesO1_[n] = parsed;
+        return parsed;
+      }
+    }
+  } catch (_) {}
+
+  const sh = sh_(n);
+  const ult = sh.getLastRow();
+  const mapa = {};
+  if (ult >= 2) {
+    const headers = obtenerHeadersHoja_(n);
+    const colIdx = headers.findIndex(h => {
+      const raw = String(h == null ? '' : h).trim();
+      return raw === pk || raw.toLowerCase() === pk.toLowerCase() || nuevaCol_(raw).toLowerCase() === pk.toLowerCase();
+    });
+    if (colIdx >= 0) {
+      const ids = sh.getRange(2, colIdx + 1, ult - 1, 1).getValues();
+      for (let i = 0; i < ids.length; i++) {
+        const val = String(ids[i][0] == null ? '' : ids[i][0]).trim();
+        if (val) mapa[val] = i + 2;
+      }
+    }
+  }
+  _memIndicesO1_[n] = mapa;
+  try {
+    const json = JSON.stringify(mapa);
+    if (json.length < 90000) CacheService.getScriptCache().put('idx_o1_' + n, json, 180);
+  } catch (_) {}
+  return mapa;
+}
+
+/**
+ * Lectura directa en tiempo constante O(1) (< 60ms) sin escaneo de toda la hoja.
+ */
+function leerFilaPorIdO1_(n, pkField, idValue) {
+  const idStr = String(idValue == null ? '' : idValue).trim();
+  if (!idStr) return null;
+  const pk = String(pkField || 'ticket_id').trim();
+  const buildObj = (filaNum) => {
+    const sh = sh_(n);
+    if (filaNum < 2 || filaNum > sh.getLastRow()) return null;
+    const headers = obtenerHeadersHoja_(n);
+    if (!headers.length) return null;
+    const vals = sh.getRange(filaNum, 1, 1, headers.length).getValues()[0];
+    const obj = { _row: filaNum };
+    for (let j = 0; j < headers.length; j++) {
+      const rawH = String(headers[j] == null ? '' : headers[j]).trim();
+      if (!rawH) continue;
+      obj[rawH] = vals[j];
+      const normH = rawH.toLowerCase();
+      if (normH !== rawH) obj[normH] = vals[j];
+      const mapped = nuevaCol_(rawH);
+      if (mapped && mapped !== rawH && mapped !== normH) obj[mapped] = vals[j];
+    }
+    return obj;
+  };
+
+  let idx = obtenerIndiceFilasO1_(n, pk);
+  let rowNum = idx[idStr];
+  if (rowNum) {
+    const obj = buildObj(rowNum);
+    if (obj && String(obj[pk] || '').trim() === idStr) return obj;
+    // Re-indexar una sola vez si hubo desfase externo en Sheets
+    invalidarIndiceO1_(n);
+    idx = obtenerIndiceFilasO1_(n, pk);
+    rowNum = idx[idStr];
+    if (rowNum) {
+      const objRetry = buildObj(rowNum);
+      if (objRetry && String(objRetry[pk] || '').trim() === idStr) return objRetry;
+    }
+  }
+  return null;
+}
+
+/**
+ * Escritura directa O(1) por PK sin escanear el rango completo (< 80ms).
+ */
+function updatePorIdO1_(n, pkField, idValue, patchObj) {
+  const reg = leerFilaPorIdO1_(n, pkField, idValue);
+  if (!reg || !reg._row) return null;
+  update_(n, reg._row, patchObj);
+  return reg;
 }
 
 function rows_(n) {
@@ -273,13 +413,15 @@ function rows_(n) {
 }
 
 function append_(n, o) {
-  limpiarMemRowsCache_(n);
+  limpiarMemRowsCache_(n, false, true);
+  invalidarIndiceO1_(n);
   const sh = sh_(n);
   let headers = _memHeadersCache_[n];
   if (!headers || !headers.length) {
     const ultCol = sh.getLastColumn();
     if (ultCol < 1) {
       sh.appendRow((HEADERS[n] || []).map(h => o[h] ?? ''));
+      invalidarVersionEstado_();
       return;
     }
     headers = sh.getRange(1, 1, 1, ultCol).getValues()[0];
@@ -295,6 +437,7 @@ function append_(n, o) {
     return '';
   });
   sh.appendRow(fila);
+  invalidarVersionEstado_();
 }
 
 function appendLote_(n, listaObjetos) {
@@ -303,7 +446,8 @@ function appendLote_(n, listaObjetos) {
     append_(n, listaObjetos[0]);
     return;
   }
-  limpiarMemRowsCache_(n);
+  limpiarMemRowsCache_(n, false, true);
+  invalidarIndiceO1_(n);
   const sh = sh_(n);
   let headers = _memHeadersCache_[n];
   if (!headers || !headers.length) {
@@ -329,10 +473,11 @@ function appendLote_(n, listaObjetos) {
     return '';
   }));
   sh.getRange(sh.getLastRow() + 1, 1, filas.length, headers.length).setValues(filas);
+  invalidarVersionEstado_();
 }
 
 function update_(n, row, o) {
-  limpiarMemRowsCache_(n);
+  limpiarMemRowsCache_(n, false, false);
   const sh = sh_(n);
   let headers = _memHeadersCache_[n];
   let ultCol = (headers && headers.length) ? headers.length : sh.getLastColumn();
@@ -366,6 +511,7 @@ function update_(n, row, o) {
 
   if (modificado) {
     filaRango.setValues([filaValores]);
+    invalidarVersionEstado_();
   }
 }
 

@@ -221,7 +221,8 @@ function listarDespachosBodega(filtros) {
  * @return {Object} Resultado de la operación
  */
 function reportarFaltaMaterial(ticketId, motivo) {
-  return conLock_(function() {
+  let ctxNotif = null;
+  const res = conLock_(function() {
     const u = permitir_(['BODEGA', 'ADMIN', 'JEFE_SOPORTE', 'JEFE_NOC', 'PROGRAMACION']);
     ticketId = String(ticketId || '').trim();
     motivo = String(motivo || '').trim();
@@ -229,8 +230,7 @@ function reportarFaltaMaterial(ticketId, motivo) {
     if (!ticketId) throw new Error('ID de ticket requerido.');
     if (!motivo) throw new Error('El motivo de falta de material es obligatorio.');
 
-    const rows = rows_('Tickets') || [];
-    const t = rows.find(function(r) { return String(r.ticket_id).trim() === ticketId; });
+    const t = leerFilaPorIdO1_('Tickets', 'ticket_id', ticketId) || (rows_('Tickets') || []).find(function(r) { return String(r.ticket_id).trim() === ticketId; });
     if (!t) throw new Error('Ticket ' + ticketId + ' no encontrado.');
 
     const estActual = String(t.estado || '').trim();
@@ -281,15 +281,7 @@ function reportarFaltaMaterial(ticketId, motivo) {
       invalidarCacheProgramacion_();
     }
 
-    // 5. Despachar alerta por correo a los roles configurados
-    try {
-      if (typeof notificarFaltaMaterial_ === 'function') {
-        notificarFaltaMaterial_(ticketId, motivo, u);
-      }
-    } catch (eNotif) {
-      console.warn('Advertencia despachando alerta de falta de material:', eNotif);
-    }
-
+    ctxNotif = { ticketId: ticketId, motivo: motivo, u: u };
     return {
       exito: true,
       mensaje: 'Falta de material reportada con éxito para el ticket ' + ticketId + '.',
@@ -297,6 +289,16 @@ function reportarFaltaMaterial(ticketId, motivo) {
       nuevo_estado: 'PENDIENTE_REPROGRAMACION'
     };
   });
+
+  // 5. Despachar alerta por correo fuera del ScriptLock
+  if (ctxNotif && typeof notificarFaltaMaterial_ === 'function') {
+    try {
+      notificarFaltaMaterial_(ctxNotif.ticketId, ctxNotif.motivo, ctxNotif.u);
+    } catch (eNotif) {
+      console.warn('Advertencia despachando alerta de falta de material:', eNotif);
+    }
+  }
+  return res;
 }
 
 /**

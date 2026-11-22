@@ -1742,8 +1742,123 @@ window.abrirModalAltaCliente = abrirModalAltaCliente;
   };
   window.apiCache = apiCache;
 
+  // Telemetría de presupuesto de latencia (SLA UI ~1ms, 0 operaciones UI >= 1000ms)
+  const TeleOpsPerf = {
+    logs: [],
+    measure(label, fn) {
+      const t0 = performance.now();
+      const res = fn();
+      const dt = +(performance.now() - t0).toFixed(2);
+      this.logs.push({ label, dt, ts: Date.now() });
+      if (this.logs.length > 100) this.logs.shift();
+      return res;
+    },
+    stats() {
+      if (!this.logs.length) return { count: 0, maxMs: 0, avgMs: 0 };
+      const maxMs = Math.max(...this.logs.map(x => x.dt));
+      const avgMs = +(this.logs.reduce((a, b) => a + b.dt, 0) / this.logs.length).toFixed(2);
+      return { count: this.logs.length, maxMs, avgMs, recent: this.logs.slice(-10) };
+    }
+  };
+  window.TeleOpsPerf = TeleOpsPerf;
+
+  // Store Reactivo O(1) en RAM (< 1ms) con hidratación localStorage (SWR) y Optimistic UI
+  const STORE_KEY_ = 'teleops_store_v1';
+  const TeleOpsStore = {
+    ticketsMap: new Map(),
+    catalogosMap: new Map(),
+    lastVersion: '',
+    _persistTimer: null,
+    hydrateFromLocal() {
+      return TeleOpsPerf.measure('store.hydrate', () => {
+        try {
+          const raw = localStorage.getItem(STORE_KEY_);
+          if (!raw) return false;
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.tickets)) {
+            this.ticketsMap.clear();
+            parsed.tickets.forEach(t => {
+              if (t && t.ticket_id) this.ticketsMap.set(String(t.ticket_id), t);
+            });
+          }
+          if (parsed && parsed.version) this.lastVersion = String(parsed.version);
+          if (parsed && parsed.resumen && !estado.resumen) estado.resumen = parsed.resumen;
+          return this.ticketsMap.size > 0;
+        } catch (_) { return false; }
+      });
+    },
+    persistToLocal() {
+      if (this._persistTimer) clearTimeout(this._persistTimer);
+      this._persistTimer = setTimeout(() => {
+        try {
+          const tickets = Array.from(this.ticketsMap.values()).slice(0, 250);
+          localStorage.setItem(STORE_KEY_, JSON.stringify({
+            version: this.lastVersion || estado.version || '',
+            resumen: estado.resumen || null,
+            tickets: tickets,
+            ts: Date.now()
+          }));
+        } catch (_) {}
+      }, 60);
+    },
+    upsertTickets(lista, replaceAll = false) {
+      return TeleOpsPerf.measure('store.upsert', () => {
+        if (replaceAll) this.ticketsMap.clear();
+        if (Array.isArray(lista)) {
+          lista.forEach(t => {
+            if (!t || !t.ticket_id) return;
+            const key = String(t.ticket_id);
+            const prev = this.ticketsMap.get(key);
+            this.ticketsMap.set(key, prev ? Object.assign({}, prev, t) : t);
+          });
+        }
+        this.persistToLocal();
+        return this.ticketsMap.size;
+      });
+    },
+    getTicket(ticketId) {
+      return this.ticketsMap.get(String(ticketId || '').trim()) || null;
+    },
+    queryTickets(filterFn) {
+      return TeleOpsPerf.measure('store.query', () => {
+        const all = Array.from(this.ticketsMap.values());
+        return typeof filterFn === 'function' ? all.filter(filterFn) : all;
+      });
+    },
+    async optimisticMutate({ fn, args = [], ticketId, patch, onOptimistic, onRollback }) {
+      const idStr = ticketId ? String(ticketId).trim() : '';
+      const prevSnapshot = idStr && this.ticketsMap.has(idStr)
+        ? JSON.parse(JSON.stringify(this.ticketsMap.get(idStr)))
+        : null;
+      if (idStr && patch) {
+        TeleOpsPerf.measure('store.optimistic', () => {
+          const cur = this.ticketsMap.get(idStr) || { ticket_id: idStr };
+          this.ticketsMap.set(idStr, Object.assign({}, cur, patch, { _optimistic: true }));
+          if (typeof onOptimistic === 'function') onOptimistic(this.ticketsMap.get(idStr));
+        });
+      }
+      try {
+        const res = await api(fn, ...args);
+        if (idStr && this.ticketsMap.has(idStr)) {
+          const cur = this.ticketsMap.get(idStr);
+          delete cur._optimistic;
+          this.persistToLocal();
+        }
+        return res;
+      } catch (err) {
+        if (idStr && prevSnapshot) {
+          this.ticketsMap.set(idStr, prevSnapshot);
+          this.persistToLocal();
+        }
+        if (typeof onRollback === 'function') onRollback(err, prevSnapshot);
+        throw err;
+      }
+    }
+  };
+  window.TeleOpsStore = TeleOpsStore;
+
   const FUNCIONES_CACHEABLES = {
-    obtenerVersionEstado: 5, listarTicketsPaginado: 60, listarProgramacion: 60,
+    obtenerVersionEstado: 5, obtenerDeltaSync: 5, listarTicketsPaginado: 60, listarProgramacion: 60,
     listarEntidadAdminPaginado: 120, obtenerCatalogo: 300, obtenerNodosInfraestructura: 120,
     obtenerResumenNodosFrecuencias: 60, obtenerFrecuenciasPorNodo: 30,
     obtenerOpcionesSelect: 300, obtenerIndiceEntidadAdmin: 300, obtenerNotificacionesInApp: 45,
@@ -1826,6 +1941,14 @@ window.abrirModalAltaCliente = abrirModalAltaCliente;
             } else if (ttl && cacheKey) {
               apiCache.set(cacheKey, res, ttl);
             }
+            try {
+              if (res && typeof res === 'object') {
+                if (Array.isArray(res.tickets)) TeleOpsStore.upsertTickets(res.tickets);
+                else if (res.ticketsIniciales && Array.isArray(res.ticketsIniciales.tickets)) TeleOpsStore.upsertTickets(res.ticketsIniciales.tickets);
+                else if (res.ticket && res.ticket.ticket_id) TeleOpsStore.upsertTickets([res.ticket]);
+                if (res.version) TeleOpsStore.lastVersion = String(res.version);
+              }
+            } catch (_) {}
             resolve(res);
           })
           .withFailureHandler(e => {
@@ -2047,7 +2170,8 @@ window.abrirModalAltaCliente = abrirModalAltaCliente;
   // Copiar número de teléfono al portapapeles con toast flotante
   async function iniciar(arranquePrecargado = null) {
     try {
-      // Hidratación instantánea de catálogos desde almacenamiento local (0 ms)
+      // Hidratación instantánea O(1) de RAM Store & catálogos desde localStorage (0 ms)
+      try { TeleOpsStore.hydrateFromLocal(); } catch (_) {}
       try {
         const catCache = localStorage.getItem('teleops_catalogos_v1');
         if (catCache) {

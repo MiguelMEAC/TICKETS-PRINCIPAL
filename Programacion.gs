@@ -221,9 +221,10 @@ function invalidarCacheProgramacion_() {
 }
 
 function programarTicket(d) {
-  return conLock_(() => {
+  let payloadNotif = null;
+  const resultado = conLock_(() => {
     const u = permitir_(['ADMIN','PROGRAMACION','JEFE_SOPORTE','JEFE_NOC']);
-    const ticket = rows_('Tickets').find(x => x.ticket_id === d.ticketId);
+    const ticket = leerFilaPorIdO1_('Tickets', 'ticket_id', d.ticketId) || rows_('Tickets').find(x => x.ticket_id === d.ticketId);
     if (!ticket) throw Error('Ticket no encontrado: ' + d.ticketId);
     if (['Cerrado', 'Cancelado'].includes(ticket.estado)) throw Error('El ticket ya está ' + ticket.estado + ' y no puede ser programado.');
     if (ticket.estado === 'Auditar') {
@@ -289,15 +290,16 @@ function programarTicket(d) {
 
     invalidarCacheProgramacion_();
 
-    try {
-      if (typeof notificarProgramacionTicket_ === 'function') {
-        const tecIdPrincipal = d.tecnicoIds[0];
-        const tecPrincipal = tecs.find(x => x.tecnico_id === tecIdPrincipal);
-        let listaMats = [];
-        try {
-          listaMats = typeof ticket.materiales === 'string' ? JSON.parse(ticket.materiales) : (ticket.materiales || []);
-        } catch (_) {}
-        notificarProgramacionTicket_(ticket.ticket_id, {
+    if (typeof notificarProgramacionTicket_ === 'function') {
+      const tecIdPrincipal = d.tecnicoIds[0];
+      const tecPrincipal = tecs.find(x => x.tecnico_id === tecIdPrincipal);
+      let listaMats = [];
+      try {
+        listaMats = typeof ticket.materiales === 'string' ? JSON.parse(ticket.materiales) : (ticket.materiales || []);
+      } catch (_) {}
+      payloadNotif = {
+        ticketId: ticket.ticket_id,
+        datos: {
           tecnico_nombre: tecPrincipal ? tecPrincipal.nombre : '',
           tecnico_email: tecPrincipal ? (tecPrincipal.email || tecPrincipal.correo || '') : '',
           fecha: d.fecha,
@@ -305,10 +307,8 @@ function programarTicket(d) {
           actividad: ticket.actividad_nombre || ticket.tipo_solicitud || '',
           descripcion: ticket.descripcion || '',
           materiales: listaMats
-        });
-      }
-    } catch (eNotif) {
-      console.warn('Advertencia despachando notificación de programación:', eNotif);
+        }
+      };
     }
 
     return {
@@ -316,13 +316,23 @@ function programarTicket(d) {
       advertenciasFueraZona: advertenciasFueraZona
     };
   });
+
+  // Efecto secundario de notificación diferido fuera del ScriptLock para liberación micro-atómica
+  if (payloadNotif && typeof notificarProgramacionTicket_ === 'function') {
+    try {
+      notificarProgramacionTicket_(payloadNotif.ticketId, payloadNotif.datos);
+    } catch (eNotif) {
+      console.warn('Advertencia despachando notificación de programación:', eNotif);
+    }
+  }
+  return resultado;
 }
 
 
 function posponerTicket(ticketId, datos) {
   return conLock_(() => {
     const u = permitir_(['ADMIN','PROGRAMACION','SOPORTE','NOC','JEFE_SOPORTE','JEFE_NOC']);
-    const t = rows_('Tickets').find(x => x.ticket_id === ticketId);
+    const t = leerFilaPorIdO1_('Tickets', 'ticket_id', ticketId) || rows_('Tickets').find(x => x.ticket_id === ticketId);
     if (!t || ['Cerrado', 'Cancelado'].includes(t.estado)) throw Error('El ticket ya está cerrado o cancelado, no se puede posponer.');
 
     // Retrocompatible: string = motivo simple; objeto = avance parcial en terreno
@@ -417,7 +427,7 @@ function posponerTicket(ticketId, datos) {
 function confirmarVisitaTicket(ticketId, datos) {
   return conLock_(() => {
     const u = permitir_(['ADMIN','PROGRAMACION','SOPORTE','NOC','JEFE_SOPORTE','JEFE_NOC']);
-    const ticket = rows_('Tickets').find(x => x.ticket_id === ticketId);
+    const ticket = leerFilaPorIdO1_('Tickets', 'ticket_id', ticketId) || rows_('Tickets').find(x => x.ticket_id === ticketId);
     if (!ticket) throw new Error('Ticket no encontrado: ' + ticketId);
     if (ticket.estado !== 'Programado') throw new Error('Solo se pueden confirmar visitas de tickets en estado Programado.');
 
@@ -471,7 +481,7 @@ function confirmarVisitaTicket(ticketId, datos) {
 function marcarNovedadVisitaTicket(ticketId, datos) {
   return conLock_(() => {
     const u = permitir_(['ADMIN','PROGRAMACION','SOPORTE','NOC','JEFE_SOPORTE','JEFE_NOC']);
-    const ticket = rows_('Tickets').find(x => x.ticket_id === ticketId);
+    const ticket = leerFilaPorIdO1_('Tickets', 'ticket_id', ticketId) || rows_('Tickets').find(x => x.ticket_id === ticketId);
     if (!ticket) throw new Error('Ticket no encontrado: ' + ticketId);
     if (ticket.estado !== 'Programado') throw new Error('Solo se pueden registrar novedades en tickets en estado Programado.');
 

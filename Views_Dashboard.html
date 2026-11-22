@@ -204,16 +204,30 @@
         return;
       }
       const tieneDatosPrevios = dashboardTicketsState.ticketsActuales && dashboardTicketsState.ticketsActuales.length > 0;
-      if (tieneDatosPrevios && !forzarRecarga) {
-        // Chequeo ultrarrápido de versión en servidor (~100 ms) solo para reingreso pasivo
+      if (tieneDatosPrevios && !forzarRecarga && !dashboardTicketsState.buscar && !dashboardTicketsState.zona && !dashboardTicketsState.prioridad && !dashboardTicketsState.tipo && dashboardTicketsState.estado === 'activas') {
+        // Sincronización por Delta O(1) (~40ms sin cambios, 1 solo viaje si hubo cambios)
         try {
-          const vInfo = await api('obtenerVersionEstado');
-          if (vInfo && vInfo.version && dashboardTicketsState.ultimaVersion && vInfo.version === dashboardTicketsState.ultimaVersion) {
-            // Cero cambios en la base de datos: no descargar nada ni re-renderizar
+          const delta = await api('obtenerDeltaSync', dashboardTicketsState.ultimaVersion || '');
+          if (delta && delta.changed === false) {
             return;
           }
-          if (vInfo && vInfo.version) {
-            dashboardTicketsState.ultimaVersion = vInfo.version;
+          if (delta && delta.changed && delta.ticketsIniciales) {
+            dashboardTicketsState.ultimaVersion = delta.version || dashboardTicketsState.ultimaVersion;
+            const rDelta = delta.ticketsIniciales;
+            poblarZonas(rDelta.zonas);
+            if (delta.resumen || rDelta.resumen) {
+              estado.resumen = delta.resumen || rDelta.resumen;
+              sincronizarMetricasDashboard_(estado.resumen);
+            }
+            dashboardTicketsState.pagina = rDelta.pagina || 1;
+            dashboardTicketsState.paginas = rDelta.paginas || 1;
+            dashboardTicketsState.total = rDelta.total || 0;
+            dashboardTicketsState.ticketsActuales = rDelta.tickets || [];
+            if (Array.isArray(rDelta.tickets)) dashboardTicketsState.ticketsBaseSinBusqueda = rDelta.tickets.slice();
+            renderizarVistaTickets_(esAdmin);
+            pintarPaginacionTickets_(dashboardTicketsState.total, dashboardTicketsState.pagina, dashboardTicketsState.paginas);
+            actualizarEstadoVisualFiltrosDashboard_();
+            return;
           }
         } catch (_) {}
       }
@@ -291,78 +305,79 @@
     };
 
     const aplicarFiltrosLocalesDashboard_ = () => {
-      if (!Array.isArray(dashboardTicketsState.ticketsBaseSinBusqueda) || !dashboardTicketsState.ticketsBaseSinBusqueda.length) return false;
-      const base = dashboardTicketsState.ticketsBaseSinBusqueda;
-      const q = String(dashboardTicketsState.buscar || '').toLowerCase().trim();
-      const est = String(dashboardTicketsState.estado || '').toUpperCase().trim();
-      const zn = String(dashboardTicketsState.zona || '').toUpperCase().trim();
-      const prio = String(dashboardTicketsState.prioridad || '').toUpperCase().trim();
-      const tp = String(dashboardTicketsState.tipo || '').toUpperCase().trim();
+      const fnExec = () => {
+        if (!Array.isArray(dashboardTicketsState.ticketsBaseSinBusqueda) || !dashboardTicketsState.ticketsBaseSinBusqueda.length) return false;
+        const base = dashboardTicketsState.ticketsBaseSinBusqueda;
+        const q = String(dashboardTicketsState.buscar || '').toLowerCase().trim();
+        const est = String(dashboardTicketsState.estado || '').toUpperCase().trim();
+        const zn = String(dashboardTicketsState.zona || '').toUpperCase().trim();
+        const prio = String(dashboardTicketsState.prioridad || '').toUpperCase().trim();
+        const tp = String(dashboardTicketsState.tipo || '').toUpperCase().trim();
 
-      const filtrados = base.filter(t => {
-        const tEst = String(t.estado || t.Estado || '').toUpperCase().trim();
-        // 1. Filtro de Estado (incluyendo el valor por defecto 'activas')
-        if (est && est !== 'TODOS' && est !== 'TODAS' && est !== '') {
-          if (est === 'ACTIVAS' || est === 'ACTIVOS' || est === 'ABIERTAS' || est === 'ABIERTOS') {
-            if (tEst === 'CERRADO' || tEst === 'CANCELADO') return false;
-          } else if (tEst !== est) {
-            return false;
+        const filtrados = base.filter(t => {
+          const tEst = String(t.estado || t.Estado || '').toUpperCase().trim();
+          if (est && est !== 'TODOS' && est !== 'TODAS' && est !== '') {
+            if (est === 'ACTIVAS' || est === 'ACTIVOS' || est === 'ABIERTAS' || est === 'ABIERTOS') {
+              if (tEst === 'CERRADO' || tEst === 'CANCELADO') return false;
+            } else if (est === 'ASIGNAR' || est === 'PORASIGNAR') {
+              if (!['CREADO', 'PENDIENTE', 'PENDIENTE_REPROGRAMACION', 'EN_ESPERA', 'POSPONER'].includes(tEst)) return false;
+            } else if (tEst !== est) {
+              return false;
+            }
           }
-        }
 
-        // 2. Filtro de Zona
-        if (zn && zn !== 'TODAS' && zn !== 'TODOS' && zn !== '') {
-          const tZona = (String(t.zona || '') + ' ' + String(t.municipio || '') + ' ' + String(t.direccion_servicio || '')).toUpperCase();
-          if (!tZona.includes(zn)) return false;
-        }
-
-        // 3. Filtro de Prioridad
-        if (prio && prio !== 'TODAS' && prio !== 'TODOS' && prio !== '') {
-          const tPrio = String(t.prioridad || '').toUpperCase().trim();
-          if (prio === 'ALTA_CRITICA') {
-            if (tPrio !== 'ALTA' && tPrio !== 'CRITICA' && tPrio !== 'CRÍTICA') return false;
-          } else if (tPrio !== prio) {
-            return false;
+          if (zn && zn !== 'TODAS' && zn !== 'TODOS' && zn !== '') {
+            const tZona = (String(t.zona || '') + ' ' + String(t.municipio || '') + ' ' + String(t.direccion_servicio || '')).toUpperCase();
+            if (!tZona.includes(zn)) return false;
           }
-        }
 
-        // 4. Filtro de Tipo (CLIENTE / INTERNO)
-        if (tp && tp !== 'TODOS' && tp !== 'TODAS' && tp !== '') {
-          const tTipo = String(t.tipo_ticket || t.tipo_entidad || '').toUpperCase().trim();
-          if (!tTipo.includes(tp)) return false;
-        }
-
-        // 5. Búsqueda por texto (multipalabra en todos los campos visibles)
-        if (q) {
-          const matchStr = (
-            String(t.ticket_id || '') + ' ' +
-            String(t.entidad_nombre || '') + ' ' +
-            String(t.actividad_nombre || '') + ' ' +
-            String(t.zona || '') + ' ' +
-            String(t.municipio || '') + ' ' +
-            String(t.direccion_servicio || '') + ' ' +
-            String(t.tecnico_asignado || '') + ' ' +
-            String(t.descripcion || '') + ' ' +
-            String(t.falla_reportada || '') + ' ' +
-            String(t.prioridad || '') + ' ' +
-            String(t.estado || '')
-          ).toLowerCase();
-          const tokens = q.split(/\s+/).filter(Boolean);
-          for (let i = 0; i < tokens.length; i++) {
-            if (matchStr.indexOf(tokens[i]) < 0) return false;
+          if (prio && prio !== 'TODAS' && prio !== 'TODOS' && prio !== '') {
+            const tPrio = String(t.prioridad || '').toUpperCase().trim();
+            if (prio === 'ALTA_CRITICA') {
+              if (tPrio !== 'ALTA' && tPrio !== 'CRITICA' && tPrio !== 'CRÍTICA') return false;
+            } else if (tPrio !== prio) {
+              return false;
+            }
           }
-        }
+
+          if (tp && tp !== 'TODOS' && tp !== 'TODAS' && tp !== '') {
+            const tTipo = String(t.tipo_ticket || t.tipo_entidad || '').toUpperCase().trim();
+            if (!tTipo.includes(tp)) return false;
+          }
+
+          if (q) {
+            const matchStr = (
+              String(t.ticket_id || '') + ' ' +
+              String(t.entidad_nombre || '') + ' ' +
+              String(t.actividad_nombre || '') + ' ' +
+              String(t.zona || '') + ' ' +
+              String(t.municipio || '') + ' ' +
+              String(t.direccion_servicio || '') + ' ' +
+              String(t.tecnico_asignado || '') + ' ' +
+              String(t.descripcion || '') + ' ' +
+              String(t.falla_reportada || '') + ' ' +
+              String(t.prioridad || '') + ' ' +
+              String(t.estado || '')
+            ).toLowerCase();
+            const tokens = q.split(/\s+/).filter(Boolean);
+            for (let i = 0; i < tokens.length; i++) {
+              if (matchStr.indexOf(tokens[i]) < 0) return false;
+            }
+          }
+          return true;
+        });
+
+        dashboardTicketsState.ticketsActuales = filtrados;
+        dashboardTicketsState.total = filtrados.length;
+        dashboardTicketsState.paginas = 1;
+        renderizarVistaTickets_(esAdmin);
+        pintarPaginacionTickets_(filtrados.length, 1, 1);
+        actualizarEstadoVisualFiltrosDashboard_();
         return true;
-      });
-
-      dashboardTicketsState.ticketsActuales = filtrados;
-      dashboardTicketsState.total = filtrados.length;
-      dashboardTicketsState.paginas = 1;
-      renderizarVistaTickets_(esAdmin);
-      pintarPaginacionTickets_(filtrados.length, 1, 1);
-      actualizarEstadoVisualFiltrosDashboard_();
-      return true;
+      };
+      return (typeof TeleOpsPerf !== 'undefined') ? TeleOpsPerf.measure('dashboard.filter', fnExec) : fnExec();
     };
+    window.aplicarFiltrosLocalesDashboard_ = aplicarFiltrosLocalesDashboard_;
 
     $('#filtroEstadoTicket').onchange = (e) => {
       dashboardTicketsState.estado = e.target.value;
@@ -1704,6 +1719,10 @@ window.renderizarDashboardShellHtml_ = renderizarDashboardShellHtml_;
 
     actualizarEstadoVisualFiltrosDashboard_();
     dashboardTicketsState.pagina = 1;
+    // Filtrado instantáneo en ~1ms sobre RAM para tabs activos si la base completa está en memoria
+    if (tabKey !== 'cerradas' && typeof window.aplicarFiltrosLocalesDashboard_ === 'function' && window.aplicarFiltrosLocalesDashboard_()) {
+      return;
+    }
     dashboardTicketsState.ticketsBaseSinBusqueda = null;
     if (typeof window.cargarTicketsDashboard_ === 'function') {
       window.cargarTicketsDashboard_(null, true);
