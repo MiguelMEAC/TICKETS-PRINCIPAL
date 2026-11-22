@@ -396,6 +396,24 @@ function guardarEntidadAdmin(entidad, datos) {
     if (!config) throw new Error('Entidad administrativa inválida.');
     if (entidad === 'Usuarios' && !ROLES.includes(datos.rol)) throw new Error('Rol inválido.');
 
+    // Homologación canónica de unidades de materiales (UND / MTS / KIT) y zonas oficiales
+    if (datos && typeof datos === 'object') {
+      if (entidad === 'Materiales' && datos.unidad !== undefined) {
+        const uRaw = String(datos.unidad || '').trim().toUpperCase();
+        if (['U', 'UN', 'UNID', 'UNIDAD', 'UNIDADES', 'UND.'].includes(uRaw) || !uRaw) datos.unidad = 'UND';
+        else if (['M', 'MT', 'MTS.', 'METRO', 'METROS'].includes(uRaw)) datos.unidad = 'MTS';
+        else if (['KIT', 'KITS', 'JUEGO', 'JUEGOS'].includes(uRaw)) datos.unidad = 'KIT';
+        else datos.unidad = uRaw;
+      }
+      ['zona', 'zona_cobertura', 'municipio'].forEach(campoGeo => {
+        if (typeof datos[campoGeo] === 'string' && datos[campoGeo].trim()) {
+          let gNorm = datos[campoGeo].normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim();
+          if (gNorm === 'EL CARMEN' || gNorm === 'CARMEN DE CHUCURI') gNorm = 'EL CARMEN DE CHUCURI';
+          datos[campoGeo] = gNorm;
+        }
+      });
+    }
+
     // Auto-precarga de usuario TECNICO inactivo al crear/editar un técnico con email (rol_tecnico.md §4.1)
     const precargarUsuarioTecnico_ = (emailTec, nombreTec) => {
       const em = String(emailTec || '').toLowerCase().trim();

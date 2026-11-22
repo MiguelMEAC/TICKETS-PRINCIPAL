@@ -361,6 +361,8 @@ function eliminarRadioAP(frecuenciaId) {
     sh.deleteRow(fila);
     SpreadsheetApp.flush();
     limpiarMemRowsCache_('Frecuencias_Nodos');
+    if (typeof invalidarIndiceO1_ === 'function') invalidarIndiceO1_('Frecuencias_Nodos');
+    if (typeof invalidarVersionEstado_ === 'function') invalidarVersionEstado_();
     invalidarCacheEntidad_('Frecuencias_Nodos');
     try { CacheService.getScriptCache().remove('rf_resumen_nodos_v1'); } catch (_) {}
 
