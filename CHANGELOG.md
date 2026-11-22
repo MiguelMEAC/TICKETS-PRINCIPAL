@@ -4,6 +4,15 @@
 
 ---
 
+## [AUDITORÍA CONTINUA WAVE 4 M51–M56 - Nov 2026] - TOLERANCIA GPS EN `TicketCard`, TOAST GLOBAL, API REAL SMARTHUB, PRIORIDAD EN LOTE Y SANDBOX PUSH
+- **Robustez UI/UX y Persistencia End-to-End en `teleops-vue` (`M51`–`M55`):**
+  - `M51`: Implementado `coordsSeguro` en `TicketCard.vue` soportando coordenadas `{ lat, lng }` y `[lat, lng]` + despacho de toast global no bloqueante `#teleops-toast` (`z-[9950]`) en `App.vue`.
+  - `M52`: Conectado `SmartHubModal.vue` a `api.enviarAAuditar`, `api.cerrarTicket` y `TeleOpsStore`, sincronizando `@actualizar`/`@actualizado` en `SmartHubView.vue`.
+  - `M53`: Incorporado `POST /api/tickets/prioridad-lote` en Express + SQLite (`server/index.ts`) y `actualizarPrioridadLote` en `ApiClient.ts`, `LocalApiAdapter.ts`, `GasApiAdapter.ts`, `scripts/prepare-gas.ts` (`32` rutas GAS) y `MesaTicketsView.vue`; eliminados todos los `alert()` bloqueantes en `SmartHubModal.vue`, `MesaTicketsView.vue`, `BodegaView.vue` y `ModalAsignar.vue` (`M54_ALERT_COUNT=0`).
+  - `M54`–`M55`: Verificados `tsc --noEmit` (exit `0`), `vite build` (`6.35s`), `build:gas` (`659.96 kB`), despliegue exitoso `clasp.cmd push --force` (3 archivos) al Sandbox GAS (`1ApC-fnN4QJZ8NESP6xLl5_GsdpgczCaEl8SClOaWIJ9k0YAcgiWikfTB`), validación de **32 rutas** en `dist-gas/Code.gs`, E2E de `/api/tickets/prioridad-lote` (`200 OK` + validación `400`) y Edge Headless CDP con `{lat,lng}` y `[lat,lng]` (`1440/1440`, `390/390`, `uncaught=0`, `consoleErrors=0`, `0` requests a `localhost:3001`).
+
+---
+
 ## [AUDITORÍA CONTINUA WAVE 3 M45–M50 - Nov 2026] - ISOMORFISMO COMPLETO `teleops-vue`, ROUTER `Code.gs` (31 RUTAS) Y REGRESIÓN 9 VISTAS `PRINCIPAL/`
 - **Isomorfismo E2E y Router GAS en `teleops-vue` (`M45`–`M47`):**
   - `M45`: Incorporados `getBodegaDespachos`, `reportarFaltaMaterialBodega` y `getBonificaciones` en `ApiClient.ts`, `LocalApiAdapter.ts` y `GasApiAdapter.ts`; eliminadas todas las llamadas `fetch('http://localhost:3001/...')` directas en `FrecuenciasView.vue`, `Header.vue`, `Sidebar.vue`, `BodegaView.vue` y `BonificacionesView.vue` (`M45_VUE_FETCH_COUNT=0`, `M45_STORE_VUE_COUNT=11`, `tsc --noEmit` exit `0`, `vite build` y `build:gas` exit `0`).
