@@ -38,6 +38,7 @@ function permisosDeRol_(rol) {
 let _memUsuarioActivo_ = null;
 let _memSecretoAuth_ = null;
 let _memUsuariosActivos_ = null;
+let _memUsuariosMapO1_ = null;
 
 // ============================================================
 // 2. CRIPTOGRAFÍA, TOKENS HMAC-SHA256 Y GESTIÓN DE SESIÓN
@@ -158,6 +159,7 @@ function obtenerUsuariosActivosSesion_(forzarLive) {
 
   const lista = Object.values(mapa);
   _memUsuariosActivos_ = lista;
+  construirIndiceUsuariosO1_(lista);
   try {
     const cache = CacheService.getScriptCache();
     const json = JSON.stringify(lista);
@@ -166,14 +168,40 @@ function obtenerUsuariosActivosSesion_(forzarLive) {
   return lista;
 }
 
+function construirIndiceUsuariosO1_(lista) {
+  const byEmail = {};
+  const byCedula = {};
+  if (Array.isArray(lista)) {
+    for (let i = 0; i < lista.length; i++) {
+      const u = lista[i];
+      if (!u || !u.email) continue;
+      const em = String(u.email).trim().toLowerCase();
+      if (!byEmail[em]) byEmail[em] = u;
+      if (u.emailReal) {
+        const er = String(u.emailReal).trim().toLowerCase();
+        if (er && !byEmail[er]) byEmail[er] = u;
+      }
+      const ced = String(u.cedula || '').replace(/\D/g, '');
+      if (ced && !byCedula[ced]) byCedula[ced] = u;
+    }
+  }
+  _memUsuariosMapO1_ = { byEmail, byCedula, lista };
+  return _memUsuariosMapO1_;
+}
+
 function buscarUsuarioEnListaSesion_(lista, emailBuscado) {
   if (!Array.isArray(lista) || !emailBuscado) return null;
   const clean = String(emailBuscado).trim().toLowerCase();
   const cleanNum = clean.replace(/\D/g, '');
-  return lista.find(x => x.email === clean)
-      || lista.find(x => cleanNum && x.cedula && x.cedula === cleanNum)
-      || lista.find(x => x.email.startsWith(clean))
-      || null;
+  if (!_memUsuariosMapO1_ || _memUsuariosMapO1_.lista !== lista) {
+    construirIndiceUsuariosO1_(lista);
+  }
+  if (_memUsuariosMapO1_.byEmail[clean]) return _memUsuariosMapO1_.byEmail[clean];
+  if (cleanNum && _memUsuariosMapO1_.byCedula[cleanNum]) return _memUsuariosMapO1_.byCedula[cleanNum];
+  for (let i = 0; i < lista.length; i++) {
+    if (lista[i] && lista[i].email && lista[i].email.startsWith(clean)) return lista[i];
+  }
+  return null;
 }
 
 function generarTokenSesion_(email, rolReal, rolSimulado) {
@@ -541,6 +569,7 @@ function invalidarCacheUsuario_(email) {
   } catch (e) {}
   _memUsuarioActivo_ = null;
   _memUsuariosActivos_ = null;
+  _memUsuariosMapO1_ = null;
 }
 
 function permitir_(roles) {
