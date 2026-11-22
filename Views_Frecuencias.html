@@ -19,7 +19,7 @@
             <h2 class="text-xs sm:text-base font-bold font-['Space_Grotesk',sans-serif] text-slate-900 tracking-tight truncate max-w-[200px] sm:max-w-none" id="lblTituloFrecuencias">
               Torre: <span id="lblNombreTorreHeader" class="text-sky-700 font-mono">Cargando...</span>
             </h2>
-            <span id="badgeEstadoGeneralRF" class="hidden sm:inline-flex px-2 py-0.2 rounded-full text-[10px] font-mono font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 items-center gap-1">
+            <span id="badgeEstadoGeneralRF" class="max-sm:hidden inline-flex px-2 py-0.2 rounded-full text-[10px] font-mono font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 items-center gap-1">
               <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
               <span id="badgeTextoGeneralRF">Limpio</span>
             </span>
@@ -94,7 +94,7 @@
     <div id="bodyScrollableFrecuencias" class="p-2.5 sm:p-4 overflow-y-auto space-y-3 flex-1 bg-slate-50">
 
       <!-- SECCIÓN 1 (HERO EN PC): ANALIZADOR DE ESPECTRO RF — CAMPANAS AIRVIEW -->
-      <section id="seccionTabEspectro" class="hidden sm:block bg-white rounded-xl border border-slate-200 p-3 sm:p-4 shadow-xs relative text-slate-800 transition-all">
+      <section id="seccionTabEspectro" class="max-sm:hidden block bg-white rounded-xl border border-slate-200 p-3 sm:p-4 shadow-xs relative text-slate-800 transition-all">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2 pb-2 border-b border-slate-100">
           <div class="flex items-center gap-2">
             <span class="material-symbols-outlined text-[#FF5E14] text-[18px]">equalizer</span>
@@ -608,7 +608,7 @@ function abrirModalFrecuenciasNodo(nodoNombreSugerido) {
   const btnNuevo = document.getElementById('btnNuevoEnlaceRF');
   const btnTorre = document.getElementById('btnNuevaTorreInfra');
   if (btnNuevo) btnNuevo.className = puedeEditar ? 'bg-[#FF5E14] hover:bg-[#ea580c] active:scale-95 text-white text-xs px-2.5 py-1 rounded-lg flex items-center gap-1 shadow-xs cursor-pointer font-semibold transition-all' : 'hidden';
-  if (btnTorre) btnTorre.className = puedeEditar ? 'hidden sm:inline-flex bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs px-2.5 py-1 rounded-lg items-center gap-1 cursor-pointer transition-colors shadow-2xs' : 'hidden';
+  if (btnTorre) btnTorre.className = puedeEditar ? 'max-sm:hidden inline-flex bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs px-2.5 py-1 rounded-lg items-center gap-1 cursor-pointer transition-colors shadow-2xs' : 'hidden';
 
   conmutarTabRfMovil_('radios');
   cargarResumenNodosRF_(nodoNombreSugerido);
@@ -621,8 +621,8 @@ function conmutarTabRfMovil_(tab) {
     const sec = document.getElementById('seccionTab' + t.charAt(0).toUpperCase() + t.slice(1));
     if (btn) btn.className = t === tab ? 'flex-1 py-1.5 px-1.5 rounded-lg bg-[#FF5E14] text-white shadow-xs flex items-center justify-center gap-1 cursor-pointer transition-all font-semibold' : 'flex-1 py-1.5 px-1.5 rounded-lg text-slate-600 hover:text-slate-900 flex items-center justify-center gap-1 cursor-pointer transition-all font-semibold';
     if (sec) {
-      if (t === tab) sec.classList.remove('hidden');
-      else { sec.classList.add('hidden'); sec.classList.add('sm:block'); }
+      sec.classList.remove('hidden', 'max-sm:hidden');
+      if (t !== tab) sec.classList.add('max-sm:hidden');
     }
   });
 }
@@ -637,6 +637,12 @@ function cerrarModalFrecuenciasNodo() {
 
 async function cargarResumenNodosRF_(nodoInicial) {
   try {
+    if (typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.getDomain === 'function') {
+      const swrRes = TeleOpsStore.getDomain('frecuencias_nodos');
+      if (swrRes && swrRes.ok && Array.isArray(swrRes.nodos) && swrRes.nodos.length) {
+        estadoFrecuenciasRF_.nodos = swrRes.nodos;
+      }
+    }
     const fnLlamar = typeof window.api === 'function' ? () => window.api('obtenerResumenNodosFrecuencias') : () => new Promise((res, rej) => google.script.run.withSuccessHandler(res).withFailureHandler(rej).obtenerResumenNodosFrecuencias());
     const res = await fnLlamar();
     if (!res || !res.ok) return notificarRF_(res && res.error ? res.error : 'Error al cargar resumen de torres.', true);
@@ -707,8 +713,20 @@ async function cambiarNodoSeleccionadoRF(nombreNodo) {
 
   const pistas = document.getElementById('contenedorPistasEspectro');
   const contCards = document.getElementById('contenedorTarjetasFrecuenciasMovil');
-  if (pistas) pistas.innerHTML = '<div class="text-center text-xs text-slate-400 py-6">Calculando tracks de espectro y colisiones RF...</div>';
-  if (contCards) contCards.innerHTML = '<div class="col-span-full py-8 text-center text-slate-500 text-xs italic">Cargando enlaces de radiofrecuencia...</div>';
+  const domKeyRF = 'frecuencias:' + String(nombreNodo || 'TODOS').toUpperCase();
+  if (typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.getDomain === 'function') {
+    const swrFrec = TeleOpsStore.getDomain(domKeyRF);
+    if (swrFrec && swrFrec.ok && Array.isArray(swrFrec.frecuencias)) {
+      estadoFrecuenciasRF_.enlaces = swrFrec.frecuencias;
+      renderizarVisualizadorRF_(swrFrec);
+    } else {
+      if (pistas) pistas.innerHTML = '<div class="text-center text-xs text-slate-400 py-6">Calculando tracks de espectro y colisiones RF...</div>';
+      if (contCards) contCards.innerHTML = '<div class="col-span-full py-8 text-center text-slate-500 text-xs italic">Cargando enlaces de radiofrecuencia...</div>';
+    }
+  } else {
+    if (pistas) pistas.innerHTML = '<div class="text-center text-xs text-slate-400 py-6">Calculando tracks de espectro y colisiones RF...</div>';
+    if (contCards) contCards.innerHTML = '<div class="col-span-full py-8 text-center text-slate-500 text-xs italic">Cargando enlaces de radiofrecuencia...</div>';
+  }
 
   try {
     const fnLlamar = typeof window.api === 'function' ? () => window.api('obtenerFrecuenciasPorNodo', nombreNodo) : () => new Promise((res, rej) => google.script.run.withSuccessHandler(res).withFailureHandler(rej).obtenerFrecuenciasPorNodo(nombreNodo));
@@ -771,13 +789,13 @@ function renderizarVisualizadorRF_(data) {
   const badgeGen = document.getElementById('badgeEstadoGeneralRF'), badgeTxt = document.getElementById('badgeTextoGeneralRF');
   if (badgeGen && badgeTxt) {
     if (rojos > 0) {
-      badgeGen.className = 'hidden sm:inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-rose-50 text-rose-700 border border-rose-200 animate-pulse items-center gap-1';
+      badgeGen.className = 'max-sm:hidden inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-rose-50 text-rose-700 border border-rose-200 animate-pulse items-center gap-1';
       badgeTxt.textContent = `${rojos} Colisión(es) Crítica(s)`;
     } else if (naranjas > 0) {
-      badgeGen.className = 'hidden sm:inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-50 text-amber-700 border border-amber-200 items-center gap-1';
+      badgeGen.className = 'max-sm:hidden inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-50 text-amber-700 border border-amber-200 items-center gap-1';
       badgeTxt.textContent = `${naranjas} Advertencia(s) Leve(s)`;
     } else {
-      badgeGen.className = 'hidden sm:inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 items-center gap-1';
+      badgeGen.className = 'max-sm:hidden inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 items-center gap-1';
       badgeTxt.textContent = 'Espectro Limpio';
     }
   }
@@ -1078,13 +1096,24 @@ function renderizarPistasYTablaRF_() {
 async function conmutarEstadoRadioUI_(frecId, activar) {
   if (!frecId) return;
   const nuevoVal = activar ? 'SI' : 'NO';
+  const prevEnlaces = estadoFrecuenciasRF_.enlaces ? JSON.parse(JSON.stringify(estadoFrecuenciasRF_.enlaces)) : null;
+  if (Array.isArray(estadoFrecuenciasRF_.enlaces)) {
+    const apObj = estadoFrecuenciasRF_.enlaces.find(x => String(x.frecuencia_id) === String(frecId));
+    if (apObj) {
+      apObj.activo = nuevoVal;
+      apObj.esta_activo = !!activar;
+      apObj.estado = activar ? 'ACTIVO' : 'INACTIVO';
+      renderizarPistasYTablaRF_();
+    }
+  }
   try {
     const fnLlamar = typeof window.api === 'function' ? () => window.api('cambiarEstadoRadioAP', frecId, nuevoVal) : () => new Promise((res, rej) => google.script.run.withSuccessHandler(res).withFailureHandler(rej).cambiarEstadoRadioAP(frecId, nuevoVal));
     const res = await fnLlamar();
-    if (!res || !res.ok) return notificarRF_(res && res.error ? res.error : 'No se pudo conmutar el estado del radio.', true);
+    if (!res || !res.ok) throw new Error((res && res.error) ? res.error : 'No se pudo conmutar el estado del radio.');
     notificarRF_(res.mensaje || 'Estado conmutado.', false);
     cambiarNodoSeleccionadoRF(estadoFrecuenciasRF_.nodoActual);
   } catch (err) {
+    if (prevEnlaces) { estadoFrecuenciasRF_.enlaces = prevEnlaces; renderizarPistasYTablaRF_(); }
     notificarRF_('Error cambiando energía del radio: ' + (err && err.message ? err.message : err), true);
   }
 }
@@ -1110,14 +1139,30 @@ async function eliminarRadioAPUI_(frecId, apNombre) {
   }
   if (!confirmado) return;
 
+  const nodoKey = estadoFrecuenciasRF_?.nodoActual ? ('frecuencias_' + String(estadoFrecuenciasRF_.nodoActual)) : null;
+  const prevEnlaces = Array.isArray(estadoFrecuenciasRF_?.enlaces) ? estadoFrecuenciasRF_.enlaces.slice() : null;
+  const prevDom = (nodoKey && typeof TeleOpsStore !== 'undefined') ? TeleOpsStore.getDomain(nodoKey) : null;
+  if (prevEnlaces) {
+    estadoFrecuenciasRF_.enlaces = prevEnlaces.filter(e => String(e.frec_id) !== String(frecId));
+    renderizarPistasYTablaRF_();
+    if (prevDom && Array.isArray(prevDom.enlaces)) {
+      TeleOpsStore.setDomain(nodoKey, Object.assign({}, prevDom, { enlaces: estadoFrecuenciasRF_.enlaces }), false);
+    }
+  }
+
   try {
     const fnLlamar = typeof window.api === 'function' ? () => window.api('eliminarRadioAP', frecId) : () => new Promise((res, rej) => google.script.run.withSuccessHandler(res).withFailureHandler(rej).eliminarRadioAP(frecId));
     const res = await fnLlamar();
-    if (!res || !res.ok) return notificarRF_(res && res.error ? res.error : 'No se pudo eliminar el radio AP.', true);
+    if (!res || !res.ok) throw new Error((res && res.error) ? res.error : 'No se pudo eliminar el radio AP.');
     notificarRF_(res.mensaje || `Radio ${nombreTxt} eliminado exitosamente.`, false);
     cerrarFormularioFrecuencia_();
     cambiarNodoSeleccionadoRF(estadoFrecuenciasRF_.nodoActual);
   } catch (err) {
+    if (prevEnlaces) {
+      estadoFrecuenciasRF_.enlaces = prevEnlaces;
+      renderizarPistasYTablaRF_();
+      if (prevDom && nodoKey && typeof TeleOpsStore !== 'undefined') TeleOpsStore.setDomain(nodoKey, prevDom, false);
+    }
     notificarRF_('Error eliminando radio AP: ' + (err && err.message ? err.message : err), true);
   }
 }
