@@ -4,6 +4,19 @@
 
 ---
 
+## [AUDITORÍA CONTINUA WAVE 2 M29–M44 - Nov 2026] - VERSIÓN 93 (@93): `obtenerHeadersHoja_` O(1), POD `UND`/`MTS`, SUITE `.gs` 7/7 Y PARIDAD FULL-STACK `teleops-vue`
+- **Cierre Producción `SistemaGestionTickets PRINCIPAL/` (`v93` · `@93`):**
+  - `M32`–`M33` (`a3a2c9c`, `6650635`): Auditoría interactiva en Edge Headless CDP (`0` errores) + indexación O(1) histórica (`_Historico`) y caché de cabeceras `obtenerHeadersHoja_()` en `Core.gs`.
+  - `M38` (`45a2303`): Actualizado `renderizarPorTecnicoBodega_` en `Views_Bodega.html` para desglosar cantidades por técnico en `${totalUnd} UND` + condicional `+ ${totalMts} MTS`, validado visualmente en `capturas/nocturno_final/bodega_kpis_modal_falta_1440x900.png` (`0` errores de consola).
+  - `M39` (`645ad4b`): Erradicadas lecturas directas de fila 1 (`getRange(1, 1, 1, ...)`) en `Catalogos_Admin.gs`, `Modulo_Combustible.gs`, `Modulo_Frecuencias.gs` y `Seguridad_Sesion.gs`, reemplazadas por `obtenerHeadersHoja_()` con purga en `limpiarMemRowsCache_`. Desplegado en Google Apps Script (`28` archivos) creando versión **`@93`** en los 3 Deployment IDs productivos.
+  - `M42` (Suite Backend Node `vm`): Ejecutadas 7 pruebas automatizadas sobre los 9 `.gs` (`M42_ALL_PASSED count=7`): índice O(1) `Core.gs`, proyección DTO y privacidad `TECNICO`/`BODEGA`, autorización `PROGRAMACION` en `rechazarTicketJefe` y `Modulo_Combustible.gs`, Regla #7 en `calcularPuntosTipologia_`, `reportePuntosTecnicos` y `detalleLiquidacionTecnico`, colisiones RF vs `INACTIVO` en `Modulo_Frecuencias.gs`, y normalización `UND`/`MTS`/`KIT` + `EL CARMEN DE CHUCURI` en `Catalogos_Admin.gs`.
+- **Paridad Full-Stack `SistemaGestionTickets ENTORNO PRUEBAS/teleops-vue/` (`M29`–`M31`, `M34`–`M37`, `M40`–`M41`, `M43`):**
+  - `M29`–`M31`, `M34`–`M36`: Tipos Vite (`src/env.d.ts`), endpoint `/api/bodega/despachos` (`totalEquiposUnd` vs `totalMetrosCable`), `/api/bonificaciones` (Regla #7), `BonificacionesView.vue`, matriz RBAC estricta 8 roles en `auth.ts`/`navigation.ts`, badges vivos en `Sidebar.vue`, Centro Operativo en `Header.vue` y migración `hidden sm:` -> `max-sm:hidden` (`0` restantes).
+  - `M37`, `M40`–`M41`: `TeleOpsStore` multi-dominio SWR integrado en **8 vistas `.vue`** (`MesaTicketsView`, `ProgramacionView`, `AuditoriaView`, `BodegaView`, `SmartHubView`, `FrecuenciasView`, `FlotaView`, `CatalogosView`), endpoints `/api/tickets/:id/{cerrar,rechazar,auditar}` y normalización defensiva de respuestas GAS en `GasApiAdapter.ts`.
+  - `M43` (Verificación E2E + Edge CDP): `tsc --noEmit` (exit 0), `vite build`, `npm.cmd run build:gas` (`dist-gas/Index.html` `655.60 kB`), pruebas HTTP live contra Express + SQLite (`/api/tickets` `14`, despachos Bodega `+2 UND` / `+75 MTS`, transición `/rechazar` -> `/cerrar`, `/api/bonificaciones` excluyendo `INTERNO` Regla #7) y Edge Headless CDP sobre `dist-gas/Index.html` (`1440/1440` Desktop, `390/390` Mobile, `getO1Ms=0 ms`, `query200Ms=0 ms`, `upsert200Ms=0.4 ms`, `uncaught=0`, `consoleErrors=0`).
+
+---
+
 ## [AUDITORÍA NOCTURNA M01–M28 - Nov 2026] - VERSIÓN 91: CERO ESCANEOS O(N), SWR MULTI-DOMINIO (<1ms), `max-sm:hidden` Y PARIDAD `teleops-vue`
 - **Backend O(1) & Limpieza de Runtime (`M01`–`M10` · `8635a8c`..`b7452a5`):**
   - `M01` (`8635a8c`): Archivado `Migraciones.gs` fuera de raíz en `tools/migraciones/Migraciones_Historicas.gs` (excluido por `.claspignore`), dejando **9 archivos `.gs`** de runtime en Apps Script con stubs O(1) compatibles al final de `Core.gs`.
