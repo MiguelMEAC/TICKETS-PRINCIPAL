@@ -1200,7 +1200,7 @@ function obtenerOpcionesSelect(entidad, campo){
   const ult = hoja.getLastRow();
   const set = {};
   if (ult >= 2) {
-    const h = hoja.getRange(1, 1, 1, hoja.getLastColumn()).getValues()[0];
+    const h = obtenerHeadersHoja_(entidad);
     const idx = h.indexOf(campo);
     if (idx < 0) throw new Error('Columna no encontrada: ' + campo);
     const vals = hoja.getRange(2, idx + 1, ult - 1, 1).getValues();

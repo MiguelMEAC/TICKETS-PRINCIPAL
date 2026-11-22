@@ -244,7 +244,7 @@ function inicializarHojasCombustible_(forzar) {
       sh.setFrozenRows(1);
       limpiarMemRowsCache_(h.nombre, true);
     } else {
-      const cols = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(c => String(c || '').trim());
+      const cols = obtenerHeadersHoja_(h.nombre).map(c => String(c || '').trim());
       const faltantes = h.cabeceras.filter(c => !cols.includes(c));
       if (faltantes.length > 0) {
         sh.getRange(1, cols.length + 1, 1, faltantes.length).setValues([faltantes]).setFontWeight('bold');

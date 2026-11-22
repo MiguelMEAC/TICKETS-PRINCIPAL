@@ -29,11 +29,11 @@ function asegurarHojaFrecuencias_(ss) {
     try {
       const ultCol = sh.getLastColumn();
       if (ultCol > 0) {
-        const encabezados = sh.getRange(1, 1, 1, ultCol).getValues()[0];
+        const encabezados = obtenerHeadersHoja_('Frecuencias_Nodos');
         const idxAzimut = encabezados.findIndex(h => String(h || '').trim().toLowerCase() === 'azimut');
         if (idxAzimut >= 0) {
           sh.deleteColumn(idxAzimut + 1);
-          limpiarMemRowsCache_('Frecuencias_Nodos');
+          limpiarMemRowsCache_('Frecuencias_Nodos', true, true);
           invalidarCacheEntidad_('Frecuencias_Nodos');
         }
       }

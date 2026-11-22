@@ -294,9 +294,10 @@ function asegurarColumnaCedulaUsuarios_() {
     if (!sh) return;
     const ultCol = sh.getLastColumn();
     if (ultCol < 1) return;
-    const encabezados = sh.getRange(1, 1, 1, ultCol).getValues()[0].map(h => String(h || '').trim().toLowerCase());
+    const encabezados = obtenerHeadersHoja_('Usuarios').map(h => String(h || '').trim().toLowerCase());
     if (!encabezados.includes('cedula')) {
       sh.getRange(1, ultCol + 1).setValue('cedula').setFontWeight('bold');
+      limpiarMemRowsCache_('Usuarios', true);
       Logger.log('Columna cedula agregada exitosamente a hoja Usuarios');
     }
   } catch (e) {
