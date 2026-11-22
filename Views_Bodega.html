@@ -586,7 +586,7 @@ function renderizarPorTecnicoBodega_(cont, despachos) {
     (d.materiales || []).forEach(m => {
       if (esItemVirtualRetiro_(m)) return;
       const nom = m.nombre || 'Material';
-      const und = m.unidad || 'und';
+      const und = String(m.unidad || 'UND').toUpperCase().trim();
       const cant = Number(m.cantidad) || 0;
       const mk = nom.toLowerCase();
       if (!grupos[k].materialesConsolidados[mk]) {
@@ -596,13 +596,25 @@ function renderizarPorTecnicoBodega_(cont, despachos) {
     });
   });
 
+  const esCableMtsPod_ = (m) => {
+    const und = String(m?.unidad || '').toUpperCase().trim();
+    const nom = String(m?.nombre || '').toUpperCase().trim();
+    return und === 'MTS' || und === 'METROS' || und === 'MT' || nom.includes('CABLE') || nom.includes('FIBRA');
+  };
+
   const listaGrupos = Object.values(grupos).sort((a, b) => a.tecnico_nombre.localeCompare(b.tecnico_nombre));
 
   cont.innerHTML = `
     <div class="space-y-4">
       ${listaGrupos.map(g => {
         const matList = Object.values(g.materialesConsolidados);
-        const totalCant = matList.reduce((acc, m) => acc + m.cantidad, 0);
+        let totalUnd = 0;
+        let totalMts = 0;
+        matList.forEach(m => {
+          const cant = Number(m.cantidad) || 0;
+          if (esCableMtsPod_(m)) totalMts += cant;
+          else totalUnd += cant;
+        });
 
         return `
           <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
@@ -630,8 +642,13 @@ function renderizarPorTecnicoBodega_(cont, despachos) {
                 ` : ''}
                 <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-orange-50 border border-orange-200 text-orange-800">
                   <span class="material-symbols-outlined text-[15px] text-orange-500">inventory_2</span>
-                  <span>${totalCant} ítems totales</span>
+                  <span>${totalUnd} UND</span>
                 </span>
+                ${totalMts > 0 ? `
+                  <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-50 border border-emerald-200 text-emerald-800">
+                    <span>+ ${totalMts} MTS</span>
+                  </span>
+                ` : ''}
               </div>
             </div>
 
