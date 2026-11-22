@@ -150,8 +150,8 @@ function obtenerIndiceEntidadAdmin(entidad) {
     }
   } catch (e) {}
 
-  // Construcción del índice en UNA sola pasada sobre la única lectura de la hoja.
-  const registros = rows_(entidad);
+  // Construcción del índice en UNA sola pasada sobre tabla cacheada O(1).
+  const registros = tableCachedO1_(entidad, 300);
   const clave = config.clave;
   const campoF = MAPA_FILTROS_ENTIDAD_[entidad] || '';
   const conMunicipio = entidadTieneMunicipio_(entidad);
@@ -195,7 +195,7 @@ function reportePuntosTecnicos(filtros) {
     }
   } catch (_) {}
   if (!tecnicosLista.length) {
-    tecnicosLista = rows_('Tecnicos') || [];
+    tecnicosLista = tableCachedO1_('Tecnicos', 300) || [];
   }
 
   (tecnicosLista || []).forEach(t => {
@@ -215,7 +215,7 @@ function reportePuntosTecnicos(filtros) {
   });
 
   // Mapa de tickets vigentes en estado Cerrado (excluye Cancelados, reabiertos e Internos Regla #7)
-  const todosTickets = rows_('Tickets') || [];
+  const todosTickets = tableCachedO1_('Tickets', 120) || [];
   const ticketsCerradosMap = {};
   for (let i = 0; i < todosTickets.length; i++) {
     const tk = todosTickets[i];
@@ -229,7 +229,7 @@ function reportePuntosTecnicos(filtros) {
   }
 
   // 2. Acumular eventos de cierre con puntos auditados desde Asignaciones (orden inverso para deduplicar al cierre más reciente)
-  const asigs = rows_('Asignaciones') || [];
+  const asigs = tableCachedO1_('Asignaciones', 120) || [];
   const cierresVistos = {};
   for (let i = asigs.length - 1; i >= 0; i--) {
     const a = asigs[i];
@@ -303,7 +303,7 @@ function detalleLiquidacionTecnico(tecnicoId, filtros) {
   const tecIdStr = String(tecnicoId || '').trim();
   const tecNomStr = String(filtros.tecnicoNombre || '').trim().toLowerCase();
 
-  const todosTickets = rows_('Tickets') || [];
+  const todosTickets = tableCachedO1_('Tickets', 120) || [];
   const ticketsCerradosMap = {};
   for (let i = 0; i < todosTickets.length; i++) {
     const tk = todosTickets[i];
@@ -316,7 +316,7 @@ function detalleLiquidacionTecnico(tecnicoId, filtros) {
     }
   }
 
-  const asigs = rows_('Asignaciones') || [];
+  const asigs = tableCachedO1_('Asignaciones', 120) || [];
   const asignaciones = [];
   const cierresVistos = {};
 
@@ -353,8 +353,8 @@ function detalleLiquidacionTecnico(tecnicoId, filtros) {
   if (asignaciones.length > 0 && asignaciones[0].tecnico_nombre) {
     nombreTecnicoOficial = asignaciones[0].tecnico_nombre;
   } else if (tecIdStr) {
-    const tecsCat = (typeof catalogoActivo_ === 'function' ? catalogoActivo_('Tecnicos') : null) || rows_('Tecnicos') || [];
-    const tecRow = tecsCat.find(t => String(t.tecnico_id) === tecIdStr) || (rows_('Tecnicos') || []).find(t => String(t.tecnico_id) === tecIdStr);
+    const tecsCat = (typeof catalogoActivo_ === 'function' ? catalogoActivo_('Tecnicos') : null) || tableCachedO1_('Tecnicos', 300) || [];
+    const tecRow = leerFilaPorIdO1_('Tecnicos', 'tecnico_id', tecIdStr) || tecsCat.find(t => String(t.tecnico_id) === tecIdStr);
     if (tecRow && tecRow.nombre) nombreTecnicoOficial = tecRow.nombre;
   }
 
@@ -419,7 +419,7 @@ function guardarEntidadAdmin(entidad, datos) {
       const em = String(emailTec || '').toLowerCase().trim();
       if (!em || !em.includes('@')) return;
       try {
-        const usrs = rows_('Usuarios') || [];
+        const usrs = tableCachedO1_('Usuarios', 300) || [];
         const yaExiste = usrs.some(u => String(u.email || '').toLowerCase().trim() === em);
         if (!yaExiste) {
           append_('Usuarios', {
@@ -440,9 +440,8 @@ function guardarEntidadAdmin(entidad, datos) {
       } catch (ePrec) {}
     };
 
-    const registros = rows_(entidad);
     const clave = config.clave;
-    let existente = datos[clave] && registros.find(r => String(r[clave]) === String(datos[clave]));
+    const existente = datos[clave] ? leerFilaPorIdO1_(entidad, clave, datos[clave]) : null;
 
     if (existente) {
       config.campos.forEach(campo => {
@@ -467,7 +466,7 @@ function guardarEntidadAdmin(entidad, datos) {
     }
 
     if (entidad === 'Usuarios' && !datos.email) throw new Error('El correo del usuario es obligatorio.');
-    if (entidad !== 'Usuarios') datos[clave] = id_(config.prefijo, entidad, clave, registros);
+    if (entidad !== 'Usuarios') datos[clave] = id_(config.prefijo, entidad, clave);
     datos.activo = datos.activo || 'SI';
     if (config.campos.includes('fecha_creacion')) datos.fecha_creacion = new Date();
     append_(entidad, datos);
@@ -486,14 +485,14 @@ function desactivarEntidadAdmin(entidad, id, motivo) {
     const usuario = validarAccesoEntidadAdmin_(entidad);
     const config = ENTIDADES_ADMIN[entidad];
     if (!config || !id) throw new Error('Entidad o identificador inválido.');
-    const registro = rows_(entidad).find(r => String(r[config.clave]) === String(id));
+    const registro = leerFilaPorIdO1_(entidad, config.clave, id);
     if (!registro) throw new Error('Registro no encontrado.');
     if (entidad === 'Usuarios' && String(registro.email).toLowerCase() === usuario.email) throw new Error('No puede desactivar su propio usuario administrador.');
     update_(entidad, registro._row, { activo: 'NO' });
     audit_(usuario, entidad, id, 'BAJA_LOGICA', 'activo', registro.activo, 'NO', motivo || 'Baja administrativa');
     if (entidad === 'Tecnicos' && registro.email) {
       try {
-        const uTec = (rows_('Usuarios') || []).find(u => String(u.email || '').toLowerCase().trim() === String(registro.email).toLowerCase().trim());
+        const uTec = (tableCachedO1_('Usuarios', 300) || []).find(u => String(u.email || '').toLowerCase().trim() === String(registro.email).toLowerCase().trim());
         if (uTec) update_('Usuarios', uTec._row, { activo: 'NO' });
       } catch (_) {}
     }
@@ -521,7 +520,7 @@ function listarEntidadAdminPaginado(entidad, opciones) {
     ? _memRowsCache_[entidad]
     : (typeof cacheGetGrandes_ === 'function' ? cacheGetGrandes_('rows_admin_v1_' + entidad) : null);
   if (!Array.isArray(registros)) {
-    registros = rows_(entidad);
+    registros = tableCachedO1_(entidad, 300);
     if (Array.isArray(registros) && registros.length > 0 && typeof cachePutGrandes_ === 'function') {
       cachePutGrandes_('rows_admin_v1_' + entidad, registros, 600);
     }
@@ -575,7 +574,7 @@ function listarEntidadAdminPaginado(entidad, opciones) {
     try { const hit = CacheService.getScriptCache().get('puntajes_tecnicos'); if (hit) puntajes = JSON.parse(hit); } catch (e) {}
     if (!puntajes) {
       puntajes = {};
-      rows_('Asignaciones').forEach(a => {
+      (tableCachedO1_('Asignaciones', 120) || []).forEach(a => {
         if (['CIERRE', 'CIERRE_AUDITADO'].includes(a.evento)) puntajes[a.tecnico_id] = (puntajes[a.tecnico_id] || 0) + Number(a.puntos_otorgados || 0);
       });
       try { CacheService.getScriptCache().put('puntajes_tecnicos', JSON.stringify(puntajes), 300); } catch (e) {}
@@ -628,7 +627,7 @@ function propagarCambiosEntidadATickets_(usuario, entidad, idEntidad, existente,
   const idBuscado = norm(idStr);
   const nomViejoBuscado = norm(viejoNombre);
 
-  const tickets = rows_('Tickets') || [];
+  const tickets = tableCachedO1_('Tickets', 120) || [];
   let sincronizados = 0;
 
   tickets.forEach(t => {
@@ -664,21 +663,21 @@ function propagarCambiosEntidadATickets_(usuario, entidad, idEntidad, existente,
   if (entidad === 'Infraestructura' && nombreCambio) {
     try {
       // 1. Clientes
-      const clis = rows_('Clientes') || [];
+      const clis = tableCachedO1_('Clientes', 300) || [];
       clis.forEach(c => {
         if (c._row && norm(c.nodo) === nomViejoBuscado) {
           update_('Clientes', c._row, { nodo: nuevoNombre });
         }
       });
       // 2. Escuelas
-      const escs = rows_('Escuelas') || [];
+      const escs = tableCachedO1_('Escuelas', 300) || [];
       escs.forEach(e => {
         if (e._row && norm(e.nodo) === nomViejoBuscado) {
           update_('Escuelas', e._row, { nodo: nuevoNombre });
         }
       });
       // 3. Frecuencias_Nodos
-      const frqs = rows_('Frecuencias_Nodos') || [];
+      const frqs = tableCachedO1_('Frecuencias_Nodos', 300) || [];
       frqs.forEach(f => {
         if (f._row && norm(f.nodo_nombre) === nomViejoBuscado) {
           update_('Frecuencias_Nodos', f._row, { nodo_nombre: nuevoNombre, fecha_actualizacion: new Date(), actualizado_por: usuario.email || 'ADMIN' });
@@ -730,7 +729,7 @@ function catalogoActivo_(hoja){
     }
   } catch (e) {}
 
-  let regs = rows_(hoja).filter(x => String(x.activo).toUpperCase() === 'SI');
+  let regs = tableCachedO1_(hoja, 300).filter(x => String(x.activo).toUpperCase() === 'SI');
   if (hoja === 'Materiales') {
     regs = regs.map(m => ({
       material_id: m.material_id,
@@ -930,7 +929,7 @@ function expandirMapaEntidades_(lista) {
 }
 
 // FUENTE ÚNICA MAESTRA DE ENTIDADES (ZONAS, COORDENADAS Y CONTACTOS)
-// Carga en 3 lecturas totales getDataRange() (en vez de 50+ getRange) y
+// Carga en 3 lecturas por rango exacto (en vez de 50+ llamadas individuales) y
 // almacena en caché distribuido de 30 min. Expansión ultra-rápida en RAM (< 15 ms).
 function maestroEntidades_() {
   if (_memMaestroEntidades) return _memMaestroEntidades;
@@ -944,8 +943,10 @@ function maestroEntidades_() {
 
     const leerHoja = (hoja, prefijo, colId, colsTel, colsZona, colNom, colSede) => {
       const sh = sh_(hoja);
-      const vals = sh.getDataRange().getValues();
-      if (vals.length < 2) return;
+      const lr = sh.getLastRow();
+      const lc = sh.getLastColumn();
+      if (lr < 2 || lc < 1) return;
+      const vals = sh.getRange(1, 1, lr, lc).getValues();
       const headers = vals[0].map(nombreCol_);
       const iId = headers.indexOf(colId);
       if (iId < 0) return;
@@ -1065,7 +1066,7 @@ function obtenerCatalogo(nombre, opciones){
     // por lo que se lee la hoja directa; clientes/escuelas usan la caché de
     // catálogo activo (filas completas ya filtradas por activo='SI').
     const base = (nombre === 'infraestructura')
-      ? rows_('Infraestructura').filter(x => String(x.activo).toUpperCase() === 'SI')
+      ? tableCachedO1_('Infraestructura', 300).filter(x => String(x.activo).toUpperCase() === 'SI')
       : catalogoActivo_(hoja);
 
     let regs = [];
