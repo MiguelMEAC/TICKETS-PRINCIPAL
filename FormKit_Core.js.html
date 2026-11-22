@@ -788,11 +788,11 @@
                 </div>
                 <div class="flex items-center gap-2">
                   <span class="text-[11px] text-slate-500">OCA TICS Suite · LockService::MutexEnabled (V8) · <span class="font-data-mono text-slate-700 font-bold">Ctrl+Enter ↵</span></span>
-                  ${layoutTipo === 'bento-7-5' ? `<span id="fkDraftTelemetry" class="text-[11px] text-emerald-600 font-semibold hidden sm:inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>Borrador auto-guardado · 0ms</span>` : ''}
+                  ${layoutTipo === 'bento-7-5' ? `<span id="fkDraftTelemetry" class="text-[11px] text-emerald-600 font-semibold max-sm:hidden inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>Borrador auto-guardado · 0ms</span>` : ''}
                 </div>
               </div>
             </div>
-            <button type="button" class="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer" onclick="Swal.close()" title="Cerrar">
+            <button type="button" class="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer" onclick="Swal.close()" title="Cerrar">
               <span class="material-symbols-outlined text-[20px]">close</span>
             </button>
           </div>
@@ -802,17 +802,17 @@
   function generarFooterBentoHtml_(esquema) {
     return `        <div class="fk-bento-footer flex items-center justify-between p-3 px-4 sm:p-4 sm:px-6 bg-surface-container-lowest border-t border-surface-container sticky bottom-0 z-30">
             <div class="flex items-center gap-2">
-              <button type="button" class="btn-fk-cancel px-3 sm:px-4 py-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 text-xs font-semibold transition-colors cursor-pointer" onclick="Swal.close()">
+              <button type="button" class="btn-fk-cancel min-h-[44px] px-3 sm:px-4 py-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 text-xs font-semibold transition-colors cursor-pointer" onclick="Swal.close()">
                 ${escapeHtml(esquema.textoCancelar || 'Cancelar')}
               </button>
-              ${esquema.botonBorrador ? `<button type="button" id="fk-btn-draft" class="px-3 py-2 rounded-lg bg-surface-container text-on-surface text-xs font-semibold hover:bg-surface-container-high transition-colors flex items-center gap-1" title="Guardar borrador en memoria local"><span class="material-symbols-outlined text-[16px]">save</span><span>Guardar Borrador</span></button>` : ''}
+              ${esquema.botonBorrador ? `<button type="button" id="fk-btn-draft" class="min-h-[44px] px-3 py-2 rounded-lg bg-surface-container text-on-surface text-xs font-semibold hover:bg-surface-container-high transition-colors flex items-center gap-1" title="Guardar borrador en memoria local"><span class="material-symbols-outlined text-[16px]">save</span><span>Guardar Borrador</span></button>` : ''}
             </div>
             <div class="flex items-center gap-4">
-              <div class="hidden sm:flex flex-col text-right">
+              <div class="max-sm:hidden flex flex-col text-right">
                 <span class="text-[11px] text-emerald-600 font-semibold">Validación FormKit: Completa</span>
                 <span class="font-data-mono text-[10px] text-slate-400">LockService(30000ms)</span>
               </div>
-              <button type="button" class="btn-fk-confirm px-4 sm:px-5 py-2.5 rounded-lg bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 transition-all shadow-md flex items-center gap-2 cursor-pointer" id="fk-btn-submit">
+              <button type="button" class="btn-fk-confirm min-h-[44px] px-4 sm:px-5 py-2.5 rounded-lg bg-[#0B132B] text-white text-xs font-bold hover:bg-slate-800 transition-all shadow-md flex items-center gap-2 cursor-pointer" id="fk-btn-submit">
                 <span class="material-symbols-outlined text-[18px]">check_circle</span>
                 <span>${escapeHtml(esquema.textoGuardar || 'Guardar Registro')}</span>
               </button>
@@ -1321,12 +1321,19 @@
         const tipo = sincronizarTipo();
         if (!TF_CATALOGO_ENTIDAD[tipo]) return;
         if (!catalogoLocal.length && !isFetching) {
-          isFetching = true;
-          const seq = ++reqSeq;
-          let res = [];
-          try { res = await api('obtenerCatalogo', TF_CATALOGO_ENTIDAD[tipo], { esLigero: true }); } catch (_) { res = []; }
-          if (seq === reqSeq) catalogoLocal = Array.isArray(res) ? res : [];
-          isFetching = false;
+          const storeCat = (typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.getCatalog === 'function')
+            ? TeleOpsStore.getCatalog(TF_CATALOGO_ENTIDAD[tipo] + '_ligero')
+            : null;
+          if (Array.isArray(storeCat) && storeCat.length) {
+            catalogoLocal = storeCat;
+          } else {
+            isFetching = true;
+            const seq = ++reqSeq;
+            let res = [];
+            try { res = await api('obtenerCatalogo', TF_CATALOGO_ENTIDAD[tipo], { esLigero: true }); } catch (_) { res = []; }
+            if (seq === reqSeq) catalogoLocal = Array.isArray(res) ? res : [];
+            isFetching = false;
+          }
         }
         renderLista(inputVal);
       };
@@ -2344,6 +2351,14 @@
         entidadesCache[dom] = indexarEntidadesBusqueda_(dom, enEstado);
       }
       if (!Array.isArray(entidadesCache[dom])) {
+        const memStoreCat = (typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.getCatalog === 'function')
+          ? TeleOpsStore.getCatalog(catKey + '_ligero')
+          : null;
+        if (Array.isArray(memStoreCat) && memStoreCat.length && !fueInvalidado) {
+          entidadesCache[dom] = indexarEntidadesBusqueda_(dom, memStoreCat);
+        }
+      }
+      if (!Array.isArray(entidadesCache[dom])) {
         try {
           const rawLS = localStorage.getItem(storageKey);
           if (rawLS) {
@@ -3226,7 +3241,11 @@
             mostrarToast_('✓ Guardando modificaciones de ' + ticketIdEdit + '...');
           }
 
-          // 2. Mutación local optimista en memoria
+          // 2. Mutación local optimista en memoria + TeleOpsStore
+          if (typeof TeleOpsStore !== 'undefined' && TeleOpsStore.ticketsMap) {
+            const stCur = TeleOpsStore.getTicket(ticketIdEdit);
+            if (stCur) TeleOpsStore.upsertTickets([Object.assign({}, stCur, payloadEdit, { _optimistic: true })]);
+          }
           if (typeof dashboardTicketsState !== 'undefined' && Array.isArray(dashboardTicketsState.ticketsActuales)) {
             const tFound = dashboardTicketsState.ticketsActuales.find(x => x.ticket_id === ticketIdEdit);
             if (tFound) {
@@ -3332,7 +3351,10 @@
           navegar('consultar');
         }
 
-        // 3. Inserción local instantánea en memoria sin esperas de red
+        // 3. Inserción local instantánea en memoria + TeleOpsStore sin esperas de red
+        if (typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.upsertTickets === 'function') {
+          TeleOpsStore.upsertTickets([ticketOpt]);
+        }
         if (typeof dashboardTicketsState !== 'undefined') {
           if (!Array.isArray(dashboardTicketsState.ticketsActuales)) dashboardTicketsState.ticketsActuales = [];
           dashboardTicketsState.ticketsActuales.unshift(ticketOpt);
