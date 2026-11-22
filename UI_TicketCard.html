@@ -156,11 +156,13 @@ function renderizarTicketCardUniversal_(t, opts = {}) {
   const glowMap = { PENDIENTE: 'border-l-4 border-l-amber-500', PROGRAMADO: 'border-l-4 border-l-brand-600', PENDIENTE_REPROGRAMACION: 'border-l-4 border-l-rose-600', AUDITAR: 'border-l-4 border-l-amber-600', CERRADO: 'border-l-4 border-l-emerald-500', CANCELADO: 'border-l-4 border-l-rose-500', EN_ESPERA: 'border-l-4 border-l-amber-500' };
   const glowClass = glowMap[estNorm] || 'border-l-4 border-l-slate-300';
 
-  // Prioridad con estilo pill idéntico a Mesa de Tickets
-  const prio = String(t.prioridad || 'Media').trim();
+  // Prioridad con estilo pill idéntico a Mesa de Tickets (insensible a mayúsculas y tildes)
+  const prioRaw = String(t.prioridad || 'Media').trim();
+  const prioNorm = prioRaw.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+  const prio = prioNorm === 'CRITICA' ? 'CRÍTICA' : (prioNorm === 'ALTA' ? 'ALTA' : (prioNorm === 'MEDIA' ? 'MEDIA' : (prioNorm === 'BAJA' ? 'BAJA' : prioRaw)));
   let prioClass = 'bg-surface-container text-on-surface-variant border-outline-variant/30';
-  if (prio === 'Alta' || prio === 'Crítica') prioClass = 'bg-rose-50 text-rose-800 border-rose-200 font-bold';
-  else if (prio === 'Media') prioClass = 'bg-amber-50 text-amber-800 border-amber-200 font-semibold';
+  if (prioNorm === 'ALTA' || prioNorm === 'CRITICA') prioClass = 'bg-rose-50 text-rose-800 border-rose-200 font-bold';
+  else if (prioNorm === 'MEDIA') prioClass = 'bg-amber-50 text-amber-800 border-amber-200 font-semibold';
 
   const esRetiroCard = !!t.es_retiro || /RETIRO BODEGA/i.test(String(t.descripcion || '')) || /DESINSTAL/i.test(String(t.actividad_nombre || ''));
 

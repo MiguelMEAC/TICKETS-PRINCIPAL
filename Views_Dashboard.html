@@ -258,7 +258,8 @@
         const q = String(dashboardTicketsState.buscar || '').toLowerCase().trim();
         const est = String(dashboardTicketsState.estado || '').toUpperCase().trim();
         const zn = String(dashboardTicketsState.zona || '').toUpperCase().trim();
-        const prio = String(dashboardTicketsState.prioridad || '').toUpperCase().trim();
+        const normSinTilde_ = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim();
+        const prio = normSinTilde_(dashboardTicketsState.prioridad);
         const tp = String(dashboardTicketsState.tipo || '').toUpperCase().trim();
 
         const filtrados = base.filter(t => {
@@ -279,9 +280,9 @@
           }
 
           if (prio && prio !== 'TODAS' && prio !== 'TODOS' && prio !== '') {
-            const tPrio = String(t.prioridad || '').toUpperCase().trim();
+            const tPrio = normSinTilde_(t.prioridad);
             if (prio === 'ALTA_CRITICA') {
-              if (tPrio !== 'ALTA' && tPrio !== 'CRITICA' && tPrio !== 'CRÍTICA') return false;
+              if (tPrio !== 'ALTA' && tPrio !== 'CRITICA') return false;
             } else if (tPrio !== prio) {
               return false;
             }

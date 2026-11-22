@@ -4,6 +4,18 @@
 
 ---
 
+## [AUDITORÍA CONTINUA WAVE 13 M96–M100 - Nov 2026] - VERSIÓN 101 (@101): PARIDAD 100% CSSOM RESPONSIVE (`MISSING=0`), BADGES `CRÍTICA`/`ALTA`, SUITE `31/31` Y PANEL NOTIFICACIONES
+- **Cierre Total CSSOM Responsive (`16 -> 0` Faltantes) & Badges Prioridad (`M96`):**
+  - `CSS_Bundle.html:1323-1344`: agregadas las 16 reglas responsivas faltantes dentro de `@media (min-width: 640px)` (`.sm\:gap-3\.5`, `.sm\:h-11`, `.sm\:w-11`, `.sm\:w-9`, `.sm\:w-64`, `.sm\:min-h-0`, `.sm\:min-h-\[26px\]`, `.sm\:min-h-\[28px\]`, `.sm\:min-w-\[28px\]`, `.sm\:px-4\.5`, `.sm\:py-0\.5`, `.sm\:py-1\.5`, `.sm\:py-5`, `.sm\:space-y-5`, `.sm\:text-\[14px\]`, `.sm\:text-\[19px\]`), alcanzando **`MISSING_CSSOM_BP_COUNT=0`** en las 17 vistas HTML y restaurando botones compactos (`32px`) en desktop manteniendo `44px` táctil en móvil.
+  - `UI_TicketCard.html:159-166`: normalización de prioridad insensible a mayúsculas/tildes (`CRITICA`/`Crítica` -> `CRÍTICA` rose, `ALTA` -> `ALTA` rose, `MEDIA` -> `MEDIA` ámbar).
+  - `Views_Dashboard.html:261-289`: filtro local de prioridad normalizado sin tildes (`normSinTilde_`) para emparejar `'Crítica'` del selector con `'CRITICA'`.
+- **Suite `31/31` (`M97`), Certificación Multi-Resolución (`M98`–`M99`) & Gatekeeper CSSOM (`M100`):**
+  - `m97_vm_suite.mjs`: ampliada suite a **`31/31 PASS`** (`UNIT_TESTS_PASSED=31/31 FAILED=0`), añadiendo `reasignarTecnicoVehiculoFlota` + `desactivarVehiculoFlota` (con guarda duplicada), `marcarNovedadVisitaTicket` (`VISITA_NOVEDAD` `0 pts`), filtro de prioridad sin tilde y proyección DTO `BODEGA` redactando PII/GPS.
+  - Chrome Headless CDP (`M98_CDP_ALL_PASSED=true`, `totalIssues=0`): verificados `copyH=32px` desktop vs `copyH=44px` móvil, filtro `'Crítica'`, badges `CRÍTICA`/`ALTA` en Mesa de Tickets y Programación, y apertura limpia del Centro de Notificaciones In-App (`notificaciones_panel_1440x900.png`). Inspeccionadas en 4 cuadrantes `mesa_tickets_desktop_1440x900.png`, `programacion_desktop_1440x900.png`, `notificaciones_panel_1440x900.png` y `mesa_tickets_mobile_390x844.png`.
+  - Gatekeeper `m100_gatekeeper.mjs`: **`M100_GATEKEEPER_ALL_PASSED=true`** (`MISSING_CSSOM_BP_COUNT=0`, `SYNTAX_CHECK ok=54 err=0`, `ALL_SCRIPTS_COMBINED_OK=true count=45`) y despliegue productivo **`@101`** en los 3 Deployment IDs.
+
+---
+
 ## [AUDITORÍA CONTINUA WAVE 12 M91–M95 - Nov 2026] - VERSIÓN 100 (@100): CERO HEX PURPLE/INDIGO RF, CASCADE `sm:max-w-none`, SIGLAS TÉCNICAS `RF` Y SUITE `28/28`
 - **Erradicación Hex Purple/Indigo & Cards RF sin Truncamiento (`M91`):**
   - `Views_Frecuencias.html:393,395`: reemplazados colores heredados `#4338ca`/`#e0e7ff`/`#c7d2fe` (`UNII-2C`) y `#7e22ce`/`#f3e8ff`/`#e9d5ff` (`UNII-5`) en el SVG AirView 5 GHz por paleta corporativa OCA TICS (Navy/Slate `#0B132B` + Esmeralda `#047857`).
