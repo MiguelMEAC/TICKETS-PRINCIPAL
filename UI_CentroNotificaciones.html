@@ -6,8 +6,8 @@
     <div class="flex items-center gap-2 min-w-0">
       <span class="material-symbols-outlined text-[20px] text-orange-400">notifications_active</span>
       <div class="min-w-0">
-        <h3 class="font-bold text-xs sm:text-sm leading-tight truncate">Centro de Notificaciones</h3>
-        <p id="subtituloCentroNotif" class="text-[10px] text-slate-300 font-mono truncate">Alertas activas y operativas</p>
+        <h3 class="font-bold text-xs sm:text-sm leading-tight truncate" title="Centro de Notificaciones">Notificaciones</h3>
+        <p id="subtituloCentroNotif" class="text-[10px] text-slate-300 font-mono truncate">Alertas operativas</p>
       </div>
     </div>
     <div class="flex items-center gap-1.5 shrink-0">
@@ -297,7 +297,7 @@
         _notifsCache_ = res.notificaciones;
         var sub = document.getElementById('subtituloCentroNotif');
         if (sub && res.rol) {
-          sub.textContent = 'Bandeja activa · Rol: ' + res.rol;
+          sub.textContent = 'Rol: ' + res.rol;
         }
         renderizarListaNotificaciones_();
 

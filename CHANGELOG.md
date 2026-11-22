@@ -4,6 +4,21 @@
 
 ---
 
+## [AUDITORÍA CONTINUA WAVE 14 M101–M105 - Nov 2026] - VERSIÓN 102 (@102): DEDUPLICACIÓN NOTIFICACIONES, CABECERA SIN CORTE, 100% CSSOM TIMELINE/TABLAS Y SUITE 34/34
+- **Deduplicación y Reglas Notificaciones (`Notificaciones.gs` L414–L583):**
+  - Deduplicación por llave compuesta `ticket_id|tipo` (`vistosTipo`) además de `obj.id` en `agregarNotif_`, eliminando duplicados entre Pasada 1 (`Asignaciones`) y Pasada 2 (`Tickets`) sin perder el resumen de materiales (`extra`) en `OPS_PROG_`.
+  - Sustitución de etiqueta proscrita `'purple'` por `'amber'` en `AUDIT_REQ_` y normalización de fallback unidad `'und'` -> `'UND'`.
+- **Panel Centro de Notificaciones Sin Truncamiento (`UI_CentroNotificaciones.html` L9–L10, L300):**
+  - Etiqueta corta `Notificaciones` (`title="Centro de Notificaciones"`) y subtítulo dinámico `Alertas operativas` / `'Rol: ' + res.rol` evitando cortes `"Centro de Notifica..."` y `"Bandeja activa · Rol: AD..."` tanto en desktop `1440x900` como en móvil `390x844`.
+- **Paridad 100% CSSOM Timeline Negativo y Tablas (`CSS_Bundle.html`):**
+  - Añadidas clases arbitrarias con prefijo negativo `.-left-\[17px\]`, `.-left-\[24px\]` y breakpoint `@media (min-width: 640px)` `.sm\:-left-\[23px\]`, `.sm\:-left-\[30px\]`, `.sm\:p-1`, `.sm\:py-3`, más utilidades de tabla `.min-w-\[110px\]`, `.min-w-\[130px\]`, `.min-w-\[160px\]`, `.min-w-\[720px\]`, `.max-w-\[240px\]` y `.max-w-\[280px\]` (`MISSING_CSSOM_BP_COUNT=0`, `MISSING_CSSOM_ARB_COUNT=0`).
+- **Compuertas & Verificación (`M102`–`M105`):**
+  - Suite `m102_vm_suite.mjs`: `34/34 PASS` (`0` fallos; cubre deduplicación notificaciones, color `'amber'`, RBAC `BODEGA`/`TECNICO`, `'UND'` y siglas RF/NOC/ONU).
+  - Auditoría Chrome Headless CDP (`m103_wave14_cdp.mjs`): `4` capturas (`notificaciones_panel_1440x900.png`, `smarthub_timeline_desktop_1440x900.png`, `reportes_detalle_auditar_1440x900.png`, `notificaciones_mobile_390x844.png`) con `totalIssues=0` (`0` errores consola/HTTP/RPC).
+  - Despliegue unificado a **`@102`** en los 3 Deployment IDs productivos GAS.
+
+---
+
 ## [AUDITORÍA CONTINUA WAVE 13 M96–M100 - Nov 2026] - VERSIÓN 101 (@101): PARIDAD 100% CSSOM RESPONSIVE (`MISSING=0`), BADGES `CRÍTICA`/`ALTA`, SUITE `31/31` Y PANEL NOTIFICACIONES
 - **Cierre Total CSSOM Responsive (`16 -> 0` Faltantes) & Badges Prioridad (`M96`):**
   - `CSS_Bundle.html:1323-1344`: agregadas las 16 reglas responsivas faltantes dentro de `@media (min-width: 640px)` (`.sm\:gap-3\.5`, `.sm\:h-11`, `.sm\:w-11`, `.sm\:w-9`, `.sm\:w-64`, `.sm\:min-h-0`, `.sm\:min-h-\[26px\]`, `.sm\:min-h-\[28px\]`, `.sm\:min-w-\[28px\]`, `.sm\:px-4\.5`, `.sm\:py-0\.5`, `.sm\:py-1\.5`, `.sm\:py-5`, `.sm\:space-y-5`, `.sm\:text-\[14px\]`, `.sm\:text-\[19px\]`), alcanzando **`MISSING_CSSOM_BP_COUNT=0`** en las 17 vistas HTML y restaurando botones compactos (`32px`) en desktop manteniendo `44px` táctil en móvil.

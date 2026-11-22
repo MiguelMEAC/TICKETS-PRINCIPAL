@@ -413,10 +413,14 @@ function obtenerNotificacionesInApp() {
   const asignaciones = tableCachedO1_('Asignaciones', 120) || [];
   const items = [];
   const vistos = {};
+  const vistosTipo = {};
 
   function agregarNotif_(obj) {
     if (!obj || !obj.id || vistos[obj.id]) return;
+    const claveTipo = (obj.ticket_id && obj.tipo) ? (String(obj.ticket_id).trim() + '|' + String(obj.tipo).trim()) : '';
+    if (claveTipo && vistosTipo[claveTipo]) return;
     vistos[obj.id] = true;
+    if (claveTipo) vistosTipo[claveTipo] = true;
     items.push(obj);
   }
 
@@ -454,7 +458,7 @@ function obtenerNotificacionesInApp() {
     try {
       const parsed = typeof rawMat === 'string' ? JSON.parse(rawMat) : rawMat;
       if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed.map(function(m) { return (m.nombre || 'Material') + ' (' + (m.cantidad || 1) + ' ' + (m.unidad || 'und') + ')'; }).join(', ');
+        return parsed.map(function(m) { return (m.nombre || 'Material') + ' (' + (m.cantidad || 1) + ' ' + (m.unidad || 'UND') + ')'; }).join(', ');
       }
     } catch (_) {}
     return '';
@@ -525,14 +529,14 @@ function obtenerNotificacionesInApp() {
       } else if (rol === 'TECNICO' && miTecId && aTecIds.includes(miTecId)) {
         crearItem_('TEC_PROG_' + tid + '_' + fProg, tid, 'AGENDA', 'Orden Asignada', 'calendar_month', 'blue', false, 'Orden en tu Ruta', entNom + (tk.zona ? ' (' + tk.zona + ')' : ''), 'Visita programada para ' + fProg + (hProg ? ' ' + hProg : ''), matResumen ? '📦 ' + matResumen : '', fReg, tk.estado || 'Programado');
       } else if (['ADMIN', 'PROGRAMACION', 'JEFE_SOPORTE', 'JEFE_NOC', 'SOPORTE', 'NOC'].includes(rol)) {
-        crearItem_('OPS_PROG_' + tid + '_' + fProg, tid, 'AGENDA', 'Agendada', 'event_available', 'blue', false, 'Orden Agendada', entNom, 'Cuadrilla: ' + tecNom + ' · Fecha: ' + fProg + (hProg ? ' ' + hProg : ''), '', fReg, tk.estado || 'Programado');
+        crearItem_('OPS_PROG_' + tid + '_' + fProg, tid, 'AGENDA', 'Agendada', 'event_available', 'blue', false, 'Orden Agendada', entNom, 'Cuadrilla: ' + tecNom + ' · Fecha: ' + fProg + (hProg ? ' ' + hProg : ''), matResumen ? '📦 ' + matResumen : '', fReg, tk.estado || 'Programado');
       }
     }
 
     // C) ENVIADO A AUDITORÍA
     if (ev === 'AUDITORIA_SOLICITADA' || String(tk.estado || '') === 'Auditar') {
       if (['ADMIN', 'JEFE_SOPORTE', 'JEFE_NOC', 'PROGRAMACION'].includes(rol)) {
-        crearItem_('AUDIT_REQ_' + tid, tid, 'AUDITORIA', 'Auditoría', 'verified', 'purple', false, 'Pendiente de Auditoría', entNom, 'Ejecutado por ' + tecNom + '. Listo para revisión de evidencias.', '', fReg, tk.estado || 'Auditar');
+        crearItem_('AUDIT_REQ_' + tid, tid, 'AUDITORIA', 'Auditoría', 'verified', 'amber', false, 'Pendiente de Auditoría', entNom, 'Ejecutado por ' + tecNom + '. Listo para revisión de evidencias.', '', fReg, tk.estado || 'Auditar');
       }
     }
 
@@ -577,7 +581,7 @@ function obtenerNotificacionesInApp() {
       crearItem_('TK_REPROG_' + tid, tid, 'FALTA_MATERIAL', 'Reagendar', 'warning', 'rose', true, 'Reprogramación Pendiente', entNom, 'La orden requiere reagendamiento operativo o gestión de materiales.', matResumen ? '📦 ' + matResumen : '', fAct, est);
     }
     if (est === 'Auditar' && ['ADMIN', 'JEFE_SOPORTE', 'JEFE_NOC', 'PROGRAMACION'].includes(rol)) {
-      crearItem_('AUDIT_REQ_' + tid, tid, 'AUDITORIA', 'Auditoría', 'verified', 'purple', true, 'Pendiente de Auditoría', entNom, 'Ejecutado por ' + tecNom + '. Listo para revisión de evidencias.', '', fAct, est);
+      crearItem_('AUDIT_REQ_' + tid, tid, 'AUDITORIA', 'Auditoría', 'verified', 'amber', true, 'Pendiente de Auditoría', entNom, 'Ejecutado por ' + tecNom + '. Listo para revisión de evidencias.', '', fAct, est);
     }
     if (est === 'Programado' && ['ADMIN', 'PROGRAMACION', 'JEFE_SOPORTE', 'JEFE_NOC', 'SOPORTE', 'NOC'].includes(rol)) {
       crearItem_('TK_PROG_' + tid, tid, 'AGENDA', 'Agendada', 'event_available', 'blue', false, 'Orden Programada', entNom, 'Cuadrilla: ' + tecNom + (fProg ? ' · Visita: ' + fProg : ''), matResumen ? '📦 ' + matResumen : '', fAct, est);
