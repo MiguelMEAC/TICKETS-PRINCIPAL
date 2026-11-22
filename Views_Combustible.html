@@ -2245,7 +2245,7 @@ function renderizarGraficosReporteFlota_() {
                 <strong class="text-slate-900 font-semibold truncate max-w-[220px] sm:max-w-[320px]">${esc(r.nombre)}</strong>
                 <span class="font-data-mono text-[10.5px] font-bold text-primary bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200">#${esc(r.placa)}</span>
                 ${badgeType}
-                <span class="text-[10px] text-slate-400 font-mono hidden md:inline">• ${esc(r.zona_base || 'General')}</span>
+                <span class="text-[10px] text-slate-400 font-mono max-md:hidden inline">• ${esc(r.zona_base || 'General')}</span>
               </div>
               <div class="flex items-center gap-2 self-end sm:self-auto shrink-0 font-data-mono">
                 <span class="text-xs font-bold text-slate-900 [font-variant-numeric:tabular-nums]">${kmVal.toLocaleString('es-CO')} Km</span>

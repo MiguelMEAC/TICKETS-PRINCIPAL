@@ -291,7 +291,7 @@ function _actualizarEnlacesNavegacionConOrigen_(uLat, uLng) {
 
 function activarUbicacionTecnicoMiniMapa_(callbackExito) {
   if (!navigator.geolocation) {
-    if (typeof mostrarToast === 'function') mostrarToast('Tu navegador no soporta geolocalización GPS', 'warning');
+    if (typeof mostrarToast_ === 'function') mostrarToast_('Tu navegador no soporta geolocalización GPS', 'warning');
     return;
   }
   const lblGps = document.getElementById('labelMiniMapGpsUser');

@@ -182,7 +182,7 @@
   }
 
   // Toast flotante animado de feedback
-  function mostrarToast_(mensaje) {
+  function mostrarToast_(mensaje, tipo) {
     const t = document.getElementById('copy-toast');
     const m = document.getElementById('toast-message');
     if (t && m) {
@@ -194,7 +194,8 @@
         t.classList.add('opacity-0', 'pointer-events-none', 'translate-y-3');
       }, 2200);
     } else if (typeof Swal !== 'undefined') {
-      Swal.mixin({ toast: true, position: 'bottom-end', showConfirmButton: false, timer: 1800 }).fire({ icon: 'success', title: mensaje });
+      const iconSafe = ['success', 'warning', 'error', 'info'].includes(tipo) ? tipo : 'success';
+      Swal.mixin({ toast: true, position: 'bottom-end', showConfirmButton: false, timer: 1800 }).fire({ icon: iconSafe, title: mensaje });
     }
   }
 
@@ -450,6 +451,7 @@
 window.copiarTelefono_ = copiarTelefono_;
 window.copiarTexto_ = copiarTexto_;
 window.mostrarToast_ = mostrarToast_;
+window.mostrarToast = mostrarToast_;
 window.parsearFechaUniversal_ = parsearFechaUniversal_;
 window.calcularAntiguedadTicket_ = calcularAntiguedadTicket_;
 window.generarUrlGoogleMaps_ = generarUrlGoogleMaps_;

@@ -954,8 +954,8 @@ async function confirmarFaltaMaterial_() {
     const msgErr = 'Por favor selecciona al menos un material faltante con su casilla o redacta la explicación en el campo de texto.';
     if (elErrTxt) elErrTxt.textContent = msgErr;
     if (elErrBox) { elErrBox.classList.remove('hidden'); elErrBox.classList.add('flex'); }
-    if (typeof mostrarToast === 'function') {
-      mostrarToast(msgErr, 'warning');
+    if (typeof mostrarToast_ === 'function') {
+      mostrarToast_(msgErr, 'warning');
     }
     return;
   }
@@ -1000,8 +1000,8 @@ async function confirmarFaltaMaterial_() {
       throw new Error((res && res.error) || 'No fue posible registrar la falta de material.');
     }
 
-    if (typeof mostrarToast === 'function') {
-      mostrarToast('Falta de material reportada. El ticket pasó a PENDIENTE_REPROGRAMACION.', 'success');
+    if (typeof mostrarToast_ === 'function') {
+      mostrarToast_('Falta de material reportada. El ticket pasó a PENDIENTE_REPROGRAMACION.', 'success');
     }
 
     // Refrescar datos y centro de notificaciones
@@ -1010,8 +1010,8 @@ async function confirmarFaltaMaterial_() {
       window.refrescarNotificacionesInApp_(false);
     }
   } catch (err) {
-    if (typeof mostrarToast === 'function') {
-      mostrarToast('Error al reportar falta de material: ' + (err.message || String(err)), 'error');
+    if (typeof mostrarToast_ === 'function') {
+      mostrarToast_('Error al reportar falta de material: ' + (err.message || String(err)), 'error');
     }
   } finally {
     if (btn) {

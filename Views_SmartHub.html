@@ -24,6 +24,40 @@
   }
 
   /**
+   * Corrector ortográfico y de términos técnicos de telecomunicaciones:
+   * Restaura tildes y mayúsculas normativas en términos frecuentes de campo sin alterar el significado.
+   */
+  function aplicarCaso_(m, palabra) {
+    if (!m) return palabra;
+    if (m === m.toUpperCase()) return palabra.toUpperCase();
+    if (m[0] === m[0].toUpperCase()) return palabra[0].toUpperCase() + palabra.slice(1);
+    return palabra;
+  }
+
+  function corregirOrtografiaTecnica_(str) {
+    if (!str || typeof str !== 'string') return '';
+    return str
+      .replace(/\bAlineacion\b/gi, m => aplicarCaso_(m, 'alineación'))
+      .replace(/\bSenal\b/gi, m => aplicarCaso_(m, 'señal'))
+      .replace(/\bConexion\b/gi, m => aplicarCaso_(m, 'conexión'))
+      .replace(/\bTransmision\b/gi, m => aplicarCaso_(m, 'transmisión'))
+      .replace(/\bConfiguracion\b/gi, m => aplicarCaso_(m, 'configuración'))
+      .replace(/\bCalibracion\b/gi, m => aplicarCaso_(m, 'calibración'))
+      .replace(/\bOptica\b/gi, m => aplicarCaso_(m, 'óptica'))
+      .replace(/\bAtenuacion\b/gi, m => aplicarCaso_(m, 'atenuación'))
+      .replace(/\bAlimentacion\b/gi, m => aplicarCaso_(m, 'alimentación'))
+      .replace(/\bVerificacion\b/gi, m => aplicarCaso_(m, 'verificación'))
+      .replace(/\bValidacion\b/gi, m => aplicarCaso_(m, 'validación'))
+      .replace(/\bDiagnostico\b/gi, m => aplicarCaso_(m, 'diagnóstico'))
+      .replace(/\bInstalacion\b/gi, m => aplicarCaso_(m, 'instalación'))
+      .replace(/\bReparacion\b/gi, m => aplicarCaso_(m, 'reparación'))
+      .replace(/\bSincronizacion\b/gi, m => aplicarCaso_(m, 'sincronización'))
+      .replace(/\bElectrico\b/gi, m => aplicarCaso_(m, 'eléctrico'))
+      .replace(/\bElectrica\b/gi, m => aplicarCaso_(m, 'eléctrica'));
+  }
+  window.corregirOrtografiaTecnica_ = corregirOrtografiaTecnica_;
+
+  /**
    * Desglosa de forma inteligente el texto de descripción de un ticket
    * extrayendo causas, observaciones/síntoma limpio (sin duplicar materiales) y solución técnica.
    */
@@ -39,13 +73,13 @@
     const sMatch = raw.match(/SOLUCION:\s*([\s\S]*?)$/i);
 
     if (!cMatch && !pMatch && !rMatch && !sMatch) {
-      return { causas: [], observaciones: raw, solucion: '', esTextoPlano: true };
+      return { causas: [], observaciones: corregirOrtografiaTecnica_(raw), solucion: '', esTextoPlano: true };
     }
 
-    // 1. Causas como arreglo de cadenas limpias
+    // 1. Causas como arreglo de cadenas limpias con ortografía técnica
     let causas = [];
     if (cMatch && cMatch[1].trim()) {
-      causas = cMatch[1].split(/[,;]+/).map(c => c.trim()).filter(Boolean);
+      causas = cMatch[1].split(/[,;]+/).map(c => corregirOrtografiaTecnica_(c.trim())).filter(Boolean);
     }
 
     // 2. Observaciones limpias (eliminando posibles textos legados de Materiales)
@@ -68,9 +102,10 @@
         }
       }
     }
+    obs = corregirOrtografiaTecnica_(obs);
 
-    // 3. Solución
-    const solucion = sMatch ? sMatch[1].trim() : '';
+    // 3. Solución con ortografía técnica
+    const solucion = corregirOrtografiaTecnica_(sMatch ? sMatch[1].trim() : '');
 
     return { causas, observaciones: obs, solucion, esTextoPlano: false };
   }

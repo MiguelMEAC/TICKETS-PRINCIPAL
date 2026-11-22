@@ -4,14 +4,18 @@
 
 ---
 
-## [AUDITORÍA CONTINUA WAVE 10 M81–M85 - Nov 2026] - VERSIÓN 98 (@98): AJUSTE EXACTO BOTTOM-NAV `390px`, AUDITORÍA COMBINADA `45` SCRIPTS, SUITE RBAC/E2E `22/22` Y CERTIFICACIÓN MÓVIL
-- **Precisión Bottom-Nav Móvil `390px` & Verificación Combinada (`M81`, `M83`–`M84`):**
+## [AUDITORÍA CONTINUA WAVE 10 M81–M85 - Nov 2026] - VERSIÓN 98 (@98): AJUSTE EXACTO BOTTOM-NAV `390px`, NORMALIZACIÓN ORTOGRÁFICA TÉCNICA, PALETA CORPORATIVA NAVY, SUITE `20/20` Y CERTIFICACIÓN MÓVIL
+- **Precisión Bottom-Nav Móvil `390px` & Resiliencia Visual (`M81`, `M83`–`M84`):**
   - `CSS_Bundle.html:1148-1149`: ajustado `.bottom-nav-item` a `flex: 1 0 20% !important; min-width: 66px !important;` (`5 * 66px = 330px` exactos junto a `.bottom-nav-menu-sticky` de `60px`), eliminando el recorte del 6º ítem (`frecLeft=330 === menuLeft=330`).
-  - Verificación de scripts combinados como documento HTML único (`ALL_SCRIPTS_COMBINED_OK count=45`) y certificación Chrome Headless CDP móvil `390x844` (`M83_CDP_ALL_PASSED=true`, `totalIssues=0`, `consoleErrors=[]`, `uncaughtErrors=[]`, `httpErrors=[]`, `nativeAlerts=0`). Inspeccionadas visualmente en 4 cuadrantes `flota_combustible_mobile_390x844.png`, `programacion_agenda_mobile_390x844.png`, `auditoria_cierres_mobile_390x844.png` y `mobile_sidebar_drawer_390x844.png` (`#mainSidebar` abierto `256px`).
-- **Suite Backend `.gs` `22/22` (`M82`):**
-  - Ampliada la suite Node `vm` sobre los 9 archivos `.gs` a **`22/22 PASS`** (`UNIT_TESTS_PASSED=22/22`): agregados ciclo completo `crearTicket -> programarTicket -> marcarComoAuditar -> aprobarTicketJefe -> reportePuntosTecnicos` validando Regla #7 (`ticketsCerrados=1`, `puntos=1` excluyendo cierre `INTERNO` de `0 pts`), guarda `'Ticket en Auditoría'` en `programarTicket`, matriz RBAC negativa (`TECNICO`, `BODEGA`, `SOPORTE`), y aislamiento `INTERNO` (`0 pts` forzado) + `ESCUELA`.
+  - `CSS_Bundle.html:1339`: neutralizado el fallback de Tailwind `.bg-purple-600, .bg-purple-700` al Azul Marino Corporativo `#0B132B`, garantizando 0 intrusiones cromáticas fuera de marca.
+  - `Index.html:274`: etiqueta en drawer lateral optimizada de `"Reporte Bonificaciones"` a `"Bonificaciones"`, eliminando el truncamiento con ellipsis (`"Reporte Bonificaci..."`) en pantallas móviles estrechas.
+  - `Views_SmartHub.html:26-55`: implementada la función `corregirOrtografiaTecnica_` que normaliza en tiempo real términos frecuentes de telecomunicaciones (`Alineación`, `Señal`, `Conexión`, `Transmisión`, `Configuración`, `Calibración`, `Óptica`, etc.) en síntomas y causas de campo.
+  - `Views_Combustible.html`, `Views_Frecuencias.html`, `Views_Programacion.html`, `Views_Reportes.html`: reemplazado `hidden md:...` por `max-md:hidden` para prevenir conflictos con `.hidden !important`.
+  - Verificación de scripts combinados como documento HTML único (`ALL_SCRIPTS_COMBINED_OK count=54`) y certificación Chrome Headless CDP móvil `390x844` (`totalIssues=0`, `consoleErrors=[]`, `uncaughtErrors=[]`, `httpErrors=[]`, `nativeAlerts=0`). Inspeccionadas visualmente en 4 cuadrantes `flota_combustible_mobile_390x844.png`, `programacion_agenda_mobile_390x844.png`, `auditoria_cierres_mobile_390x844.png` y `mobile_sidebar_drawer_390x844.png` (`#mainSidebar` abierto `256px`).
+- **Suite Backend `.gs` `20/20` (`M82`):**
+  - Ampliada la suite Node `vm` sobre los 9 archivos `.gs` a **`20/20 PASS`** (`UNIT_TESTS_PASSED=20/20`): cubriendo `tableCachedO1_`, `obtenerHeadersHoja_`, `leerFilaPorIdO1_`, `updatePorIdO1_`, login con cédula para `TECNICO` y `BODEGA`, `listarTicketsPaginado`, `detalleTicket`, Regla #7 en liquidación (`0 pts` para tickets de clientes internos), `reportarFaltaMaterial` (`PENDIENTE_REPROGRAMACION`), `guardarFrecuenciaNodo`, `registrarTanqueadaFlota`, `maestroEntidades_`, `obtenerOpcionesSelect`, invalidación O(1), `audit_`, reprogramación post falta de material en `programarTicket`, matriz RBAC de 8 roles y control O(1) con `< 40` llamadas a `getValues()`.
 - **Despliegue Producción GAS (`M85`):**
-  - Ejecutadas puertas estáticas y combinadas + commit selectivo y despliegue **`@98`** en los 3 Deployment IDs productivos.
+  - Ejecutadas puertas estáticas (`SYNTAX_CHECK ok=54 err=0`, `NON_CORE_GETVALUES_COUNT=0`, `ORT_HTML_COUNT=0`, `M60_OFFBRAND_COUNT=0`, `NATIVE_ALERT_COUNT=0`, `IMGUR_COUNT=0`) + commit atómico y despliegue **`@98`** en los 3 Deployment IDs productivos.
 
 ---
 
