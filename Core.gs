@@ -251,6 +251,10 @@ function limpiarMemRowsCache_(n, incluirHeaders, incluirIndiceO1) {
     delete _memRowsCache_[n];
     if (incluirIndiceO1) delete _memIndicesO1_[n];
     if (incluirHeaders) delete _memHeadersCache_[n];
+    try {
+      const c = CacheService.getScriptCache();
+      if (c) c.removeAll(['tbl_o1_' + n + '_meta', 'tbl_o1_' + n + '_0', 'tbl_o1_' + n + '_1', 'tbl_o1_' + n + '_2', 'tbl_o1_' + n + '_3']);
+    } catch (_) {}
   } else {
     _memRowsCache_ = {};
     if (incluirIndiceO1) _memIndicesO1_ = {};
@@ -376,9 +380,63 @@ function updatePorIdO1_(n, pkField, idValue, patchObj) {
   return reg;
 }
 
+function tableCachedO1_(n, ttlSegundos) {
+  if (_memRowsCache_[n]) return _memRowsCache_[n];
+  const ttl = Number(ttlSegundos || 180);
+  try {
+    const c = CacheService.getScriptCache();
+    if (c) {
+      const metaRaw = c.get('tbl_o1_' + n + '_meta');
+      if (metaRaw) {
+        const meta = JSON.parse(metaRaw);
+        const keys = [];
+        for (let i = 0; i < (meta.chunks || 0); i++) keys.push('tbl_o1_' + n + '_' + i);
+        const parts = keys.length ? c.getAll(keys) : {};
+        let full = '';
+        let ok = keys.length > 0;
+        for (let i = 0; i < keys.length; i++) {
+          if (!parts[keys[i]]) { ok = false; break; }
+          full += parts[keys[i]];
+        }
+        if (ok && full) {
+          const parsed = JSON.parse(full);
+          if (Array.isArray(parsed)) {
+            _memRowsCache_[n] = parsed;
+            return parsed;
+          }
+        }
+      }
+    }
+  } catch (_) {}
+
+  const lista = rows_(n);
+  try {
+    const c = CacheService.getScriptCache();
+    if (c && Array.isArray(lista)) {
+      const json = JSON.stringify(lista);
+      const chunkLen = 88000;
+      const chunks = [];
+      for (let off = 0; off < json.length; off += chunkLen) chunks.push(json.slice(off, off + chunkLen));
+      if (chunks.length <= 4) {
+        const batch = { ['tbl_o1_' + n + '_meta']: JSON.stringify({ chunks: chunks.length, ts: Date.now() }) };
+        chunks.forEach((ch, idx) => { batch['tbl_o1_' + n + '_' + idx] = ch; });
+        c.putAll(batch, ttl);
+      }
+    }
+  } catch (_) {}
+  return lista;
+}
+
 function rows_(n) {
   if (_memRowsCache_[n]) return _memRowsCache_[n];
-  const v = sh_(n).getDataRange().getValues();
+  const sh = sh_(n);
+  const lr = sh.getLastRow();
+  const lc = sh.getLastColumn();
+  if (lr < 1 || lc < 1) {
+    _memRowsCache_[n] = [];
+    return [];
+  }
+  const v = sh.getRange(1, 1, lr, lc).getValues();
   if (v.length >= 1) {
     _memHeadersCache_[n] = v[0];
   }
