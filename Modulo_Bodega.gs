@@ -134,11 +134,15 @@ function listarDespachosBodega(filtros) {
       const mid = m.id ? String(m.id).trim().toUpperCase() : '';
       const mnom = m.nombre ? String(m.nombre).trim().toLowerCase() : '';
       const cat = mapCatMat[mid] || mapCatMat[mnom];
+      const rawUnd = String(m.unidad || (cat ? (cat.unidad || cat.unidad_medida || 'UND') : 'UND')).toUpperCase().trim();
+      const canonUnd = (rawUnd === 'M' || rawUnd === 'MT' || rawUnd === 'METROS' || rawUnd === 'METRO') ? 'MTS'
+        : ((rawUnd === 'U' || rawUnd === 'UN' || rawUnd === 'UNID' || rawUnd === 'UNIDAD' || rawUnd === 'UNIDADES' || rawUnd === 'UND.') ? 'UND'
+        : ((rawUnd === 'KITS' || rawUnd === 'JUEGO') ? 'KIT' : (rawUnd || 'UND')));
       return {
         id: m.id || (cat ? (cat.material_id || cat.id) : ''),
         nombre: m.nombre || (cat ? cat.nombre : 'Material'),
         cantidad: Number(m.cantidad || 1),
-        unidad: m.unidad || (cat ? (cat.unidad || cat.unidad_medida || 'und') : 'und'),
+        unidad: canonUnd,
         es_retiro: !!(m.es_retiro || mid === 'RETIRO-BODEGA')
       };
     });
@@ -161,7 +165,7 @@ function listarDespachosBodega(filtros) {
       tipo_ticket: t.tipo_ticket || '',
       prioridad: t.prioridad || 'Media',
       zona: t.zona || t.zona_sede || '',
-      municipio: t.municipio || t.direccion_servicio || '',
+      municipio: t.municipio || '',
       fecha_creacion: t.fecha_creacion || '',
       actividad_nombre: actNom,
       descripcion: desc,

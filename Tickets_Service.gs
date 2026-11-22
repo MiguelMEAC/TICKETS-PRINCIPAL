@@ -667,6 +667,10 @@ function tecnicoIdPorEmail_(email) {
   return t ? String(t.tecnico_id || '').trim() : null;
 }
 
+function sanitizarTicketPorRol_(tickets, u) {
+  return proyectarTicketsPorRol_(tickets, u);
+}
+
 /**
  * Proyector central de DTO por rol (Cierra H-02).
  * Aplica vistas restringidas para TECNICO y BODEGA. Para el resto de roles retorna sin restricción.
@@ -734,7 +738,8 @@ function proyectarTicketsPorRol_(tickets, u) {
   if (rol === 'BODEGA') {
     const conMaterial = lista.filter(t => {
       const mat = String(t.materiales || '').trim();
-      return mat !== '' && mat !== '[]' && mat !== '{}';
+      const esRet = /RETIRO BODEGA/i.test(String(t.descripcion || '')) || /DESINSTAL/i.test(String(t.actividad_nombre || ''));
+      return (mat !== '' && mat !== '[]' && mat !== '{}') || esRet;
     });
 
     const sourceList = conMaterial;
@@ -742,13 +747,14 @@ function proyectarTicketsPorRol_(tickets, u) {
       ticket_id: t.ticket_id,
       estado: t.estado,
       prioridad: t.prioridad,
-      tipo_ticket: t.tipo_ticket,
+      tipo_ticket: tipoTicketInferido_(t),
+      tipo_entidad: t.tipo_entidad || '',
       entidad_id: t.entidad_id,
       entidad_nombre: t.entidad_nombre,
       actividad_id: t.actividad_id,
       actividad_nombre: t.actividad_nombre,
-      direccion_servicio: '',
-      municipio: t.municipio,
+      direccion_servicio: 'Reservado (Logística Bodega)',
+      municipio: t.municipio || '',
       zona: t.zona,
       latitud: '',
       longitud: '',
