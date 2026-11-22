@@ -11,7 +11,7 @@
 
 function resumenTickets_(tickets){
   const r = { total: 0, creados: 0, programados: 0, pendientes: 0, auditar: 0, cerrados: 0, cancelados: 0, activas: 0, bodega: 0, por_asignar: 0, criticos: 0 };
-  const list = Array.isArray(tickets) ? tickets : rows_('Tickets');
+  const list = Array.isArray(tickets) ? tickets : tableCachedO1_('Tickets', 120);
   if (!Array.isArray(list) || list.length === 0) return r;
 
   for (let i = 0; i < list.length; i++) {
@@ -64,7 +64,7 @@ function obtenerArranque(omitirCatalogos){
   const primerLote = listarTicketsPaginado({ pagina: 1, limite: 20, estado: 'activas' });
   const resumen = (u.rol === 'TECNICO' || u.rol === 'BODEGA')
     ? { total: 0, programados: 0, pendientes: 0, cerrados: 0, activas: 0 }
-    : ((primerLote && primerLote.resumen) || resumenTickets_(rows_('Tickets')));
+    : ((primerLote && primerLote.resumen) || resumenTickets_(tableCachedO1_('Tickets', 120)));
   return serializarParaCliente_({
     sesion: {
       usuario: {
@@ -130,7 +130,7 @@ function obtenerDeltaSync(clientVersion) {
   const lote = listarTicketsPaginado({ pagina: 1, limite: 50, estado: 'activas' });
   const resumen = (u.rol === 'TECNICO' || u.rol === 'BODEGA')
     ? { total: 0, programados: 0, pendientes: 0, cerrados: 0, activas: 0 }
-    : ((lote && lote.resumen) || resumenTickets_(rows_('Tickets')));
+    : ((lote && lote.resumen) || resumenTickets_(tableCachedO1_('Tickets', 120)));
 
   return serializarParaCliente_({
     ok: true,
@@ -252,8 +252,7 @@ function detalleTicket(id){
     // Herencia dinámica de puntos de la actividad si el registro no los tenía guardados
     if ((!ticket.puntos_otorgados || Number(ticket.puntos_otorgados) === 0) && tipoTicketInferido_(ticket) !== 'INTERNO') {
       const normId_ = v => String(v == null ? '' : v).trim().toLowerCase();
-      const acts = rows_('Actividades');
-      const actObj = acts.find(x => normId_(x.actividad_id) === normId_(ticket.actividad_id) || (x.nombre_actividad && normId_(x.nombre_actividad) === normId_(ticket.actividad_nombre)) || (x.nombre && normId_(x.nombre) === normId_(ticket.actividad_nombre)));
+      const actObj = buscarActividadCacheada_(x => normId_(x.actividad_id) === normId_(ticket.actividad_id) || (x.nombre_actividad && normId_(x.nombre_actividad) === normId_(ticket.actividad_nombre)) || (x.nombre && normId_(x.nombre) === normId_(ticket.actividad_nombre)));
       if (actObj && actObj.valor !== undefined && actObj.valor !== '') {
         ticket.puntos_otorgados = Number(actObj.valor || 0);
       }
@@ -274,7 +273,7 @@ function detalleTicket(id){
          if (String(idsA[i][0] == null ? '' : idsA[i][0]).trim() === String(id)) filas.push(i + 2);
        }
        if (filas.length > 300) {
-         historial = rows_('Asignaciones').filter(x => x.ticket_id === id);
+         historial = tableCachedO1_('Asignaciones', 120).filter(x => x.ticket_id === id);
        } else if (filas.length) {
          // Fusiona filas consecutivas en bloques para minimizar getRange.
          const bloques = [];
@@ -408,7 +407,7 @@ function listarTicketsPaginado(f){
   const fPrioridad = normSinTilde(f.prioridad);
   const fTipo = String(f.tipo || '').trim().toUpperCase();
   const fZona = String(f.zona || '').trim().toUpperCase();
-  let regs = rows_('Tickets');
+  let regs = tableCachedO1_('Tickets', 120);
 
   // FASE 3: Filtrado de seguridad por rol antes de paginación
   if (u && u.rol === 'TECNICO') {
@@ -416,7 +415,7 @@ function listarTicketsPaginado(f){
     if (!miTecId) {
       return serializarParaCliente_({ tickets: [], total: 0, pagina: 1, paginas: 1, zonas: [] });
     }
-    const todasAsigs = rows_('Asignaciones') || [];
+    const todasAsigs = tableCachedO1_('Asignaciones', 120) || [];
     const setTkIds = new Set();
     todasAsigs.forEach(a => {
       const tid = String(a.tecnico_id || '');
@@ -517,7 +516,7 @@ function listarTicketsPaginado(f){
   const obtenerPuntosActividad_ = (actId, actNom) => {
     if (!mapaPuntosActividades_) {
       mapaPuntosActividades_ = {};
-      const acts = catalogoActivo_('Actividades') || rows_('Actividades');
+      const acts = catalogoActivo_('Actividades') || tableCachedO1_('Actividades', 300);
       acts.forEach(x => {
         const pto = Number(x.valor || 0);
         if (x.actividad_id) mapaPuntosActividades_[String(x.actividad_id).trim().toLowerCase()] = pto;
@@ -567,7 +566,7 @@ function listarTicketsPaginado(f){
   if (ticketIdsSub.length > 0) {
     try {
       const setTicketIdsSub = new Set(ticketIdsSub);
-      const valsAsig = rows_('Asignaciones') || [];
+      const valsAsig = tableCachedO1_('Asignaciones', 120) || [];
       if (valsAsig.length > 0) {
         const mapaAsig = {};
         const tz = Session.getScriptTimeZone();
@@ -658,7 +657,7 @@ function tecnicoIdPorEmail_(email) {
   if (!email) return null;
   const e = String(email).toLowerCase().trim();
   const numCed = e.replace(/\D/g, '');
-  const tecs = rows_('Tecnicos') || [];
+  const tecs = tableCachedO1_('Tecnicos', 300) || [];
   const t = tecs.find(x => {
     const em = String(x.email || '').toLowerCase().trim();
     const ced = String(x.cedula || '').replace(/\D/g, '');
@@ -686,7 +685,7 @@ function proyectarTicketsPorRol_(tickets, u) {
     const miTecId = tecnicoIdPorEmail_(email);
     if (!miTecId) return esArray ? [] : null;
 
-    const todasAsigs = rows_('Asignaciones') || [];
+    const todasAsigs = tableCachedO1_('Asignaciones', 120) || [];
     const ticketsAsignadosIds = new Set();
     todasAsigs.forEach(a => {
       const tecIdStr = String(a.tecnico_id || '');
@@ -860,7 +859,7 @@ function buscarEntidadCacheada_(hoja, fnPredicado, soloRows) {
       }
     } catch (_) {}
   }
-  return (rows_(hoja) || []).find(fnPredicado) || null;
+  return (tableCachedO1_(hoja, 300) || []).find(fnPredicado) || null;
 }
 
 function buscarActividadCacheada_(fnPredicado) {
@@ -873,7 +872,7 @@ function buscarActividadCacheada_(fnPredicado) {
       }
     } catch (_) {}
   }
-  return (rows_('Actividades') || []).find(fnPredicado) || null;
+  return (tableCachedO1_('Actividades', 300) || []).find(fnPredicado) || null;
 }
 
 function crearTicket(d){
@@ -937,7 +936,7 @@ function crearTicket(d){
       }
 
       const dir=esInterno?'':String(c.municipio||'').trim().toLowerCase();
-      const ticketsLeidos = rows_('Tickets');
+      const ticketsLeidos = tableCachedO1_('Tickets', 120);
       if(!esInterno){
         const exactDup = ticketsLeidos.find(x => ['Creado','Programado','Pendiente'].includes(x.estado) && normId(x.entidad_id) === entidadBuscada && normId(x.actividad_id) === normId(t.actividad_id) && String(x.direccion_servicio).trim().toLowerCase() === dir);
         if(exactDup) throw Error('Duplicado activo: Ya existe el ticket ' + exactDup.ticket_id + ' (' + (exactDup.actividad_nombre || '') + ') en estado ' + exactDup.estado + '.');
@@ -1023,7 +1022,7 @@ function construirDescYMaterialesEdicion_(p, esInterno) {
 function editarTicketAdmin(d) {
   return conLock_(() => {
     const u = permitir_(['ADMIN', 'JEFE_SOPORTE', 'JEFE_NOC']);
-    const t = rows_('Tickets').find(x => x.ticket_id === d.ticketId);
+    const t = leerFilaPorIdO1_('Tickets', 'ticket_id', d.ticketId);
     if (!t) throw new Error('Ticket no encontrado: ' + d.ticketId);
     const motivo = String(d.motivo || '').trim();
     if (!motivo) throw new Error('El motivo de la modificación es obligatorio por auditoría.');
@@ -1190,7 +1189,7 @@ function editarTicket(ticketIdOObjeto, datos, motivo) {
 
   return conLock_(() => {
     const u = permitir_(['ADMIN','SOPORTE','NOC','JEFE_SOPORTE','JEFE_NOC','PROGRAMACION']);
-    const t = leerFilaPorIdO1_('Tickets', 'ticket_id', ticketId) || rows_('Tickets').find(x => String(x.ticket_id).trim() === ticketId);
+    const t = leerFilaPorIdO1_('Tickets', 'ticket_id', ticketId);
     if (!t) throw new Error('Ticket no encontrado: ' + ticketId);
 
     // Regla de Negocio: En estado Auditar, Soporte y NOC ya no pueden editar (solo Jefaturas y Admin).
@@ -1415,8 +1414,7 @@ function registrarNuevoCliente(datos) {
     const nombre = String(datos.nombre_completo || datos.nombre || '').trim();
     if (!nombre) throw new Error('El nombre del cliente es obligatorio.');
 
-    const registros = rows_('Clientes');
-    const id = id_('CLI-', 'Clientes', 'cliente_id', registros);
+    const id = id_('CLI-', 'Clientes', 'cliente_id');
 
     const nuevoCliente = {
       cliente_id: id,
@@ -1529,52 +1527,63 @@ function eliminarEvidenciasDrive_(urls) {
  * Módulo desacoplado de Tickets (SRP). Transiciones auditadas y consistentes con WORKFLOW.
  */
 
+function resolverTecnicosAsignadosTicketO1_(ticket, explicitIds) {
+  let rawTecIds = Array.isArray(explicitIds) ? explicitIds.filter(Boolean) : (explicitIds ? [explicitIds] : []);
+  let tecIds = [...new Set(rawTecIds.flatMap(x => String(x || '').split(/[,;\s]+/)).map(s => s.trim()).filter(Boolean))];
+  if (!tecIds.length) {
+    const asigs = (tableCachedO1_('Asignaciones', 120) || []).filter(x => x.ticket_id === ticket.ticket_id);
+    const progs = asigs.filter(x => x.evento === 'PROGRAMADO' || x.evento === 'REPROGRAMADO' || x.evento === 'AUDITORIA_SOLICITADA');
+    if (progs.length > 0) {
+      progs.sort((a, b) => new Date(b.fecha_registro) - new Date(a.fecha_registro));
+      const ultFecha = new Date(progs[0].fecha_registro).getTime();
+      const ultimos = progs.filter(x => Math.abs(new Date(x.fecha_registro).getTime() - ultFecha) < 5000 && x.tecnico_id);
+      tecIds = [...new Set(ultimos.flatMap(x => String(x.tecnico_id || '').split(/[,;\s]+/)).map(s => s.trim()).filter(Boolean))];
+    }
+    if (!tecIds.length) {
+      const activos = asigs.filter(x => (x.estado_visita === 'Programado' || x.estado_visita === 'Por Confirmar' || x.estado_visita === 'Confirmada' || x.estado_visita === 'Auditar') && x.tecnico_id);
+      tecIds = [...new Set(activos.flatMap(x => String(x.tecnico_id || '').split(/[,;\s]+/)).map(s => s.trim()).filter(Boolean))];
+    }
+    if (!tecIds.length && ticket.tecnico_id) {
+      tecIds = [...new Set(String(ticket.tecnico_id || '').split(/[,;\s]+/).map(s => s.trim()).filter(Boolean))];
+    }
+  }
+  return tecIds;
+}
+
+function resolverTipologiaYEntidadTicketO1_(ticket) {
+  const normId = v => String(v == null ? '' : v).trim();
+  const tip = buscarActividadCacheada_(x => normId(x.actividad_id) === normId(ticket.actividad_id) || (x.nombre_actividad && normId(x.nombre_actividad) === normId(ticket.actividad_nombre)));
+  let entidadObj = null;
+  if (ticket.tipo_entidad === 'CLIENTE') {
+    entidadObj = leerFilaPorIdO1_('Clientes', 'cliente_id', ticket.entidad_id)
+      || buscarEntidadCacheada_('Clientes', c => normId(c.cliente_id) === normId(ticket.entidad_id));
+  } else if (ticket.tipo_entidad === 'ESCUELA') {
+    entidadObj = leerFilaPorIdO1_('Escuelas', 'escuela_id', ticket.entidad_id)
+      || buscarEntidadCacheada_('Escuelas', e => normId(e.codigo_dane || e.escuela_id) === normId(ticket.entidad_id));
+  }
+  return { tip, entidadObj };
+}
+
 function cerrarTicket(d) {
   return conLock_(() => {
     const u = permitir_(['ADMIN','JEFE_SOPORTE','JEFE_NOC','PROGRAMACION']);
-    const ticket = leerFilaPorIdO1_('Tickets', 'ticket_id', d.ticketId) || rows_('Tickets').find(x => x.ticket_id === d.ticketId);
+    const ticket = leerFilaPorIdO1_('Tickets', 'ticket_id', d.ticketId);
     if (!ticket) throw Error('Ticket no cerrable.');
     // B1.4: el flujo obliga a pasar por 'Auditar' antes de 'Cerrado' (solo ADMIN exenta).
     if (u.rol !== 'ADMIN' && ticket.estado !== 'Auditar') throw Error('Solo se puede cerrar un ticket en estado Auditar. Estado actual: ' + ticket.estado);
     validarTransicion(ticket.estado, 'Cerrado', u.rol);
 
     // 1. Obtener técnicos asignados
-    let rawTecIds = Array.isArray(d.tecnicoIds) ? d.tecnicoIds.filter(Boolean) : (d.tecnicoIds ? [d.tecnicoIds] : []);
-    let tecIds = [...new Set(rawTecIds.flatMap(x => String(x || '').split(/[,;\s]+/)).map(s => s.trim()).filter(Boolean))];
-    if (!tecIds.length) {
-      // Fallback: buscar en Asignaciones los técnicos asignados en la última programación
-      const asigs = rows_('Asignaciones').filter(x => x.ticket_id === ticket.ticket_id);
-      const progs = asigs.filter(x => x.evento === 'PROGRAMADO' || x.evento === 'REPROGRAMADO' || x.evento === 'AUDITORIA_SOLICITADA');
-      if (progs.length > 0) {
-        progs.sort((a, b) => new Date(b.fecha_registro) - new Date(a.fecha_registro));
-        const ultFecha = new Date(progs[0].fecha_registro).getTime();
-        const ultimos = progs.filter(x => Math.abs(new Date(x.fecha_registro).getTime() - ultFecha) < 5000 && x.tecnico_id);
-        tecIds = [...new Set(ultimos.flatMap(x => String(x.tecnico_id || '').split(/[,;\s]+/)).map(s => s.trim()).filter(Boolean))];
-      }
-      if (!tecIds.length) {
-        const activos = asigs.filter(x => (x.estado_visita === 'Programado' || x.estado_visita === 'Por Confirmar' || x.estado_visita === 'Confirmada' || x.estado_visita === 'Auditar') && x.tecnico_id);
-        tecIds = [...new Set(activos.flatMap(x => String(x.tecnico_id || '').split(/[,;\s]+/)).map(s => s.trim()).filter(Boolean))];
-      }
-      if (!tecIds.length && ticket.tecnico_id) {
-        tecIds = [...new Set(String(ticket.tecnico_id || '').split(/[,;\s]+/).map(s => s.trim()).filter(Boolean))];
-      }
-    }
+    const tecIds = resolverTecnicosAsignadosTicketO1_(ticket, d.tecnicoIds);
     if (!tecIds.length) throw Error('El ticket no tiene técnicos asignados para registrar el cierre.');
 
-    // 2. Cálculo de puntos por actividad (usando reglas de negocio centralizadas)
-    const normId = v => String(v == null ? '' : v).trim();
-    const tip = rows_('Actividades').find(x => normId(x.actividad_id) === normId(ticket.actividad_id) || (x.nombre_actividad && normId(x.nombre_actividad) === normId(ticket.actividad_nombre)));
-    let entidadObj = null;
-    if (ticket.tipo_entidad === 'CLIENTE') {
-      entidadObj = rows_('Clientes').find(c => normId(c.cliente_id) === normId(ticket.entidad_id));
-    } else if (ticket.tipo_entidad === 'ESCUELA') {
-      entidadObj = rows_('Escuelas').find(e => normId(e.codigo_dane || e.escuela_id) === normId(ticket.entidad_id));
-    }
+    // 2. Cálculo de puntos por actividad (usando reglas de negocio centralizadas en O(1))
+    const { tip, entidadObj } = resolverTipologiaYEntidadTicketO1_(ticket);
     const puntos = calcularPuntosTipologia_(tip, ticket.tipo_ticket, entidadObj);
 
     // 3. Subir evidencias a Drive
     const urls = guardarEvidencias_(d.evidencias || [], ticket.ticket_id);
-    const tecs = rows_('Tecnicos');
+    const tecs = tableCachedO1_('Tecnicos', 300);
 
     // 4. Formatear fecha de actividad y rango horario de ejecución
     const fechaAct = d.fechaActividad || d.fechaVisita || Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
@@ -1629,7 +1638,7 @@ function cerrarTicket(d) {
 function cancelarTicketAdmin(ticketId, motivo, evidencias) {
   return conLock_(() => {
     const usuario = permitir_(['ADMIN','JEFE_SOPORTE','JEFE_NOC','PROGRAMACION','SOPORTE','NOC']);
-    const ticket = leerFilaPorIdO1_('Tickets', 'ticket_id', ticketId) || rows_('Tickets').find(t => t.ticket_id === ticketId);
+    const ticket = leerFilaPorIdO1_('Tickets', 'ticket_id', ticketId);
     if (!ticket) throw new Error('Ticket no encontrado.');
     const urls = guardarEvidencias_(Array.isArray(evidencias) ? evidencias : [], ticketId);
     update_('Tickets', ticket._row, { estado: 'Cancelado', puntos_otorgados: 0, actualizado_por: usuario.email, fecha_actualizacion: new Date() });
@@ -1651,7 +1660,7 @@ function marcarComoAuditar(ticketId, datos) {
     // formulario de cierre-para-auditar (fechaActividad, horaLlegada, horaFin,
     // observacionCierre, evidencias).
     const d = (datos && typeof datos === 'object') ? datos : { observacionCierre: String(datos || '') };
-    const ticket = leerFilaPorIdO1_('Tickets', 'ticket_id', ticketId) || rows_('Tickets').find(x => x.ticket_id === ticketId);
+    const ticket = leerFilaPorIdO1_('Tickets', 'ticket_id', ticketId);
     if (!ticket) throw new Error('Ticket no encontrado: ' + ticketId);
     validarTransicion(ticket.estado, 'Auditar', u.rol);
 
@@ -1674,7 +1683,7 @@ function marcarComoAuditar(ticketId, datos) {
     });
 
     // Preservar cuadrilla/técnico asignado previamente para registrar en la trazabilidad
-    const asigsPrevias = rows_('Asignaciones').filter(x => x.ticket_id === ticket.ticket_id);
+    const asigsPrevias = (tableCachedO1_('Asignaciones', 120) || []).filter(x => x.ticket_id === ticket.ticket_id);
     let tecIdAud = ticket.tecnico_id || '';
     let tecNomAud = ticket.tecnico_nombre || '';
     if (!tecNomAud && asigsPrevias.length) {
@@ -1712,38 +1721,16 @@ function marcarComoAuditar(ticketId, datos) {
 function aprobarTicketJefe(ticketId, puntos, feedback) {
   return conLock_(() => {
     const u = permitir_(['ADMIN','JEFE_SOPORTE','JEFE_NOC','PROGRAMACION']);
-    const ticket = leerFilaPorIdO1_('Tickets', 'ticket_id', ticketId) || rows_('Tickets').find(x => x.ticket_id === ticketId);
+    const ticket = leerFilaPorIdO1_('Tickets', 'ticket_id', ticketId);
     if (!ticket) throw new Error('Ticket no encontrado: ' + ticketId);
     validarTransicion(ticket.estado, 'Cerrado', u.rol);
 
-    // 1. Técnicos asignados (misma lógica de fallback que cerrarTicket)
-    const asigs = rows_('Asignaciones').filter(x => x.ticket_id === ticket.ticket_id);
-    let tecIds = [];
-    const progs = asigs.filter(x => x.evento === 'PROGRAMADO' || x.evento === 'REPROGRAMADO' || x.evento === 'AUDITORIA_SOLICITADA');
-    if (progs.length > 0) {
-      progs.sort((a, b) => new Date(b.fecha_registro) - new Date(a.fecha_registro));
-      const ultFecha = new Date(progs[0].fecha_registro).getTime();
-      const ultimos = progs.filter(x => Math.abs(new Date(x.fecha_registro).getTime() - ultFecha) < 5000 && x.tecnico_id);
-      tecIds = [...new Set(ultimos.flatMap(x => String(x.tecnico_id || '').split(/[,;\s]+/)).map(s => s.trim()).filter(Boolean))];
-    }
-    if (!tecIds.length) {
-      const activos = asigs.filter(x => (x.estado_visita === 'Programado' || x.estado_visita === 'Por Confirmar' || x.estado_visita === 'Confirmada' || x.estado_visita === 'Auditar') && x.tecnico_id);
-      tecIds = [...new Set(activos.flatMap(x => String(x.tecnico_id || '').split(/[,;\s]+/)).map(s => s.trim()).filter(Boolean))];
-    }
-    if (!tecIds.length && ticket.tecnico_id) {
-      tecIds = [...new Set(String(ticket.tecnico_id || '').split(/[,;\s]+/).map(s => s.trim()).filter(Boolean))];
-    }
+    // 1. Técnicos asignados en O(1) (misma lógica centralizada que cerrarTicket)
+    const tecIds = resolverTecnicosAsignadosTicketO1_(ticket);
     if (!tecIds.length) throw Error('El ticket no tiene técnicos asignados para la aprobación.');
 
-    // 2. Puntos por actividad (heredados automáticamente de la tipificación oficial y reglas de negocio)
-    const normId = v => String(v == null ? '' : v).trim();
-    const tip = rows_('Actividades').find(x => normId(x.actividad_id) === normId(ticket.actividad_id) || (x.nombre_actividad && normId(x.nombre_actividad) === normId(ticket.actividad_nombre)));
-    let entidadObj = null;
-    if (ticket.tipo_entidad === 'CLIENTE') {
-      entidadObj = rows_('Clientes').find(c => normId(c.cliente_id) === normId(ticket.entidad_id));
-    } else if (ticket.tipo_entidad === 'ESCUELA') {
-      entidadObj = rows_('Escuelas').find(e => normId(e.codigo_dane || e.escuela_id) === normId(ticket.entidad_id));
-    }
+    // 2. Puntos por actividad en O(1)
+    const { tip, entidadObj } = resolverTipologiaYEntidadTicketO1_(ticket);
     let pts = calcularPuntosTipologia_(tip, ticket.tipo_ticket, entidadObj);
     if (pts > 0 && puntos !== undefined && puntos !== null && puntos !== '') {
       const ptsReq = Number(puntos);
@@ -1751,7 +1738,7 @@ function aprobarTicketJefe(ticketId, puntos, feedback) {
     }
 
     // 3. Evento inmutable por cada técnico (append-only)
-    const tecs = rows_('Tecnicos');
+    const tecs = tableCachedO1_('Tecnicos', 300);
     tecIds.forEach(id => {
       const tec = tecs.find(x => x.tecnico_id === id);
       if (!tec) throw new Error('Técnico inválido: ' + id);
@@ -1798,7 +1785,7 @@ function aprobarTicketJefe(ticketId, puntos, feedback) {
 function rechazarTicketJefe(ticketId, motivo, evidenciasUrl, tipoRechazo, archivos) {
   return conLock_(() => {
     const u = permitir_(['ADMIN','JEFE_SOPORTE','JEFE_NOC','PROGRAMACION']);
-    const ticket = leerFilaPorIdO1_('Tickets', 'ticket_id', ticketId) || rows_('Tickets').find(x => x.ticket_id === ticketId);
+    const ticket = leerFilaPorIdO1_('Tickets', 'ticket_id', ticketId);
     if (!ticket) throw new Error('Ticket no encontrado: ' + ticketId);
 
     const tipo = String(tipoRechazo || '').toUpperCase().trim();
@@ -1807,7 +1794,7 @@ function rechazarTicketJefe(ticketId, motivo, evidenciasUrl, tipoRechazo, archiv
     validarTransicion(ticket.estado, estadoDestino, u.rol);
 
     // Preservar la cuadrilla/técnico asignado para que quede registro histórico inmutable
-    const asigs = rows_('Asignaciones').filter(x => x.ticket_id === ticket.ticket_id);
+    const asigs = (tableCachedO1_('Asignaciones', 120) || []).filter(x => x.ticket_id === ticket.ticket_id);
     let tecId = ticket.tecnico_id || '';
     let tecNom = ticket.tecnico_nombre || '';
     if (!tecNom && asigs.length) {
@@ -1875,7 +1862,7 @@ function rechazarTicketJefe(ticketId, motivo, evidenciasUrl, tipoRechazo, archiv
 function subsanarEvidenciasTicket(ticketId, datos) {
   return conLock_(() => {
     const u = permitir_(['ADMIN','SOPORTE','NOC','JEFE_SOPORTE','JEFE_NOC']);
-    const ticket = leerFilaPorIdO1_('Tickets', 'ticket_id', ticketId) || rows_('Tickets').find(x => x.ticket_id === ticketId);
+    const ticket = leerFilaPorIdO1_('Tickets', 'ticket_id', ticketId);
     if (!ticket) throw new Error('Ticket no encontrado: ' + ticketId);
     if (['Cerrado', 'Cancelado'].includes(ticket.estado)) throw new Error('El ticket no puede ser subsanado en su estado actual.');
     validarTransicion(ticket.estado, 'Auditar', u.rol);
@@ -1899,7 +1886,7 @@ function subsanarEvidenciasTicket(ticketId, datos) {
       fecha_actualizacion: new Date()
     });
 
-    const asigs = rows_('Asignaciones').filter(x => x.ticket_id === ticket.ticket_id);
+    const asigs = (tableCachedO1_('Asignaciones', 120) || []).filter(x => x.ticket_id === ticket.ticket_id);
     let tecId = ticket.tecnico_id || '';
     let tecNom = ticket.tecnico_nombre || '';
     if (!tecNom && asigs.length) {
@@ -1940,7 +1927,7 @@ function subsanarEvidenciasTicket(ticketId, datos) {
 function cambiarEstadoTicketAdmin(ticketId, nuevoEstado, motivo) {
   return conLock_(() => {
     const u = permitir_(['ADMIN']);
-    const ticket = rows_('Tickets').find(x => x.ticket_id === ticketId);
+    const ticket = leerFilaPorIdO1_('Tickets', 'ticket_id', ticketId);
     if (!ticket) throw new Error('Ticket no encontrado: ' + ticketId);
     const motivoTxt = String(motivo || '').trim();
     if (!motivoTxt) throw new Error('El motivo del cambio de estado es obligatorio por auditoría.');
@@ -1992,9 +1979,17 @@ function actualizarPrioridadTicketsLote(ticketIds, nuevaPrioridad, motivo) {
     const prioValida = ['Crítica', 'Alta', 'Media', 'Baja'].find(p => normP(p) === normP(nuevaPrioridad));
     if (!prioValida) throw new Error('Prioridad no válida: ' + nuevaPrioridad);
 
-    const todosTickets = rows_('Tickets');
     const mapaTickets = {};
-    todosTickets.forEach(t => { mapaTickets[String(t.ticket_id).trim()] = t; });
+    if (ticketIds.length <= 10) {
+      ticketIds.forEach(id => {
+        const key = String(id).trim();
+        const found = leerFilaPorIdO1_('Tickets', 'ticket_id', key);
+        if (found) mapaTickets[key] = found;
+      });
+    } else {
+      const todosTickets = tableCachedO1_('Tickets', 120);
+      todosTickets.forEach(t => { mapaTickets[String(t.ticket_id).trim()] = t; });
+    }
 
     let actualizados = 0;
     const ahora = new Date();
