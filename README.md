@@ -137,4 +137,4 @@ npx.cmd @google/clasp deploy --description "Release V5.0 - Ultra Fluid & Secure"
 ```
 
 ---
-*Documentación técnica consolidada · TeleOps Command Interface · OCA TICS (`v102 / @102`).*
+*Documentación técnica consolidada · TeleOps Command Interface · OCA TICS (`v103 / @103`).*

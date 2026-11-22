@@ -66,7 +66,7 @@ function renderizarShellBodega_(container) {
           </label>
           ${(typeof estado !== 'undefined' && estado.sesion && estado.sesion.permisos && estado.sesion.permisos.admin) ? `
             <button onclick="abrirModalConfigDestinatariosBodega_()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 active:scale-95 text-slate-700 text-xs font-semibold shadow-2xs transition-all cursor-pointer" title="Configurar roles destinatarios de alertas de ausencia de material">
-              <span class="material-symbols-outlined text-[16px] text-violet-600">admin_panel_settings</span>
+              <span class="material-symbols-outlined text-[16px] text-sky-600">admin_panel_settings</span>
               <span>Destinatarios Alerta</span>
             </button>
           ` : ''}

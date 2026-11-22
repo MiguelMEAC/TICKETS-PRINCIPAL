@@ -177,7 +177,7 @@ const API_PUBLICA_ = new Set([
   'obtenerNodosInfraestructura', 'obtenerNotificacionesInApp', 'obtenerOpcionesSelect',
   'obtenerBootstrapInicial', 'obtenerDeltaSync',
   'obtenerResumenFlotaCombustible', 'obtenerResumenNodosFrecuencias', 'obtenerTecnicosParaFlota',
-  'obtenerVersionEstado', 'poblarHojaFrecuenciasDesdeExcelOriginal', 'posponerTicket', 'programarTicket', 'rechazarTicketJefe',
+  'obtenerVersionEstado', 'poblarHojaFrecuenciasDesdeExcelOriginal', 'posponerTicket', 'programarTicket', 'reasignarTecnicoVehiculoFlota', 'rechazarTicketJefe',
   'registrarKmFinalFlota', 'registrarKmInicialFlota', 'registrarNuevoCliente', 'registrarTanqueadaFlota',
   'reiniciarHistorialTicketsCeroApi', 'reportarFaltaMaterial', 'reportePuntosTecnicos', 'subsanarEvidenciasTicket'
 ]);

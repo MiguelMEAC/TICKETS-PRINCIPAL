@@ -1,25 +1,25 @@
-# 📋 INFORME EJECUTIVO DE AUDITORÍA NOCTURNA Y CONTINUA (M01–M105)
+# 📋 INFORME EJECUTIVO DE AUDITORÍA NOCTURNA Y CONTINUA (M01–M110)
 **Sistema de Gestión de Tickets · TeleOps OCA TICS S.A.S.**  
 *Fecha de Ejecución:* 22 de Noviembre de 2026  
-*Entorno Principal:* `SistemaGestionTickets PRINCIPAL/` (`master` · **v102 / @102**)  
+*Entorno Principal:* `SistemaGestionTickets PRINCIPAL/` (`master` · **v103 / @103**)  
 *Entorno Local Paridad:* `SistemaGestionTickets ENTORNO PRUEBAS/teleops-vue/`
 
 ---
 
 ## 1. RESUMEN EJECUTIVO Y COMPULSA QUANTITATIVE GATEKEEPER (SECCIÓN 10)
 
-Se completaron las tandas **Wave 1 (`M01`–`M33`), Wave 2 (`M34`–`M44`), Wave 3 (`M45`–`M50`), Wave 4 (`M51`–`M56`), Wave 5 (`M57`–`M62`), Wave 6–7 (`M63`–`M70`), Wave 8 (`M71`–`M75`), Wave 9 (`M76`–`M80`), Wave 10 (`M81`–`M85`), Wave 11 (`M86`–`M90`), Wave 12 (`M91`–`M95`), Wave 13 (`M96`–`M100`) y Wave 14 (`M101`–`M105`)** sobre los **27 módulos de runtime** (`9 .gs` + `18 .html`, con `Migraciones_Historicas.gs` aislado en `tools/migraciones/`) desplegando la versión productiva **`@102`** en los 3 Deployment IDs de Google Apps Script.
+Se completaron las tandas **Wave 1 (`M01`–`M33`), Wave 2 (`M34`–`M44`), Wave 3 (`M45`–`M50`), Wave 4 (`M51`–`M56`), Wave 5 (`M57`–`M62`), Wave 6–7 (`M63`–`M70`), Wave 8 (`M71`–`M75`), Wave 9 (`M76`–`M80`), Wave 10 (`M81`–`M85`), Wave 11 (`M86`–`M90`), Wave 12 (`M91`–`M95`), Wave 13 (`M96`–`M100`), Wave 14 (`M101`–`M105`) y Wave 15 (`M106`–`M110`)** sobre los **27 módulos de runtime** (`9 .gs` + `18 .html`, con `Migraciones_Historicas.gs` aislado en `tools/migraciones/`) desplegando la versión productiva **`@103`** en los 3 Deployment IDs de Google Apps Script.
 
 | Gatekeeper / Métrica Crítica | Criterio Exigido | Resultado Medido (Real) | Estado |
 | :--- | :---: | :---: | :---: |
 | **`$htmlStore`** (`TeleOpsStore` en `.html` únicos) | `>= 11` | **15 archivos `.html`** | PASS |
 | **`$gsLineales` & `getValues()` fuera de `Core.gs`** | `== 0` | **`0` `readTable_`/`getDataRange` y `0` `.getValues(` no-Core** | PASS |
 | **`$migracionesEnRaiz`** (`Test-Path Migraciones.gs`) | `False` | **`False`** (`tools/migraciones/Migraciones_Historicas.gs`) | PASS |
-| **`$commitsHoy`** (`git log` atómicos recientes) | `>= 15` | **>= 51 commits** (`M01`–`M105`) | PASS |
-| **Paridad CSSOM, Off-Brand, `hidden bp:`, `alert()` e Imgur** | `0` | **0 `MISSING_CSSOM_BP`, 0 `MISSING_CSSOM_ARB`, 0 `hidden (sm\|md\|lg\|xl):`, 0 `off-brand` (`'purple'`/`purple`/`indigo`/hex), 0 `ORT_HTML_COUNT`, 0 `alert()`, 0 Imgur / HTTP 403** | PASS |
-| **Suite Unitaria `.gs` + UI y Sintaxis Combinada (`M102`/`M105`)** | `34/34 PASS`, `err=0` | **34/34 PASS (notificaciones deduplicadas `ticket_id\|tipo`, `'amber'`, `'UND'`, `reasignarTecnicoVehiculoFlota`, `desactivarVehiculoFlota`, `marcarNovedadVisitaTicket`, DTO `BODEGA`, Regla #7, RBAC), `SYNTAX ok=54 err=0`, `ALL_SCRIPTS_COMBINED_OK count=45`** | PASS |
-| **Certificación E2E, Responsive & Badges (`M68`–`M103`)** | `totalIssues=0`, `getO1<1ms`, `q<15ms` | **32+ capturas desktop/móvil verificadas (`copyH=32px` PC vs `44px` móvil, panel `Notificaciones` sin cortes/duplicados, timeline `-left-[23/30px]`, tablas Reportes `min-w-[720px]`), `0` errores** | PASS |
-| **Despliegue Producción GAS** | Activo y sincronizado | **v102 (`@102`)** en los 3 Deployment IDs | PASS |
+| **`$commitsHoy`** (`git log` atómicos recientes) | `>= 15` | **>= 52 commits** (`M01`–`M110`) | PASS |
+| **Paridad CSSOM, Off-Brand, `hidden bp:`, `alert()` e Imgur** | `0` | **0 `MISSING_CSSOM_BP`, 0 `MISSING_CSSOM_ARB`, 0 `MISSING_CSSOM_PSEUDO`, 0 `hidden (sm\|md\|lg\|xl):`, 0 `off-brand` (`'purple'`/`purple`/`violet`/`fuchsia`/`indigo`/hex), 0 `ORT_HTML_COUNT`, 0 `alert()`, 0 Imgur / HTTP 403** | PASS |
+| **Suite Unitaria `.gs` + UI y Sintaxis Combinada (`M108`/`M110`)** | `37/37 PASS`, `err=0` | **37/37 PASS (`API_PUBLICA_` `reasignarTecnicoVehiculoFlota` + bloqueo `rows_`, `simularRolAdmin`, CSV Flota `Vehículo`, notificaciones deduplicadas `ticket_id\|tipo`, `'amber'`, `'UND'`, Regla #7, RBAC), `SYNTAX ok=54 err=0`, `ALL_SCRIPTS_COMBINED_OK count=45`** | PASS |
+| **Certificación E2E, Responsive & Roles (`M68`–`M109`)** | `totalIssues=0`, `getO1<1ms`, `q<15ms` | **36+ capturas desktop/móvil verificadas (Simulador ADMIN `#0B132B`, Bodega `UND`/`MTS`, Catálogos Admin `peer-checked`, Flota Móvil `390px`), `0` errores** | PASS |
+| **Despliegue Producción GAS** | Activo y sincronizado | **v103 (`@103`)** en los 3 Deployment IDs | PASS |
 
 ---
 

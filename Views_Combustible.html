@@ -2461,7 +2461,7 @@ function exportarCsvFlota_() {
     if (window.Swal) Swal.fire({ icon: 'info', title: 'Sin Datos', text: 'No hay datos en el periodo actual para exportar.' });
     return;
   }
-  const cabeceras = ['Placa', 'Vehiculo', 'Tipo', 'Zona Base', 'Km Recorridos', 'Galones', 'Gasto Total COP', 'Rendimiento Km/Gal', 'Costo por Km COP'];
+  const cabeceras = ['Placa', 'Vehículo', 'Tipo', 'Zona Base', 'Km Recorridos', 'Galones', 'Gasto Total COP', 'Rendimiento Km/Gal', 'Costo por Km COP'];
   const filas = rep.ranking_vehiculos.map(r => [
     csvSafeCellFlota_(r.placa),
     csvSafeCellFlota_(r.nombre),

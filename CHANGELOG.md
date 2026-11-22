@@ -4,6 +4,21 @@
 
 ---
 
+## [AUDITORÍA CONTINUA WAVE 15 M106–M110 - Nov 2026] - VERSIÓN 103 (@103): ZERO `violet`/`purple` RESIDUAL, 100% CSSOM `shadow-[]`/PSEUDO-CLASES, `API_PUBLICA_` FLOTA Y SUITE `37/37`
+- **Erradicación 100% de `violet`/`purple` Residual (`M106`):**
+  - `Views_Auth_Perfiles.html` (L258): botón `ADMINISTRADOR (Restaurar)` actualizado de `bg-violet-600` a Navy corporativo `bg-[#0B132B] text-white`.
+  - `Views_Bodega.html` (L69): icono `admin_panel_settings` de `Destinatarios Alerta` actualizado de `text-violet-600` a `text-sky-600`.
+  - `UI_CentroNotificaciones.html` (L223–229): eliminada clave legacy `'purple'` en `colorStyles`.
+- **Paridad 100% CSSOM `shadow-[...]` y Pseudo-Clases (`CSS_Bundle.html` · `M107`):**
+  - Añadidas reglas `shadow-[0_1px_3px_rgba(0,0,0,0.02)]`, `shadow-[0_1px_8px_rgba(0,0,0,0.03)]`, `shadow-[0_1px_8px_rgba(0,0,0,0.04)]`, pseudo-clases `hover:*`, `focus:*`, `group:hover .group-hover:*`, `peer:checked ~ .peer-checked\:bg-brand-600`, `dark:hover:border-blue-500/50`, `hover:border-sky-200`, `.font-tabular`, `.animate-in.zoom-in-95` y utilidades faltantes (`max-h-36`, `max-h-64`, `max-w-4xl`, `bg-sky-100`, etc.), logrando `MISSING_CSSOM_BP=0`, `MISSING_CSSOM_ARB=0` y `MISSING_CSSOM_PSEUDO=0`.
+- **Endurecimiento `API_PUBLICA_` y Ortografía CSV Flota (`Core.gs` L180, `Views_Combustible.html` L2464 · `M108`):**
+  - Registrada `reasignarTecnicoVehiculoFlota` en `API_PUBLICA_` para paridad con `Modulo_Combustible.gs` L743 y `App_Core.js.html` L1989.
+  - Corregida cabecera CSV `'Vehiculo'` -> `'Vehículo'` en `exportarCsvFlota_()` con BOM UTF-8 `\uFEFF` y escape anti-inyección.
+- **Compuertas & Verificación (`M108`–`M110`):**
+  - Gatekeeper endurecido `m110_gatekeeper.mjs` (`M110_GATEKEEPER_ALL_PASSED=true`, `MISSING_CSSOM_PSEUDO=0`, `M60_OFFBRAND_COUNT=0`), suite `m108_vm_suite.mjs` (`37/37 PASS`), 4 capturas CDP (`simulador_roles_admin_1440x900.png`, `bodega_despachos_admin_1440x900.png`, `admin_catalogos_1440x900.png`, `flota_combustible_mobile_390x844.png`) con `totalIssues=0`, y despliegue **`@103`** en los 3 Deployment IDs productivos.
+
+---
+
 ## [AUDITORÍA CONTINUA WAVE 14 M101–M105 - Nov 2026] - VERSIÓN 102 (@102): DEDUPLICACIÓN NOTIFICACIONES, CABECERA SIN CORTE, 100% CSSOM TIMELINE/TABLAS Y SUITE 34/34
 - **Deduplicación y Reglas Notificaciones (`Notificaciones.gs` L414–L583):**
   - Deduplicación por llave compuesta `ticket_id|tipo` (`vistosTipo`) además de `obj.id` en `agregarNotif_`, eliminando duplicados entre Pasada 1 (`Asignaciones`) y Pasada 2 (`Tickets`) sin perder el resumen de materiales (`extra`) en `OPS_PROG_`.
