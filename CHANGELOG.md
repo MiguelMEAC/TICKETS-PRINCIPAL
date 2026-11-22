@@ -4,6 +4,22 @@
 
 ---
 
+## [AUDITORÍA NOCTURNA M01–M28 - Nov 2026] - VERSIÓN 91: CERO ESCANEOS O(N), SWR MULTI-DOMINIO (<1ms), `max-sm:hidden` Y PARIDAD `teleops-vue`
+- **Backend O(1) & Limpieza de Runtime (`M01`–`M10` · `8635a8c`..`b7452a5`):**
+  - `M01` (`8635a8c`): Archivado `Migraciones.gs` fuera de raíz en `tools/migraciones/Migraciones_Historicas.gs` (excluido por `.claspignore`), dejando **9 archivos `.gs`** de runtime en Apps Script con stubs O(1) compatibles al final de `Core.gs`.
+  - `M02` (`757e192`): Erradicado `getDataRange().getValues()` en `Core.gs` (`rows_` con `getRange(1, 1, lr, lc)`), implementado `tableCachedO1_(n, ttlSegundos)` en RAM + `CacheService` por fragmentos (88KB) e invalidación en `limpiarMemRowsCache_`.
+  - `M03`–`M10` (`bd8055e`..`b7452a5`): Auditoría línea por línea de `Seguridad_Sesion.gs`, `Tickets_Service.gs`, `Programacion.gs`, `Catalogos_Admin.gs`, `Modulo_Bodega.gs`, `Modulo_Combustible.gs`, `Modulo_Frecuencias.gs` y `Notificaciones.gs`, reemplazando todas las llamadas lineales `readTable_(` / `getDataRange(` (**0 restantes en `*.gs`**) por `leerFilaPorIdO1_`, `tableCachedO1_`, `id_()`, detección de colisiones de agenda y `cargarContextoMutacionFlota_(hojasSucias)` granular por hoja modificada.
+- **UI Base Estática & `TeleOpsStore` Multi-Dominio (`M11`–`M13` · `4cd79e8`..`02459fd`):**
+  - `M11`–`M12` (`4cd79e8`, `9264e37`): Blindaje de `Index.html` y `CSS_Bundle.html` con `max-sm:hidden`/`block`/`flex`/`grid`/`w-full`, `min-h-[44px] min-w-[44px]`, `overflow-x: hidden !important`, tokens corporativos `#0B132B` / `#FF5E14` / `#00A8E8` / `#F4F6F9` y corrección `.bottom-nav-item.hidden`.
+  - `M13` (`02459fd`): Expansión de `window.TeleOpsStore` en `App_Core.js.html` con soporte de dominios SWR (`domains` Map + `localStorage` `teleops_store_domains_v1`), catálogos (`getCatalog`/`setCatalog`) y `optimisticMutate` con rollback seguro e hidratación automática en `api()`.
+- **Integración SWR, Optimistic UI y `max-sm:hidden` en los 18 `.html` (`M14`–`M26` & `M28` · `4fe7b74`..`9ecacff`):**
+  - `M14`–`M26`: Conectados `FormKit_Core.js.html`, `UI_TicketCard.html`, `UI_MiniMapa.html`, `UI_CentroNotificaciones.html`, `Views_Auth_Perfiles.html`, `Views_Dashboard.html`, `Views_Programacion.html`, `Views_SmartHub.html`, `Views_Auditoria.html`, `Views_Bodega.html`, `Views_Combustible.html`, `Views_Frecuencias.html`, `Views_Admin.html` y `Views_Reportes.html` (**15 archivos `.html`** referenciando `TeleOpsStore`, **0** ocurrencias `hidden sm:` en `*.html`), más ajuste táctil `gap-1` en KPI móvil (`9ecacff`).
+- **Paridad `teleops-vue` (`M27`), Gatekeeper, Edge CDP y Despliegue (`@91`):**
+  - Homologación en `SistemaGestionTickets ENTORNO PRUEBAS/teleops-vue/` (`BodegaView.vue`, `ModalNuevoTicket.vue`, `fieldOpsCatalogs.ts`: unidades `UND`, zona `EL CARMEN DE CHUCURI`, build `vite build` limpio en 5.74s).
+  - Desplegado en Google Apps Script (`28` archivos) creando versión **`@91`** en los 3 Deployment IDs productivos.
+
+---
+
 ## [TANDA NOCTURNA 185 - Nov 2026] - VERSIÓN 90: CONSOLIDACIÓN (62 -> 28 MÓDULOS), MOTOR REACTIVO <1MS, MOBILE FIRST Y BLINDAJE RBAC
 - **Tanda 1 — Higiene y Consolidación Arquitectónica (`b91804f`):**
   - Limpieza de `scratch/__pycache__/`, actualización de `.claspignore` y `.gitignore`, y consolidación de 62 archivos fragmentados en **28 módulos cohesivos** (10 `.gs` + 18 `.html`, con **17 `<?!= include(...) ?>`** en `Index.html`), eliminando la restricción artificial de 800 líneas.

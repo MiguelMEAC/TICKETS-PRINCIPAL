@@ -1,22 +1,21 @@
 # 👥 Contexto Global de Roles y Permisos — Sistema de Gestión de Tickets
 
 > **Propósito:** Documento maestro consolidado que define la arquitectura de permisos, responsabilidades y acceso a la interfaz de usuario para **todos** los roles del sistema.
-> **Última actualización:** 2026-10-29
-> **Fuente de verdad:** Este documento y los `rol_*.md` **mandan**. El código fuente debe refactorizarse para coincidir (ver §7).
+> **Última actualización:** 2026-11-22 (Sincronizado con RBAC productivo de **8 roles** en `Core.gs` y `Tickets_Service.gs`: incluye `BODEGA`, rechazo en Auditoría y acceso Flota & Combustible habilitados para `PROGRAMACION`).
+> **Fuente de verdad:** Este documento y los `rol_*.md` complementan al contrato activo de **8 roles** (`ADMIN`, `JEFE_SOPORTE`, `JEFE_NOC`, `PROGRAMACION`, `SOPORTE`, `NOC`, `TECNICO`, `BODEGA`).
 
 ---
 
 ## 1. Resumen de Perfiles
 
-El sistema opera bajo **7 roles** agrupados en 4 familias funcionales:
+El sistema opera bajo **8 roles** agrupados en 5 familias funcionales:
 
 1. **`ADMIN` (Violeta):** El superusuario. Control absoluto, irrestricto y destructivo (si se requiere) sobre todo el sistema y sus bases de datos.
 2. **Jefaturas — `JEFE_SOPORTE` (Cielo) y `JEFE_NOC` (Petróleo):** El filtro de calidad. Poder operativo casi total (crear, cancelar, programar) y función vital de **auditar y ejecutar el Cierre Definitivo**. `JEFE_NOC` es el espejo de `JEFE_SOPORTE` con enfoque en Infraestructura.
-3. **`PROGRAMACION` (Ámbar):** El motor logístico. Encargado de agendar a los técnicos, despachar y crear tickets internos. Tienen amplio acceso a la plataforma, incluida Auditoría y Cierre.
-4. **Primera/Segunda línea — `SOPORTE` (Esmeralda) y `NOC` (Teal):** La atención y el diagnóstico. `SOPORTE` es la primera línea (clientes); `NOC` es la **segunda línea especializada en Infraestructura** (rebotes/torres/APs) y es funcionalmente idéntico a `SOPORTE`, con prioridad de filtrado por Infraestructura y CRUD sobre ese catálogo.
-5. **`TECNICO` (Verde Oliva):** El personal de campo. **Solo lectura**, con vista única SmartHub filtrada a sus propias actividades asignadas.
-
-*(Nota: El rol `BODEGA` se encuentra en fase de propuesta y análisis — ver `MODULO_BODEGA.md`.)*
+3. **`PROGRAMACION` (Ámbar):** El motor logístico. Encargado de agendar a los técnicos, despachar, crear tickets internos, aprobar **y rechazar** evidencias en Auditoría & Cierres, y operar el módulo de Flota & Combustible.
+4. **Primera/Segunda línea — `SOPORTE` (Esmeralda) y `NOC` (Teal):** La atención y el diagnóstico. `SOPORTE` es la primera línea (clientes, con acceso a Flota & Combustible); `NOC` es la **segunda línea especializada en Infraestructura** (rebotes/torres/APs/espectro RF).
+5. **`TECNICO` (Verde Oliva):** El personal de campo. **Solo lectura**, con vista única SmartHub filtrada a sus propias actividades asignadas (DTO restringido).
+6. **`BODEGA` (Naranja / Logística):** Alistamiento e inventario de despachos por técnico/ticket y reporte de faltantes (`MODULO_BODEGA.md`), con DTO cerrado (sin teléfonos, GPS ni direcciones de domicilio privadas).
 
 ---
 

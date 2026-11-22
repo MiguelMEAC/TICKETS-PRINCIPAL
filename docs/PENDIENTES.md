@@ -1,19 +1,19 @@
 # Roadmap Operativo y Backlog de Mejoras Futuras
 ### Sistema de Gestión de Tickets · TeleOps OCA TICS
-**Última actualización:** Noviembre 2026 (Tanda Nocturna 185 · v89)
+**Última actualización:** Noviembre 2026 (Auditoría Nocturna M01–M28 · v91)
 
 ---
 
 ## 1. Estado Actual del Sistema (Hitos Completados)
 
-El sistema se encuentra en un estado robusto, seguro y altamente optimizado tras la ejecución integral de consolidación, motor reactivo y blindaje operativo:
+El sistema se encuentra en un estado robusto, seguro y altamente optimizado tras la ejecución integral de consolidación, motor reactivo, eliminación de escaneos lineales O(N) y blindaje operativo:
 
 - [x] **Seguridad P0:** Desacoplamiento total de `eval()`, protección por whitelist `API_PUBLICA_`, validación obligatoria de HMAC y eliminación de passwords hardcodeados o bypasses.
 - [x] **RBAC & Fugas de Datos:** Aislamiento estricto de vistas y DTOs de `BODEGA` (`sanitizarTicketPorRol_`/`proyectarTicketsPorRol_`, incluyendo tickets de retiro con dirección reservada y GPS/teléfonos ofuscados) y `TECNICO` (solo lectura de sus asignaciones). Rol `PROGRAMACION` habilitado para rechazar en Auditoría y gestionar Flota & Combustible.
 - [x] **Integridad y Cascada de Datos:** Modelo relacional normalizado. Cascada automática de nombres de nodos en `Infraestructura` hacia `Clientes`, `Escuelas` y `Frecuencias_Nodos`. Homologación canónica de unidades (`UND`/`MTS`/`KIT`) y zonas (`EL CARMEN DE CHUCURI`).
-- [x] **Fluidez Extrema (`~1ms` UI + O(1) Backend):** Motor `window.TeleOpsStore` con lectura RAM O(1), hidratación `localStorage`, Optimistic UI, `obtenerBootstrapInicial` + `obtenerDeltaSync`, índice de filas O(1) en `Core.gs` (`leerFilaPorIdO1_`) y liberación micro-atómica de `conLock_()`.
-- [x] **Consolidación Arquitectónica (62 -> 28 Módulos Cohesivos):** Arquitectura unificada en 10 `.gs` + 18 `.html` con 17 `include()` en `Index.html` (reemplazando la antigua fragmentación `<800L`).
-- [x] **Pulido Mobile First & Modal SmartHub Unificado:** Cero scrollbars horizontales (`overflow-x: hidden !important`), `.max-sm:hidden`, stepper de `Auditar` en púrpura corporativo, paridad de eventos de bitácora y tipificación exacta de `ESCUELA`.
+- [x] **Fluidez Extrema (`~1ms` UI + O(1) Backend):** Motor `window.TeleOpsStore` multi-dominio con lectura RAM O(1), hidratación `localStorage` SWR (Tickets, Programación, SmartHub, Auditoría, Bodega, Combustible, Frecuencias, Admin, Reportes), Optimistic UI con rollback, `obtenerBootstrapInicial` + `obtenerDeltaSync`, índice de filas O(1) en `Core.gs` (`leerFilaPorIdO1_`, `tableCachedO1_`), **0 llamadas** `readTable_(` / `getDataRange(` en los 9 `.gs` y liberación micro-atómica de `conLock_()`.
+- [x] **Consolidación Arquitectónica (62 -> 27 Módulos de Runtime):** Arquitectura unificada en **9 `.gs` + 18 `.html`** con 17 `include()` en `Index.html` (`Migraciones_Historicas.gs` archivado en `tools/migraciones/`, fuera de la raíz de Clasp).
+- [x] **Pulido Mobile First & Modal SmartHub Unificado:** Cero scrollbars horizontales (`overflow-x: hidden !important`), `.max-sm:hidden`, objetivos táctiles `min-h-[44px] min-w-[44px]`, stepper de `Auditar` en púrpura corporativo, paridad de eventos de bitácora y tipificación exacta de `ESCUELA`.
 - [x] **Módulo Integral de Flota & Combustible:** Gestión interactiva de tarjetas por vehículo, odómetros de salida/llegada, tanqueos y cálculo de rendimiento consolidado.
 - [x] **Aislamiento Offline Multi-Usuario:** Separación estricta de cachés locales en `localStorage` para prevenir contaminación de datos entre técnicos y administradores que compartan navegador.
 
@@ -40,6 +40,6 @@ Las siguientes iniciativas representan oportunidades de evolución técnica y op
 ## 3. Protocolo de Despliegue y Mantenimiento
 
 Para realizar cualquier nuevo cambio en el código:
-1. **Validar Sintaxis y Cohesión:** Verificar 0 errores sintácticos y 0 colisiones globales de identificadores (`const`/`let` en `window`) en los 28 módulos consolidados.
+1. **Validar Sintaxis y Cohesión:** Verificar 0 errores sintácticos y 0 colisiones globales de identificadores (`const`/`let` en `window`) en los **27 módulos de runtime consolidados (9 `.gs` + 18 `.html`)**.
 2. **Despliegue a Apps Script:** Ejecutar `clasp.cmd push --force` y actualizar versiones/deployments activos.
 3. **Verificación de Runtime / Navegador:** Validar métricas `TeleOpsPerf.stats()`, pruebas funcionales por rol y consola limpia (`0` errores JS).

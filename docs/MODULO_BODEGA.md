@@ -126,7 +126,7 @@ Y una acción operativa:
 | `Asignaciones` | Nuevo valor de evento `FALTA_MATERIAL` (sin cambio de estructura) | Respeta la regla append-only. |
 | `Tickets` | **Sin columnas nuevas** | Reutiliza `estado`, `descripcion`, `materiales`. |
 
-> La migración de esquema es automática: `actualizarBaseDeDatos()` en `Migraciones.gs` crea hojas y columnas faltantes a partir de `HEADERS`.
+> La migración histórica de esquema fue archivada en `tools/migraciones/Migraciones_Historicas.gs`; el runtime actual en `Core.gs` expone handlers O(1) compatibles (`actualizarBaseDeDatos`) para proteger integridad de encabezados a partir de `HEADERS`.
 
 ### 5.2 Formato del campo `Tickets.materiales`
 
@@ -170,7 +170,7 @@ Función: [renderizarTicketCardUniversal_()](file:///d:/Documents/MIGUEL%20ARDIL
 - **Se omiten:** teléfono, GPS/Mini-Mapa, puntos, evidencias, acciones de otros flujos.
 - **Se añade:** botón "⚠️ Reportar falta de material".
 
-> Arquitectura unificada: La rama `bodega` vive cohesivamente en `UI_TicketCard.html`, `Modulo_Bodega.gs` y `Views_Bodega.html` dentro del modelo de 28 módulos consolidados (sin restricción artificial de 800 líneas).
+> Arquitectura unificada: La rama `bodega` vive cohesivamente en `UI_TicketCard.html`, `Modulo_Bodega.gs` y `Views_Bodega.html` dentro del modelo de **27 módulos de runtime consolidados (`9 .gs + 18 .html`)** (sin restricción artificial de 800 líneas).
 
 ---
 
