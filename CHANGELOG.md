@@ -4,6 +4,17 @@
 
 ---
 
+## [AUDITORÍA CONTINUA WAVE 10 M81–M85 - Nov 2026] - VERSIÓN 98 (@98): AJUSTE EXACTO BOTTOM-NAV `390px`, AUDITORÍA COMBINADA `45` SCRIPTS, SUITE RBAC/E2E `22/22` Y CERTIFICACIÓN MÓVIL
+- **Precisión Bottom-Nav Móvil `390px` & Verificación Combinada (`M81`, `M83`–`M84`):**
+  - `CSS_Bundle.html:1148-1149`: ajustado `.bottom-nav-item` a `flex: 1 0 20% !important; min-width: 66px !important;` (`5 * 66px = 330px` exactos junto a `.bottom-nav-menu-sticky` de `60px`), eliminando el recorte del 6º ítem (`frecLeft=330 === menuLeft=330`).
+  - Verificación de scripts combinados como documento HTML único (`ALL_SCRIPTS_COMBINED_OK count=45`) y certificación Chrome Headless CDP móvil `390x844` (`M83_CDP_ALL_PASSED=true`, `totalIssues=0`, `consoleErrors=[]`, `uncaughtErrors=[]`, `httpErrors=[]`, `nativeAlerts=0`). Inspeccionadas visualmente en 4 cuadrantes `flota_combustible_mobile_390x844.png`, `programacion_agenda_mobile_390x844.png`, `auditoria_cierres_mobile_390x844.png` y `mobile_sidebar_drawer_390x844.png` (`#mainSidebar` abierto `256px`).
+- **Suite Backend `.gs` `22/22` (`M82`):**
+  - Ampliada la suite Node `vm` sobre los 9 archivos `.gs` a **`22/22 PASS`** (`UNIT_TESTS_PASSED=22/22`): agregados ciclo completo `crearTicket -> programarTicket -> marcarComoAuditar -> aprobarTicketJefe -> reportePuntosTecnicos` validando Regla #7 (`ticketsCerrados=1`, `puntos=1` excluyendo cierre `INTERNO` de `0 pts`), guarda `'Ticket en Auditoría'` en `programarTicket`, matriz RBAC negativa (`TECNICO`, `BODEGA`, `SOPORTE`), y aislamiento `INTERNO` (`0 pts` forzado) + `ESCUELA`.
+- **Despliegue Producción GAS (`M85`):**
+  - Ejecutadas puertas estáticas y combinadas + commit selectivo y despliegue **`@98`** en los 3 Deployment IDs productivos.
+
+---
+
 ## [AUDITORÍA CONTINUA WAVE 9 M76–M80 - Nov 2026] - VERSIÓN 97 (@97): BANNER INLINE `#top-layer` EN `<dialog>` BODEGA, FIX MÓVIL SMARTHUB `390x844`, E2E REALES `18/18` Y RESPONSIVE CERTIFICATION
 - **UX `#top-layer` `<dialog>` y Resiliencia Móvil `390x844` (`M76`):**
   - `Views_Bodega.html:227-230,903-904,951-961`: agregado `#modalFaltaErrorMsg` dentro de `<dialog id="modalFaltaMaterialBodega">` (oculto al abrir modal y activado inline en validación vacía sobre `#top-layer` junto a `mostrarToast`), resolviendo visibilidad sobre `showModal()`.
