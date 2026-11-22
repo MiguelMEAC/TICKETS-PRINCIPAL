@@ -1772,28 +1772,40 @@ window.abrirModalAltaCliente = abrirModalAltaCliente;
   };
   window.TeleOpsPerf = TeleOpsPerf;
 
-  // Store Reactivo O(1) en RAM (< 1ms) con hidratación localStorage (SWR) y Optimistic UI
+  // Store Reactivo Multi-Dominio O(1) en RAM (< 1ms) con hidratación localStorage (SWR) y Optimistic UI
   const STORE_KEY_ = 'teleops_store_v1';
+  const STORE_DOMAINS_KEY_ = 'teleops_store_domains_v1';
   const TeleOpsStore = {
     ticketsMap: new Map(),
     catalogosMap: new Map(),
+    domains: new Map(),
     lastVersion: '',
     _persistTimer: null,
     hydrateFromLocal() {
       return TeleOpsPerf.measure('store.hydrate', () => {
         try {
           const raw = localStorage.getItem(STORE_KEY_);
-          if (!raw) return false;
-          const parsed = JSON.parse(raw);
-          if (parsed && Array.isArray(parsed.tickets)) {
-            this.ticketsMap.clear();
-            parsed.tickets.forEach(t => {
-              if (t && t.ticket_id) this.ticketsMap.set(String(t.ticket_id), t);
-            });
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.tickets)) {
+              this.ticketsMap.clear();
+              parsed.tickets.forEach(t => {
+                if (t && t.ticket_id) this.ticketsMap.set(String(t.ticket_id), t);
+              });
+            }
+            if (parsed && parsed.version) this.lastVersion = String(parsed.version);
+            if (parsed && parsed.resumen && !estado.resumen) estado.resumen = parsed.resumen;
           }
-          if (parsed && parsed.version) this.lastVersion = String(parsed.version);
-          if (parsed && parsed.resumen && !estado.resumen) estado.resumen = parsed.resumen;
-          return this.ticketsMap.size > 0;
+          const rawDom = localStorage.getItem(STORE_DOMAINS_KEY_);
+          if (rawDom) {
+            const domParsed = JSON.parse(rawDom);
+            if (domParsed && typeof domParsed === 'object') {
+              Object.keys(domParsed).forEach(k => {
+                if (domParsed[k] !== undefined) this.domains.set(k, { data: domParsed[k], ts: Date.now() });
+              });
+            }
+          }
+          return this.ticketsMap.size > 0 || this.domains.size > 0;
         } catch (_) { return false; }
       });
     },
@@ -1808,8 +1820,60 @@ window.abrirModalAltaCliente = abrirModalAltaCliente;
             tickets: tickets,
             ts: Date.now()
           }));
+          const persistedDomains = {};
+          ['programacion', 'bodega', 'combustible', 'frecuencias_nodos', 'reportes', 'notificaciones'].forEach(d => {
+            const entry = this.domains.get(d);
+            if (entry && entry.data) persistedDomains[d] = entry.data;
+          });
+          localStorage.setItem(STORE_DOMAINS_KEY_, JSON.stringify(persistedDomains));
         } catch (_) {}
       }, 60);
+    },
+    getDomain(name) {
+      return TeleOpsPerf.measure('store.domain.get.' + String(name || ''), () => {
+        const entry = this.domains.get(String(name || ''));
+        return entry ? entry.data : null;
+      });
+    },
+    setDomain(name, data, persistLocal = false) {
+      const k = String(name || '');
+      if (!k) return data;
+      TeleOpsPerf.measure('store.domain.set.' + k, () => {
+        this.domains.set(k, { data: data, ts: Date.now() });
+        if (persistLocal) this.persistToLocal();
+      });
+      return data;
+    },
+    invalidateDomain(prefix) {
+      if (!prefix) { this.domains.clear(); return; }
+      const p = String(prefix);
+      for (const k of this.domains.keys()) {
+        if (k === p || k.startsWith(p + ':') || k.includes(p)) this.domains.delete(k);
+      }
+    },
+    getCatalog(name) {
+      const k = String(name || '');
+      return this.catalogosMap.get(k) || null;
+    },
+    setCatalog(name, items) {
+      const k = String(name || '');
+      if (!k) return items;
+      this.catalogosMap.set(k, items);
+      return items;
+    },
+    patchDomainItem(domainName, listField, pkField, idValue, patchObj) {
+      const entry = this.domains.get(String(domainName || ''));
+      if (!entry || !entry.data || !patchObj) return false;
+      const arr = listField ? entry.data[listField] : entry.data;
+      if (!Array.isArray(arr)) return false;
+      const targetId = String(idValue || '').trim();
+      const idx = arr.findIndex(item => item && String(item[pkField] || '').trim() === targetId);
+      if (idx >= 0) {
+        arr[idx] = Object.assign({}, arr[idx], patchObj, { _optimistic: true });
+        entry.ts = Date.now();
+        return true;
+      }
+      return false;
     },
     upsertTickets(lista, replaceAll = false) {
       return TeleOpsPerf.measure('store.upsert', () => {
@@ -1835,16 +1899,27 @@ window.abrirModalAltaCliente = abrirModalAltaCliente;
         return typeof filterFn === 'function' ? all.filter(filterFn) : all;
       });
     },
-    async optimisticMutate({ fn, args = [], ticketId, patch, onOptimistic, onRollback }) {
+    async optimisticMutate({ fn, args = [], ticketId, patch, domain, domainListField, domainPk, domainId, onOptimistic, onRollback }) {
       const idStr = ticketId ? String(ticketId).trim() : '';
       const prevSnapshot = idStr && this.ticketsMap.has(idStr)
         ? JSON.parse(JSON.stringify(this.ticketsMap.get(idStr)))
         : null;
-      if (idStr && patch) {
+      const domName = domain ? String(domain) : '';
+      const prevDomSnapshot = (domName && this.domains.has(domName))
+        ? JSON.parse(JSON.stringify(this.domains.get(domName).data))
+        : null;
+      if (patch && (idStr || domName)) {
         TeleOpsPerf.measure('store.optimistic', () => {
-          const cur = this.ticketsMap.get(idStr) || { ticket_id: idStr };
-          this.ticketsMap.set(idStr, Object.assign({}, cur, patch, { _optimistic: true }));
-          if (typeof onOptimistic === 'function') onOptimistic(this.ticketsMap.get(idStr));
+          if (idStr) {
+            const cur = this.ticketsMap.get(idStr) || { ticket_id: idStr };
+            this.ticketsMap.set(idStr, Object.assign({}, cur, patch, { _optimistic: true }));
+          }
+          if (domName && domainPk && domainId !== undefined) {
+            this.patchDomainItem(domName, domainListField, domainPk, domainId, patch);
+          }
+          if (typeof onOptimistic === 'function') {
+            onOptimistic(idStr ? this.ticketsMap.get(idStr) : this.getDomain(domName));
+          }
         });
       }
       try {
@@ -1852,15 +1927,18 @@ window.abrirModalAltaCliente = abrirModalAltaCliente;
         if (idStr && this.ticketsMap.has(idStr)) {
           const cur = this.ticketsMap.get(idStr);
           delete cur._optimistic;
-          this.persistToLocal();
         }
+        this.persistToLocal();
         return res;
       } catch (err) {
         if (idStr && prevSnapshot) {
           this.ticketsMap.set(idStr, prevSnapshot);
-          this.persistToLocal();
         }
-        if (typeof onRollback === 'function') onRollback(err, prevSnapshot);
+        if (domName && prevDomSnapshot !== null) {
+          this.domains.set(domName, { data: prevDomSnapshot, ts: Date.now() });
+        }
+        this.persistToLocal();
+        if (typeof onRollback === 'function') onRollback(err, prevSnapshot || prevDomSnapshot);
         throw err;
       }
     }
@@ -1957,6 +2035,16 @@ window.abrirModalAltaCliente = abrirModalAltaCliente;
                 else if (res.ticketsIniciales && Array.isArray(res.ticketsIniciales.tickets)) TeleOpsStore.upsertTickets(res.ticketsIniciales.tickets);
                 else if (res.ticket && res.ticket.ticket_id) TeleOpsStore.upsertTickets([res.ticket]);
                 if (res.version) TeleOpsStore.lastVersion = String(res.version);
+                if (funcion === 'listarProgramacion') TeleOpsStore.setDomain('programacion', res, true);
+                else if (funcion === 'listarDespachosBodega') TeleOpsStore.setDomain('bodega', res, false);
+                else if (funcion === 'obtenerDatosInicialesFlota') TeleOpsStore.setDomain('combustible', res, false);
+                else if (funcion === 'obtenerResumenNodosFrecuencias') TeleOpsStore.setDomain('frecuencias_nodos', res, false);
+                else if (funcion === 'obtenerFrecuenciasPorNodo') TeleOpsStore.setDomain('frecuencias:' + String(args[0] || 'TODOS').toUpperCase(), res, false);
+                else if (funcion === 'obtenerIndiceEntidadAdmin') TeleOpsStore.setDomain('admin_idx:' + String(args[0] || ''), res, false);
+                else if (funcion === 'listarEntidadAdminPaginado') TeleOpsStore.setDomain('admin_page:' + String(args[0] || ''), res, false);
+                else if (funcion === 'obtenerCatalogo' && args[0]) TeleOpsStore.setCatalog(String(args[0]) + (args[1] && args[1].esLigero ? '_ligero' : ''), res);
+                else if (funcion === 'reportePuntosTecnicos') TeleOpsStore.setDomain('reportes', res, false);
+                else if (funcion === 'obtenerNotificacionesInApp') TeleOpsStore.setDomain('notificaciones', res, false);
               }
             } catch (_) {}
             resolve(res);
