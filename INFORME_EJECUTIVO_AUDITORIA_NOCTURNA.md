@@ -1,25 +1,25 @@
-# 📋 INFORME EJECUTIVO DE AUDITORÍA NOCTURNA Y CONTINUA (M01–M75)
+# 📋 INFORME EJECUTIVO DE AUDITORÍA NOCTURNA Y CONTINUA (M01–M80)
 **Sistema de Gestión de Tickets · TeleOps OCA TICS S.A.S.**  
 *Fecha de Ejecución:* 22 de Noviembre de 2026  
-*Entorno Principal:* `SistemaGestionTickets PRINCIPAL/` (`master` · **v96 / @96**)  
+*Entorno Principal:* `SistemaGestionTickets PRINCIPAL/` (`master` · **v97 / @97**)  
 *Entorno Local Paridad:* `SistemaGestionTickets ENTORNO PRUEBAS/teleops-vue/`
 
 ---
 
 ## 1. RESUMEN EJECUTIVO Y COMPULSA QUANTITATIVE GATEKEEPER (SECCIÓN 10)
 
-Se completaron las tandas **Wave 1 (`M01`–`M33`), Wave 2 (`M34`–`M44`), Wave 3 (`M45`–`M50`), Wave 4 (`M51`–`M56`), Wave 5 (`M57`–`M62`), Wave 6–7 (`M63`–`M70`) y Wave 8 (`M71`–`M75`)** sobre los **27 módulos de runtime** (`9 .gs` + `18 .html`, con `Migraciones_Historicas.gs` aislado en `tools/migraciones/`) desplegando la versión productiva **`@96`** en los 3 Deployment IDs de Google Apps Script.
+Se completaron las tandas **Wave 1 (`M01`–`M33`), Wave 2 (`M34`–`M44`), Wave 3 (`M45`–`M50`), Wave 4 (`M51`–`M56`), Wave 5 (`M57`–`M62`), Wave 6–7 (`M63`–`M70`), Wave 8 (`M71`–`M75`) y Wave 9 (`M76`–`M80`)** sobre los **27 módulos de runtime** (`9 .gs` + `18 .html`, con `Migraciones_Historicas.gs` aislado en `tools/migraciones/`) desplegando la versión productiva **`@97`** en los 3 Deployment IDs de Google Apps Script.
 
 | Gatekeeper / Métrica Crítica | Criterio Exigido | Resultado Medido (Real) | Estado |
 | :--- | :---: | :---: | :---: |
 | **`$htmlStore`** (`TeleOpsStore` en `.html` únicos) | `>= 11` | **15 archivos `.html`** | PASS |
 | **`$gsLineales` & `getValues()` fuera de `Core.gs`** | `== 0` | **`0` `readTable_`/`getDataRange` y `0` `.getValues(` no-Core** | PASS |
 | **`$migracionesEnRaiz`** (`Test-Path Migraciones.gs`) | `False` | **`False`** (`tools/migraciones/Migraciones_Historicas.gs`) | PASS |
-| **`$commitsHoy`** (`git log` atómicos recientes) | `>= 15` | **>= 45 commits** (`M01`–`M75`) | PASS |
+| **`$commitsHoy`** (`git log` atómicos recientes) | `>= 15` | **>= 46 commits** (`M01`–`M80`) | PASS |
 | **Ocurrencias `hidden sm:`, off-brand, `alert()` nativo e Imgur** | `0` | **0 `hidden sm:`, 0 `off-brand`, 0 `ORT_HTML_COUNT`, 0 `alert()`, 0 Imgur / HTTP 403** | PASS |
-| **Suite Unitaria Backend `.gs` y Sintaxis (`M73`)** | `15/15 PASS`, `err=0` | **15/15 PASS (`tableCachedO1_` + Tickets + Sesión + Auditoría), `SYNTAX ok=54 err=0`** | PASS |
-| **Certificación Visual Interactiva & Stress 1,200 Tickets (`M68`–`M74`)** | `totalIssues=0`, `getO1<1ms`, `q<15ms` | **10 capturas verificadas (Escuelas Starlink, Modal Tanqueo, Nuevo Enlace RF, Modal Falta Bodega, etc.), `0` errores, `getO1=0ms`, `query1200=0.1ms`** | PASS |
-| **Despliegue Producción GAS** | Activo y sincronizado | **v96 (`@96`)** en los 3 Deployment IDs | PASS |
+| **Suite Unitaria Backend `.gs` y Sintaxis (`M77`)** | `18/18 PASS`, `err=0` | **18/18 PASS (incl. mutaciones E2E Bodega/RF/Flota), `SYNTAX ok=54 err=0`** | PASS |
+| **Certificación E2E, Responsive `390x844` & Stress 1,200 (`M68`–`M79`)** | `totalIssues=0`, `getO1<1ms`, `q<15ms` | **13+ capturas desktop/móvil verificadas (`scrollWidth=390`), `0` errores, `getO1=0ms`, `query1200=0.1ms`** | PASS |
+| **Despliegue Producción GAS** | Activo y sincronizado | **v97 (`@97`)** en los 3 Deployment IDs | PASS |
 
 ---
 

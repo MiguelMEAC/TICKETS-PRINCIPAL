@@ -910,7 +910,7 @@ function renderizarSmartHubModalHtml_(p) {
       '              <div class="flex items-center gap-1.5 text-xs text-slate-600 mt-0.5 flex-wrap">',
       '                <span class="material-symbols-outlined text-[15px] text-rose-500 shrink-0">pin_drop</span>',
       '                <span class="font-semibold text-slate-800">' + escapeHtml(t.zona || 'Sin Zona') + '</span>',
-      (t.direccion_servicio ? '                <span class="text-slate-400">•</span><span class="text-slate-500 truncate" title="' + escapeHtml(t.direccion_servicio) + '">' + escapeHtml(t.direccion_servicio) + '</span>' : ''),
+      (t.direccion_servicio ? '                <span class="inline-flex items-center gap-1.5 min-w-0 max-w-full"><span class="text-slate-400 max-sm:hidden">•</span><span class="text-slate-500 truncate" title="' + escapeHtml(t.direccion_servicio) + '">' + escapeHtml(t.direccion_servicio) + '</span></span>' : ''),
       '              </div>',
       '            </div>',
       (linkMapsHtml ? '            ' + linkMapsHtml : ''),

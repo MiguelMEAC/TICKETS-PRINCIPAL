@@ -4,6 +4,18 @@
 
 ---
 
+## [AUDITORÍA CONTINUA WAVE 9 M76–M80 - Nov 2026] - VERSIÓN 97 (@97): BANNER INLINE `#top-layer` EN `<dialog>` BODEGA, FIX MÓVIL SMARTHUB `390x844`, E2E REALES `18/18` Y RESPONSIVE CERTIFICATION
+- **UX `#top-layer` `<dialog>` y Resiliencia Móvil `390x844` (`M76`):**
+  - `Views_Bodega.html:227-230,903-904,951-961`: agregado `#modalFaltaErrorMsg` dentro de `<dialog id="modalFaltaMaterialBodega">` (oculto al abrir modal y activado inline en validación vacía sobre `#top-layer` junto a `mostrarToast`), resolviendo visibilidad sobre `showModal()`.
+  - `Views_SmartHub.html:913`: agrupada la viñeta `•` con `max-sm:hidden` junto a `direccion_servicio` evitando separador huérfano tras zona en `390x844`.
+- **Suite `18/18` con Mutaciones E2E (`M77`) & Certificación E2E + Móvil (`M78`–`M79`):**
+  - Ampliada suite Node `vm` cargando los 9 `.gs` a **`18/18 PASS`** (`UNIT_TESTS_PASSED=18/18`): agregadas `reportarFaltaMaterial` (rol `BODEGA` -> `PENDIENTE_REPROGRAMACION` + auditoría), `guardarFrecuenciaNodo` (`AP-TEST-M77` en `TORRE PRINCIPAL`) y `registrarTanqueadaFlota` (`VEH-01` en `Control_Combustible`).
+  - Chrome Headless CDP (`M78_CDP_ALL_PASSED=true`): `totalIssues=0`, `consoleErrors=[]`, `uncaughtErrors=[]`, `httpErrors=[]`, `nativeAlerts=0`, `rpcErrors=[]`. Verificadas visualmente las 4 capturas (`bodega_modal_falta_inline_err_1440x900.png` con banner inline y mutación E2E `TK-1001` confirmada, `smarthub_rol_tecnico_390x844.png` con banner `[FALTA DE MATERIAL BODEGA]` y `bulletDisplayAt390=none`, `flota_combustible_mobile_390x844.png`, `bodega_rol_mobile_390x844.png`).
+- **Despliegue Producción GAS (`M80`):**
+  - Verificadas puertas estáticas (`SYNTAX_CHECK ok=54 err=0`, `18/18` tests, `0` `getValues()` no-Core, `0` `alert()`, `0` Imgur) y desplegada versión **`@97`** en los 3 Deployment IDs productivos.
+
+---
+
 ## [AUDITORÍA CONTINUA WAVE 8 M71–M75 - Nov 2026] - VERSIÓN 96 (@96): CACHÉ O(1) UNIFICADO EN `Tickets_Service`/`Seguridad_Sesion`, `0` `alert()` NATIVOS, `0` IMGUR Y CERTIFICACIÓN INTERACTIVA M74
 - **Consistencia Caché O(1), Limpieza & Cero URLs Externas (`M71`):**
   - `Core.gs:129-131`: `asegurarFaviconUrl_()` retorna `''` eliminando la última referencia externa a Imgur (`IMGUR_COUNT=0`).
