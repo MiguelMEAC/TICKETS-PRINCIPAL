@@ -359,7 +359,7 @@ dialog{padding:0} textarea{resize:vertical} input::placeholder,textarea::placeho
 html, body {
   width: 100%;
   max-width: 100vw;
-  overflow-x: hidden;
+  overflow-x: hidden !important;
   margin: 0;
   padding: 0;
   -webkit-text-size-adjust: 100%;
@@ -1278,5 +1278,33 @@ html.swal2-shown, body.swal2-shown {
 .touch-scroll-contain {
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
+}
+/* Mobile First: resiliencia anti-.hidden y scrollbar fino corporativo */
+@media (max-width: 639px) {
+  .max-sm\:hidden {
+    display: none !important;
+  }
+}
+.scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+}
+.scrollbar-thin::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  background-color: rgba(148, 163, 184, 0.45);
+  border-radius: 9999px;
+}
+.bg-purple-600, .bg-purple-700 {
+  --tw-bg-opacity: 1;
+  background-color: rgb(126 34 206 / var(--tw-bg-opacity, 1));
+}
+.ring-purple-100 {
+  --tw-ring-color: rgb(243 232 255 / 1);
+}
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 </style>

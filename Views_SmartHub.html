@@ -219,7 +219,7 @@
         dot = '<span class="w-2.5 h-2.5 rounded-full bg-emerald-500 flex-shrink-0" title="' + e + ' (Completado)"></span>';
       } else if (i === idxValido) {
         const isAud = (e === 'Auditar');
-        const ringCol = isAud ? 'bg-purple-600 ring-purple-100' : 'bg-brand-600 ring-blue-100';
+        const ringCol = isAud ? 'bg-purple-700 ring-purple-100' : 'bg-brand-600 ring-blue-100';
         dot = '<span class="w-3.5 h-3.5 rounded-full ' + ringCol + ' ring-4 flex-shrink-0 animate-pulse" title="' + e + ' (Actual)"></span>';
       } else {
         dot = '<span class="w-2.5 h-2.5 rounded-full bg-slate-300 flex-shrink-0" title="' + e + ' (Pendiente)"></span>';
@@ -235,10 +235,10 @@
       let stepContent = '';
       if (i === idxValido) {
         const isAud = (e === 'Auditar');
-        const txtCol = isAud ? 'text-purple-700' : 'text-brand-600';
-        const ringCol = isAud ? 'bg-purple-600 ring-purple-100' : 'bg-brand-500 ring-blue-100';
+        const txtCol = isAud ? 'text-purple-700 font-bold' : 'text-brand-600 font-semibold';
+        const ringCol = isAud ? 'bg-purple-700 ring-purple-100' : 'bg-brand-500 ring-blue-100';
         stepContent = [
-          '<div class="flex items-center gap-1.5 font-semibold ' + txtCol + ' shrink-0">',
+          '<div class="flex items-center gap-1.5 ' + txtCol + ' shrink-0">',
           '  <span class="w-2.5 h-2.5 rounded-full ' + ringCol + ' ring-4 flex-shrink-0 animate-pulse"></span>',
           '  <span>' + e + '</span>' + extraTag,
           '</div>'
@@ -274,11 +274,11 @@
       '    </div>',
       '    <div class="flex items-center justify-between text-[11px] pt-1 border-t border-slate-100">',
       '      <span class="text-slate-400 font-medium">Etapa ' + (idxValido + 1) + ' de 5:</span>',
-      '      <span class="font-bold text-slate-800 flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full ' + (estados[idxValido] === 'Auditar' ? 'bg-purple-600' : 'bg-brand-500') + '"></span>' + estados[idxValido] + extraTagMobile + '</span>',
+      '      <span class="font-bold ' + (estados[idxValido] === 'Auditar' ? 'text-purple-700' : 'text-slate-800') + ' flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full ' + (estados[idxValido] === 'Auditar' ? 'bg-purple-700' : 'bg-brand-500') + '"></span>' + estados[idxValido] + extraTagMobile + '</span>',
       '    </div>',
       '  </div>',
-      '  <!-- Vista Tablet/Desktop Expandida -->',
-      '  <div class="hidden sm:flex items-center justify-between text-xs overflow-x-auto custom-scrollbar">',
+      '  <!-- Vista Tablet/Desktop Expandida (max-sm:hidden previene conflictos con .hidden) -->',
+      '  <div class="max-sm:hidden flex items-center justify-between text-xs overflow-x-auto scrollbar-thin">',
       '    ' + desktopStepsHtml,
       '  </div>',
       '</nav>'
@@ -883,7 +883,7 @@ function renderizarSmartHubModalHtml_(p) {
       '      <button id="btnTabSmartHubTrazabilidad" onclick="conmutarTabSmartHub_(\'trazabilidad\')" type="button" class="tab-smarthub-btn text-slate-500 hover:text-slate-800 border-b-2 border-transparent pb-2 px-3 font-semibold text-xs flex items-center gap-1.5 transition-all cursor-pointer">',
       '        <span class="material-symbols-outlined text-[16px]">history_edu</span>',
       '        <span>Bitácora de Eventos</span>',
-      '        <span id="badgeTabSmartHubEventos" class="inline-flex items-center px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700">0</span>',
+      '        <span id="badgeTabSmartHubEventos" class="inline-flex items-center px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700">' + (Array.isArray(t.historial) ? t.historial.length : 0) + '</span>',
       '      </button>',
       '    </div>',
       '  </nav>',
@@ -1148,7 +1148,10 @@ window.renderizarSmartHubModalHtml_ = renderizarSmartHubModalHtml_;
     const tId = escapeHtml(t.ticket_id || '');
     const rawEntNom = t.entidad_nombre || 'Ticket';
     const entNom = escapeHtml(typeof sanearNombreEntidad_ === 'function' ? sanearNombreEntidad_(rawEntNom, t) : rawEntNom);
-    const tipoTicket = escapeHtml(t.tipo_ticket || 'GAS V8');
+    const rawEntUpper_ = String(t.tipo_entidad || t.entidad_tipo || '').toUpperCase().trim();
+    const tipoNormHub_ = rawEntUpper_ === 'ESCUELA' ? 'ESCUELA' : (rawEntUpper_ === 'INFRAESTRUCTURA' ? 'INFRAESTRUCTURA' : (rawEntUpper_ === 'INTERNO' ? 'INTERNO' : (t.tipo_ticket || 'CLIENTE')));
+    if (tipoNormHub_ && t.tipo_ticket !== tipoNormHub_) t.tipo_ticket = tipoNormHub_;
+    const tipoTicket = escapeHtml(tipoNormHub_);
     const fCreacion = escapeHtml(t.fecha_creacion || 'N/A');
     let puntos = Number(t.puntos_otorgados || 0);
     if (!puntos) {
@@ -1177,26 +1180,28 @@ window.renderizarSmartHubModalHtml_ = renderizarSmartHubModalHtml_;
           return;
         }
         const d = await api('detalleTicket', tId);
+        const hist = (d && d.historial) ? d.historial : [];
+        if (t && Array.isArray(hist)) t.historial = hist;
         if (d && d.ticket && !opts._refreshedFromServer) {
           const estSrv = String(d.ticket.estado || '').trim();
           const estLoc = String(t.estado || '').trim();
           if (estSrv && estSrv !== estLoc) {
             const modalVivo = document.getElementById('ticket-modal');
             if (modalVivo && window._smartHubTicketActual && String(window._smartHubTicketActual.ticket_id) === String(tId)) {
-              const merged = Object.assign({}, t, d.ticket);
+              const merged = Object.assign({}, t, d.ticket, { historial: hist });
               return abrirSmartHub(merged, Object.assign({}, opts, { _refreshedFromServer: true }));
             }
           }
         }
-        const hist = (d && d.historial) ? d.historial : [];
         const statusEl = document.getElementById('smarthub-historial-status');
         const tecEl = document.getElementById('smarthub-tecnico-asignado');
 
-        // Actualizar contador del tab de trazabilidad y botón de bitácora
+        // Actualizar de forma unificada contador del tab y botón de bitácora desde el mismo arreglo
+        const totalEventosHist = Array.isArray(hist) ? hist.length : 0;
         const badgeTab = document.getElementById('badgeTabSmartHubEventos');
-        if (badgeTab) badgeTab.textContent = String(hist.length || 0);
+        if (badgeTab) badgeTab.textContent = String(totalEventosHist);
         const btnEvBadge = document.getElementById('btnEventosBadgeSmartHub');
-        if (btnEvBadge) btnEvBadge.textContent = `${hist.length || 0} eventos`;
+        if (btnEvBadge) btnEvBadge.textContent = `${totalEventosHist} ${totalEventosHist === 1 ? 'evento' : 'eventos'}`;
 
         const timelineFullEl = document.getElementById('smarthub-timeline-full-container');
         if (timelineFullEl) {

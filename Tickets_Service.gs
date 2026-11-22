@@ -148,7 +148,17 @@ function obtenerDeltaSync(clientVersion) {
  */
 
 function tipoTicketInferido_(t) {
+  const entTipo = String(t.tipo_entidad || t.entidad_tipo || '').toUpperCase().trim();
+  if (entTipo === 'ESCUELA') return 'ESCUELA';
+  if (entTipo === 'INFRAESTRUCTURA' || entTipo === 'INFRA') return 'INFRAESTRUCTURA';
+  if (entTipo === 'INTERNO') return 'INTERNO';
+
   let tipo = String(t.tipo_ticket || '').toUpperCase().trim();
+  if (!tipo || tipo === 'CLIENTE') {
+    const entId = String(t.entidad_id || '').toUpperCase().trim();
+    if (entId.indexOf('ESC-') === 0) return 'ESCUELA';
+    if (entId.indexOf('INF') === 0) return 'INFRAESTRUCTURA';
+  }
   if (!tipo) {
     const id = String(t.ticket_id || '').toUpperCase();
     if (id.indexOf('INT-') === 0) tipo = 'INTERNO';
@@ -328,6 +338,7 @@ function detalleTicket(id){
    ticket.estado_visita = estadoVisita;
    ticket.ultima_observacion_visita = ultimaObsVisita;
    ticket.ultimo_evento = ultimoEvento;
+   ticket.tipo_ticket = tipoTicketInferido_(ticket);
 
    // FASE 3: Validación de seguridad y proyección DTO para TECNICO y BODEGA
    if (u && u.rol === 'TECNICO') {
@@ -527,6 +538,7 @@ function listarTicketsPaginado(f){
   // Enriquecer contacto, coordenadas y zona SOLO para la página actual (20 tickets)
   sub.forEach(t => {
     t.estado = String(t.estado || t.Estado || 'Creado').trim();
+    t.tipo_ticket = tipoTicketInferido_(t);
     t.evidencias_url = String(t.evidencias_url || t.Evidencias_URL || t.evidencias || '').trim();
     t.zona = asignarZonaTicket_(t, mapa);
     if (tipoTicketInferido_(t) !== 'INTERNO' && t.entidad_id) {

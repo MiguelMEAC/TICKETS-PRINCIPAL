@@ -783,13 +783,23 @@ window.abrirModalAltaCliente = abrirModalAltaCliente;
     if (!h) return '';
     let str = String(h).trim();
     str = str.replace(/1899-12-30[ T]?/g, '').trim();
-    if (str.includes('T')) {
+    if (str.includes('T') && /^\d{4}-\d{2}-\d{2}T/.test(str)) {
       str = str.split('T')[1] || str;
     }
-    const mRange = str.match(/(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})/);
-    if (mRange) return `${mRange[1]} - ${mRange[2]}`;
-    const m = str.match(/(\d{1,2}:\d{2})/);
-    return m ? m[1] : str;
+    const a24 = (token) => {
+      const m12 = String(token || '').trim().match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*([ap]\.?\s*m\.?)?$/i);
+      if (!m12) return String(token || '').trim();
+      let hh = parseInt(m12[1], 10);
+      const mm = m12[2];
+      const ampm = (m12[3] || '').toLowerCase().replace(/[^apm]/g, '');
+      if (ampm === 'pm' && hh < 12) hh += 12;
+      else if (ampm === 'am' && hh === 12) hh = 0;
+      return String(hh).padStart(2, '0') + ':' + mm;
+    };
+    const mRange = str.match(/(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[ap]\.?\s*m\.?)?)\s*-\s*(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[ap]\.?\s*m\.?)?)/i);
+    if (mRange) return `${a24(mRange[1])} - ${a24(mRange[2])}`;
+    const m = str.match(/(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[ap]\.?\s*m\.?)?)/i);
+    return m ? a24(m[1]) : str;
   }
   function sanearHoraProgUI_(h) { return sanearHoraUI_(h); }
   window.sanearHoraUI_ = sanearHoraUI_;

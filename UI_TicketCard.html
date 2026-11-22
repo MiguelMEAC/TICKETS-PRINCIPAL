@@ -160,8 +160,11 @@ function renderizarTicketCardUniversal_(t, opts = {}) {
 
   const esRetiroCard = !!t.es_retiro || /RETIRO BODEGA/i.test(String(t.descripcion || '')) || /DESINSTAL/i.test(String(t.actividad_nombre || ''));
 
-  // Tipo de entidad y nombre
-  const rawDom = String(t.entidad_tipo || t.tipo_ticket || '').toUpperCase(); const entIdU = String(t.entidad_id || '').toUpperCase(); const actU = String(t.actividad_nombre || '').toUpperCase(); const tipoEnt = (rawDom === 'INFRAESTRUCTURA' || entIdU.startsWith('INF') || /INFRAESTRUCTURA|FIBRA TRONCAL/.test(actU)) ? 'INFRA' : ((rawDom === 'ESCUELA' || entIdU.startsWith('ESC') || /ESCUELA/.test(actU)) ? 'ESCUELA' : ((rawDom === 'INTERNO' || String(t.ticket_id).startsWith('INT')) ? 'INTERNO' : 'CLIENTE'));
+  // Tipo de entidad y nombre (ESCUELA nunca hereda etiqueta CLIENTE)
+  const rawDom = String(t.tipo_entidad || t.entidad_tipo || t.tipo_ticket || '').toUpperCase();
+  const entIdU = String(t.entidad_id || '').toUpperCase();
+  const actU = String(t.actividad_nombre || '').toUpperCase();
+  const tipoEnt = (rawDom === 'INFRAESTRUCTURA' || entIdU.startsWith('INF') || /INFRAESTRUCTURA|FIBRA TRONCAL/.test(actU)) ? 'INFRA' : ((rawDom === 'ESCUELA' || entIdU.startsWith('ESC') || /ESCUELA/.test(actU)) ? 'ESCUELA' : ((rawDom === 'INTERNO' || String(t.ticket_id).startsWith('INT')) ? 'INTERNO' : 'CLIENTE'));
 
   // SLA Antigüedad
   const antiguedad = (!esCerrado && typeof calcularAntiguedadTicket_ === 'function')
@@ -400,7 +403,7 @@ function renderizarTicketCardUniversal_(t, opts = {}) {
               ${esc(t.ticket_id)}
             </button>
           `}
-          <button type="button" class="p-1 rounded-md text-slate-400 hover:text-blue-700 hover:bg-blue-50 transition-colors cursor-pointer shrink-0" onclick="copiarResumenTicket_(event, '${esc(t.ticket_id)}')" title="Copiar descripción y materiales">
+          <button type="button" class="p-1.5 min-h-[36px] min-w-[36px] sm:min-h-[28px] sm:min-w-[28px] inline-flex items-center justify-center rounded-md text-slate-400 hover:text-blue-700 hover:bg-blue-50 transition-colors cursor-pointer shrink-0" onclick="copiarResumenTicket_(event, '${esc(t.ticket_id)}')" title="Copiar descripción y materiales">
             <span class="material-symbols-outlined text-[14px]">content_copy</span>
           </button>
           ${t._sincronizando ? '<span class="text-[10px] text-amber-600 font-semibold italic animate-pulse">Guardando...</span>' : (!esCerrado && antiguedad.badgeCompactoHtml ? antiguedad.badgeCompactoHtml : '')}
@@ -456,7 +459,7 @@ function renderizarTicketCardUniversal_(t, opts = {}) {
       <!-- 4. Metadatos Fila B: Contacto y Puntos Otorgados -->
       <div class="flex items-center justify-between gap-2 text-xs">
         ${tel ? `
-          <button type="button" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-50 hover:bg-blue-50 text-slate-700 hover:text-blue-700 font-data-mono text-[10.5px] font-medium border border-slate-200 hover:border-blue-300 transition-all cursor-pointer shadow-2xs shrink-0 whitespace-nowrap active:scale-95" onclick="copiarTelefono_(event, '${tel.replace(/'/g, "\\'")}')" title="Click para copiar">
+          <button type="button" class="inline-flex items-center gap-1 px-2.5 py-1 sm:py-0.5 min-h-[38px] sm:min-h-[26px] rounded-md bg-slate-50 hover:bg-blue-50 text-slate-700 hover:text-blue-700 font-data-mono text-[10.5px] tabular-nums font-medium border border-slate-200 hover:border-blue-300 transition-all cursor-pointer shadow-2xs shrink-0 whitespace-nowrap active:scale-95" onclick="copiarTelefono_(event, '${tel.replace(/'/g, "\\'")}')" title="Click para copiar">
             <span class="material-symbols-outlined text-[12px] text-blue-600">call</span>
             <span>${esc(tel)}</span>
           </button>
