@@ -4,6 +4,18 @@
 
 ---
 
+## [AUDITORÍA CONTINUA WAVE 3 M45–M50 - Nov 2026] - ISOMORFISMO COMPLETO `teleops-vue`, ROUTER `Code.gs` (31 RUTAS) Y REGRESIÓN 9 VISTAS `PRINCIPAL/`
+- **Isomorfismo E2E y Router GAS en `teleops-vue` (`M45`–`M47`):**
+  - `M45`: Incorporados `getBodegaDespachos`, `reportarFaltaMaterialBodega` y `getBonificaciones` en `ApiClient.ts`, `LocalApiAdapter.ts` y `GasApiAdapter.ts`; eliminadas todas las llamadas `fetch('http://localhost:3001/...')` directas en `FrecuenciasView.vue`, `Header.vue`, `Sidebar.vue`, `BodegaView.vue` y `BonificacionesView.vue` (`M45_VUE_FETCH_COUNT=0`, `M45_STORE_VUE_COUNT=11`, `tsc --noEmit` exit `0`, `vite build` y `build:gas` exit `0`).
+  - `M46`: Expandido `scripts/prepare-gas.ts` generando `dist-gas/Code.gs` con **31 rutas** de negocio (`tickets`, `bodega`, `frecuencias`, `flota`, `catalogos`, `reportes`), validadas con `vm.Script` (`M46_CODEGS_ROUTER_OK routes=31 size=7045`).
+  - `M47`: Certificación multi-vista en Edge Headless CDP sobre `teleops-vue/dist-gas/Index.html` en los 9 módulos (`Mesa de Tickets`, `Programación & Agenda`, `SmartHub Cuadrillas`, `Auditoría & Cierres`, `Despachos Bodega`, `Flota & Combustible`, `Catálogos & CRUDs`, `Reporte Bonificaciones`, `Frecuencias RF`): `1440/1440` Desktop, `390/390` Mobile, **`0` intentos a `localhost:3001`**, `0` excepciones y `0` errores de consola.
+- **Ampliación Suite Backend `.gs` & Regresión Integral `PRINCIPAL/` (`M48`–`M50`):**
+  - `M48`: Suite automatizada Node `vm` ampliada a **10 pruebas** sobre los 9 `.gs` (`M48_ALL_PASSED count=10`): agregadas detección de colisiones de agenda en `Programacion.gs`, conteo `UND` vs `MTS` y `reportarFaltaMaterial` en `Modulo_Bodega.gs`, y ciclo completo `crearTicket -> programarTicket -> marcarComoAuditar -> cerrarTicket` con Regla #7.
+  - `M49`: Regresión visual y de consola en Edge Headless CDP sobre el ensamblado completo de `SistemaGestionTickets PRINCIPAL/Index.html` (17 includes) recorriendo las 9 vistas en `1440x900` (`tickets:1434/1440`, resto `1440/1440`) y `390x844` (`390/390`) con `UNCAUGHT_COUNT=0` y `CONSOLE_ERR_COUNT=0`.
+  - `M50`: Limpieza de ruido whitespace en `Index.html`/`UI_TicketCard.html` (`SAME_NON_WS=true`) y sincronización documental Wave 3.
+
+---
+
 ## [AUDITORÍA CONTINUA WAVE 2 M29–M44 - Nov 2026] - VERSIÓN 93 (@93): `obtenerHeadersHoja_` O(1), POD `UND`/`MTS`, SUITE `.gs` 7/7 Y PARIDAD FULL-STACK `teleops-vue`
 - **Cierre Producción `SistemaGestionTickets PRINCIPAL/` (`v93` · `@93`):**
   - `M32`–`M33` (`a3a2c9c`, `6650635`): Auditoría interactiva en Edge Headless CDP (`0` errores) + indexación O(1) histórica (`_Historico`) y caché de cabeceras `obtenerHeadersHoja_()` en `Core.gs`.

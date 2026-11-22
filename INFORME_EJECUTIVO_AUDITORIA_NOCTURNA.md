@@ -1,4 +1,4 @@
-# 📋 INFORME EJECUTIVO DE AUDITORÍA NOCTURNA Y CONTINUA (M01–M44)
+# 📋 INFORME EJECUTIVO DE AUDITORÍA NOCTURNA Y CONTINUA (M01–M50)
 **Sistema de Gestión de Tickets · TeleOps OCA TICS S.A.S.**  
 *Fecha de Ejecución:* 22 de Noviembre de 2026  
 *Entorno Principal:* `SistemaGestionTickets PRINCIPAL/` (`master` · **v93 / @93**)  
@@ -8,17 +8,18 @@
 
 ## 1. RESUMEN EJECUTIVO Y COMPULSA QUANTITATIVE GATEKEEPER (SECCIÓN 10)
 
-Se completaron las tandas **Wave 1 (`M01`–`M33`) y Wave 2 (`M34`–`M44`)** sobre los **27 módulos de runtime** (`9 .gs` + `18 .html`, con `Migraciones_Historicas.gs` aislado en `tools/migraciones/`) y su paridad full-stack en `teleops-vue/`, desplegando la versión productiva **`@93`** en los 3 Deployment IDs de Google Apps Script.
+Se completaron las tandas **Wave 1 (`M01`–`M33`), Wave 2 (`M34`–`M44`) y Wave 3 (`M45`–`M50`)** sobre los **27 módulos de runtime** (`9 .gs` + `18 .html`, con `Migraciones_Historicas.gs` aislado en `tools/migraciones/`) y su paridad full-stack en `teleops-vue/`, manteniendo desplegada la versión productiva **`@93`** en los 3 Deployment IDs de Google Apps Script.
 
 | Gatekeeper / Métrica Crítica | Criterio Exigido | Resultado Medido (Real) | Estado |
 | :--- | :---: | :---: | :---: |
 | **`$htmlStore`** (`TeleOpsStore` en `.html` únicos) | `>= 11` | **15 archivos `.html`** | PASS |
 | **`$gsLineales`** (`readTable_(\|getDataRange(` en `*.gs`) | `== 0` | **0 ocurrencias** (en los 9 `.gs`) | PASS |
 | **`$migracionesEnRaiz`** (`Test-Path Migraciones.gs`) | `False` | **`False`** (`tools/migraciones/Migraciones_Historicas.gs`) | PASS |
-| **`$commitsHoy`** (`git log` atómicos recientes) | `>= 15` | **>= 39 commits** (Wave 1 + Wave 2 `M01`–`M44`) | PASS |
+| **`$commitsHoy`** (`git log` atómicos recientes) | `>= 15` | **>= 40 commits** (Wave 1 + Wave 2 + Wave 3 `M01`–`M50`) | PASS |
 | **Ocurrencias legacy `hidden sm:` en `*.html` y `*.vue`** | `0` | **0 ocurrencias** (migrado a `max-sm:hidden`) | PASS |
-| **Suite Unitaria Backend `.gs` (Node `vm`, `M42`)** | `7/7 PASS` | **7/7 PASS** (`M42_ALL_PASSED count=7`, exit `0`) | PASS |
-| **Paridad Vue SWR + Build + E2E SQLite/CDP (`M41`, `M43`)** | `>= 8` vistas `.vue`, `0` errores | **8 vistas `.vue`**, `tsc` OK, `dist-gas` OK, **0 errores consola/red** | PASS |
+| **Suite Unitaria Backend `.gs` (Node `vm`, `M42` / `M48`)** | `10/10 PASS` | **10/10 PASS** (`M48_ALL_PASSED count=10`, exit `0`) | PASS |
+| **Isomorfismo Vue (`M45`–`M47`)** | `0` raw `fetch`, `>=8` SWR | **`11` `.vue` SWR, `0` `fetch`/`localhost:3001`, `31` rutas `Code.gs`, 9/9 vistas `0` err** | PASS |
+| **Regresión Integral 9 Vistas `PRINCIPAL/` (Edge CDP `M49`)** | `9/9 vistas`, `0` errores | **9/9 vistas `1440x900` & `390x844`, `UNCAUGHT=0`, `CONSOLE_ERR=0`** | PASS |
 | **Despliegue Producción GAS** | Activo y sincronizado | **v93 (`@93`)** en los 3 Deployment IDs | PASS |
 
 ---
@@ -88,6 +89,7 @@ Medidos dentro de `Microsoft Edge` headless sobre el ensamblado completo de [Ind
 - `6650635` — `perf(m33-backend): indexacion O(1) en historico y cache de encabezados en Core.gs`
 - `45a2303` — `fix(m38-bodega): separar UND y MTS en pod por tecnico de Views_Bodega.html`
 - `645ad4b` — `perf(m39-headers): usar obtenerHeadersHoja_ en catalogos, flota, RF y sesion`
+- `0c33a66` — `docs(m44-wave2): certificar v93 (@93), suite unitaria M42 y E2E full-stack M43`
 
 ---
 
@@ -96,7 +98,13 @@ Medidos dentro de `Microsoft Edge` headless sobre el ensamblado completo de [Ind
   - `AKfycby_X4bT2HQ1S3m6lN8Bu98tHiU7kMUgQd6Vr5i3nBBEvHX-bLPd5I7ubFpFq604Abl_BA` — **@93**
   - `AKfycbwLVpwozFEdg9TI9lj7yHtzc2K3gJluSFOGApryHwxrmmoAFeYI0l7tDSXUc0DqyKRyVw` — **@93**
   - `AKfycbyq2qykCQWE5q3gyugJ4veYNtx6o6VceVuCca4Ml59-R5jj4o7S417ZzqYFC3M71qOATQ` — **@93**
-- **Suite Backend Node `vm` (`M42`):** `7/7 PASS` (`M42_ALL_PASSED count=7`, exit `0`) cubriendo `Core.gs` (`obtenerHeadersHoja_`, índice O(1), `tableCachedO1_`), proyección DTO `TECNICO`/`BODEGA`, permisos `PROGRAMACION` (`rechazarTicketJefe`, `Modulo_Combustible.gs`), Regla #7 (`reportePuntosTecnicos`, `detalleLiquidacionTecnico`), `detectarColisionesRF_` vs `INACTIVO` y homologación `UND`/`MTS`/`KIT` + `EL CARMEN DE CHUCURI`.
-- **Suite Full-Stack `teleops-vue` (`M41`, `M43`):** `STORE_VUE_COUNT=8`, `HIDDEN_SM_COUNT=0`, `tsc --noEmit` (exit `0`), `vite build`, `build:gas` (`dist-gas/Index.html` `655.60 kB`), Express + SQLite (`/api/tickets`, `/api/bodega/despachos` `+2 UND` / `+75 MTS`, `/rechazar` -> `/cerrar`, `/api/bonificaciones` Regla #7) y Edge Headless CDP (`1440/1440`, `390/390`, `getO1Ms=0 ms`, `query200Ms=0 ms`, `upsert200Ms=0.4 ms`, `uncaught=0`, `consoleErrors=0`).
+- **Suite Backend Node `vm` (`M42` / `M48`):** `10/10 PASS` (`M48_ALL_PASSED count=10`, exit `0`) cubriendo `Core.gs` (`obtenerHeadersHoja_`, índice O(1), `tableCachedO1_`), proyección DTO `TECNICO`/`BODEGA`, permisos `PROGRAMACION` (`rechazarTicketJefe`, `Modulo_Combustible.gs`), Regla #7 (`reportePuntosTecnicos`, `detalleLiquidacionTecnico`), `detectarColisionesRF_` vs `INACTIVO`, homologación `UND`/`MTS`/`KIT` + `EL CARMEN DE CHUCURI`, colisiones de agenda en `Programacion.gs`, `UND`/`MTS` y `reportarFaltaMaterial` en `Modulo_Bodega.gs`, y ciclo `crear -> programar -> marcarComoAuditar -> cerrarTicket`.
+- **Suite Full-Stack `teleops-vue` (`M41`, `M43`, `M45`–`M47`):** `M45_STORE_VUE_COUNT=11`, `HIDDEN_SM_COUNT=0`, `M45_VUE_FETCH_COUNT=0`, `tsc --noEmit` (exit `0`), `vite build`, `build:gas` (`dist-gas/Index.html` `656.33 kB`), **31 rutas** verificadas en `dist-gas/Code.gs`, Express + SQLite (`/api/tickets`, `/api/bodega/despachos` `+2 UND` / `+75 MTS`, `/rechazar` -> `/cerrar`, `/api/bonificaciones` Regla #7) y Edge Headless CDP en los **9 módulos** (`1440/1440`, `390/390`, `getO1Ms=0 ms`, `query200Ms=0 ms`, `upsert200Ms=0.4 ms`, `localhost3001Hits=0`, `uncaught=0`, `consoleErrors=0`).
+
+---
+
+## 6. CERTIFICACIÓN WAVE 3 (`M45`–`M50`) EN `SistemaGestionTickets PRINCIPAL/`
+- **Regresión 9 Vistas `PRINCIPAL/Index.html` (`M49`):** Ensamblado completo (`Index.html` + 17 includes) verificado en Edge Headless CDP sobre todas las vistas (`tickets`, `programar`, `smarthub`, `auditoria`, `bodega`, `combustible`, `frecuencias`, `reportes`, `admin`): `1434..1440 / 1440` Desktop y `390 / 390` Mobile, con `UNCAUGHT_COUNT=0` y `CONSOLE_ERR_COUNT=0`.
+- **Higiene Repositorio (`M50`):** Limpieza de diff whitespace en `Index.html`/`UI_TicketCard.html` (`SAME_NON_WS=true`) dejando `git status -s` limpio.
 
 Capturas en `capturas/nocturno_final/`: `desktop_1440x900.png`, `mobile_390x844.png`, `mesa_tickets_desktop_1440x900.png`, `reportes_desktop_1440x900.png`, `mesa_tickets_mobile_390x844.png`, `mesa_tickets_mobile_390x844_fixed.png`, `combustible_desktop_1440x900.png` y `bodega_kpis_modal_falta_1440x900.png`.
