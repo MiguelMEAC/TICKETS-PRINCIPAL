@@ -130,9 +130,31 @@
     contenedor.appendChild(overlay);
   }
 
+  function aplicarRespuestaPaginaAdmin_(r) {
+    adminState.registros = (r && r.registros) || [];
+    adminState.total = (r && r.total) || 0;
+    adminState.pagina = (r && r.pagina) || 1;
+    adminState.paginas = (r && r.paginas) || 1;
+    adminState.esRecientes = Boolean(r && r.esRecientes);
+    if (r && Array.isArray(r.zonas)) adminState.zonas = r.zonas;
+    if (r && Array.isArray(r.municipios)) adminState.municipios = r.municipios;
+    if (r && Array.isArray(r.especificos)) adminState.especificos = r.especificos;
+    actualizarSelectorZonas();
+    actualizarSelectorMunicipio();
+    actualizarSelectorEspecifico();
+    actualizarBadgeEstado();
+    renderizarTablaAdmin();
+  }
+
   async function cargarPaginaAdmin(pagina) {
     const seq = ++adminReqSeq;
     const p = Math.max(1, Number(pagina) || 1);
+    const esVistaDefault = p === 1 && !adminState.busqueda && !adminState.zona && !adminState.municipio && !adminState.especifico && !adminState.inactivos;
+    const domPageKey = 'admin_page:' + adminState.entidad;
+    const cacheHit = (esVistaDefault && typeof TeleOpsStore !== 'undefined') ? TeleOpsStore.getDomain(domPageKey) : null;
+    if (cacheHit && Array.isArray(cacheHit.registros)) {
+      aplicarRespuestaPaginaAdmin_(cacheHit);
+    }
     const contenedor = $('#adminTableContainer');
     if (contenedor && (!adminState.registros || !adminState.registros.length)) {
       contenedor.innerHTML = '<div class="col-span-full text-center py-12 text-slate-400"><div class="spinner mx-auto mb-3"></div><span class="text-xs font-semibold">Consultando registros optimizados...</span></div>';
@@ -150,32 +172,38 @@
         inactivos: adminState.inactivos
       });
       if (seq !== adminReqSeq) return;
-      adminState.registros = (r && r.registros) || [];
-      adminState.total = (r && r.total) || 0;
-      adminState.pagina = (r && r.pagina) || 1;
-      adminState.paginas = (r && r.paginas) || 1;
-      adminState.esRecientes = Boolean(r && r.esRecientes);
-      if (r && Array.isArray(r.zonas)) adminState.zonas = r.zonas;
-      if (r && Array.isArray(r.municipios)) adminState.municipios = r.municipios;
-      if (r && Array.isArray(r.especificos)) adminState.especificos = r.especificos;
-      actualizarSelectorZonas();
-      actualizarSelectorMunicipio();
-      actualizarSelectorEspecifico();
-      actualizarBadgeEstado();
-      renderizarTablaAdmin();
+      if (esVistaDefault && r && typeof TeleOpsStore !== 'undefined') {
+        TeleOpsStore.setDomain(domPageKey, r, false);
+      }
+      aplicarRespuestaPaginaAdmin_(r);
     } catch (err) {
-      if (contenedor) contenedor.innerHTML = `<div class="col-span-full text-center py-10 text-rose-500 font-semibold text-xs">Error cargando datos: ${escapeHtml(err.message)}</div>`;
+      if (contenedor && !cacheHit) contenedor.innerHTML = `<div class="col-span-full text-center py-10 text-rose-500 font-semibold text-xs">Error cargando datos: ${escapeHtml(err.message)}</div>`;
     }
   }
 
   // Carga el índice ligero de la entidad (BLOQUE A5.2)
   async function cargarIndiceAdmin() {
     const seq = ++adminIdxReqSeq;
-    adminState.indice = [];
-    adminState.indiceListo = false;
+    const domIdxKey = 'admin_idx:' + adminState.entidad;
+    const idxHit = (typeof TeleOpsStore !== 'undefined') ? TeleOpsStore.getDomain(domIdxKey) : null;
+    if (idxHit && Array.isArray(idxHit.indices)) {
+      adminState.indice = idxHit.indices;
+      adminState.indiceListo = true;
+      const mdHit = idxHit.metadatos || {};
+      if (Array.isArray(mdHit.zonas)) adminState.zonas = mdHit.zonas;
+      if (Array.isArray(mdHit.municipios)) adminState.municipios = mdHit.municipios;
+      if (Array.isArray(mdHit.especificos)) adminState.especificos = mdHit.especificos;
+      actualizarSelectorZonas();
+      actualizarSelectorMunicipio();
+      actualizarSelectorEspecifico();
+    } else {
+      adminState.indice = [];
+      adminState.indiceListo = false;
+    }
     try {
       const idx = await api('obtenerIndiceEntidadAdmin', adminState.entidad);
       if (seq !== adminIdxReqSeq) return;
+      if (idx && typeof TeleOpsStore !== 'undefined') TeleOpsStore.setDomain(domIdxKey, idx, false);
       adminState.indice = (idx && idx.indices) || [];
       adminState.indiceListo = true;
       const md = (idx && idx.metadatos) || {};
@@ -187,7 +215,7 @@
       actualizarSelectorEspecifico();
     } catch (err) {
       if (seq !== adminIdxReqSeq) return;
-      adminState.indiceListo = false;
+      if (!idxHit) adminState.indiceListo = false;
       console.error('Índice de entidad no disponible:', err);
     }
   }
@@ -1087,7 +1115,7 @@ window.restablecerFiltrosAdmin_ = restablecerFiltrosAdmin_;
                      type="text"/>
               <div class="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
                 <button type="button" id="btnAdminSearchClear" class="text-slate-400 hover:text-slate-600 w-5 h-5 rounded-full hover:bg-slate-200/60 flex items-center justify-center text-xs hidden cursor-pointer font-bold transition-colors" title="Limpiar búsqueda"><span class="material-symbols-outlined text-[13px]">close</span></button>
-                <kbd class="hidden sm:inline-block px-1.5 py-0.5 rounded-md bg-white border border-slate-200 text-slate-400 font-mono text-[10px] shadow-xs pointer-events-none">
+                <kbd class="max-sm:hidden inline-block px-1.5 py-0.5 rounded-md bg-white border border-slate-200 text-slate-400 font-mono text-[10px] shadow-xs pointer-events-none">
                   ⌘K
                 </kbd>
               </div>
@@ -1100,7 +1128,7 @@ window.restablecerFiltrosAdmin_ = restablecerFiltrosAdmin_;
               <label class="h-11 px-3 sm:px-4 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/70 flex items-center gap-2 cursor-pointer transition-all select-none text-xs font-medium text-slate-700" title="Activa para consultar también registros dados de baja">
                 <input class="sr-only peer" type="checkbox" id="adminInactivos" ${adminState.inactivos ? 'checked' : ''} onchange="toggleInactivosAdmin_(this.checked)"/>
                 <div class="w-7 h-4 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-blue-600 relative"></div>
-                <span class="hidden sm:inline">Mostrar inactivos</span>
+                <span class="max-sm:hidden inline">Mostrar inactivos</span>
                 <span class="sm:hidden">Inactivos</span>
               </label>
 
@@ -1362,6 +1390,7 @@ window.vistaAdminSeccion = vistaAdminSeccion;
     const prevMats = (typeof estado !== 'undefined' && estado.catalogos && Array.isArray(estado.catalogos.materiales)) ? estado.catalogos.materiales.slice() : null;
     const prevActs = (typeof estado !== 'undefined' && estado.catalogos && Array.isArray(estado.catalogos.actividades)) ? estado.catalogos.actividades.slice() : null;
     invalidarCatalogosFrontend_(entidad);
+    if (typeof TeleOpsStore !== 'undefined') TeleOpsStore.invalidateDomain('admin_');
     if (entidad === 'Materiales') {
       const payloadGuardado = Object.assign({}, r.values || {}, { material_id: r.resultado && r.resultado.id });
       if (typeof sincronizarCatalogoMaterialesFrontend_ === 'function') {
@@ -1377,13 +1406,29 @@ window.vistaAdminSeccion = vistaAdminSeccion;
   }
 
   /**
-   * Desactiva lógicamente un registro de entidad (baja lógica reversible con auditoría).
+   * Mutación optimista unificada para baja lógica y reactivación de registros admin.
    */
-  async function bajaAdmin(entidad, id) {
-    if (!await confirmar('¿Desactivar registro?', 'La baja es lógica: se conserva la trazabilidad y podrá reactivarse editando el registro.', { icono: 'delete', peligro: true, confirmButtonText: 'Sí, Desactivar' })) return;
+  async function mutarEstadoEntidadAdminO1_(entidad, id, nuevoActivo, fnNombre, args) {
+    const cfg = ADMIN_CONFIG[entidad] || {};
+    const pk = cfg.clave || 'id';
+    const prevRegistros = Array.isArray(adminState.registros) ? adminState.registros.slice() : null;
+    const prevTotal = adminState.total;
+    if (prevRegistros) {
+      if (nuevoActivo === 'NO' && !adminState.inactivos) {
+        adminState.registros = prevRegistros.filter(reg => String(reg && reg[pk]) !== String(id));
+        adminState.total = Math.max(0, Number(prevTotal || 0) - 1);
+      } else {
+        adminState.registros = prevRegistros.map(reg => String(reg && reg[pk]) === String(id) ? Object.assign({}, reg, { activo: nuevoActivo }) : reg);
+      }
+      renderizarTablaAdmin();
+    }
     try {
-      carga(true);
-      await api('desactivarEntidadAdmin', entidad, id, 'Baja desde módulo ADMIN');
+      if (typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.optimisticMutate === 'function') {
+        await TeleOpsStore.optimisticMutate({ fn: fnNombre, args });
+        TeleOpsStore.invalidateDomain('admin_');
+      } else {
+        await api(fnNombre, ...args);
+      }
       invalidarCatalogosFrontend_(entidad);
       if (entidad === 'Materiales' && typeof sincronizarCatalogoMaterialesFrontend_ === 'function') {
         sincronizarCatalogoMaterialesFrontend_();
@@ -1392,10 +1437,21 @@ window.vistaAdminSeccion = vistaAdminSeccion;
       }
       await cargarPaginaAdmin(adminState.pagina);
     } catch (error) {
+      if (prevRegistros) {
+        adminState.registros = prevRegistros;
+        adminState.total = prevTotal;
+        renderizarTablaAdmin();
+      }
       Swal.fire('Error', error.message, 'error');
-    } finally {
-      carga(false);
     }
+  }
+
+  /**
+   * Desactiva lógicamente un registro de entidad (baja lógica reversible con auditoría).
+   */
+  async function bajaAdmin(entidad, id) {
+    if (!await confirmar('¿Desactivar registro?', 'La baja es lógica: se conserva la trazabilidad y podrá reactivarse editando el registro.', { icono: 'delete', peligro: true, confirmButtonText: 'Sí, Desactivar' })) return;
+    await mutarEstadoEntidadAdminO1_(entidad, id, 'NO', 'desactivarEntidadAdmin', [entidad, id, 'Baja desde módulo ADMIN']);
   }
 
   /**
@@ -1403,21 +1459,7 @@ window.vistaAdminSeccion = vistaAdminSeccion;
    */
   async function activarAdmin(entidad, id) {
     if (!await confirmar('¿Activar registro?', 'El registro volverá a estar disponible operativamente.', { icono: 'check_circle', confirmButtonText: 'Sí, Activar' })) return;
-    try {
-      carga(true);
-      await api('guardarEntidadAdmin', entidad, { [ADMIN_CONFIG[entidad].clave]: id, activo: 'SI', motivo: 'Reactivación' });
-      invalidarCatalogosFrontend_(entidad);
-      if (entidad === 'Materiales' && typeof sincronizarCatalogoMaterialesFrontend_ === 'function') {
-        sincronizarCatalogoMaterialesFrontend_();
-      } else if (entidad === 'Actividades' && typeof sincronizarCatalogoActividadesFrontend_ === 'function') {
-        sincronizarCatalogoActividadesFrontend_();
-      }
-      await cargarPaginaAdmin(adminState.pagina);
-    } catch (error) {
-      Swal.fire('Error', error.message, 'error');
-    } finally {
-      carga(false);
-    }
+    await mutarEstadoEntidadAdminO1_(entidad, id, 'SI', 'guardarEntidadAdmin', [entidad, { [ADMIN_CONFIG[entidad].clave]: id, activo: 'SI', motivo: 'Reactivación' }]);
   }
 
   /**
