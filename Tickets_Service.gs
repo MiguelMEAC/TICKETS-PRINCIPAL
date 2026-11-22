@@ -787,32 +787,10 @@ function proyectarTicketsPorRol_(tickets, u) {
  */
 function buscarTicketEnHistorico_(id) {
   try {
-    const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
-    const shH = ss.getSheetByName('Tickets_Historico');
+    const shH = ss_().getSheetByName('Tickets_Historico');
     if (!shH || shH.getLastRow() < 2) return null;
-    const lastCol = shH.getLastColumn();
-    const headers = shH.getRange(1, 1, 1, lastCol).getValues()[0];
-    const nombreCol_ = v => String(nuevaCol_(String(v == null ? '' : v).trim())).toLowerCase();
-    const idx = headers.map(nombreCol_);
-    const iId = idx.indexOf('ticket_id');
-    if (iId < 0) return null;
-    const ids = shH.getRange(2, iId + 1, shH.getLastRow() - 1, 1).getValues();
-    let fila = -1;
-    for (let i = 0; i < ids.length; i++) {
-      if (String(ids[i][0] == null ? '' : ids[i][0]).trim() === String(id)) { fila = i + 2; break; }
-    }
-    if (fila <= 0) return null;
-    const vals = shH.getRange(fila, 1, 1, lastCol).getValues()[0];
-    const t = { _row: fila, _esHistorico: true };
-    headers.forEach((h, j) => {
-      const rawH = String(h == null ? '' : h).trim();
-      if (!rawH) return;
-      t[rawH] = vals[j];
-      const normH = rawH.toLowerCase();
-      if (normH !== rawH) t[normH] = vals[j];
-      const mapped = nuevaCol_(rawH);
-      if (mapped && mapped !== rawH && mapped !== normH) t[mapped] = vals[j];
-    });
+    const t = leerFilaPorIdO1_('Tickets_Historico', 'ticket_id', id);
+    if (t) t._esHistorico = true;
     return t;
   } catch (err) { Logger.log('Aviso buscando en historico: ' + err); return null; }
 }
@@ -820,22 +798,12 @@ function buscarTicketEnHistorico_(id) {
 function buscarHistorialEnHistorico_(id) {
   const historial = [];
   try {
-    const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
-    const shAH = ss.getSheetByName('Asignaciones_Historico');
+    const shAH = ss_().getSheetByName('Asignaciones_Historico');
     if (!shAH || shAH.getLastRow() < 2) return historial;
-    const lastCol = shAH.getLastColumn();
-    const headers = shAH.getRange(1, 1, 1, lastCol).getValues()[0];
-    const nombreCol_ = v => String(nuevaCol_(String(v == null ? '' : v).trim())).toLowerCase();
-    const iId = headers.map(nombreCol_).indexOf('ticket_id');
-    if (iId < 0) return historial;
-    const vals = shAH.getRange(2, 1, shAH.getLastRow() - 1, lastCol).getValues();
-    vals.forEach((r, idxFila) => {
-      if (String(r[iId]).trim() === String(id)) {
-        const o = { _row: idxFila + 2 };
-        headers.forEach((h, j) => {
-          const rawH = String(h == null ? '' : h).trim();
-          if (rawH) o[rawH] = r[j];
-        });
+    const filas = tableCachedO1_('Asignaciones_Historico', 180);
+    const idStr = String(id == null ? '' : id).trim();
+    filas.forEach(o => {
+      if (o && String(o.ticket_id == null ? '' : o.ticket_id).trim() === idStr) {
         historial.push(o);
       }
     });

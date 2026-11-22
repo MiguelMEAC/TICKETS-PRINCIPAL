@@ -474,16 +474,11 @@ function append_(n, o) {
   limpiarMemRowsCache_(n, false, true);
   invalidarIndiceO1_(n);
   const sh = sh_(n);
-  let headers = _memHeadersCache_[n];
-  if (!headers || !headers.length) {
-    const ultCol = sh.getLastColumn();
-    if (ultCol < 1) {
-      sh.appendRow((HEADERS[n] || []).map(h => o[h] ?? ''));
-      invalidarVersionEstado_();
-      return;
-    }
-    headers = sh.getRange(1, 1, 1, ultCol).getValues()[0];
-    _memHeadersCache_[n] = headers;
+  const headers = sh.getLastColumn() < 1 ? [] : obtenerHeadersHoja_(n);
+  if (!headers.length) {
+    sh.appendRow((HEADERS[n] || []).map(h => o[h] ?? ''));
+    invalidarVersionEstado_();
+    return;
   }
   const fila = headers.map(h => {
     const rawH = String(h || '').trim();
@@ -507,16 +502,7 @@ function appendLote_(n, listaObjetos) {
   limpiarMemRowsCache_(n, false, true);
   invalidarIndiceO1_(n);
   const sh = sh_(n);
-  let headers = _memHeadersCache_[n];
-  if (!headers || !headers.length) {
-    const ultCol = sh.getLastColumn();
-    if (ultCol < 1) {
-      headers = HEADERS[n] || [];
-    } else {
-      headers = sh.getRange(1, 1, 1, ultCol).getValues()[0];
-      _memHeadersCache_[n] = headers;
-    }
-  }
+  const headers = sh.getLastColumn() < 1 ? (HEADERS[n] || []) : obtenerHeadersHoja_(n);
   if (!headers || !headers.length) return;
   const colsMeta = headers.map(h => {
     const rawH = String(h || '').trim();
@@ -537,13 +523,9 @@ function appendLote_(n, listaObjetos) {
 function update_(n, row, o) {
   limpiarMemRowsCache_(n, false, false);
   const sh = sh_(n);
-  let headers = _memHeadersCache_[n];
-  let ultCol = (headers && headers.length) ? headers.length : sh.getLastColumn();
-  if (ultCol < 1) return;
-  if (!headers || !headers.length) {
-    headers = sh.getRange(1, 1, 1, ultCol).getValues()[0];
-    _memHeadersCache_[n] = headers;
-  }
+  const headers = obtenerHeadersHoja_(n);
+  const ultCol = (headers && headers.length) ? headers.length : sh.getLastColumn();
+  if (ultCol < 1 || !headers || !headers.length) return;
   const filaRango = sh.getRange(row, 1, 1, ultCol);
   const filaValores = filaRango.getValues()[0];
   let modificado = false;
@@ -594,8 +576,7 @@ function id_(prefix, sheet, field, registros) {
     const s = sh_(sheet);
     const lastRow = s.getLastRow();
     if (lastRow > 1) {
-      const lastCol = s.getLastColumn();
-      const hdr = s.getRange(1, 1, 1, lastCol).getValues()[0];
+      const hdr = obtenerHeadersHoja_(sheet);
       let colIdx = -1;
       hdr.forEach((h, i) => {
         const raw = String(h == null ? '' : h).trim();
