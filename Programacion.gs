@@ -21,7 +21,7 @@ function listarProgramacion() {
   const strHoy = Utilities.formatDate(hoy, Session.getScriptTimeZone(), 'yyyy-MM-dd');
   const strManana = Utilities.formatDate(manana, Session.getScriptTimeZone(), 'yyyy-MM-dd');
 
-  let asignaciones = rows_('Asignaciones');
+  let asignaciones = tableCachedO1_('Asignaciones', 120);
   if (esTecnico) {
     asignaciones = asignaciones.filter(a => {
       const tid = String(a.tecnico_id || '');
@@ -91,7 +91,7 @@ function listarProgramacion() {
   });
 
   // Retener todas las órdenes de trabajo activas en el parque (Creado, Pendiente, Programado, Auditar, Cerrado)
-  let tickets = rows_('Tickets').filter(t => {
+  let tickets = tableCachedO1_('Tickets', 120).filter(t => {
     if (t.estado === 'Cancelado') return false;
     return true;
   });
@@ -154,7 +154,7 @@ function listarProgramacion() {
 
     // Enriquecer puntos_otorgados si vienen en 0 o vacíos (herencia dinámica de Actividades cacheadas)
     try {
-      const actsProg = (typeof catalogoActivo_ === 'function' ? catalogoActivo_('Actividades') : null) || rows_('Actividades');
+      const actsProg = (typeof catalogoActivo_ === 'function' ? catalogoActivo_('Actividades') : null) || tableCachedO1_('Actividades', 300);
       const normP_ = v => String(v == null ? '' : v).trim().toLowerCase();
       const mapaActsProg = {};
       actsProg.forEach(a => {
@@ -224,7 +224,7 @@ function programarTicket(d) {
   let payloadNotif = null;
   const resultado = conLock_(() => {
     const u = permitir_(['ADMIN','PROGRAMACION','JEFE_SOPORTE','JEFE_NOC']);
-    const ticket = leerFilaPorIdO1_('Tickets', 'ticket_id', d.ticketId) || rows_('Tickets').find(x => x.ticket_id === d.ticketId);
+    const ticket = leerFilaPorIdO1_('Tickets', 'ticket_id', d.ticketId);
     if (!ticket) throw Error('Ticket no encontrado: ' + d.ticketId);
     if (['Cerrado', 'Cancelado'].includes(ticket.estado)) throw Error('El ticket ya está ' + ticket.estado + ' y no puede ser programado.');
     if (ticket.estado === 'Auditar') {
@@ -233,13 +233,25 @@ function programarTicket(d) {
     if (!d.fecha || !d.hora || !d.tecnicoIds?.length) throw Error('Fecha, hora y técnicos son obligatorios.');
     validarTransicion(ticket.estado, 'Programado', u.rol);
 
-    // Resolver zona de la orden
+    // Resolver zona de la orden y detectar colisiones O(1) en caché
     const mapaZ = mapaZonasEntidades_();
     const zonaTicket = asignarZonaTicket_(ticket, mapaZ);
     const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
     const ztNorm = norm(zonaTicket);
 
-    const tecs = rows_('Tecnicos');
+    const tecs = tableCachedO1_('Tecnicos', 300);
+    const asigsCached = tableCachedO1_('Asignaciones', 120) || [];
+    const colisionesAgenda = {};
+    const fechaReq = String(d.fecha).trim();
+    const horaReq = String(d.hora).trim();
+    for (let i = 0; i < asigsCached.length; i++) {
+      const a = asigsCached[i];
+      if (!a || String(a.ticket_id) === String(ticket.ticket_id)) continue;
+      if (['Cancelado', 'Cerrado'].includes(String(a.estado_visita || ''))) continue;
+      if (sanearFechaProgramadaBackend_(a.fecha_programada) === fechaReq && sanearHoraProgramadaBackend_(a.hora_programada) === horaReq && a.tecnico_id) {
+        colisionesAgenda[String(a.tecnico_id).trim()] = String(a.ticket_id).trim();
+      }
+    }
     const normEst = String(ticket.estado || '').toUpperCase();
     const esReprog = (ticket.estado !== 'Creado') || normEst.includes('REPROGRAMA') || normEst.includes('PENDIENTE') || normEst.includes('ESPERA') || normEst.includes('POSP');
     const evento = esReprog ? 'REPROGRAMADO' : 'PROGRAMADO';
@@ -258,6 +270,11 @@ function programarTicket(d) {
         const advTxt = '[ADVERTENCIA: Técnico ' + tec.nombre + ' asignado fuera de su zona (' + (zTec || 'Sin Zona') + ') vs Orden (' + (zonaTicket || 'Sin Zona') + ')]';
         advertenciasFueraZona.push(advTxt);
         obsAsig = obsAsig ? (obsAsig + ' ' + advTxt) : advTxt;
+      }
+      if (colisionesAgenda[String(tec.tecnico_id).trim()]) {
+        const advCol = '[AVISO AGENDA: ' + tec.nombre + ' ya registra ticket ' + colisionesAgenda[String(tec.tecnico_id).trim()] + ' en ' + fechaReq + ' ' + horaReq + ']';
+        advertenciasFueraZona.push(advCol);
+        obsAsig = obsAsig ? (obsAsig + ' ' + advCol) : advCol;
       }
 
       // Trazabilidad Inmutable: se genera un NUEVO registro de asignación
@@ -329,10 +346,31 @@ function programarTicket(d) {
 }
 
 
+function obtenerUltimaProgramacionTicketO1_(ticketId) {
+  const asigs = (tableCachedO1_('Asignaciones', 120) || []).filter(x => x.ticket_id === ticketId);
+  const progs = asigs.filter(x => x.evento === 'PROGRAMADO' || x.evento === 'REPROGRAMADO');
+  let ultFechaProg = '';
+  let ultHoraProg = '';
+  let ultimos = [];
+  let tecIds = [];
+  let tecNombres = [];
+  if (progs.length > 0) {
+    progs.sort((a, b) => new Date(b.fecha_registro) - new Date(a.fecha_registro));
+    const ultFecha = new Date(progs[0].fecha_registro).getTime();
+    ultimos = progs.filter(x => Math.abs(new Date(x.fecha_registro).getTime() - ultFecha) < 5000 && x.tecnico_id);
+    if (!ultimos.length) ultimos = [progs[0]];
+    ultFechaProg = progs[0].fecha_programada || '';
+    ultHoraProg = progs[0].hora_programada || '';
+    tecIds = [...new Set(ultimos.map(x => x.tecnico_id).filter(Boolean))];
+    tecNombres = [...new Set(ultimos.map(x => x.tecnico_nombre).filter(Boolean))];
+  }
+  return { progs, ultimos, ultFechaProg, ultHoraProg, tecIds, tecNombres };
+}
+
 function posponerTicket(ticketId, datos) {
   return conLock_(() => {
     const u = permitir_(['ADMIN','PROGRAMACION','SOPORTE','NOC','JEFE_SOPORTE','JEFE_NOC']);
-    const t = leerFilaPorIdO1_('Tickets', 'ticket_id', ticketId) || rows_('Tickets').find(x => x.ticket_id === ticketId);
+    const t = leerFilaPorIdO1_('Tickets', 'ticket_id', ticketId);
     if (!t || ['Cerrado', 'Cancelado'].includes(t.estado)) throw Error('El ticket ya está cerrado o cancelado, no se puede posponer.');
 
     // Retrocompatible: string = motivo simple; objeto = avance parcial en terreno
@@ -360,16 +398,10 @@ function posponerTicket(ticketId, datos) {
       motivoFinal = '[POSPOSICIÓN PREVENTIVA / EN ESPERA] Motivo: ' + (d.motivoPendiente || d.motivo || 'Actividad pospuesta sin desplazamiento (pendiente reprogramar)');
     }
 
-    // Regla de Negocio: Historial Inmutable (Multi-fila).
-    // Se congela/preserva la fila de asignación con el técnico y la fecha/hora que estaban agendados,
-    // registrando el informe de labores realizadas o motivo de posposición y fotos de soporte.
-    const asigs = rows_('Asignaciones').filter(x => x.ticket_id === t.ticket_id);
-    const progs = asigs.filter(x => x.evento === 'PROGRAMADO' || x.evento === 'REPROGRAMADO');
+    // Regla de Negocio: Historial Inmutable (Multi-fila) vía caché O(1).
+    const { progs, ultimos } = obtenerUltimaProgramacionTicketO1_(t.ticket_id);
 
     if (progs.length > 0) {
-      progs.sort((a, b) => new Date(b.fecha_registro) - new Date(a.fecha_registro));
-      const ultFecha = new Date(progs[0].fecha_registro).getTime();
-      const ultimos = progs.filter(x => Math.abs(new Date(x.fecha_registro).getTime() - ultFecha) < 5000 && x.tecnico_id);
       const listaCongelar = ultimos.length > 0 ? ultimos : [progs[0]];
 
       listaCongelar.forEach(prog => {
@@ -427,26 +459,11 @@ function posponerTicket(ticketId, datos) {
 function confirmarVisitaTicket(ticketId, datos) {
   return conLock_(() => {
     const u = permitir_(['ADMIN','PROGRAMACION','SOPORTE','NOC','JEFE_SOPORTE','JEFE_NOC']);
-    const ticket = leerFilaPorIdO1_('Tickets', 'ticket_id', ticketId) || rows_('Tickets').find(x => x.ticket_id === ticketId);
+    const ticket = leerFilaPorIdO1_('Tickets', 'ticket_id', ticketId);
     if (!ticket) throw new Error('Ticket no encontrado: ' + ticketId);
     if (ticket.estado !== 'Programado') throw new Error('Solo se pueden confirmar visitas de tickets en estado Programado.');
 
-    const asigs = rows_('Asignaciones').filter(x => x.ticket_id === ticket.ticket_id);
-    let ultFechaProg = '';
-    let ultHoraProg = '';
-    let tecIds = [];
-    let tecNombres = [];
-
-    const progs = asigs.filter(x => x.evento === 'PROGRAMADO' || x.evento === 'REPROGRAMADO');
-    if (progs.length > 0) {
-      progs.sort((a, b) => new Date(b.fecha_registro) - new Date(a.fecha_registro));
-      const ultFecha = new Date(progs[0].fecha_registro).getTime();
-      const ultimos = progs.filter(x => Math.abs(new Date(x.fecha_registro).getTime() - ultFecha) < 5000 && x.tecnico_id);
-      ultFechaProg = progs[0].fecha_programada || '';
-      ultHoraProg = progs[0].hora_programada || '';
-      tecIds = [...new Set(ultimos.map(x => x.tecnico_id))];
-      tecNombres = [...new Set(ultimos.map(x => x.tecnico_nombre))];
-    }
+    const { ultFechaProg, ultHoraProg, tecIds, tecNombres } = obtenerUltimaProgramacionTicketO1_(ticket.ticket_id);
 
     const obsTexto = (datos && datos.observacion ? String(datos.observacion).trim() : (typeof datos === 'string' ? String(datos).trim() : ''));
     const contactoTexto = (datos && datos.contacto ? String(datos.contacto).trim() : '');
@@ -481,26 +498,11 @@ function confirmarVisitaTicket(ticketId, datos) {
 function marcarNovedadVisitaTicket(ticketId, datos) {
   return conLock_(() => {
     const u = permitir_(['ADMIN','PROGRAMACION','SOPORTE','NOC','JEFE_SOPORTE','JEFE_NOC']);
-    const ticket = leerFilaPorIdO1_('Tickets', 'ticket_id', ticketId) || rows_('Tickets').find(x => x.ticket_id === ticketId);
+    const ticket = leerFilaPorIdO1_('Tickets', 'ticket_id', ticketId);
     if (!ticket) throw new Error('Ticket no encontrado: ' + ticketId);
     if (ticket.estado !== 'Programado') throw new Error('Solo se pueden registrar novedades en tickets en estado Programado.');
 
-    const asigs = rows_('Asignaciones').filter(x => x.ticket_id === ticket.ticket_id);
-    let ultFechaProg = '';
-    let ultHoraProg = '';
-    let tecIds = [];
-    let tecNombres = [];
-
-    const progs = asigs.filter(x => x.evento === 'PROGRAMADO' || x.evento === 'REPROGRAMADO');
-    if (progs.length > 0) {
-      progs.sort((a, b) => new Date(b.fecha_registro) - new Date(a.fecha_registro));
-      const ultFecha = new Date(progs[0].fecha_registro).getTime();
-      const ultimos = progs.filter(x => Math.abs(new Date(x.fecha_registro).getTime() - ultFecha) < 5000 && x.tecnico_id);
-      ultFechaProg = progs[0].fecha_programada || '';
-      ultHoraProg = progs[0].hora_programada || '';
-      tecIds = [...new Set(ultimos.map(x => x.tecnico_id))];
-      tecNombres = [...new Set(ultimos.map(x => x.tecnico_nombre))];
-    }
+    const { ultFechaProg, ultHoraProg, tecIds, tecNombres } = obtenerUltimaProgramacionTicketO1_(ticket.ticket_id);
 
     const motivo = String((datos && (datos.motivo || datos.observacion)) || '').trim() || 'Novedad en confirmación de visita.';
 
@@ -529,7 +531,7 @@ function marcarNovedadVisitaTicket(ticketId, datos) {
 function cancelarActividadAdmin(asignacionId, motivo) {
   return conLock_(() => {
     const usuario = permitir_(['ADMIN','JEFE_SOPORTE','JEFE_NOC','PROGRAMACION','SOPORTE','NOC']);
-    const asignacion = rows_('Asignaciones').find(a => a.asignacion_id === asignacionId);
+    const asignacion = leerFilaPorIdO1_('Asignaciones', 'asignacion_id', asignacionId);
     if (!asignacion) throw new Error('Actividad no encontrada.');
     append_('Asignaciones', { asignacion_id: Utilities.getUuid(), ticket_id: asignacion.ticket_id, evento: 'CANCELACION_ACTIVIDAD_ADMIN', fecha_programada: asignacion.fecha_programada, hora_programada: asignacion.hora_programada, tecnico_id: asignacion.tecnico_id, tecnico_nombre: asignacion.tecnico_nombre, estado_visita: 'Cancelado', observacion: motivo || '', puntos_otorgados: 0, evidencias_url: '', creado_por: usuario.email, fecha_registro: new Date() });
     audit_(usuario, 'Asignaciones', asignacionId, 'CANCELACION_ACTIVIDAD_ADMIN', '', '', '', motivo || 'Actividad cancelada');
