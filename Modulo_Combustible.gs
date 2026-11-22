@@ -202,9 +202,9 @@ function obtenerBundleFlota_(ver, cachedMeta) {
   }
 
   const bundle = serializarBundleFlota_(
-    rows_('Vehiculos'),
-    rows_('Control_Kilometraje'),
-    rows_('Control_Combustible')
+    tableCachedO1_('Vehiculos', 300),
+    tableCachedO1_('Control_Kilometraje', 180),
+    tableCachedO1_('Control_Combustible', 180)
   );
   _memFlotaBundle_ = bundle;
   _memFlotaBundleVer_ = v;
@@ -290,7 +290,8 @@ function resolverTecnicoFlota_(tecId, fallbackNombre) {
     }
   } catch (_) {}
   if (!encontrado) {
-    encontrado = (rows_('Tecnicos') || []).find(t => String(t.tecnico_id || '').trim() === idLim);
+    encontrado = leerFilaPorIdO1_('Tecnicos', 'tecnico_id', idLim)
+      || (tableCachedO1_('Tecnicos', 300) || []).find(t => String(t.tecnico_id || '').trim() === idLim);
   }
   if (encontrado) {
     return { id: String(encontrado.tecnico_id).trim(), nombre: String(encontrado.nombre || fallbackNombre || idLim).trim() };
@@ -610,11 +611,9 @@ function guardarVehiculoFlota(datos) {
 
   return conLock_(function() {
     limpiarMemRowsCache_('Vehiculos');
-    limpiarMemRowsCache_('Control_Kilometraje');
-    limpiarMemRowsCache_('Control_Combustible');
-    const todos = rows_('Vehiculos').map(v => Object.assign({}, v));
-    const jornadasRows = rows_('Control_Kilometraje');
-    const tanqueadasRows = rows_('Control_Combustible');
+    const todos = (rows_('Vehiculos') || []).map(v => Object.assign({}, v));
+    const jornadasRows = tableCachedO1_('Control_Kilometraje', 180);
+    const tanqueadasRows = tableCachedO1_('Control_Combustible', 180);
     const reqId = String(datos.vehiculo_id || '').trim();
 
     if (reqId) {
@@ -726,8 +725,6 @@ function desactivarVehiculoFlota(vehiculoId) {
 
   return conLock_(function() {
     limpiarMemRowsCache_('Vehiculos');
-    limpiarMemRowsCache_('Control_Kilometraje');
-    limpiarMemRowsCache_('Control_Combustible');
     const todos = rows_('Vehiculos').map(v => Object.assign({}, v));
     const v = todos.find(item => String(item.vehiculo_id || '').trim() === vId);
     if (!v) throw new Error('Vehículo no encontrado: ' + vId);
@@ -738,7 +735,7 @@ function desactivarVehiculoFlota(vehiculoId) {
     update_('Vehiculos', v._row, { activo: 'NO' });
     audit_(u, 'Vehiculos', vId, 'BAJA_LOGICA_VEHICULO', 'activo', 'SI', 'NO', v.placa + ' · ' + v.nombre_identificador);
     v.activo = 'NO';
-    const pub = publicarEstadoFlotaTrasMutacion_(vId, todos, rows_('Control_Kilometraje'), rows_('Control_Combustible'), false);
+    const pub = publicarEstadoFlotaTrasMutacion_(vId, todos, tableCachedO1_('Control_Kilometraje', 180), tableCachedO1_('Control_Combustible', 180), false);
     return { ok: true, mensaje: 'Vehículo ' + v.placa + ' dado de baja correctamente.', vehiculo_id: vId, vehiculos: pub.vehiculos };
   });
 }
@@ -751,10 +748,8 @@ function reasignarTecnicoVehiculoFlota(vehiculoId, nuevoTecnicoId) {
 
   return conLock_(function() {
     limpiarMemRowsCache_('Vehiculos');
-    limpiarMemRowsCache_('Control_Kilometraje');
-    limpiarMemRowsCache_('Control_Combustible');
     const todos = rows_('Vehiculos').map(v => Object.assign({}, v));
-    const vExistente = todos.find(v => String(v.vehiculo_id || '').trim() === vId);
+    const vExistente = todos.find(item => String(item.vehiculo_id || '').trim() === vId);
     if (!vExistente) throw new Error('Vehículo no encontrado: ' + vId);
 
     const tec = resolverTecnicoFlota_(nuevoTecnicoId, '');
@@ -763,7 +758,7 @@ function reasignarTecnicoVehiculoFlota(vehiculoId, nuevoTecnicoId) {
     audit_(u, 'Vehiculos', vId, 'REASIGNAR_TECNICO', 'tecnico_id', antes, tec.nombre, vExistente.placa);
     vExistente.tecnico_id = tec.id;
     vExistente.tecnico_nombre = tec.nombre;
-    const pub = publicarEstadoFlotaTrasMutacion_(vId, todos, rows_('Control_Kilometraje'), rows_('Control_Combustible'), false);
+    const pub = publicarEstadoFlotaTrasMutacion_(vId, todos, tableCachedO1_('Control_Kilometraje', 180), tableCachedO1_('Control_Combustible', 180), false);
     return { ok: true, mensaje: 'Vehículo ' + vExistente.placa + ' reasignado a: ' + tec.nombre, vehiculo_id: vId, vehiculos: pub.vehiculos };
   });
 }
@@ -965,14 +960,14 @@ function obtenerResumenFlotaCombustible(fechaInicio, fechaFin) {
 // 2. REGISTRO OPERATIVO DE JORNADAS Y TANQUEADAS (CON LOCK)
 // ============================================================
 
-function cargarContextoMutacionFlota_() {
-  limpiarMemRowsCache_('Vehiculos');
-  limpiarMemRowsCache_('Control_Kilometraje');
-  limpiarMemRowsCache_('Control_Combustible');
+function cargarContextoMutacionFlota_(hojasSucias) {
+  const sucias = Array.isArray(hojasSucias) ? hojasSucias : ['Vehiculos', 'Control_Kilometraje', 'Control_Combustible'];
+  sucias.forEach(h => limpiarMemRowsCache_(h));
+  const leer = h => (sucias.includes(h) ? rows_(h) : tableCachedO1_(h, 180)) || [];
   return {
-    vehiculosRows: (rows_('Vehiculos') || []).map(v => Object.assign({}, v)),
-    jornadasRows: (rows_('Control_Kilometraje') || []).map(j => Object.assign({}, j)),
-    tanqueadasRows: (rows_('Control_Combustible') || []).map(t => Object.assign({}, t))
+    vehiculosRows: leer('Vehiculos').map(v => Object.assign({}, v)),
+    jornadasRows: leer('Control_Kilometraje').map(j => Object.assign({}, j)),
+    tanqueadasRows: leer('Control_Combustible').map(t => Object.assign({}, t))
   };
 }
 
@@ -989,7 +984,7 @@ function registrarKmInicialFlota(datos) {
   if (!isFinite(kmIni) || kmIni <= 0) throw new Error('El kilometraje inicial debe ser mayor a cero.');
 
   return conLock_(function() {
-    const ctx = cargarContextoMutacionFlota_();
+    const ctx = cargarContextoMutacionFlota_(['Vehiculos', 'Control_Kilometraje']);
     const veh = ctx.vehiculosRows.find(v => String(v.vehiculo_id || '').trim() === vId);
     if (!veh) throw new Error('Vehículo no encontrado: ' + vId);
 
@@ -1059,7 +1054,7 @@ function registrarKmFinalFlota(datos) {
   if (!isFinite(kmFin) || kmFin <= 0) throw new Error('El kilometraje final debe ser mayor a cero.');
 
   return conLock_(function() {
-    const ctx = cargarContextoMutacionFlota_();
+    const ctx = cargarContextoMutacionFlota_(['Vehiculos', 'Control_Kilometraje']);
     const veh = ctx.vehiculosRows.find(v => String(v.vehiculo_id || '').trim() === vId);
     if (!veh) throw new Error('Vehículo no encontrado: ' + vId);
 
@@ -1144,7 +1139,7 @@ function registrarTanqueadaFlota(datos) {
   if (!isFinite(valorTotal) || valorTotal <= 0) throw new Error('El valor pagado debe ser mayor a cero.');
 
   return conLock_(function() {
-    const ctx = cargarContextoMutacionFlota_();
+    const ctx = cargarContextoMutacionFlota_(['Control_Combustible']);
     const veh = ctx.vehiculosRows.find(v => String(v.vehiculo_id || '').trim() === vId);
     if (!veh) throw new Error('Vehículo no encontrado: ' + vId);
 
@@ -1212,7 +1207,7 @@ function editarJornadaKmFlota(datos) {
   }
 
   return conLock_(function() {
-    const ctx = cargarContextoMutacionFlota_();
+    const ctx = cargarContextoMutacionFlota_(['Vehiculos', 'Control_Kilometraje']);
     const row = ctx.jornadasRows.find(j => String(j.registro_id || '').trim() === regId);
     if (!row) throw new Error('Jornada no encontrada: ' + regId);
 
@@ -1265,7 +1260,7 @@ function eliminarJornadaKmFlota(registroId) {
   if (!regId) throw new Error('Registro no especificado.');
 
   return conLock_(function() {
-    const ctx = cargarContextoMutacionFlota_();
+    const ctx = cargarContextoMutacionFlota_(['Vehiculos', 'Control_Kilometraje']);
     const row = ctx.jornadasRows.find(j => String(j.registro_id || '').trim() === regId);
     if (!row) throw new Error('Jornada no encontrada: ' + regId);
 
@@ -1306,7 +1301,7 @@ function editarTanqueadaFlota(datos) {
   if (!isFinite(valorTotal) || valorTotal <= 0) throw new Error('El valor total debe ser mayor a cero.');
 
   return conLock_(function() {
-    const ctx = cargarContextoMutacionFlota_();
+    const ctx = cargarContextoMutacionFlota_(['Control_Combustible']);
     const row = ctx.tanqueadasRows.find(t => String(t.tanqueada_id || '').trim() === regId);
     if (!row) throw new Error('Recibo no encontrado: ' + regId);
 
@@ -1363,7 +1358,7 @@ function eliminarTanqueadaFlota(tanqueadaId) {
   if (!regId) throw new Error('Recibo no especificado.');
 
   return conLock_(function() {
-    const ctx = cargarContextoMutacionFlota_();
+    const ctx = cargarContextoMutacionFlota_(['Control_Combustible']);
     const row = ctx.tanqueadasRows.find(t => String(t.tanqueada_id || '').trim() === regId);
     if (!row) throw new Error('Recibo no encontrado: ' + regId);
 
