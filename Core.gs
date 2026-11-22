@@ -734,7 +734,7 @@ function actualizarBaseDeDatos() {
         return;
       }
       const ultCol = Math.max(sh.getLastColumn(), 1);
-      const actuales = sh.getRange(1, 1, 1, ultCol).getValues()[0].map(h => String(h || '').trim().toLowerCase());
+      const actuales = (obtenerHeadersHoja_(nombreHoja) || []).map(h => String(h || '').trim().toLowerCase());
       const faltantes = colsCanon.filter(c => !actuales.includes(String(c || '').trim().toLowerCase()));
       if (faltantes.length) {
         sh.getRange(1, ultCol + 1, 1, faltantes.length).setValues([faltantes]);

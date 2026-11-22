@@ -257,51 +257,9 @@ function detalleTicket(id){
         ticket.puntos_otorgados = Number(actObj.valor || 0);
       }
     }
-   // Historial: lectura indexada de la columna ticket_id en Asignaciones (append-only, solo lectura).
-   let historial = [];
-   const shA = sh_('Asignaciones');
-   const ultA = shA.getLastRow();
-   if (ultA >= 2) {
-     const lastColA = shA.getLastColumn();
-     const headersA = shA.getRange(1, 1, 1, lastColA).getValues()[0];
-     const idxA = headersA.map(nombreCol_);
-     const iIdA = idxA.indexOf('ticket_id');
-     if (iIdA >= 0) {
-       const idsA = shA.getRange(2, iIdA + 1, ultA - 1, 1).getValues();
-       const filas = [];
-       for (let i = 0; i < idsA.length; i++) {
-         if (String(idsA[i][0] == null ? '' : idsA[i][0]).trim() === String(id)) filas.push(i + 2);
-       }
-       if (filas.length > 300) {
-         historial = tableCachedO1_('Asignaciones', 120).filter(x => x.ticket_id === id);
-       } else if (filas.length) {
-         // Fusiona filas consecutivas en bloques para minimizar getRange.
-         const bloques = [];
-         filas.forEach(f => {
-           const ultimo = bloques[bloques.length - 1];
-           if (ultimo && f === ultimo[0] + ultimo[1]) { ultimo[1]++; }
-           else bloques.push([f, 1]);
-         });
-         bloques.forEach(b => {
-           const datos = shA.getRange(b[0], 1, b[1], lastColA).getValues();
-           datos.forEach((vals, k) => {
-             const fila = b[0] + k;
-             const o = { _row: fila };
-             headersA.forEach((h, j) => {
-               const rawH = String(h == null ? '' : h).trim();
-               if (!rawH) return;
-               o[rawH] = vals[j];
-               const normH = rawH.toLowerCase();
-               if (normH !== rawH) o[normH] = vals[j];
-               const mapped = nuevaCol_(rawH);
-               if (mapped && mapped !== rawH && mapped !== normH) o[mapped] = vals[j];
-             });
-             if (String(o.ticket_id) === String(id)) historial.push(o);
-           });
-         });
-       }
-     }
-   }
+   // Historial: lectura desde caché O(1) de Asignaciones (append-only, solo lectura).
+   const idBuscadoStr = String(id == null ? '' : id).trim();
+   let historial = (tableCachedO1_('Asignaciones', 120) || []).filter(x => String(x.ticket_id == null ? '' : x.ticket_id).trim() === idBuscadoStr);
    if (historial.length === 0 && ticket._esHistorico) {
      historial = buscarHistorialEnHistorico_(id);
    }
