@@ -11,7 +11,7 @@ Plataforma empresarial de misión crítica para la gestión integral de órdenes
 flowchart TD
     subgraph Frontend["Frontend SPA Reactiva (HTML5 / ES6+ · 18 Módulos / 17 Includes)"]
         UI["SPA Cohesiva por Dominio (18 Archivos .html)"]
-        CSS["Stitch Design System + CSS_Bundle.html (Tailwind Mobile First + max-sm:hidden)"]
+        CSS["Stitch Design System + CSS_Bundle.html (Tailwind Mobile First + max-sm:hidden / max-md:hidden)"]
         MAPS["Leaflet Mini-Mapas In-App (Coordenadas Decimales)"]
         ALERTS["SweetAlert2 + Toasts Reactivos"]
         CACHE["window.TeleOpsStore ~1ms (RAM O(1) + localStorage SWR multi-dominio + Optimistic UI)"]
@@ -92,7 +92,7 @@ El sistema opera bajo una política de permisos estricta validada tanto en front
 | **`PROGRAMACION`**| Despacho, auditoría y flota | Programación de tickets en agenda interactiva, asignación de cuadrillas con alerta automática de fuera de zona, aprobación y rechazo en Auditoría & Cierres, y acceso completo al módulo Flota & Combustible. |
 | **`SOPORTE`** | Mesa de ayuda al cliente | Creación y tipificación de incidentes, validación de coordenadas, seguimiento de estado y comunicación inicial. |
 | **`NOC`** | Operación técnica de red | Apertura de fallas masivas en nodos, visualización del espectro RF y reconfiguración de frecuencias. |
-| **`TECNICO`** | Cuadrillas en campo (Modo Móvil SmartHub) | 스마트Hub: Ruta diaria asignada, marcar "En Ruta", registro de hora de llegada/fin, adjunto de evidencias y cierre en sitio (con soporte offline). |
+| **`TECNICO`** | Cuadrillas en campo (Modo Móvil SmartHub) | SmartHub: Ruta diaria asignada, marcar "En Ruta", registro de hora de llegada/fin, adjunto de evidencias y cierre en sitio (con soporte offline). |
 | **`BODEGA`** | Alistamiento de insumos | Visualización de materiales requeridos, confirmación de despacho e informe de falta de stock (con DTOs seguros que ocultan datos privados de clientes). |
 
 ---
@@ -107,7 +107,7 @@ El sistema opera bajo una política de permisos estricta validada tanto en front
 ### 🎴 2. Tarjeta Sencilla Universal de Alta Densidad y Mobile First
 * [UI_TicketCard.html](file:///c:/Users/OCA/Documents/PROGRAMACION/SistemaGestionTickets/SistemaGestionTickets%20PRINCIPAL/UI_TicketCard.html) es la **única fuente canónica de renderizado** de tickets en toda la plataforma (Mesa de Tickets, Programación, SmartHub y Auditoría).
 * La vista predeterminada de la Mesa de Tickets es `'tarjetas'`, y se recuerda automáticamente en `localStorage`.
-* Cero desbordamiento horizontal móvil (`overflow-x: hidden !important`), utilidades `.max-sm:hidden` y `.scrollbar-thin` seguras frente a `.hidden`, y controles interactivos móviles `min-h-[44px]`.
+* Cero desbordamiento horizontal móvil (`overflow-x: hidden !important`), utilidades `.max-sm:hidden` y `.max-md:hidden` seguras frente a `.hidden`, `.scrollbar-thin` y controles interactivos móviles `min-h-[44px]`.
 
 ### ⚡ 3. Motor Reactivo `~1ms` (`window.TeleOpsStore`) e Indexación O(1) en Backend
 * **Motor en RAM + Optimistic UI:** `window.TeleOpsStore` en `App_Core.js.html` hidrata desde RAM / `localStorage` multi-dominio (`SWR` en Tickets, Programación, SmartHub, Auditoría, Bodega, Combustible, Frecuencias, Catálogos Admin y Reportes), ejecuta filtros/tabs en RAM (`< 1ms`) y aplica `optimisticMutate` con rollback seguro.

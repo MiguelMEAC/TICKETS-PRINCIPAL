@@ -1,6 +1,6 @@
 # Roadmap Operativo y Backlog de Mejoras Futuras
 ### Sistema de Gestión de Tickets · TeleOps OCA TICS
-**Última actualización:** Noviembre 2026 (Auditoría Nocturna M01–M28 · v91)
+**Última actualización:** Noviembre 2026 (Auditoría Continua M01–M90 · Wave 11 · v99 / @99)
 
 ---
 
@@ -13,7 +13,7 @@ El sistema se encuentra en un estado robusto, seguro y altamente optimizado tras
 - [x] **Integridad y Cascada de Datos:** Modelo relacional normalizado. Cascada automática de nombres de nodos en `Infraestructura` hacia `Clientes`, `Escuelas` y `Frecuencias_Nodos`. Homologación canónica de unidades (`UND`/`MTS`/`KIT`) y zonas (`EL CARMEN DE CHUCURI`).
 - [x] **Fluidez Extrema (`~1ms` UI + O(1) Backend):** Motor `window.TeleOpsStore` multi-dominio con lectura RAM O(1), hidratación `localStorage` SWR (Tickets, Programación, SmartHub, Auditoría, Bodega, Combustible, Frecuencias, Admin, Reportes), Optimistic UI con rollback, `obtenerBootstrapInicial` + `obtenerDeltaSync`, índice de filas O(1) en `Core.gs` (`leerFilaPorIdO1_`, `tableCachedO1_`), **0 llamadas** `readTable_(` / `getDataRange(` en los 9 `.gs` y liberación micro-atómica de `conLock_()`.
 - [x] **Consolidación Arquitectónica (62 -> 27 Módulos de Runtime):** Arquitectura unificada en **9 `.gs` + 18 `.html`** con 17 `include()` en `Index.html` (`Migraciones_Historicas.gs` archivado en `tools/migraciones/`, fuera de la raíz de Clasp).
-- [x] **Pulido Mobile First & Modal SmartHub Unificado:** Cero scrollbars horizontales (`overflow-x: hidden !important`), `.max-sm:hidden`, objetivos táctiles `min-h-[44px] min-w-[44px]`, stepper de `Auditar` en púrpura corporativo, paridad de eventos de bitácora y tipificación exacta de `ESCUELA`.
+- [x] **Pulido Mobile First, Paleta OCA TICS & Paridad CSSOM:** Cero scrollbars horizontales (`overflow-x: hidden !important`), utilidades `.max-sm:hidden` y `.max-md:hidden` + reglas `.md:block`/`.md:hidden`/`.lg:block`/`.lg:flex`, objetivos táctiles `min-h-[44px] min-w-[44px]`, paleta corporativa estricta (`#0B132B`, `#FF5E14`, `#00A8E8`, `#10b981`), validación inline en `#top-layer` `<dialog>`, toasts unificados (`mostrarToast_`) y suite `.gs` `25/25 PASS`.
 - [x] **Módulo Integral de Flota & Combustible:** Gestión interactiva de tarjetas por vehículo, odómetros de salida/llegada, tanqueos y cálculo de rendimiento consolidado.
 - [x] **Aislamiento Offline Multi-Usuario:** Separación estricta de cachés locales en `localStorage` para prevenir contaminación de datos entre técnicos y administradores que compartan navegador.
 

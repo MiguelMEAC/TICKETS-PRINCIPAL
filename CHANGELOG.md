@@ -4,6 +4,21 @@
 
 ---
 
+## [AUDITORÍA CONTINUA WAVE 11 M86–M90 - Nov 2026] - VERSIÓN 99 (@99): REGLAS CSSOM `md`/`max-md`/`lg`, UNIFICACIÓN TOASTS `mostrarToast_`, DOCS ALINEADAS Y SUITE `25/25`
+- **CSSOM Responsivo & Fix `hidden md:*` (`M86`):**
+  - `CSS_Bundle.html`: agregadas reglas `.md\:block{display:block}`, `.md\:hidden{display:none}` (`@media (min-width: 768px)`), `.lg\:block{display:block}`, `.lg\:flex{display:flex}` (`@media (min-width: 1024px)`) y `@media (max-width: 767px) { .max-md\:hidden, .max-md\:block, .max-md\:flex }` con `!important`.
+  - Sustituidas las 6 ocurrencias reales de `hidden md:*` por `max-md:hidden ...` en `Views_Combustible.html:2248`, `Views_Frecuencias.html:31,160`, `Views_Programacion.html:58,64` y `Views_Reportes.html:1065` (restaurando la tabla de auditoría en desktop y las etiquetas `Bitácora en Vivo`, `Actualizar` y `Sync`).
+- **Unificación Toast Reactivo & Ortografía Técnica SmartHub (`M86`):**
+  - `App_Core.js.html:185-200,453-454`: `mostrarToast_(mensaje, tipo)` ampliado con parámetro opcional `tipo` para fallback `Swal` y alias `window.mostrarToast = mostrarToast_`; actualizados llamadores en `Views_Bodega.html:957-1015` y `UI_MiniMapa.html:294` a `mostrarToast_`.
+  - `Views_SmartHub.html:30-56`: refinado `corregirOrtografiaTecnica_` con helper `aplicarCaso_` preservando MAYÚSCULAS (`ALINEACION` -> `ALINEACIÓN`), capitalización y minúsculas.
+- **Suite Backend `25/25` (`M87`) & Certificación Visual Desktop/Móvil (`M88`–`M89`):**
+  - Suite Node `vm` sobre los 9 `.gs` ampliada a **`25/25 PASS`** (`UNIT_TESTS_PASSED=25/25 FAILED=0`), añadiendo pruebas de rechazo en auditoría (`rechazarTicketJefe` `DOCUMENTAL` -> `REVISOR_SOPORTE` y `TERRENO` -> `PENDIENTE_REPROGRAMACION`), posposición (`posponerTicket` preventiva -> `EN_ESPERA` y visita parcial -> `POSPONER`), y paridad 1:1 `detalleLiquidacionTecnico` vs `reportePuntosTecnicos` (Regla #7).
+  - Chrome Headless CDP (`M88_CDP_ALL_PASSED=true`, `totalIssues=0`, `consoleErrors=[]`, `uncaughtErrors=[]`, `httpErrors=[]`, `nativeAlerts=0`, `rpcErrors=[]`): verificados `TOAST_CHECK`, `DRILLDOWN_DESKTOP_CHECK` (`desktopWidth=916px`, `OR-1004` visible, `INT-1005` excluido), `PROG_DESKTOP_CHECK`, `RF_DESKTOP_CHECK`, y `DRILLDOWN_MOBILE_CHECK` (`390x844`, `scrollWidth=390`). Inspeccionadas en 4 cuadrantes `reportes_detalle_auditar_1440x900.png`, `programacion_desktop_1440x900.png`, `frecuencias_rf_desktop_1440x900.png` y `reportes_detalle_mobile_390x844.png`.
+- **Alineación Documental & Despliegue `@99` (`M90`):**
+  - Sincronizados `CHANGELOG.md`, `INFORME_EJECUTIVO_AUDITORIA_NOCTURNA.md`, `README.md` y `docs/PENDIENTES.md`; desplegada versión **`@99`** en los 3 Deployment IDs productivos.
+
+---
+
 ## [AUDITORÍA CONTINUA WAVE 10 M81–M85 - Nov 2026] - VERSIÓN 98 (@98): AJUSTE EXACTO BOTTOM-NAV `390px`, NORMALIZACIÓN ORTOGRÁFICA TÉCNICA, PALETA CORPORATIVA NAVY, SUITE `20/20` Y CERTIFICACIÓN MÓVIL
 - **Precisión Bottom-Nav Móvil `390px` & Resiliencia Visual (`M81`, `M83`–`M84`):**
   - `CSS_Bundle.html:1148-1149`: ajustado `.bottom-nav-item` a `flex: 1 0 20% !important; min-width: 66px !important;` (`5 * 66px = 330px` exactos junto a `.bottom-nav-menu-sticky` de `60px`), eliminando el recorte del 6º ítem (`frecLeft=330 === menuLeft=330`).
