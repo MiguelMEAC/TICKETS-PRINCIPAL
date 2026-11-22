@@ -160,7 +160,7 @@
               <input id="progSearchInput" type="text" class="w-full h-11 pl-11 pr-20 bg-slate-50/70 border border-slate-200/70 rounded-xl text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 placeholder:font-normal focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-100 transition-all font-normal outline-none no-mayus" placeholder="Buscar por abonado, ID ticket, municipio, actividad, cuadrilla..." oninput="filtrarProgramacionDebounced_()">
               <div class="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
                 <button id="progClearSearch" type="button" class="text-slate-400 hover:text-slate-600 w-5 h-5 rounded-full hover:bg-slate-200/60 flex items-center justify-center text-xs hidden cursor-pointer font-bold transition-colors" onclick="limpiarBusquedaProgramacion_()" title="Borrar búsqueda"><span class="material-symbols-outlined text-[13px]">close</span></button>
-                <kbd class="hidden sm:inline-block px-1.5 py-0.5 rounded-md bg-white border border-slate-200 text-slate-400 font-mono text-[10px] shadow-xs pointer-events-none">
+                <kbd class="max-sm:hidden inline-block px-1.5 py-0.5 rounded-md bg-white border border-slate-200 text-slate-400 font-mono text-[10px] shadow-xs pointer-events-none">
                   ⌘K
                 </kbd>
               </div>
@@ -336,6 +336,10 @@
       </div>
     `;
 
+    if (!programacionState_.dataCache && typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.getDomain === 'function') {
+      const swrProg = TeleOpsStore.getDomain('programacion');
+      if (swrProg && Array.isArray(swrProg.tickets)) programacionState_.dataCache = swrProg;
+    }
     if (programacionState_.dataCache) {
       poblarFiltrosProgramacion_(programacionState_.dataCache);
       actualizarMetricasProgramacion_(programacionState_.dataCache);
@@ -345,6 +349,9 @@
     try {
       const data = await api('listarProgramacion');
       programacionState_.dataCache = data;
+      if (typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.setDomain === 'function') {
+        TeleOpsStore.setDomain('programacion', data, true);
+      }
       poblarFiltrosProgramacion_(data);
       actualizarMetricasProgramacion_(data);
       renderizarVistaProgramacion_(data);
@@ -1013,10 +1020,10 @@ function renderizarModalProgramarHtml(p) {
         </div>
 
         <div class="flex items-center gap-2 shrink-0">
-          <span class="hidden sm:inline-flex items-center text-[10.5px] font-mono text-slate-400 bg-slate-50 border border-slate-200 px-2 py-0.5 rounded-md">
+          <span class="max-sm:hidden inline-flex items-center text-[10.5px] font-mono text-slate-400 bg-slate-50 border border-slate-200 px-2 py-0.5 rounded-md">
             Ctrl+Enter ↵
           </span>
-          <button class="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer" title="Cerrar ventana (Esc)" type="button" onclick="Swal.close()">
+          <button class="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:p-2 flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer" title="Cerrar ventana (Esc)" type="button" onclick="Swal.close()">
             <span class="material-symbols-outlined text-xl">close</span>
           </button>
         </div>
@@ -1874,11 +1881,17 @@ async function abrirModalProgramar(ticketParam) {
           const primerTec = otrosTecs.find(x => selectedTecIds.has(String(x.tecnico_id || x.id)));
           const primerTecNom = primerTec ? (primerTec.nombre || primerTec.tecnico_nombre) : (sugerido ? sugerido.nombre : 'Cuadrilla');
 
-          // 2. Mutación local optimista en memoria
-          ticket.estado = 'Programado';
-          ticket.tecnico_asignado = primerTecNom;
-          ticket.fecha_programada = fecha;
-          ticket.hora_programada = hora;
+          // 2. Mutación local optimista en memoria + TeleOpsStore
+          const patchProg = {
+            estado: 'Programado',
+            tecnico_asignado: primerTecNom,
+            fecha_programada: fecha,
+            hora_programada: hora
+          };
+          Object.assign(ticket, patchProg);
+          if (typeof programacionState_ !== 'undefined' && programacionState_.dataCache) {
+            renderizarVistaProgramacion_(programacionState_.dataCache);
+          }
 
           // Refrescar tarjetas de la vista actual en memoria (< 5 ms)
           if (typeof renderizarVistaTickets_ === 'function') {
@@ -1890,7 +1903,7 @@ async function abrirModalProgramar(ticketParam) {
             mostrarToast_('🚀 Orden ' + ticket.ticket_id + ' despachada a ' + primerTecNom);
           }
 
-          // 3. Sincronización en segundo plano con Google Sheets
+          // 3. Sincronización en segundo plano con TeleOpsStore.optimisticMutate
           (async () => {
             try {
               const payload = {
@@ -1901,7 +1914,19 @@ async function abrirModalProgramar(ticketParam) {
                 zona,
                 tecnicoIds: Array.from(selectedTecIds)
               };
-              const res = await api('programarTicket', payload);
+              const res = (typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.optimisticMutate === 'function')
+                ? await TeleOpsStore.optimisticMutate({
+                    fn: 'programarTicket',
+                    args: [payload],
+                    ticketId: ticket.ticket_id,
+                    patch: patchProg,
+                    onRollback: () => {
+                      if (typeof programacionState_ !== 'undefined' && programacionState_.dataCache) {
+                        programacionState_.dataCache = null;
+                      }
+                    }
+                  })
+                : await api('programarTicket', payload);
               if (res?.advertenciasFueraZona?.length > 0) {
                 if (typeof mostrarToast_ === 'function') {
                   mostrarToast_('⚠️ Nota de zona: ' + res.advertenciasFueraZona.join(', '));
