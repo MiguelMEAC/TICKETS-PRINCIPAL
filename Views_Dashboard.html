@@ -1066,7 +1066,7 @@ window.renderizarDashboardShellHtml_ = renderizarDashboardShellHtml_;
     const desc = t.falla_reportada || t.descripcion_falla || t.descripcion || t.actividad_nombre || 'Sin reporte detallado.';
 
     const descHtml = (typeof formatearDescripcionFallaHtml_ === 'function')
-      ? formatearDescripcionFallaHtml_(desc)
+      ? formatearDescripcionFallaHtml_(desc, t)
       : (desc ? '<p class="text-xs text-slate-700 leading-relaxed">' + escapeHtml(desc) + '</p>' : '<p class="text-slate-400 italic">Sin reporte detallado de falla.</p>');
 
     pop.innerHTML = [

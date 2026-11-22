@@ -81,11 +81,12 @@
    * 2. Observaciones & Síntoma Reportado por Mesa (tarjeta descriptiva de alta legibilidad)
    * 3. Intervención Técnica & Solución (estado visual ámbar o verde)
    */
-  function formatearDescripcionFallaHtml_(texto) {
+  function formatearDescripcionFallaHtml_(texto, ticketObj = null) {
     if (!texto || !String(texto).trim()) {
       return '<p class="text-slate-400 italic">Sin reporte detallado de falla.</p>';
     }
 
+    const tkRef = (ticketObj && typeof ticketObj === 'object') ? ticketObj : ((typeof window !== 'undefined' && window._smartHubTicketActual) ? window._smartHubTicketActual : {});
     const info = desglosarDescripcionTicket_(texto);
 
     if (info.esTextoPlano) {
@@ -137,7 +138,7 @@
 
     // C. Bloque de Solución / Estado Técnico
     const esSolPendiente = !info.solucion || /pendiente/i.test(info.solucion);
-    const estUpperTk = String(ticket.estado || '').trim().toUpperCase();
+    const estUpperTk = String((tkRef && tkRef.estado) || '').trim().toUpperCase();
     if (esSolPendiente) {
       if (estUpperTk === 'AUDITAR') {
         htmlPartes.push([
@@ -695,7 +696,7 @@ function renderizarSmartHubModalHtml_(p) {
 
     // Descripción / Falla Reportada (Sin scrollbars internos)
     const descRaw = t.falla_reportada || t.descripcion_falla || t.descripcion || '';
-    const descHtml = formatearDescripcionFallaHtml_(descRaw);
+    const descHtml = formatearDescripcionFallaHtml_(descRaw, t);
 
     // Materiales (Pills enriquecidos con altura natural + aviso especial de Retiro)
     const fnNormMats = window.normalizarMaterialesArray_ || (typeof normalizarMaterialesArray_ === 'function' ? normalizarMaterialesArray_ : null);

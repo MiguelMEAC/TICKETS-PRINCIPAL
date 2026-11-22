@@ -1358,7 +1358,7 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
           <div class="space-y-1.5 pt-1">
             <span class="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 block">Diagnóstico & Observaciones</span>
             <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200/80 space-y-2">
-              ${(typeof formatearDescripcionFallaHtml_ === 'function') ? formatearDescripcionFallaHtml_(tObj.descripcion) : `<p class="text-xs text-slate-700 leading-relaxed">${esc(resumen)}</p>`}
+              ${(typeof formatearDescripcionFallaHtml_ === 'function') ? formatearDescripcionFallaHtml_(tObj.descripcion, tObj) : `<p class="text-xs text-slate-700 leading-relaxed">${esc(resumen)}</p>`}
             </div>
           </div>
         </div>
