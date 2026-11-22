@@ -92,7 +92,7 @@
                 <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Desde</span>
                 <input type="date" id="repDesde" class="h-8 sm:h-9 w-full sm:w-auto px-1.5 sm:px-2 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-800 outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-200 transition-all cursor-pointer" title="Fecha inicial">
               </div>
-              <span class="text-slate-300 font-bold px-0.5 hidden sm:inline">→</span>
+              <span class="text-slate-300 font-bold px-0.5 max-sm:hidden inline">→</span>
               <div class="flex items-center gap-1.5 flex-1 sm:flex-none mr-1">
                 <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Hasta</span>
                 <input type="date" id="repHasta" class="h-8 sm:h-9 w-full sm:w-auto px-1.5 sm:px-2 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-800 outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-200 transition-all cursor-pointer" title="Fecha final">
@@ -111,19 +111,19 @@
                      oninput="filtrarTecnicosLocalReporte_(this.value)">
               <div class="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
                 <button id="btnRepClearSearch" type="button" class="text-slate-400 hover:text-slate-600 w-5 h-5 rounded-full hover:bg-slate-200/60 flex items-center justify-center text-xs hidden cursor-pointer font-bold transition-colors" onclick="limpiarBuscarReporte_()" title="Borrar filtro"><span class="material-symbols-outlined text-[13px]">close</span></button>
-                <kbd class="hidden sm:inline-block px-1.5 py-0.5 rounded-md bg-white border border-slate-200 text-slate-400 font-mono text-[10px] shadow-xs pointer-events-none">⌘K</kbd>
+                <kbd class="max-sm:hidden inline-block px-1.5 py-0.5 rounded-md bg-white border border-slate-200 text-slate-400 font-mono text-[10px] shadow-xs pointer-events-none">⌘K</kbd>
               </div>
             </div>
 
             <!-- Botones de Acción: Liquidar Período & Limpiar -->
             <div class="flex items-center gap-2 shrink-0 justify-between sm:justify-end">
-              <button type="button" class="h-11 px-4 sm:px-5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-2 transition-all shadow-sm active:scale-[0.98] cursor-pointer" id="btnRepFiltrar">
+              <button type="button" class="min-h-[44px] h-11 px-4 sm:px-5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-2 transition-all shadow-sm active:scale-[0.98] cursor-pointer" id="btnRepFiltrar">
                 <span class="material-symbols-outlined text-[18px] text-emerald-400">bolt</span>
                 <span class="tracking-tight">Liquidar Período</span>
               </button>
-              <button type="button" class="h-11 px-3 sm:px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer" id="btnRepLimpiar" title="Restablecer fechas a histórico">
+              <button type="button" class="min-h-[44px] h-11 px-3 sm:px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer" id="btnRepLimpiar" title="Restablecer fechas a histórico">
                 <span class="material-symbols-outlined text-[16px]">clear_all</span>
-                <span class="hidden sm:inline">Limpiar</span>
+                <span class="max-sm:hidden inline">Limpiar</span>
               </button>
             </div>
           </div>
@@ -567,6 +567,14 @@
 
       const contTabla = $('#repTabla');
       const contTiles = $('#repLedgerTiles');
+      if (!desde && !hasta && (!repFilasCache_ || !repFilasCache_.length) && typeof TeleOpsStore !== 'undefined') {
+        const swrRep = TeleOpsStore.getDomain('reportes');
+        if (Array.isArray(swrRep) && swrRep.length > 0) {
+          repFilasCache_ = swrRep;
+          repState_.dataCache = swrRep;
+          if (typeof window.aplicarFiltrosReporte_ === 'function') window.aplicarFiltrosReporte_();
+        }
+      }
       const tieneDatosPrevios = repFilasCache_ && repFilasCache_.length > 0;
 
       if (!tieneDatosPrevios) {
@@ -595,6 +603,9 @@
         if (seq !== repStateSeq) return;
 
         const filas = Array.isArray(reporte) ? reporte : [];
+        if (!desde && !hasta && typeof TeleOpsStore !== 'undefined') {
+          TeleOpsStore.setDomain('reportes', filas, true);
+        }
         repFilasCache_ = filas;
         repState_.dataCache = filas;
 
@@ -905,7 +916,8 @@ window.vistaReportePuntos = vistaReportePuntos;
 
   async function ejecutarFetchDrilldown_() {
     const cacheKey = `${drilldownState_.tecnicoId || drilldownState_.tecnicoNombre}_${drilldownState_.modoHistorico ? 'hist' : (drilldownState_.desde + '_' + drilldownState_.hasta)}`;
-    const hit = drilldownCache_.get(cacheKey);
+    const domDrillKey = 'rep_drill:' + cacheKey;
+    const hit = drilldownCache_.get(cacheKey) || (typeof TeleOpsStore !== 'undefined' ? TeleOpsStore.getDomain(domDrillKey) : null);
     if (hit) {
       drilldownState_.itemsCache = (hit && Array.isArray(hit.items)) ? hit.items : [];
       renderizarDetalleDrilldown_(hit);
@@ -923,6 +935,7 @@ window.vistaReportePuntos = vistaReportePuntos;
 
       const data = await api('detalleLiquidacionTecnico', drilldownState_.tecnicoId, filtros);
       drilldownCache_.set(cacheKey, data);
+      if (typeof TeleOpsStore !== 'undefined' && data) TeleOpsStore.setDomain(domDrillKey, data, false);
       drilldownState_.itemsCache = (data && Array.isArray(data.items)) ? data.items : [];
       renderizarDetalleDrilldown_(data || { items: [], totalTickets: 0, totalPuntos: 0, promedio: 0 });
     } catch(err) {
@@ -1044,7 +1057,7 @@ window.vistaReportePuntos = vistaReportePuntos;
             <span class="px-2 py-0.5 rounded-full bg-slate-200/70 text-slate-700 font-mono text-[10px] font-bold">${items.length}</span>
           </h4>
           <span class="text-[11px] text-slate-400 flex items-center gap-1 shrink-0">
-            <span class="material-symbols-outlined text-[14px]">touch_app</span> <span class="hidden sm:inline">Clic en ID para SmartHub</span><span class="sm:hidden">SmartHub</span>
+            <span class="material-symbols-outlined text-[14px]">touch_app</span> <span class="max-sm:hidden inline">Clic en ID para SmartHub</span><span class="sm:hidden">SmartHub</span>
           </span>
         </div>
 
