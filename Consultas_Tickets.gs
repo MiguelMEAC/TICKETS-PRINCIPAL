@@ -4,44 +4,61 @@
  */
 
 function resumenTickets_(tickets){
-  const r = { total: 0, programados: 0, pendientes: 0, cerrados: 0, activas: 0 };
-  if (Array.isArray(tickets)) {
-    for (let i = 0; i < tickets.length; i++) {
-      const e = String(tickets[i].estado || tickets[i].Estado || '').trim();
-      if (!e) continue;
-      r.total++;
-      if (e === 'Programado') r.programados++;
-      else if (e === 'Pendiente') r.pendientes++;
-      else if (e === 'Cerrado') r.cerrados++;
-    }
-    r.activas = r.total - r.cerrados;
-    return r;
-  }
-  const hoja = sh_('Tickets');
-  const ult = hoja.getLastRow();
-  if (ult < 2) return r;
-  const h = hoja.getRange(1, 1, 1, hoja.getLastColumn()).getValues()[0];
-  const iE = h.indexOf('estado');
-  if (iE < 0) return r;
-  const est = hoja.getRange(2, iE + 1, ult - 1, 1).getValues();
-  est.forEach(f => {
-    const e = String(f[0] || '');
-    if (e === '') return;
+  const r = { total: 0, creados: 0, programados: 0, pendientes: 0, auditar: 0, cerrados: 0, cancelados: 0, activas: 0, bodega: 0, por_asignar: 0, criticos: 0 };
+  const list = Array.isArray(tickets) ? tickets : rows_('Tickets');
+  if (!Array.isArray(list) || list.length === 0) return r;
+
+  for (let i = 0; i < list.length; i++) {
+    const t = list[i];
+    if (!t) continue;
+    const rawE = String(t.estado || t.Estado || '').trim();
+    if (!rawE) continue;
+    const e = rawE.toUpperCase();
     r.total++;
-    if (e === 'Programado') r.programados++;
-    else if (e === 'Pendiente') r.pendientes++;
-    else if (e === 'Cerrado') r.cerrados++;
-  });
-  r.activas = r.total - r.cerrados;
+
+    if (e === 'CREADO') { r.creados++; r.por_asignar++; }
+    else if (e === 'PROGRAMADO') r.programados++;
+    else if (e === 'PENDIENTE' || e === 'EN_ESPERA' || e === 'REVISOR_SOPORTE' || e === 'PENDIENTE_REPROGRAMACION' || e === 'POSPONER') { r.pendientes++; r.por_asignar++; }
+    else if (e === 'AUDITAR') r.auditar++;
+    else if (e === 'CERRADO') r.cerrados++;
+    else if (e === 'CANCELADO') r.cancelados++;
+
+    if (e !== 'CERRADO' && e !== 'CANCELADO') {
+      const prio = String(t.prioridad || t.Prioridad || '').toUpperCase();
+      if (prio === 'ALTA' || prio === 'CRITICA' || prio === 'CRÍTICA') r.criticos++;
+      const mats = t.materiales;
+      if (mats) {
+        const mStr = (typeof mats === 'string') ? mats.trim() : '';
+        if ((mStr && !['[]','""','null','Sin materiales requeridos'].includes(mStr)) || (Array.isArray(mats) && mats.length > 0)) r.bodega++;
+      }
+    }
+  }
+
+  r.activas = r.total - r.cerrados - r.cancelados;
   return r;
 }
-function obtenerArranque(){
+function obtenerArranque(omitirCatalogos){
   const u = usuario_();
-  const shAud = ss_().getSheetByName('Registro_Cambios') || ss_().getSheetByName('Auditoria');
-  const shTk = ss_().getSheetByName('Tickets');
-  const versionActual = (shAud ? shAud.getLastRow() : 0) + '_' + (shTk ? shTk.getLastRow() : 0);
+  let versionActual = '';
+  try {
+    const cacheV = CacheService.getScriptCache();
+    versionActual = cacheV ? (cacheV.get('version_estado') || '') : '';
+    if (!versionActual) {
+      const shAud = ss_().getSheetByName('Registro_Cambios') || ss_().getSheetByName('Auditoria');
+      const shTk = ss_().getSheetByName('Tickets');
+      versionActual = (shAud ? shAud.getLastRow() : 0) + '_' + (shTk ? shTk.getLastRow() : 0);
+      if (cacheV) cacheV.put('version_estado', versionActual, 60);
+    }
+  } catch (_) {
+    const shAud = ss_().getSheetByName('Registro_Cambios') || ss_().getSheetByName('Auditoria');
+    const shTk = ss_().getSheetByName('Tickets');
+    versionActual = (shAud ? shAud.getLastRow() : 0) + '_' + (shTk ? shTk.getLastRow() : 0);
+  }
   // Pre-carga del primer lote paginado de tickets para arranque instantáneo (0 roundtrips adicionales)
   const primerLote = listarTicketsPaginado({ pagina: 1, limite: 20, estado: 'activas' });
+  const resumen = (u.rol === 'TECNICO' || u.rol === 'BODEGA')
+    ? { total: 0, programados: 0, pendientes: 0, cerrados: 0, activas: 0 }
+    : ((primerLote && primerLote.resumen) || resumenTickets_(rows_('Tickets')));
   return serializarParaCliente_({
     sesion: {
       usuario: {
@@ -55,13 +72,14 @@ function obtenerArranque(){
       permisos: permisosDeRol_(u.rol)
     },
     version: versionActual,
-    catalogos: (u.rol === 'TECNICO' || u.rol === 'BODEGA') ? {} : {
+    catalogos: (omitirCatalogos === true || u.rol === 'TECNICO' || u.rol === 'BODEGA') ? null : {
       actividades: catalogoActivo_('Actividades'),
       tecnicos: catalogoActivo_('Tecnicos'),
       materiales: catalogoActivo_('Materiales'),
-      nodos: catalogoActivo_('Infraestructura')
+      nodos: catalogoActivo_('Infraestructura'),
+      usuarios: catalogoActivo_('Usuarios')
     },
-    resumen: (u.rol === 'TECNICO' || u.rol === 'BODEGA') ? { total: 0, programados: 0, pendientes: 0, cerrados: 0, activas: 0 } : resumenTickets_(rows_('Tickets')),
+    resumen: resumen,
     ticketsIniciales: primerLote
   });
 }
@@ -248,10 +266,7 @@ function detalleTicket(id){
    if (historial.length === 0 && ticket._esHistorico) {
      historial = buscarHistorialEnHistorico_(id);
    }
-   let tecAsignado = '';
-   let tecId = '';
-   let fecProg = '';
-   let horProg = '';
+   let tecAsignado = '', tecId = '', fecProg = '', horProg = '';
    if (historial.length > 0) {
      const ultProg = historial.slice().reverse().find(h => ['PROGRAMADO', 'REPROGRAMADO', 'CIERRE', 'ATENCION_EN_SITIO', 'EN_SITIO'].includes(h.evento) && h.tecnico_nombre);
      const ultConTec = ultProg || historial.slice().reverse().find(h => h.tecnico_nombre);
@@ -348,7 +363,8 @@ function listarTicketsPaginado(f){
   const pagina = Math.max(1, Number(f.pagina) || 1);
   const limite = Math.min(Math.max(1, Number(f.limite) || 20), 250);
   const q = String(f.buscar || '').toLowerCase().trim();
-  const fPrioridad = String(f.prioridad || '').trim().toUpperCase();
+  const normSinTilde = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase();
+  const fPrioridad = normSinTilde(f.prioridad);
   const fTipo = String(f.tipo || '').trim().toUpperCase();
   const fZona = String(f.zona || '').trim().toUpperCase();
   let regs = rows_('Tickets');
@@ -387,6 +403,11 @@ function listarTicketsPaginado(f){
         const est = normEst(t.estado || t.Estado);
         return est !== 'CERRADO' && est !== 'CANCELADO';
       });
+    } else if (efNorm === 'ASIGNAR' || efNorm === 'PORASIGNAR') {
+      regs = regs.filter(t => {
+        const est = normEst(t.estado || t.Estado);
+        return est === 'CREADO' || est === 'PENDIENTE' || est === 'PENDIENTEREPROGRAMACION' || est === 'ENESPERA' || est === 'POSPONER';
+      });
     } else {
       regs = regs.filter(t => normEst(t.estado || t.Estado) === efNorm);
     }
@@ -401,7 +422,16 @@ function listarTicketsPaginado(f){
   if (q) regs = regs.filter(t => (
     String(t.ticket_id || '') + ' ' + String(t.entidad_nombre || '') + ' ' + String(t.actividad_nombre || '')
   ).toLowerCase().indexOf(q) >= 0);
-  if (fPrioridad) regs = regs.filter(t => String(t.prioridad || '').toUpperCase().trim() === fPrioridad);
+  if (fPrioridad) {
+    if (fPrioridad === 'ALTA_CRITICA') {
+      regs = regs.filter(t => {
+        const pr = normSinTilde(t.prioridad);
+        return pr === 'ALTA' || pr === 'CRITICA';
+      });
+    } else {
+      regs = regs.filter(t => normSinTilde(t.prioridad) === fPrioridad);
+    }
+  }
   if (fTipo) regs = regs.filter(t => tipoTicketInferido_(t) === fTipo);
   if (f.desde) {
     const dStr = String(f.desde).slice(0, 10);
@@ -412,11 +442,9 @@ function listarTicketsPaginado(f){
     regs = regs.filter(t => String(t.fecha_creacion || t.creado_en || t.fecha_programada || '').slice(0, 10) <= hStr);
   }
 
-  // Mapa maestro (RAM / ScriptCache distribuido, < 15ms)
-  const mapa = maestroEntidades_();
-
   if (fZona) {
-    regs = regs.filter(t => String(asignarZonaTicket_(t, mapa) || '').toUpperCase().trim() === fZona);
+    const mapaZona = maestroEntidades_();
+    regs = regs.filter(t => String(asignarZonaTicket_(t, mapaZona) || '').toUpperCase().trim() === fZona);
   }
 
   // Precomputo de timestamp numérico para ordenar en O(N log N) sin instanciar Date() miles de veces
@@ -463,6 +491,9 @@ function listarTicketsPaginado(f){
     return null;
   };
 
+  // Cargar mapa maestro solo si hay tickets en la página actual
+  const mapa = sub.length > 0 ? maestroEntidades_() : {};
+
   // Enriquecer contacto, coordenadas y zona SOLO para la página actual (20 tickets)
   sub.forEach(t => {
     t.estado = String(t.estado || t.Estado || 'Creado').trim();
@@ -489,96 +520,83 @@ function listarTicketsPaginado(f){
     }
   });
 
-  // Enriquecer tecnico_asignado y agenda para los tickets de la página (máx 20 tickets)
+  // Enriquecer tecnico_asignado y agenda usando rows_('Asignaciones') memoizado (sin 4 getRange extra)
   const ticketIdsSub = sub.map(x => String(x.ticket_id || '').trim()).filter(Boolean);
   if (ticketIdsSub.length > 0) {
     try {
-      const shAsig = sh_('Asignaciones');
-      const ultAsig = shAsig.getLastRow();
-      if (ultAsig >= 2) {
-        const lastColAsig = shAsig.getLastColumn();
-        const headersAsig = shAsig.getRange(1, 1, 1, lastColAsig).getValues()[0].map(h => String(nuevaCol_(String(h || '').trim())).toLowerCase());
-        const iId = headersAsig.indexOf('ticket_id');
-        const iTec = headersAsig.indexOf('tecnico_nombre');
-        const iTecId = headersAsig.indexOf('tecnico_id');
-        const iFec = headersAsig.indexOf('fecha_programada');
-        const iHor = headersAsig.indexOf('hora_programada');
-        const iEstVis = headersAsig.indexOf('estado_visita');
-        const iObs = headersAsig.indexOf('observacion');
-        const iEvt = headersAsig.indexOf('evento');
-        if (iId >= 0 && iTec >= 0) {
-          const valsAsig = shAsig.getRange(2, 1, ultAsig - 1, lastColAsig).getValues();
-          const mapaAsig = {};
-          for (let i = 0; i < valsAsig.length; i++) {
-            const row = valsAsig[i];
-            const tkId = String(row[iId] || '').trim();
-            if (ticketIdsSub.includes(tkId)) {
-              if (!mapaAsig[tkId]) {
-                mapaAsig[tkId] = {
-                  tecnico_nombre: '',
-                  tecnico_id: '',
-                  fecha_programada: '',
-                  hora_programada: '',
-                  estado_visita: '',
-                  observacion: '',
-                  evento: ''
-                };
+      const setTicketIdsSub = new Set(ticketIdsSub);
+      const valsAsig = rows_('Asignaciones') || [];
+      if (valsAsig.length > 0) {
+        const mapaAsig = {};
+        const tz = Session.getScriptTimeZone();
+        for (let i = 0; i < valsAsig.length; i++) {
+          const row = valsAsig[i];
+          const tkId = String(row.ticket_id || '').trim();
+          if (!tkId || !setTicketIdsSub.has(tkId)) continue;
+          if (!mapaAsig[tkId]) {
+            mapaAsig[tkId] = {
+              tecnico_nombre: '',
+              tecnico_id: '',
+              fecha_programada: '',
+              hora_programada: '',
+              estado_visita: '',
+              observacion: '',
+              evento: ''
+            };
+          }
+          const tecNom = String(row.tecnico_nombre || '').trim();
+          if (tecNom) {
+            mapaAsig[tkId].tecnico_nombre = tecNom;
+            mapaAsig[tkId].tecnico_id = String(row.tecnico_id || '').trim();
+            if (row.fecha_programada) {
+              let fVal = row.fecha_programada;
+              if (fVal instanceof Date) {
+                fVal = (fVal.getFullYear() <= 1900) ? '' : Utilities.formatDate(fVal, tz, 'yyyy-MM-dd');
+              } else if (typeof fVal === 'string' && fVal.indexOf('1899-12-30') >= 0) {
+                fVal = '';
               }
-              const tecNom = String(row[iTec] || '').trim();
-              if (tecNom) {
-                mapaAsig[tkId].tecnico_nombre = tecNom;
-                if (iTecId >= 0) mapaAsig[tkId].tecnico_id = String(row[iTecId] || '').trim();
-                if (iFec >= 0 && row[iFec]) {
-                  let fVal = row[iFec];
-                  if (fVal instanceof Date) {
-                    fVal = (fVal.getFullYear() <= 1900) ? '' : Utilities.formatDate(fVal, Session.getScriptTimeZone(), 'yyyy-MM-dd');
-                  } else if (typeof fVal === 'string' && fVal.indexOf('1899-12-30') >= 0) {
-                    fVal = '';
-                  }
-                  mapaAsig[tkId].fecha_programada = fVal;
-                }
-                if (iHor >= 0 && row[iHor]) {
-                  let hVal = row[iHor];
-                  if (hVal instanceof Date) {
-                    hVal = Utilities.formatDate(hVal, Session.getScriptTimeZone(), 'HH:mm');
-                  } else if (typeof hVal === 'string') {
-                    hVal = hVal.replace(/1899-12-30[ T]?/g, '').trim();
-                    const mR = hVal.match(/(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})/);
-                    if (mR) hVal = mR[1] + ' - ' + mR[2];
-                    else {
-                      const m = hVal.match(/(\d{1,2}:\d{2})/);
-                      if (m) hVal = m[1];
-                    }
-                  }
-                  mapaAsig[tkId].hora_programada = hVal;
+              mapaAsig[tkId].fecha_programada = fVal;
+            }
+            if (row.hora_programada) {
+              let hVal = row.hora_programada;
+              if (hVal instanceof Date) {
+                hVal = Utilities.formatDate(hVal, tz, 'HH:mm');
+              } else if (typeof hVal === 'string') {
+                hVal = hVal.replace(/1899-12-30[ T]?/g, '').trim();
+                const mR = hVal.match(/(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})/);
+                if (mR) hVal = mR[1] + ' - ' + mR[2];
+                else {
+                  const m = hVal.match(/(\d{1,2}:\d{2})/);
+                  if (m) hVal = m[1];
                 }
               }
-              const estV = iEstVis >= 0 ? String(row[iEstVis] || '').trim() : '';
-              const evt = iEvt >= 0 ? String(row[iEvt] || '').trim() : '';
-              const obs = iObs >= 0 ? String(row[iObs] || '').trim() : '';
-              if (estV || evt) {
-                mapaAsig[tkId].estado_visita = estV || (evt === 'VISITA_CONFIRMADA' ? 'Confirmada' : (evt === 'VISITA_NOVEDAD' ? 'Por Confirmar' : ''));
-                if (obs) mapaAsig[tkId].observacion = obs;
-                if (evt) mapaAsig[tkId].evento = evt;
-              }
+              mapaAsig[tkId].hora_programada = hVal;
             }
           }
-          sub.forEach(t => {
-            const a = mapaAsig[String(t.ticket_id || '').trim()];
-            if (a) {
-              if (a.tecnico_nombre) t.tecnico_asignado = a.tecnico_nombre;
-              if (a.tecnico_id) t.tecnico_id = a.tecnico_id;
-              if (!t.fecha_programada && a.fecha_programada) t.fecha_programada = a.fecha_programada;
-              if (!t.hora_programada && a.hora_programada) t.hora_programada = a.hora_programada;
-              t.estado_visita = a.estado_visita;
-              t.ultima_observacion_visita = a.observacion;
-              t.ultimo_evento = a.evento;
-            }
-            if (t.estado === 'Programado' && t.estado_visita !== 'Confirmada') {
-              t.estado_visita = 'Por Confirmar';
-            }
-          });
+          const estV = String(row.estado_visita || '').trim();
+          const evt = String(row.evento || '').trim();
+          const obs = String(row.observacion || '').trim();
+          if (estV || evt) {
+            mapaAsig[tkId].estado_visita = estV || (evt === 'VISITA_CONFIRMADA' ? 'Confirmada' : (evt === 'VISITA_NOVEDAD' ? 'Por Confirmar' : ''));
+            if (obs) mapaAsig[tkId].observacion = obs;
+            if (evt) mapaAsig[tkId].evento = evt;
+          }
         }
+        sub.forEach(t => {
+          const a = mapaAsig[String(t.ticket_id || '').trim()];
+          if (a) {
+            if (a.tecnico_nombre) t.tecnico_asignado = a.tecnico_nombre;
+            if (a.tecnico_id) t.tecnico_id = a.tecnico_id;
+            if (!t.fecha_programada && a.fecha_programada) t.fecha_programada = a.fecha_programada;
+            if (!t.hora_programada && a.hora_programada) t.hora_programada = a.hora_programada;
+            t.estado_visita = a.estado_visita;
+            t.ultima_observacion_visita = a.observacion;
+            t.ultimo_evento = a.evento;
+          }
+          if (t.estado === 'Programado' && t.estado_visita !== 'Confirmada') {
+            t.estado_visita = 'Por Confirmar';
+          }
+        });
       }
     } catch (eAsig) {
       Logger.log('[-] Error enriqueciendo técnicos en listarTicketsPaginado: ' + eAsig.message);
@@ -586,7 +604,8 @@ function listarTicketsPaginado(f){
   }
 
   const zonas = (_memMaestroZonas && _memMaestroZonas.length) ? _memMaestroZonas : ['CENTRO', 'ESTE', 'NORTE', 'OESTE', 'RURAL', 'SUR', 'URBANA'];
-  return serializarParaCliente_({ tickets: proyectarTicketsPorRol_(sub, u), total: total, pagina: p, paginas: paginas, zonas: zonas });
+  const resumenVivo = (u && (u.rol === 'TECNICO' || u.rol === 'BODEGA')) ? undefined : resumenTickets_(rows_('Tickets'));
+  return serializarParaCliente_({ tickets: proyectarTicketsPorRol_(sub, u), total: total, pagina: p, paginas: paginas, zonas: zonas, resumen: resumenVivo });
 }
 
 /**

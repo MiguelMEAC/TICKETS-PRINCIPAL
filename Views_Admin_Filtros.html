@@ -43,6 +43,7 @@
 
   let adminState = { entidad: '', pagina: 1, paginas: 1, total: 0, limite: 20, busqueda: '', zona: '', municipio: '', especifico: '', inactivos: false, registros: [], zonas: [], municipios: [], especificos: [], esRecientes: true, indice: [], indiceListo: false };
   let adminReqSeq = 0;
+  let adminIdxReqSeq = 0;
 
   // Placeholder dinámico del buscador por entidad (BLOQUE A5.8)
   const PLACEHOLDER_ADMIN_BUSQUEDA = {
@@ -168,12 +169,12 @@
 
   // Carga el índice ligero de la entidad (BLOQUE A5.2)
   async function cargarIndiceAdmin() {
-    const seq = ++adminReqSeq;
+    const seq = ++adminIdxReqSeq;
     adminState.indice = [];
     adminState.indiceListo = false;
     try {
       const idx = await api('obtenerIndiceEntidadAdmin', adminState.entidad);
-      if (seq !== adminReqSeq) return;
+      if (seq !== adminIdxReqSeq) return;
       adminState.indice = (idx && idx.indices) || [];
       adminState.indiceListo = true;
       const md = (idx && idx.metadatos) || {};
@@ -184,7 +185,7 @@
       actualizarSelectorMunicipio();
       actualizarSelectorEspecifico();
     } catch (err) {
-      if (seq !== adminReqSeq) return;
+      if (seq !== adminIdxReqSeq) return;
       adminState.indiceListo = false;
       console.error('Índice de entidad no disponible:', err);
     }

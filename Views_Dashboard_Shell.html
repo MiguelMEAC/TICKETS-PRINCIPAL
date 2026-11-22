@@ -17,7 +17,8 @@
     tipo: '',
     vistaModo: (typeof localStorage !== 'undefined' && localStorage.getItem('teleops_dashboard_view_mode')) || 'tarjetas',
     seleccionados: new Set(),
-    ticketsActuales: []
+    ticketsActuales: [],
+    ticketsBaseSinBusqueda: null
   };
   window.dashboardTicketsState = dashboardTicketsState;
 
@@ -94,8 +95,13 @@
 
     dashboardTicketsState.seleccionados.clear();
 
-    const opcionesPrioridad = ['Baja', 'Media', 'Alta']
-      .map(v => '<option value="' + escapeHtml(v) + '">' + escapeHtml(v) + '</option>').join('');
+    const opcionesPrioridad = [
+      { v: 'Baja', l: 'Baja' },
+      { v: 'Media', l: 'Media' },
+      { v: 'Alta', l: 'Alta' },
+      { v: 'Crítica', l: 'Crítica' },
+      { v: 'ALTA_CRITICA', l: 'Alta / Crítica' }
+    ].map(o => '<option value="' + escapeHtml(o.v) + '">' + escapeHtml(o.l) + '</option>').join('');
     const opcionesTipo = ['CLIENTE', 'INTERNO']
       .map(v => '<option value="' + escapeHtml(v) + '">' + escapeHtml(v) + '</option>').join('');
 
@@ -155,14 +161,42 @@
       actualizarEstadoVisualFiltrosDashboard_();
     };
 
-    const cargar = async (datosPreCargados, forzarRecarga = true) => {
+    function sincronizarMetricasDashboard_(res) {
+      if (!res) return;
+      const porAsig = res.por_asignar !== undefined ? res.por_asignar : ((res.creados || 0) + (res.pendientes || 0));
+      const elTot = $('#kpiTotalNum'); if (elTot) elTot.textContent = res.total || 0;
+      const elPrg = $('#kpiProgNum'); if (elPrg) elPrg.textContent = res.programados || 0;
+      const elPen = $('#kpiPendNum'); if (elPen) elPen.textContent = porAsig;
+      const elCer = $('#kpiCerrNum'); if (elCer) elCer.textContent = res.cerrados || 0;
+
+      const tbTodos = $('#tabBadgeTodos'); if (tbTodos) tbTodos.textContent = res.activas !== undefined ? res.activas : (res.total || 0);
+      const tbCrit = $('#tabBadgeCriticos'); if (tbCrit) tbCrit.textContent = res.criticos || 0;
+      const tbAsig = $('#tabBadgeAsignar'); if (tbAsig) tbAsig.textContent = porAsig;
+      const tbRuta = $('#tabBadgeRuta'); if (tbRuta) tbRuta.textContent = res.programados || 0;
+      const tbAud = $('#tabBadgeAuditar'); if (tbAud) tbAud.textContent = res.auditar || 0;
+      const tbCerr = $('#tabBadgeCerradas'); if (tbCerr) tbCerr.textContent = res.cerrados || 0;
+
+      if (typeof actualizarContadoresSidebar_ === 'function') actualizarContadoresSidebar_(res);
+    }
+    window.sincronizarMetricasDashboard_ = sincronizarMetricasDashboard_;
+
+    const cargar = async (datosPreCargados, forzarRecarga = true, silencioso = false) => {
       if (datosPreCargados) {
         const r = datosPreCargados;
         poblarZonas(r && r.zonas);
+        if (r && r.resumen) {
+          estado.resumen = r.resumen;
+          sincronizarMetricasDashboard_(r.resumen);
+        }
         dashboardTicketsState.pagina = (r && r.pagina) || 1;
         dashboardTicketsState.paginas = (r && r.paginas) || 1;
         dashboardTicketsState.total = (r && r.total) || 0;
         dashboardTicketsState.ticketsActuales = (r && r.tickets) || [];
+        if (!dashboardTicketsState.buscar && r && Array.isArray(r.tickets) && Number(r.total || 0) <= r.tickets.length) {
+          dashboardTicketsState.ticketsBaseSinBusqueda = r.tickets.slice();
+        } else if (!dashboardTicketsState.buscar) {
+          dashboardTicketsState.ticketsBaseSinBusqueda = null;
+        }
         renderizarVistaTickets_(esAdmin);
         pintarPaginacionTickets_(dashboardTicketsState.total, dashboardTicketsState.pagina, dashboardTicketsState.paginas);
         actualizarEstadoVisualFiltrosDashboard_();
@@ -182,7 +216,7 @@
           }
         } catch (_) {}
       }
-      carga(true, 'Filtrando tickets...');
+      if (!silencioso) carga(true, 'Filtrando tickets...');
       try {
         const r = await api('listarTicketsPaginado', {
           estado: dashboardTicketsState.estado,
@@ -193,13 +227,20 @@
           desde: dashboardTicketsState.desde,
           hasta: dashboardTicketsState.hasta,
           pagina: dashboardTicketsState.pagina,
-          limite: dashboardTicketsState.limite || 20
+          limite: dashboardTicketsState.limite || 50
         });
         poblarZonas(r && r.zonas);
+        if (r && r.resumen) {
+          estado.resumen = r.resumen;
+          sincronizarMetricasDashboard_(r.resumen);
+        }
         dashboardTicketsState.pagina = (r && r.pagina) || 1;
         dashboardTicketsState.paginas = (r && r.paginas) || 1;
         dashboardTicketsState.total = (r && r.total) || 0;
         dashboardTicketsState.ticketsActuales = (r && r.tickets) || [];
+        if (!dashboardTicketsState.buscar && r && Array.isArray(r.tickets)) {
+          dashboardTicketsState.ticketsBaseSinBusqueda = r.tickets.slice();
+        }
         if (typeof guardarMesaOfflineCache_ === 'function') {
           guardarMesaOfflineCache_(r && r.tickets);
         }
@@ -224,7 +265,7 @@
         }
         Swal.fire('Error', e.message, 'error');
       } finally {
-        carga(false);
+        if (!silencioso) carga(false);
       }
     };
 
@@ -234,37 +275,121 @@
       const v = e.target.value;
       const btnClear = $('#btnClearSearchDashboard');
       if (btnClear) btnClear.classList.toggle('hidden', !v);
+      dashboardTicketsState.buscar = v;
+      dashboardTicketsState.pagina = 1;
+
+      // Motor de filtrado reactivo en memoria (< 2 ms)
+      if (aplicarFiltrosLocalesDashboard_()) {
+        return;
+      }
+
       actualizarEstadoVisualFiltrosDashboard_();
       dbId = setTimeout(() => {
-        dashboardTicketsState.buscar = v;
-        dashboardTicketsState.pagina = 1;
-        cargar(null, true);
-      }, 300);
+        cargar(null, true, true);
+      }, 220);
+    };
+
+    const aplicarFiltrosLocalesDashboard_ = () => {
+      if (!Array.isArray(dashboardTicketsState.ticketsBaseSinBusqueda) || !dashboardTicketsState.ticketsBaseSinBusqueda.length) return false;
+      const base = dashboardTicketsState.ticketsBaseSinBusqueda;
+      const q = String(dashboardTicketsState.buscar || '').toLowerCase().trim();
+      const est = String(dashboardTicketsState.estado || '').toUpperCase().trim();
+      const zn = String(dashboardTicketsState.zona || '').toUpperCase().trim();
+      const prio = String(dashboardTicketsState.prioridad || '').toUpperCase().trim();
+      const tp = String(dashboardTicketsState.tipo || '').toUpperCase().trim();
+
+      const filtrados = base.filter(t => {
+        const tEst = String(t.estado || t.Estado || '').toUpperCase().trim();
+        // 1. Filtro de Estado (incluyendo el valor por defecto 'activas')
+        if (est && est !== 'TODOS' && est !== 'TODAS' && est !== '') {
+          if (est === 'ACTIVAS' || est === 'ACTIVOS' || est === 'ABIERTAS' || est === 'ABIERTOS') {
+            if (tEst === 'CERRADO' || tEst === 'CANCELADO') return false;
+          } else if (tEst !== est) {
+            return false;
+          }
+        }
+
+        // 2. Filtro de Zona
+        if (zn && zn !== 'TODAS' && zn !== 'TODOS' && zn !== '') {
+          const tZona = (String(t.zona || '') + ' ' + String(t.municipio || '') + ' ' + String(t.direccion_servicio || '')).toUpperCase();
+          if (!tZona.includes(zn)) return false;
+        }
+
+        // 3. Filtro de Prioridad
+        if (prio && prio !== 'TODAS' && prio !== 'TODOS' && prio !== '') {
+          const tPrio = String(t.prioridad || '').toUpperCase().trim();
+          if (prio === 'ALTA_CRITICA') {
+            if (tPrio !== 'ALTA' && tPrio !== 'CRITICA' && tPrio !== 'CRÍTICA') return false;
+          } else if (tPrio !== prio) {
+            return false;
+          }
+        }
+
+        // 4. Filtro de Tipo (CLIENTE / INTERNO)
+        if (tp && tp !== 'TODOS' && tp !== 'TODAS' && tp !== '') {
+          const tTipo = String(t.tipo_ticket || t.tipo_entidad || '').toUpperCase().trim();
+          if (!tTipo.includes(tp)) return false;
+        }
+
+        // 5. Búsqueda por texto (multipalabra en todos los campos visibles)
+        if (q) {
+          const matchStr = (
+            String(t.ticket_id || '') + ' ' +
+            String(t.entidad_nombre || '') + ' ' +
+            String(t.actividad_nombre || '') + ' ' +
+            String(t.zona || '') + ' ' +
+            String(t.municipio || '') + ' ' +
+            String(t.direccion_servicio || '') + ' ' +
+            String(t.tecnico_asignado || '') + ' ' +
+            String(t.descripcion || '') + ' ' +
+            String(t.falla_reportada || '') + ' ' +
+            String(t.prioridad || '') + ' ' +
+            String(t.estado || '')
+          ).toLowerCase();
+          const tokens = q.split(/\s+/).filter(Boolean);
+          for (let i = 0; i < tokens.length; i++) {
+            if (matchStr.indexOf(tokens[i]) < 0) return false;
+          }
+        }
+        return true;
+      });
+
+      dashboardTicketsState.ticketsActuales = filtrados;
+      dashboardTicketsState.total = filtrados.length;
+      dashboardTicketsState.paginas = 1;
+      renderizarVistaTickets_(esAdmin);
+      pintarPaginacionTickets_(filtrados.length, 1, 1);
+      actualizarEstadoVisualFiltrosDashboard_();
+      return true;
     };
 
     $('#filtroEstadoTicket').onchange = (e) => {
       dashboardTicketsState.estado = e.target.value;
       dashboardTicketsState.pagina = 1;
-      actualizarEstadoVisualFiltrosDashboard_();
-      cargar(null, true);
+      if (!aplicarFiltrosLocalesDashboard_()) {
+        cargar(null, true);
+      }
     };
     $('#filtroZonaTicket').onchange = (e) => {
       dashboardTicketsState.zona = e.target.value;
       dashboardTicketsState.pagina = 1;
-      actualizarEstadoVisualFiltrosDashboard_();
-      cargar(null, true);
+      if (!aplicarFiltrosLocalesDashboard_()) {
+        cargar(null, true);
+      }
     };
     $('#filtroPrioridadTicket').onchange = (e) => {
       dashboardTicketsState.prioridad = e.target.value;
       dashboardTicketsState.pagina = 1;
-      actualizarEstadoVisualFiltrosDashboard_();
-      cargar(null, true);
+      if (!aplicarFiltrosLocalesDashboard_()) {
+        cargar(null, true);
+      }
     };
     $('#filtroTipoTicket').onchange = (e) => {
       dashboardTicketsState.tipo = e.target.value;
       dashboardTicketsState.pagina = 1;
-      actualizarEstadoVisualFiltrosDashboard_();
-      cargar(null, true);
+      if (!aplicarFiltrosLocalesDashboard_()) {
+        cargar(null, true);
+      }
     };
 
     window.cargarTicketsDashboard_ = cargar;
@@ -415,6 +540,14 @@ window.vistaInicio = vistaInicio;
                 <span class="material-symbols-outlined text-[16px] text-rose-600">arrow_upward</span>
                 <span>Alta</span>
               </button>
+              <button type="button" class="pill flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 rounded-lg border text-xs font-semibold" data-prio="Crítica" onclick="
+                document.querySelectorAll('#lotePrioGroup .pill').forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+                window._lotePrioVal_ = 'Crítica';
+              ">
+                <span class="material-symbols-outlined text-[16px] text-rose-700">priority_high</span>
+                <span>Crítica</span>
+              </button>
             </div>
           </div>
 
@@ -525,6 +658,103 @@ window.vistaInicio = vistaInicio;
     if (btnLast && !esUltimo) btnLast.onclick = () => cambiarPaginaTickets(totPags);
   }
 
+  async function confirmarReinicioTicketsCeroAdmin_() {
+    const paso = await Swal.fire({
+      icon: 'warning',
+      title: 'Reiniciar Historial de Tickets a 0',
+      width: Math.min(540, window.innerWidth * 0.94),
+      html: `
+        <div class="text-left text-xs text-slate-700 space-y-2.5 leading-relaxed">
+          <div class="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-900">
+            <strong class="block mb-1">Se limpiarán a 0 (fila 2 en adelante, conservando encabezados):</strong>
+            <ul class="list-disc pl-4 space-y-0.5">
+              <li><code>Tickets</code>, <code>Asignaciones</code>, <code>Registro_Cambios</code> / <code>Auditoria</code></li>
+              <li><code>Notificaciones_Log</code> y todas las hojas <code>*_Historico</code></li>
+              <li>Contenido de <code>Evidencias_Tickets</code> en Google Drive (enviado a Papelera)</li>
+            </ul>
+          </div>
+          <div class="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900">
+            <strong class="block mb-1">Permanecerán 100% intactos:</strong>
+            <span><code>Usuarios</code>, <code>Clientes</code>, <code>Escuelas</code>, <code>Infraestructura</code>, <code>Actividades</code>, <code>Materiales</code>, <code>Tecnicos</code>, <code>Frecuencias_Nodos</code>, <code>Config_Notificaciones</code> y todo <strong>Flota / Combustible</strong>.</span>
+          </div>
+          <p class="text-[11px] text-slate-600">Antes de borrar cualquier fila se creará automáticamente una copia de respaldo completa en Google Drive. Para continuar escribe exactamente <strong>REINICIAR</strong>:</p>
+        </div>
+      `,
+      input: 'text',
+      inputPlaceholder: 'Escribe REINICIAR',
+      showCancelButton: true,
+      confirmButtonText: 'Crear Backup y Reiniciar a 0',
+      cancelButtonText: 'Cancelar',
+      confirmButtonColor: '#e11d48',
+      preConfirm: (val) => {
+        if (String(val || '').trim().toUpperCase() !== 'REINICIAR') {
+          Swal.showValidationMessage('Debes escribir exactamente REINICIAR para confirmar.');
+          return false;
+        }
+        return 'REINICIAR';
+      }
+    });
+
+    if (!paso.isConfirmed) return;
+
+    if (typeof carga === 'function') carga(true);
+    let res;
+    try {
+      res = await api('reiniciarHistorialTicketsCeroApi', 'REINICIAR');
+    } catch (err) {
+      if (typeof carga === 'function') carga(false);
+      await Swal.fire({
+        icon: 'error',
+        title: 'No se pudo completar el reinicio',
+        text: (err && err.message) ? err.message : String(err || 'Error inesperado')
+      });
+      return;
+    }
+    if (typeof carga === 'function') carga(false);
+
+    if (typeof apiCache !== 'undefined' && apiCache && typeof apiCache.clear === 'function') {
+      apiCache.clear();
+    }
+    try {
+      Object.keys(localStorage).forEach(k => {
+        if (k.startsWith('teleops_mesa_cache') || k.startsWith('teleops_sh_cache')) {
+          localStorage.removeItem(k);
+        }
+      });
+    } catch (_) {}
+    if (typeof estado !== 'undefined' && estado) {
+      estado.resumen = { total: 0, programados: 0, pendientes: 0, cerrados: 0 };
+    }
+    dashboardTicketsState.datos = [];
+    if (typeof programacionState_ !== 'undefined' && programacionState_) {
+      programacionState_.dataCache = null;
+    }
+    if (typeof _shCacheTickets_ !== 'undefined') _shCacheTickets_ = [];
+    if (typeof _shCacheAsignaciones_ !== 'undefined') _shCacheAsignaciones_ = {};
+
+    const urlBackup = escapeHtml(String((res && res.backupUrl) || ''));
+    const nombreBackup = escapeHtml(String((res && res.backupNombre) || 'Backup Drive'));
+    const filasLimpiadas = Number((res && res.totalFilasEliminadas) || 0);
+    const arcPapelera = Number((res && res.driveArchivosPapelera) || 0);
+    const carpPapelera = Number((res && res.driveCarpetasPapelera) || 0);
+
+    await Swal.fire({
+      icon: 'success',
+      title: 'Sistema reiniciado a 0',
+      width: Math.min(520, window.innerWidth * 0.94),
+      html: `
+        <div class="text-left text-xs text-slate-700 space-y-2">
+          <p><strong>Filas operativas/históricas limpiadas:</strong> ${filasLimpiadas}</p>
+          <p><strong>Drive (<code>Evidencias_Tickets</code> a Papelera):</strong> ${arcPapelera} archivo(s), ${carpPapelera} subcarpeta(s)</p>
+          ${urlBackup ? `<p class="pt-1"><strong>Respaldo creado en Drive:</strong><br><a href="${urlBackup}" target="_blank" rel="noopener noreferrer" class="text-blue-700 underline font-semibold break-all">${nombreBackup}</a></p>` : ''}
+        </div>
+      `,
+      confirmButtonText: 'Volver a Mesa de Tickets'
+    });
+
+    await vistaConsultar();
+  }
+
   window.renderizarFilasTickets = renderizarTarjetasTickets_;
   window.renderizarTableroKanban_ = renderizarTarjetasTickets_;
   window.renderizarTarjetasTickets_ = renderizarTarjetasTickets_;
@@ -537,4 +767,5 @@ window.vistaInicio = vistaInicio;
   window.exportarVistaTicketsCSV_ = exportarVistaTicketsCSV_;
   window.cambiarPaginaTickets = cambiarPaginaTickets;
   window.pintarPaginacionTickets_ = pintarPaginacionTickets_;
+  window.confirmarReinicioTicketsCeroAdmin_ = confirmarReinicioTicketsCeroAdmin_;
 </script>

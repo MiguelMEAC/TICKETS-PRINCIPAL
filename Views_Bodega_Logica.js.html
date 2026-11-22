@@ -70,51 +70,116 @@ function actualizarKpisBodega_(data) {
   const kpiTickets = document.getElementById('kpiBodegaTickets');
   const kpiTecnicos = document.getElementById('kpiBodegaTecnicos');
   const kpiUnidades = document.getElementById('kpiBodegaUnidades');
+  const kpiMetrosBadge = document.getElementById('kpiBodegaMetrosBadge');
   const kpiBadge = document.getElementById('kpiBodegaFechaBadge');
+
+  const titTickets = document.getElementById('kpiBodegaTituloTickets');
+  const titTecnicos = document.getElementById('kpiBodegaTituloTecnicos');
+  const titUnidades = document.getElementById('kpiBodegaTituloUnidades');
+  const subTecnicos = document.getElementById('kpiBodegaSubtituloTecnicos');
+  const subUnidades = document.getElementById('kpiBodegaSubtituloUnidades');
 
   const despachos = data.despachos || [];
   if (kpiTickets) kpiTickets.textContent = despachos.length;
 
-  const tecnicosSet = new Set(despachos.map(d => d.tecnico_nombre).filter(Boolean));
+  const tecnicosSet = new Set(despachos.map(d => d.tecnico_nombre).filter(n => n && n !== 'Sin Asignar' && n !== 'Sin asignar'));
   if (kpiTecnicos) kpiTecnicos.textContent = tecnicosSet.size;
 
+  const esItemVirtualRetiro_ = (m) => !!(m && (m.es_retiro || String(m.id || '').toUpperCase() === 'RETIRO-BODEGA' || String(m.unidad || '').toUpperCase() === 'RETIRO'));
+  const esCableMetros_ = (m) => {
+    const und = String(m?.unidad || '').toUpperCase().trim();
+    const nom = String(m?.nombre || '').toUpperCase().trim();
+    return und === 'MTS' || und === 'METROS' || und === 'MT' || nom.includes('CABLE') || nom.includes('FIBRA');
+  };
+
   let totalUnd = 0;
+  let totalMts = 0;
   despachos.forEach(d => {
     (d.materiales || []).forEach(m => {
-      totalUnd += (Number(m.cantidad) || 0);
+      if (!esItemVirtualRetiro_(m)) {
+        const cant = (Number(m.cantidad) || 0);
+        if (esCableMetros_(m)) {
+          totalMts += cant;
+        } else {
+          totalUnd += cant;
+        }
+      }
     });
   });
-  if (kpiUnidades) kpiUnidades.textContent = totalUnd;
 
-  if (kpiBadge) {
-    if (data.fecha_filtro_inicio === data.fecha_filtro_fin) {
-      kpiBadge.textContent = data.fecha_filtro_inicio;
+  if (kpiUnidades) kpiUnidades.textContent = totalUnd + ' UND';
+  if (kpiMetrosBadge) {
+    if (totalMts > 0) {
+      kpiMetrosBadge.textContent = `+ ${totalMts} mts cable`;
+      kpiMetrosBadge.classList.remove('hidden');
     } else {
-      kpiBadge.textContent = `${data.fecha_filtro_inicio} al ${data.fecha_filtro_fin}`;
+      kpiMetrosBadge.classList.add('hidden');
     }
+  }
+
+  if (_bodegaModoFiltro_ === 'cola') {
+    if (titTickets) titTickets.textContent = 'Tickets en Cola con Material';
+    if (titTecnicos) titTecnicos.textContent = 'Cuadrillas con Asignación';
+    if (subTecnicos) subTecnicos.textContent = 'técnicos involucrados';
+    if (titUnidades) titUnidades.textContent = 'Total Unidades Demandadas';
+    if (subUnidades) subUnidades.textContent = 'unidades en requerimiento';
+    if (kpiBadge) kpiBadge.textContent = 'Todas las órdenes activas';
+  } else if (_bodegaModoFiltro_ === 'rango') {
+    if (titTickets) titTickets.textContent = 'Tickets en Periodo';
+    if (titTecnicos) titTecnicos.textContent = 'Cuadrillas en Rango';
+    if (subTecnicos) subTecnicos.textContent = 'cuadrillas registradas';
+    if (titUnidades) titUnidades.textContent = 'Total Unidades Históricas';
+    if (subUnidades) subUnidades.textContent = 'despachadas / consumidas';
+    if (kpiBadge) kpiBadge.textContent = `${data.fecha_filtro_inicio || 'Inicio'} al ${data.fecha_filtro_fin || 'Hoy'}`;
+  } else if (_bodegaModoFiltro_ === 'hoy') {
+    if (titTickets) titTickets.textContent = 'Tickets para Hoy';
+    if (titTecnicos) titTecnicos.textContent = 'Técnicos con Despacho';
+    if (subTecnicos) subTecnicos.textContent = 'cuadrillas hoy';
+    if (titUnidades) titUnidades.textContent = 'Total Unidades Material';
+    if (subUnidades) subUnidades.textContent = 'unidades requeridas';
+    if (kpiBadge) kpiBadge.textContent = data.fecha_filtro_inicio || 'Hoy';
+  } else {
+    // manana
+    if (titTickets) titTickets.textContent = 'Tickets Programados Mañana';
+    if (titTecnicos) titTecnicos.textContent = 'Técnicos con Despacho';
+    if (subTecnicos) subTecnicos.textContent = 'cuadrillas asignadas';
+    if (titUnidades) titUnidades.textContent = 'Total Unidades Material';
+    if (subUnidades) subUnidades.textContent = 'unidades requeridas';
+    if (kpiBadge) kpiBadge.textContent = data.fecha_filtro_inicio || 'Mañana (D+1)';
+  }
+
+  // Sincronizar badge de cola si está disponible
+  const badgeCola = document.getElementById('badgeBodegaColaNum');
+  if (badgeCola && _bodegaModoFiltro_ === 'cola') {
+    badgeCola.textContent = despachos.length;
   }
 }
 
 /**
- * Conmuta entre filtro de Hoy, Mañana o Rango
+ * Conmuta entre filtro de Hoy, Mañana, En Cola o Rango
  */
 function cambiarFiltroFechaBodega_(modo) {
   _bodegaModoFiltro_ = modo;
   const btnHoy = document.getElementById('btnBodegaHoy');
   const btnManana = document.getElementById('btnBodegaManana');
+  const btnCola = document.getElementById('btnBodegaCola');
   const btnRango = document.getElementById('btnBodegaRango');
   const contRango = document.getElementById('contenedorRangoBodega');
 
   const activeClasses = ['bg-white', 'text-orange-700', 'shadow-2xs', 'border', 'border-orange-200'];
   const inactiveClasses = ['text-slate-600'];
 
-  [btnHoy, btnManana, btnRango].forEach(b => {
+  [btnHoy, btnManana, btnCola, btnRango].forEach(b => {
     if (!b) return;
     b.classList.remove(...activeClasses);
     b.classList.add(...inactiveClasses);
   });
 
-  const activo = modo === 'hoy' ? btnHoy : (modo === 'manana' ? btnManana : btnRango);
+  let activo = btnManana;
+  if (modo === 'hoy') activo = btnHoy;
+  else if (modo === 'cola') activo = btnCola;
+  else if (modo === 'rango') activo = btnRango;
+
   if (activo) {
     activo.classList.remove(...inactiveClasses);
     activo.classList.add(...activeClasses);
@@ -198,11 +263,26 @@ function renderizarContenidoBodega_() {
   });
 
   if (despachos.length === 0) {
+    let msgVacio = 'No hay despachos de material registrados para esta fecha';
+    let subVacio = 'Verifica el filtro de fechas o comprueba que los tickets tengan materiales solicitados.';
+    let btnAccion = '';
+    if (_bodegaModoFiltro_ === 'manana') {
+      msgVacio = 'No hay despachos programados para mañana (D+1)';
+      subVacio = 'Actualmente no hay órdenes agendadas para mañana con retiro de materiales. Puedes consultar las órdenes activas en espera.';
+      btnAccion = '<div class="mt-4"><button type="button" onclick="cambiarFiltroFechaBodega_(\'cola\')" class="px-3.5 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-semibold transition-all inline-flex items-center gap-1.5 shadow-sm cursor-pointer"><span class="material-symbols-outlined text-[16px]">pending_actions</span><span>Ver Órdenes en Cola / Por Programar →</span></button></div>';
+    } else if (_bodegaModoFiltro_ === 'hoy') {
+      msgVacio = 'No hay despachos programados para hoy';
+      subVacio = 'No se registran visitas de hoy con requerimiento de material.';
+    } else if (_bodegaModoFiltro_ === 'cola') {
+      msgVacio = 'No hay órdenes en espera con materiales';
+      subVacio = 'Todas las solicitudes de material han sido atendidas o programadas.';
+    }
     cont.innerHTML = `
       <div class="py-12 text-center text-slate-400 bg-white border border-slate-200 rounded-2xl p-6">
         <span class="material-symbols-outlined text-[40px] text-slate-300 mb-2">inventory</span>
-        <p class="font-semibold text-slate-600 text-sm">No hay despachos de material registrados para esta fecha</p>
-        <p class="text-xs text-slate-400 mt-1">Verifica el filtro de fechas o comprueba que los tickets tengan materiales solicitados.</p>
+        <p class="font-semibold text-slate-700 text-sm">${msgVacio}</p>
+        <p class="text-xs text-slate-400 mt-1 max-w-md mx-auto">${subVacio}</p>
+        ${btnAccion}
       </div>
     `;
     return;
@@ -225,6 +305,7 @@ window.filtrarDespachosBodegaUI_ = filtrarDespachosBodegaUI_;
  * Renderiza los despachos agrupados por técnico (Vista Consolidada)
  */
 function renderizarPorTecnicoBodega_(cont, despachos) {
+  const esItemVirtualRetiro_ = (m) => !!(m && (m.es_retiro || String(m.id || '').toUpperCase() === 'RETIRO-BODEGA' || String(m.unidad || '').toUpperCase() === 'RETIRO'));
   // Agrupar por técnico
   const grupos = {};
   despachos.forEach(d => {
@@ -234,12 +315,15 @@ function renderizarPorTecnicoBodega_(cont, despachos) {
         tecnico_nombre: k,
         tecnico_id: d.tecnico_id || '',
         tickets: [],
+        retirosCount: 0,
         materialesConsolidados: {}
       };
     }
     grupos[k].tickets.push(d);
+    if (d.es_retiro) grupos[k].retirosCount++;
 
     (d.materiales || []).forEach(m => {
+      if (esItemVirtualRetiro_(m)) return;
       const nom = m.nombre || 'Material';
       const und = m.unidad || 'und';
       const cant = Number(m.cantidad) || 0;
@@ -272,11 +356,17 @@ function renderizarPorTecnicoBodega_(cont, despachos) {
                   <p class="text-[11px] text-slate-400 font-mono">${g.tecnico_id ? 'ID: ' + escapeHtml_(g.tecnico_id) : 'Cuadrilla'}</p>
                 </div>
               </div>
-              <div class="flex items-center gap-2">
+              <div class="flex items-center gap-2 flex-wrap">
                 <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700">
                   <span class="material-symbols-outlined text-[15px] text-slate-400">confirmation_number</span>
                   <span>${g.tickets.length} ${g.tickets.length === 1 ? 'ticket' : 'tickets'}</span>
                 </span>
+                ${g.retirosCount > 0 ? `
+                  <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-50 border border-amber-300 text-amber-800">
+                    <span class="material-symbols-outlined text-[15px] text-amber-600">assignment_return</span>
+                    <span>${g.retirosCount} ${g.retirosCount === 1 ? 'retiro' : 'retiros'} a recibir</span>
+                  </span>
+                ` : ''}
                 <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-orange-50 border border-orange-200 text-orange-800">
                   <span class="material-symbols-outlined text-[15px] text-orange-500">inventory_2</span>
                   <span>${totalCant} ítems totales</span>
@@ -301,9 +391,14 @@ function renderizarPorTecnicoBodega_(cont, despachos) {
                     </div>
                   `).join('')}
                 </div>
+              ` : (g.retirosCount > 0 ? `
+                <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center gap-2">
+                  <span class="material-symbols-outlined text-[16px] text-amber-600">assignment_return</span>
+                  <span>Esta cuadrilla solo tiene órdenes de <strong>Retiro / Reingreso a Bodega</strong> (sin despacho de material nuevo).</span>
+                </div>
               ` : `
                 <p class="text-xs text-slate-400 italic">No se especificaron materiales para las órdenes de este técnico.</p>
-              `}
+              `)}
 
               <!-- Desglose de Tickets del Técnico -->
               <details class="group mt-3 pt-3 border-t border-slate-100">
@@ -529,13 +624,18 @@ function abrirModalFaltaMaterial_(ticketId) {
   if (elMats) {
     const mats = t.materiales || [];
     if (mats.length === 0) {
-      elMats.innerHTML = '<span class="text-slate-400 italic">No hay materiales en el ticket.</span>';
+      elMats.innerHTML = '<div class="p-2 text-center text-slate-400 italic">No hay materiales registrados en el ticket.</div>';
     } else {
-      elMats.innerHTML = mats.map(m => `
-        <div class="flex items-center justify-between text-xs py-0.5 border-b border-slate-100 last:border-0">
-          <span>${escapeHtml_(m.nombre)}</span>
-          <span class="font-mono font-bold text-orange-700">${m.cantidad} ${escapeHtml_(m.unidad)}</span>
-        </div>
+      elMats.innerHTML = mats.map((m, idx) => `
+        <label class="flex items-center justify-between gap-2 p-2 rounded-lg border border-slate-200/90 bg-white hover:bg-rose-50/40 hover:border-rose-200 cursor-pointer transition-all select-none">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <input type="checkbox" class="falta-mat-chk accent-rose-600 rounded cursor-pointer w-4 h-4" 
+                   value="${escapeHtml_(m.nombre)} (${m.cantidad} ${escapeHtml_(m.unidad || 'UND')})" 
+                   id="chk_falta_mat_${idx}">
+            <span class="text-xs text-slate-800 font-medium truncate">${escapeHtml_(m.nombre)}</span>
+          </div>
+          <span class="font-mono font-bold text-orange-700 text-xs shrink-0">${m.cantidad} ${escapeHtml_(m.unidad || 'UND')}</span>
+        </label>
       `).join('');
     }
   }
@@ -560,10 +660,22 @@ window.cerrarModalFaltaMaterial_ = cerrarModalFaltaMaterial_;
  */
 async function confirmarFaltaMaterial_() {
   if (!_bodegaTicketReporteActivo_) return;
-  const motivo = (document.getElementById('modalFaltaMotivoInput')?.value || '').trim();
-  if (!motivo) {
-    alert('Por favor escribe el motivo o justificación de la falta de material.');
+  const chks = Array.from(document.querySelectorAll('.falta-mat-chk:checked')).map(c => c.value);
+  const motivoTexto = (document.getElementById('modalFaltaMotivoInput')?.value || '').trim();
+
+  if (chks.length === 0 && !motivoTexto) {
+    alert('Por favor selecciona al menos un material faltante con su casilla o redacta la explicación en el campo de texto.');
     return;
+  }
+
+  let motivoFinal = '';
+  if (chks.length > 0) {
+    motivoFinal = 'Faltante de stock en: [' + chks.join(', ') + ']';
+    if (motivoTexto) {
+      motivoFinal += ' | Detalle: ' + motivoTexto;
+    }
+  } else {
+    motivoFinal = motivoTexto;
   }
 
   const btn = document.getElementById('btnConfirmarFaltaMaterial');
@@ -573,7 +685,7 @@ async function confirmarFaltaMaterial_() {
   }
 
   try {
-    const res = await api('reportarFaltaMaterial', _bodegaTicketReporteActivo_.ticket_id, motivo);
+    const res = await api('reportarFaltaMaterial', _bodegaTicketReporteActivo_.ticket_id, motivoFinal);
     if (!res || !res.exito) {
       throw new Error((res && res.error) || 'No fue posible registrar la falta de material.');
     }

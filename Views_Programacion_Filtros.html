@@ -382,6 +382,29 @@
       }
 
       return true;
+    }).sort((a, b) => {
+      const ord = programacionState_.orden || 'hora';
+      const asA = asigs[a.ticket_id] || {};
+      const asB = asigs[b.ticket_id] || {};
+      if (ord === 'prio') {
+        const normP = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+        const peso = { critica: 4, alta: 3, media: 2, baja: 1 };
+        const diff = (peso[normP(b.prioridad || b.Prioridad)] || 0) - (peso[normP(a.prioridad || a.Prioridad)] || 0);
+        if (diff !== 0) return diff;
+        return String(b.ticket_id || '').localeCompare(String(a.ticket_id || ''));
+      }
+      if (ord === 'zona') {
+        const za = String(a.zona || a.municipio || 'ZZZ').toLowerCase();
+        const zb = String(b.zona || b.municipio || 'ZZZ').toLowerCase();
+        return za.localeCompare(zb) || String(b.ticket_id || '').localeCompare(String(a.ticket_id || ''));
+      }
+      if (ord === 'recientes') {
+        return String(b.ticket_id || '').localeCompare(String(a.ticket_id || ''));
+      }
+      // Default: 'hora' (fecha y hora programada ascendente)
+      const fa = (String(asA.fecha_programada || a.fecha_programada || '9999-12-31').slice(0, 10)) + ' ' + String(asA.hora_programada || a.hora_programada || '23:59');
+      const fb = (String(asB.fecha_programada || b.fecha_programada || '9999-12-31').slice(0, 10)) + ' ' + String(asB.hora_programada || b.hora_programada || '23:59');
+      return fa.localeCompare(fb);
     });
   }
 

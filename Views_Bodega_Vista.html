@@ -79,16 +79,24 @@ function renderizarShellBodega_(container) {
       <!-- TOOLBAR DE FILTROS Y AGRUPACIÓN -->
       <div class="bg-white rounded-2xl border border-slate-200/80 shadow-[0_4px_20px_-4px_rgba(15,23,42,0.04)] p-3 sm:p-4 space-y-3">
         <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
-          <!-- Filtro rápido de fecha -->
-          <div class="flex items-center gap-1.5 p-1 bg-slate-100/80 rounded-xl border border-slate-200/60 overflow-x-auto">
-            <button id="btnBodegaHoy" onclick="cambiarFiltroFechaBodega_('hoy')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all whitespace-nowrap">
-              Hoy
+          <!-- Pestañas de Modo de Bodega -->
+          <div class="flex flex-wrap items-center gap-1.5 p-1 bg-slate-100/80 rounded-xl border border-slate-200/60">
+            <button id="btnBodegaManana" onclick="cambiarFiltroFechaBodega_('manana')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-orange-700 shadow-2xs border border-orange-200 transition-all whitespace-nowrap flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-[15px]">inventory_2</span>
+              <span>Alistamiento Mañana (D+1)</span>
             </button>
-            <button id="btnBodegaManana" onclick="cambiarFiltroFechaBodega_('manana')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-orange-700 shadow-2xs border border-orange-200 transition-all whitespace-nowrap">
-              Mañana (D+1)
+            <button id="btnBodegaHoy" onclick="cambiarFiltroFechaBodega_('hoy')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all whitespace-nowrap flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-[15px]">today</span>
+              <span>Hoy (Urgencias)</span>
             </button>
-            <button id="btnBodegaRango" onclick="cambiarFiltroFechaBodega_('rango')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all whitespace-nowrap">
-              Rango Personalizado
+            <button id="btnBodegaCola" onclick="cambiarFiltroFechaBodega_('cola')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all whitespace-nowrap flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-[15px]">pending_actions</span>
+              <span>En Cola / Por Programar</span>
+              <span id="badgeBodegaColaNum" class="px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold bg-orange-100 text-orange-800">...</span>
+            </button>
+            <button id="btnBodegaRango" onclick="cambiarFiltroFechaBodega_('rango')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all whitespace-nowrap flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-[15px]">date_range</span>
+              <span>Historial & Auditoría</span>
             </button>
           </div>
 
@@ -130,7 +138,7 @@ function renderizarShellBodega_(container) {
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
         <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
           <div class="flex items-center justify-between">
-            <span class="text-xs font-semibold text-slate-500">Tickets Programados</span>
+            <span id="kpiBodegaTituloTickets" class="text-xs font-semibold text-slate-500">Tickets Programados</span>
             <span class="material-symbols-outlined text-slate-400 text-[20px]">calendar_today</span>
           </div>
           <div class="mt-2 flex items-baseline gap-2">
@@ -141,23 +149,24 @@ function renderizarShellBodega_(container) {
 
         <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
           <div class="flex items-center justify-between">
-            <span class="text-xs font-semibold text-slate-500">Técnicos con Despacho</span>
+            <span id="kpiBodegaTituloTecnicos" class="text-xs font-semibold text-slate-500">Técnicos con Despacho</span>
             <span class="material-symbols-outlined text-orange-500 text-[20px]">group</span>
           </div>
           <div class="mt-2 flex items-baseline gap-2">
             <span id="kpiBodegaTecnicos" class="text-2xl font-bold text-orange-700 font-mono">0</span>
-            <span class="text-[11px] font-medium text-slate-400">cuadrillas asignadas</span>
+            <span id="kpiBodegaSubtituloTecnicos" class="text-[11px] font-medium text-slate-400">cuadrillas asignadas</span>
           </div>
         </div>
 
         <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
           <div class="flex items-center justify-between">
-            <span class="text-xs font-semibold text-slate-500">Total Unidades Material</span>
+            <span id="kpiBodegaTituloUnidades" class="text-xs font-semibold text-slate-500">Total Unidades Material</span>
             <span class="material-symbols-outlined text-emerald-500 text-[20px]">category</span>
           </div>
-          <div class="mt-2 flex items-baseline gap-2">
+          <div class="mt-2 flex items-baseline gap-2 flex-wrap">
             <span id="kpiBodegaUnidades" class="text-2xl font-bold text-emerald-700 font-mono">0</span>
-            <span class="text-[11px] font-medium text-slate-400">unidades requeridas</span>
+            <span id="kpiBodegaSubtituloUnidades" class="text-[11px] font-medium text-slate-400">equipos requeridos</span>
+            <span id="kpiBodegaMetrosBadge" class="hidden text-[11px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded-md font-mono"></span>
           </div>
         </div>
       </div>
@@ -197,17 +206,20 @@ function renderizarShellBodega_(container) {
             <span id="modalFaltaTecnico" class="font-medium text-slate-900">---</span>
           </div>
           <div class="text-xs text-slate-600 pt-1">
-            <span class="font-medium">Materiales del Ticket:</span>
-            <div id="modalFaltaMaterialesLista" class="mt-1 space-y-1 max-h-24 overflow-y-auto bg-slate-50 p-2 rounded-lg border border-slate-200"></div>
+            <div class="flex items-center justify-between mb-1">
+              <span class="font-medium text-slate-700">Selecciona el material con faltante de stock: <span class="text-rose-500">*</span></span>
+              <span class="text-[10px] text-slate-400">Marca las casillas</span>
+            </div>
+            <div id="modalFaltaMaterialesLista" class="space-y-1.5 max-h-36 overflow-y-auto bg-slate-50 p-2 rounded-xl border border-slate-200"></div>
           </div>
         </div>
 
         <div class="space-y-1.5">
           <label class="block text-xs font-semibold text-slate-700">
-            Motivo / Explicación obligatoria: <span class="text-rose-500">*</span>
+            Observaciones o justificación adicional (opcional):
           </label>
-          <textarea id="modalFaltaMotivoInput" rows="3" 
-                    placeholder="Describe claramente qué material falta o por qué no es posible completar el alistamiento..." 
+          <textarea id="modalFaltaMotivoInput" rows="2" 
+                    placeholder="Detalles sobre el faltante o situación con proveedores..." 
                     class="w-full text-xs p-2.5 rounded-xl border border-slate-200 focus:border-rose-500 focus:ring-2 focus:ring-rose-100 outline-none resize-none"></textarea>
         </div>
 

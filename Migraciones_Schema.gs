@@ -234,6 +234,16 @@ function actualizarBaseDeDatos() {
         Logger.log('[*] ' + nombreHoja + ': ' + normalizadosEnHoja + ' encabezados normalizados a minúsculas.');
       }
 
+      // Si la hoja es Frecuencias_Nodos, eliminar columna obsoleta 'azimut' si existe
+      if (nombreHoja === 'Frecuencias_Nodos') {
+        const idxAz = cabecerasNormalizadas.indexOf('azimut');
+        if (idxAz >= 0) {
+          sh.deleteColumn(idxAz + 1);
+          cabecerasNormalizadas.splice(idxAz, 1);
+          Logger.log('[*] Frecuencias_Nodos: Columna obsoleta azimut eliminada correctamente.');
+        }
+      }
+
       // Identificar columnas faltantes
       const faltantes = columnasCanonicas.filter(col => cabecerasNormalizadas.indexOf(col.toLowerCase()) === -1);
 
@@ -326,5 +336,32 @@ function actualizarBaseDeDatos() {
     return resultado;
   });
 }
+
+/**
+ * Migración Segura e Idempotente: Elimina la columna obsoleta 'azimut' de Frecuencias_Nodos.
+ * Preserva intacta la columna 'referencia_equipo'.
+ */
+function migrarEliminarColumnaAzimutFrecuencias() {
+  return conLock_(() => {
+    const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    const sh = ss.getSheetByName('Frecuencias_Nodos');
+    if (!sh) return { ok: false, error: 'No se encontró la hoja Frecuencias_Nodos' };
+    const ultCol = sh.getLastColumn();
+    if (ultCol < 1) return { ok: true, mensaje: 'Hoja vacía' };
+    const encabezados = sh.getRange(1, 1, 1, ultCol).getValues()[0];
+    const idxAzimut = encabezados.findIndex(h => String(h || '').trim().toLowerCase() === 'azimut');
+    if (idxAzimut >= 0) {
+      const colNum = idxAzimut + 1;
+      sh.deleteColumn(colNum);
+      limpiarMemRowsCache_('Frecuencias_Nodos');
+      invalidarCacheEntidad_('Frecuencias_Nodos');
+      try { CacheService.getScriptCache().remove('rf_resumen_nodos_v1'); } catch (_) {}
+      Logger.log('[*] Columna azimut eliminada exitosamente en posición ' + colNum);
+      return { ok: true, eliminado: true, columna: colNum, mensaje: 'Columna azimut eliminada correctamente.' };
+    }
+    return { ok: true, eliminado: false, mensaje: 'La columna azimut ya no existe en la hoja Frecuencias_Nodos.' };
+  });
+}
+
 
 

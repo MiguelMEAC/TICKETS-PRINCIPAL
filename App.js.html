@@ -34,10 +34,10 @@
   window.apiCache = apiCache;
 
   const FUNCIONES_CACHEABLES = {
-    obtenerVersionEstado: 5, listarTicketsPaginado: 25, listarProgramacion: 35,
-    listarEntidadAdminPaginado: 45, obtenerNodosInfraestructura: 120,
+    obtenerVersionEstado: 5, listarTicketsPaginado: 60, listarProgramacion: 60,
+    listarEntidadAdminPaginado: 120, obtenerCatalogo: 300, obtenerNodosInfraestructura: 120,
     obtenerResumenNodosFrecuencias: 60, obtenerFrecuenciasPorNodo: 30,
-    obtenerOpcionesSelect: 300, obtenerIndiceEntidadAdmin: 300,
+    obtenerOpcionesSelect: 300, obtenerIndiceEntidadAdmin: 300, obtenerNotificacionesInApp: 45,
     reportePuntosTecnicos: 60, detalleLiquidacionTecnico: 60,
     obtenerDatosInicialesFlota: 20, obtenerJornadaPorFechaFlota: 30,
     obtenerHistorialVehiculoFlota: 30, obtenerResumenFlotaCombustible: 30
@@ -49,24 +49,27 @@
     editarTicketAdmin: ['listarTicketsPaginado', 'listarProgramacion', 'detalleTicket', 'obtenerVersionEstado'],
     programarTicket: ['listarTicketsPaginado', 'listarProgramacion', 'obtenerVersionEstado'],
     reasignarTicket: ['listarTicketsPaginado', 'listarProgramacion', 'obtenerVersionEstado'],
-    confirmarVisita: ['listarTicketsPaginado', 'listarProgramacion'],
-    confirmarVisitaTicket: ['listarTicketsPaginado', 'listarProgramacion'],
-    registrarNovedadVisita: ['listarTicketsPaginado', 'listarProgramacion'],
-    marcarNovedadVisitaTicket: ['listarTicketsPaginado', 'listarProgramacion'],
+    confirmarVisita: ['listarTicketsPaginado', 'listarProgramacion'], confirmarVisitaTicket: ['listarTicketsPaginado', 'listarProgramacion'],
+    registrarNovedadVisita: ['listarTicketsPaginado', 'listarProgramacion'], marcarNovedadVisitaTicket: ['listarTicketsPaginado', 'listarProgramacion'],
     posponerTicket: ['listarTicketsPaginado', 'listarProgramacion'],
     aprobarYCerrar: ['listarTicketsPaginado', 'listarProgramacion', 'reportePuntosTecnicos', 'detalleLiquidacionTecnico', 'obtenerVersionEstado'],
-    rechazarTicket: ['listarTicketsPaginado', 'listarProgramacion', 'obtenerVersionEstado'],
-    marcarComoAuditar: ['listarTicketsPaginado', 'listarProgramacion', 'obtenerVersionEstado'],
-    marcarComoAtendido: ['listarTicketsPaginado', 'listarProgramacion', 'obtenerVersionEstado'],
-    cancelarTicket: ['listarTicketsPaginado', 'listarProgramacion', 'obtenerVersionEstado'],
+    aprobarTicketJefe: ['listarTicketsPaginado', 'listarProgramacion', 'detalleTicket', 'reportePuntosTecnicos', 'detalleLiquidacionTecnico', 'obtenerVersionEstado'],
+    cerrarTicket: ['listarTicketsPaginado', 'listarProgramacion', 'detalleTicket', 'reportePuntosTecnicos', 'detalleLiquidacionTecnico', 'obtenerVersionEstado'],
+    rechazarTicket: ['listarTicketsPaginado', 'listarProgramacion', 'detalleTicket', 'obtenerVersionEstado'],
+    rechazarTicketJefe: ['listarTicketsPaginado', 'listarProgramacion', 'detalleTicket', 'obtenerVersionEstado'],
+    marcarComoAuditar: ['listarTicketsPaginado', 'listarProgramacion', 'detalleTicket', 'obtenerVersionEstado'],
+    marcarComoAtendido: ['listarTicketsPaginado', 'listarProgramacion', 'detalleTicket', 'obtenerVersionEstado'],
+    cancelarTicket: ['listarTicketsPaginado', 'listarProgramacion', 'detalleTicket', 'reportePuntosTecnicos', 'detalleLiquidacionTecnico', 'obtenerVersionEstado'],
+    cancelarTicketAdmin: ['listarTicketsPaginado', 'listarProgramacion', 'detalleTicket', 'reportePuntosTecnicos', 'detalleLiquidacionTecnico', 'obtenerVersionEstado'],
+    cambiarEstadoTicketAdmin: ['listarTicketsPaginado', 'listarProgramacion', 'detalleTicket', 'reportePuntosTecnicos', 'detalleLiquidacionTecnico', 'obtenerVersionEstado'],
     actualizarPrioridadTicketsLote: ['listarTicketsPaginado', 'listarProgramacion', 'obtenerVersionEstado'],
     subsanarEvidenciasTicket: ['listarTicketsPaginado', 'listarProgramacion', 'detalleTicket'],
     guardarEntidadAdmin: ['listarEntidadAdminPaginado', 'obtenerIndiceEntidadAdmin', 'obtenerOpcionesSelect', 'obtenerCatalogo', 'obtenerNodosInfraestructura'],
     desactivarEntidadAdmin: ['listarEntidadAdminPaginado', 'obtenerIndiceEntidadAdmin', 'obtenerOpcionesSelect', 'obtenerCatalogo'],
     guardarFrecuenciaNodo: ['obtenerFrecuenciasPorNodo', 'obtenerResumenNodosFrecuencias', 'listarEntidadAdminPaginado'],
-    reportarFaltaMaterial: ['listarDespachosBodega', 'listarTicketsPaginado', 'listarProgramacion'],
-    guardarPreferenciaBodega: ['obtenerConfigNotificacionesBodega'],
-    guardarConfigNotificacionesBodega: ['obtenerConfigNotificacionesBodega'],
+    reportarFaltaMaterial: ['listarDespachosBodega', 'listarTicketsPaginado', 'listarProgramacion', 'detalleTicket'],
+    simularRolAdmin: ['listarTicketsPaginado', 'listarProgramacion', 'listarDespachosBodega', 'detalleTicket'],
+    guardarPreferenciaBodega: ['obtenerConfigNotificacionesBodega'], guardarConfigNotificacionesBodega: ['obtenerConfigNotificacionesBodega'],
     guardarVehiculoFlota: ['obtenerDatosInicialesFlota', 'obtenerHistorialVehiculoFlota', 'obtenerResumenFlotaCombustible'],
     desactivarVehiculoFlota: ['obtenerDatosInicialesFlota', 'obtenerResumenFlotaCombustible'],
     reasignarTecnicoVehiculoFlota: ['obtenerDatosInicialesFlota'],
@@ -76,7 +79,8 @@
     editarJornadaKmFlota: ['obtenerDatosInicialesFlota', 'obtenerJornadaPorFechaFlota', 'obtenerResumenFlotaCombustible'],
     eliminarJornadaKmFlota: ['obtenerDatosInicialesFlota', 'obtenerJornadaPorFechaFlota', 'obtenerResumenFlotaCombustible'],
     editarTanqueadaFlota: ['obtenerDatosInicialesFlota', 'obtenerHistorialVehiculoFlota', 'obtenerResumenFlotaCombustible'],
-    eliminarTanqueadaFlota: ['obtenerDatosInicialesFlota', 'obtenerHistorialVehiculoFlota', 'obtenerResumenFlotaCombustible']
+    eliminarTanqueadaFlota: ['obtenerDatosInicialesFlota', 'obtenerHistorialVehiculoFlota', 'obtenerResumenFlotaCombustible'],
+    reiniciarHistorialTicketsCeroApi: ['listarTicketsPaginado', 'listarProgramacion', 'listarDespachosBodega', 'detalleTicket', 'reportePuntosTecnicos', 'detalleLiquidacionTecnico', 'auditoria', 'obtenerNotificacionesInApp', 'obtenerVersionEstado']
   };
 
   const api = (funcion, ...args) => {
@@ -100,6 +104,14 @@
             const invalidarLista = MUTATING_FUNCTIONS[funcion];
             if (Array.isArray(invalidarLista)) {
               invalidarLista.forEach(prefix => apiCache.invalidate(prefix));
+              if (invalidarLista.includes('listarProgramacion') || invalidarLista.includes('listarTicketsPaginado')) {
+                if (typeof programacionState_ !== 'undefined' && programacionState_) programacionState_.dataCache = null;
+                if (typeof _shCacheTickets_ !== 'undefined') _shCacheTickets_ = [];
+                if (typeof _shCacheAsignaciones_ !== 'undefined') _shCacheAsignaciones_ = {};
+              }
+              if (invalidarLista.includes('listarTicketsPaginado') && typeof dashboardTicketsState !== 'undefined' && dashboardTicketsState) {
+                dashboardTicketsState.ticketsBaseSinBusqueda = null;
+              }
             } else if (MUTATING_FUNCTIONS[funcion] !== undefined) {
               apiCache.clear();
             } else if (ttl && cacheKey) {
@@ -324,7 +336,7 @@
   });
 
   // Copiar número de teléfono al portapapeles con toast flotante
-  async function iniciar() {
+  async function iniciar(arranquePrecargado = null) {
     try {
       // Hidratación instantánea de catálogos desde almacenamiento local (0 ms)
       try {
@@ -349,6 +361,7 @@
           if (ur && estado.sesion?.usuario?.rol) ur.textContent = (estado.sesion.usuario.rol || 'Operativo').replace('_', ' ');
           if (ui && estado.sesion?.usuario?.nombre) ui.textContent = `${estado.sesion.usuario.nombre} · ${estado.sesion.usuario.rol}`;
           construirNavegacion();
+    actualizarContadoresSidebar_();
         }
       } catch (_) {}
 
@@ -358,20 +371,31 @@
         }
       }
 
-      carga(true, 'Iniciando OCA TICS Engine (GAS V8)...');
+      const tieneCatLocal = !!(
+        estado.catalogos &&
+        Array.isArray(estado.catalogos.actividades) &&
+        estado.catalogos.actividades.length > 0 &&
+        Array.isArray(estado.catalogos.tecnicos)
+      );
+
       let arranque;
-      try {
-        arranque = await api('obtenerArranque');
-      } catch (errArranque) {
-        if (typeof manejarArranqueOffline_ === 'function' && await manejarArranqueOffline_(errArranque)) {
+      if (arranquePrecargado && arranquePrecargado.sesion) {
+        arranque = arranquePrecargado;
+      } else {
+        carga(true, estado.sesion ? 'Sincronizando sesión...' : 'Iniciando OCA TICS Engine (GAS V8)...');
+        try {
+          arranque = await api('obtenerArranque', tieneCatLocal);
+        } catch (errArranque) {
+          if (typeof manejarArranqueOffline_ === 'function' && await manejarArranqueOffline_(errArranque)) {
+            return;
+          }
+          carga(false);
+          if (typeof window.cerrarSesionPorInactividad_ === 'function') {
+            return window.cerrarSesionPorInactividad_(errArranque?.message || 'Sesión expirada o no autorizada.');
+          }
+          $('#viewContainer').innerHTML = `<div class="card p-6 bg-surface-container-lowest rounded-xl shadow-sm max-w-lg mx-auto text-center mt-12"><h2 class="font-headline-sm text-error font-bold">Acceso no disponible</h2><p class="text-body-md text-on-surface-variant mt-2">${escapeHtml(errArranque?.message)}</p></div>`;
           return;
         }
-        carga(false);
-        if (typeof window.cerrarSesionPorInactividad_ === 'function') {
-          return window.cerrarSesionPorInactividad_(errArranque?.message || 'Sesión expirada o no autorizada.');
-        }
-        $('#viewContainer').innerHTML = `<div class="card p-6 bg-surface-container-lowest rounded-xl shadow-sm max-w-lg mx-auto text-center mt-12"><h2 class="font-headline-sm text-error font-bold">Acceso no disponible</h2><p class="text-body-md text-on-surface-variant mt-2">${escapeHtml(errArranque?.message)}</p></div>`;
-        return;
       }
 
       const sb = $('#mainSidebar');
@@ -391,14 +415,15 @@
       try {
         localStorage.setItem('teleops_user_session', JSON.stringify(estado.sesion));
       } catch (_) {}
-      estado.catalogos = arranque.catalogos || estado.catalogos || { actividades: [], tecnicos: [] };
+      const catsNuevos = (arranque.catalogos && Object.keys(arranque.catalogos).length > 0) ? arranque.catalogos : null;
+      estado.catalogos = catsNuevos || estado.catalogos || { actividades: [], tecnicos: [] };
       estado.resumen = arranque.resumen;
       estado.ticketsIniciales = arranque.ticketsIniciales || null;
       estado.version = arranque.version || null;
 
       // Persistir catálogos frescos en localStorage para futuros arranques a 0 ms
-      if (arranque.catalogos) {
-        try { localStorage.setItem('teleops_catalogos_v1', JSON.stringify(arranque.catalogos)); } catch (_) {}
+      if (catsNuevos) {
+        try { localStorage.setItem('teleops_catalogos_v1', JSON.stringify(catsNuevos)); } catch (_) {}
       }
       if (window.dashboardTicketsState && estado.version) {
         window.dashboardTicketsState.ultimaVersion = estado.version;
@@ -421,7 +446,7 @@
         await navegar('consultar');
       }
       if (typeof window.refrescarNotificacionesInApp_ === 'function') {
-        window.refrescarNotificacionesInApp_(false);
+        setTimeout(() => { window.refrescarNotificacionesInApp_(false); }, 1200);
       }
     } catch (error) {
       $('#viewContainer').innerHTML = `<div class="card p-6 bg-surface-container-lowest rounded-xl shadow-sm"><h2 class="font-headline-sm text-error">Acceso no disponible</h2><p class="text-body-md text-on-surface-variant mt-2">${escapeHtml(error.message)}</p></div>`;
@@ -429,19 +454,35 @@
   }
 
   function actualizarContadoresSidebar_(r) {
-    const res = r || estado.resumen;
+    if (r && typeof r === 'object') {
+      if (!estado.resumen) estado.resumen = {};
+      Object.assign(estado.resumen, r);
+    }
+    const res = (typeof estado !== 'undefined' && estado && estado.resumen) || r || null;
     if (!res) return;
     const bt = $('#badgeNavTickets');
     const bp = $('#badgeNavProg');
     const bs = $('#badgeNavSmart');
     const ba = $('#badgeNavAudit');
     const bb = $('#badgeNavBodega');
-    if (bt) bt.textContent = res.total || 0;
-    if (bp) bp.textContent = res.programados || 0;
+
+    // 1. Mesa de Tickets: Total de tickets activos en operación
+    if (bt) bt.textContent = res.activas !== undefined ? res.activas : (res.total || 0);
+
+    // 2. Programación & Agenda: Tickets pendientes de agendar (Creados) + Programados
+    const cantProg = (res.creados || 0) + (res.programados || 0);
+    if (bp) bp.textContent = cantProg > 0 ? cantProg : (res.programados || 0);
+
+    // 3. SmartHub Cuadrillas: Tickets con cuadrillas en terreno (Pendientes)
     if (bs) bs.textContent = res.pendientes || 0;
-    if (ba) ba.textContent = res.auditar || res.cerrados || 0;
-    if (bb) bb.textContent = res.programados || 0;
+
+    // 4. Auditoría & Cierres: Tickets en estado 'Auditar' pendientes de validación
+    if (ba) ba.textContent = res.auditar !== undefined ? res.auditar : 0;
+
+    // 5. Despachos Bodega: Pedidos activos con materiales por despachar
+    if (bb) bb.textContent = res.bodega !== undefined ? res.bodega : 0;
   }
+  window.actualizarContadoresSidebar_ = actualizarContadoresSidebar_;
 
 
   function abrirDrawerFacultades_() {
@@ -466,112 +507,46 @@
 
     const badgesHtml = itemsPermisos.map(item => {
       const tiene = !!p[item.key];
-      return `
-        <div class="flex items-center justify-between p-2 px-3 rounded-xl border transition-all ${tiene ? 'bg-white border-slate-200/90 hover:border-blue-300 shadow-2xs' : 'bg-slate-50/70 border-slate-200/60 opacity-60'}">
-          <div class="flex items-center gap-2.5 min-w-0">
-            <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${tiene ? 'bg-blue-50 text-blue-600 border border-blue-200/70' : 'bg-slate-100 text-slate-400'}">
-              <span class="material-symbols-outlined text-[16px]">${item.icon}</span>
-            </div>
-            <div class="min-w-0">
-              <div class="font-semibold text-xs text-slate-900 leading-snug">${escapeHtml(item.label)}</div>
-              <div class="text-[10.5px] text-slate-500 leading-none truncate">${escapeHtml(item.desc)}</div>
-            </div>
-          </div>
-          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-mono text-[10px] font-bold shrink-0 ${tiene ? 'bg-emerald-50 text-emerald-800 border border-emerald-300' : 'bg-slate-100 text-slate-400 border border-slate-200'}">
-            <span class="w-1.5 h-1.5 rounded-full ${tiene ? 'bg-emerald-500' : 'bg-slate-400'}"></span>
-            ${tiene ? 'ACTIVO' : 'INACTIVO'}
-          </span>
+      return `<div class="flex items-center justify-between p-2 px-3 rounded-xl border transition-all ${tiene ? 'bg-white border-slate-200/90 hover:border-blue-300 shadow-2xs' : 'bg-slate-50/70 border-slate-200/60 opacity-60'}">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${tiene ? 'bg-blue-50 text-blue-600 border border-blue-200/70' : 'bg-slate-100 text-slate-400'}"><span class="material-symbols-outlined text-[16px]">${item.icon}</span></div>
+          <div class="min-w-0"><div class="font-semibold text-xs text-slate-900 leading-snug">${escapeHtml(item.label)}</div><div class="text-[10.5px] text-slate-500 leading-none truncate">${escapeHtml(item.desc)}</div></div>
         </div>
-      `;
+        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-mono text-[10px] font-bold shrink-0 ${tiene ? 'bg-emerald-50 text-emerald-800 border border-emerald-300' : 'bg-slate-100 text-slate-400 border border-slate-200'}">
+          <span class="w-1.5 h-1.5 rounded-full ${tiene ? 'bg-emerald-500' : 'bg-slate-400'}"></span>${tiene ? 'ACTIVO' : 'INACTIVO'}
+        </span></div>`;
     }).join('');
 
     const esAdmin_ = (u.esAdminReal || u.rolReal === 'ADMIN' || rol === 'ADMIN');
-
     Swal.fire({
-      showConfirmButton: false,
-      showCloseButton: false,
-      padding: 0,
-      customClass: { popup: 'fk-modal-bento' },
-      width: 520,
-      html: `
-        <div class="flex flex-col text-left font-sans select-none overflow-hidden rounded-2xl">
-          <!-- Topbar Boutique -->
-          <div class="fk-bento-topbar flex items-center justify-between p-3.5 px-4 sm:px-5 bg-white border-b border-slate-200 sticky top-0 z-10">
-            <div class="flex items-center gap-2.5">
-              <div class="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 border border-blue-200 flex items-center justify-center shadow-2xs">
-                <span class="material-symbols-outlined text-[20px]">manage_accounts</span>
-              </div>
-              <div>
-                <h3 class="text-sm font-bold text-slate-900 leading-tight">Mis Facultades y Permisos</h3>
-                <p class="text-[11px] font-mono text-slate-500 leading-tight">OCA TICS Suite · Sesión Activa GAS V8</p>
-              </div>
+      showConfirmButton: false, showCloseButton: false, padding: 0, customClass: { popup: 'fk-modal-bento' }, width: 520,
+      html: `<div class="flex flex-col text-left font-sans select-none overflow-hidden rounded-2xl">
+        <div class="fk-bento-topbar flex items-center justify-between p-3.5 px-4 sm:px-5 bg-white border-b border-slate-200 sticky top-0 z-10">
+          <div class="flex items-center gap-2.5"><div class="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 border border-blue-200 flex items-center justify-center shadow-2xs"><span class="material-symbols-outlined text-[20px]">manage_accounts</span></div><div><h3 class="text-sm font-bold text-slate-900 leading-tight">Mis Facultades y Permisos</h3><p class="text-[11px] font-mono text-slate-500 leading-tight">OCA TICS Suite · Sesión Activa GAS V8</p></div></div>
+          <button type="button" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer" onclick="Swal.close()" title="Cerrar"><span class="material-symbols-outlined text-[20px]">close</span></button>
+        </div>
+        <div class="p-4 sm:p-5 flex flex-col gap-3 bg-slate-50/50 max-h-[70vh] overflow-y-auto">
+          <div class="bg-white border border-slate-200 rounded-xl p-3 shadow-2xs flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center text-base font-bold font-mono shadow-xs shrink-0">${escapeHtml((u.nombre || 'U').charAt(0))}</div>
+              <div class="min-w-0"><div class="font-bold text-xs text-slate-900 leading-snug truncate">${escapeHtml(u.nombre || 'Usuario')}</div><div class="text-[11px] font-mono text-slate-500 leading-snug truncate">${escapeHtml(u.email || 'sesion@teleops.gas')}</div></div>
             </div>
-            <button type="button" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer" onclick="Swal.close()" title="Cerrar">
-              <span class="material-symbols-outlined text-[20px]">close</span>
-            </button>
-          </div>
-
-          <!-- Body -->
-          <div class="p-4 sm:p-5 flex flex-col gap-3 bg-slate-50/50 max-h-[70vh] overflow-y-auto">
-            <!-- User Hero Card -->
-            <div class="bg-white border border-slate-200 rounded-xl p-3 shadow-2xs flex items-center justify-between gap-3">
-              <div class="flex items-center gap-3 min-w-0">
-                <div class="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center text-base font-bold font-mono shadow-xs shrink-0">
-                  ${escapeHtml((u.nombre || 'U').charAt(0))}
-                </div>
-                <div class="min-w-0">
-                  <div class="font-bold text-xs text-slate-900 leading-snug truncate">${escapeHtml(u.nombre || 'Usuario')}</div>
-                  <div class="text-[11px] font-mono text-slate-500 leading-snug truncate">${escapeHtml(u.email || 'sesion@teleops.gas')}</div>
-                </div>
-              </div>
-              <div class="flex flex-col items-end gap-1 shrink-0">
-                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-mono text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200 shadow-2xs">
-                  <span class="material-symbols-outlined text-[12px] text-blue-600">verified_user</span>
-                  ${escapeHtml(rol)}
-                </span>
-                <span class="text-[9.5px] font-mono text-slate-400">Token HMAC V8</span>
-              </div>
-            </div>
-
-            <!-- Matriz de Permisos -->
-            <div>
-              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5 flex items-center justify-between">
-                <span>Matriz de Permisos Operativos</span>
-                <span class="font-mono text-[9.5px] text-slate-400">RBAC Seguro</span>
-              </div>
-              <div class="flex flex-col gap-1.5 max-h-[250px] overflow-y-auto pr-1">
-                ${badgesHtml}
-              </div>
-            </div>
-
-            <!-- Concurrencia y Seguridad -->
-            <div class="flex items-center justify-between gap-2 p-2 px-3 rounded-lg bg-white border border-slate-200/80 text-[10.5px] font-mono text-slate-500">
-              <span class="inline-flex items-center gap-1"><span class="material-symbols-outlined text-[13px] text-slate-400">lock_clock</span> LockService: <strong>30s</strong></span>
-              <span class="inline-flex items-center gap-1"><span class="material-symbols-outlined text-[13px] text-emerald-600">security</span> Firma: <strong>HMAC SHA-256</strong></span>
+            <div class="flex flex-col items-end gap-1 shrink-0">
+              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-mono text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200 shadow-2xs"><span class="material-symbols-outlined text-[12px] text-blue-600">verified_user</span>${escapeHtml(rol)}</span>
+              <span class="text-[9.5px] font-mono text-slate-400">Token HMAC V8</span>
             </div>
           </div>
-
-          <!-- Sticky Footer Actions -->
-          <div class="p-3 px-4 sm:px-5 bg-white border-t border-slate-200 flex items-center justify-between gap-2 flex-wrap">
-            <button type="button" class="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold px-3 py-2 rounded-xl inline-flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer" onclick="Swal.close(); cerrarSesion_();">
-              <span class="material-symbols-outlined text-[15px]">logout</span>
-              <span>Cerrar Sesión</span>
-            </button>
-            <div class="flex items-center gap-2">
-              ${esAdmin_ ? `
-                <button type="button" class="bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-xs font-semibold px-3 py-2 rounded-xl inline-flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer" onclick="Swal.close(); if (typeof window.abrirModalSimuladorAdmin_ === 'function') window.abrirModalSimuladorAdmin_();">
-                  <span class="material-symbols-outlined text-[15px]">switch_account</span>
-                  <span>Simular Rol</span>
-                </button>
-              ` : ''}
-              <button type="button" class="bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-4 py-2 rounded-xl inline-flex items-center gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer" onclick="Swal.close()">
-                <span class="material-symbols-outlined text-[15px]">check</span>
-                <span>Entendido</span>
-              </button>
-            </div>
+          <div><div class="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5 flex items-center justify-between"><span>Matriz de Permisos Operativos</span><span class="font-mono text-[9.5px] text-slate-400">RBAC Seguro</span></div><div class="flex flex-col gap-1.5 max-h-[250px] overflow-y-auto pr-1">${badgesHtml}</div></div>
+          <div class="flex items-center justify-between gap-2 p-2 px-3 rounded-lg bg-white border border-slate-200/80 text-[10.5px] font-mono text-slate-500"><span class="inline-flex items-center gap-1"><span class="material-symbols-outlined text-[13px] text-slate-400">lock_clock</span> LockService: <strong>30s</strong></span><span class="inline-flex items-center gap-1"><span class="material-symbols-outlined text-[13px] text-emerald-600">security</span> Firma: <strong>HMAC SHA-256</strong></span></div>
+        </div>
+        <div class="p-3 px-4 sm:px-5 bg-white border-t border-slate-200 flex items-center justify-between gap-2 flex-wrap">
+          <button type="button" class="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold px-3 py-2 rounded-xl inline-flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer" onclick="Swal.close(); cerrarSesion_();"><span class="material-symbols-outlined text-[15px]">logout</span><span>Cerrar Sesión</span></button>
+          <div class="flex items-center gap-2">
+            ${esAdmin_ ? `<button type="button" class="bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-xs font-semibold px-3 py-2 rounded-xl inline-flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer" onclick="Swal.close(); if (typeof window.abrirModalSimuladorAdmin_ === 'function') window.abrirModalSimuladorAdmin_();"><span class="material-symbols-outlined text-[15px]">switch_account</span><span>Simular Rol</span></button>` : ''}
+            <button type="button" class="bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-4 py-2 rounded-xl inline-flex items-center gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer" onclick="Swal.close()"><span class="material-symbols-outlined text-[15px]">check</span><span>Entendido</span></button>
           </div>
         </div>
-      `
+      </div>`
     });
   }
 
@@ -642,7 +617,7 @@
     ok('a[data-view="bodega"], .bottom-nav-item[data-view="bodega"]', puedeBodega);
     const puedeFrecuencias = ['ADMIN', 'NOC', 'JEFE_NOC', 'SOPORTE', 'JEFE_SOPORTE'].includes(rol);
     ok('#navItemFrecuencias, .bottom-nav-item[data-view="frecuencias"]', puedeFrecuencias);
-    const puedeCombustible = !!p.flota || ['ADMIN', 'SOPORTE', 'JEFE_SOPORTE'].includes(rol);
+    const puedeCombustible = !!p.flota || ['ADMIN', 'SOPORTE', 'JEFE_SOPORTE', 'PROGRAMACION'].includes(rol);
     ok('#navItemCombustible, .bottom-nav-item[data-view="combustible"]', puedeCombustible);
 
     if (rol === 'TECNICO') {
@@ -668,8 +643,8 @@
       vista = 'smarthub';
     } else if (rolNav === 'BODEGA' && vista !== 'bodega') {
       vista = 'bodega';
-    } else if (vista === 'combustible' && !['ADMIN', 'SOPORTE', 'JEFE_SOPORTE'].includes(rolNav)) {
-      if (typeof mostrarToast_ === 'function') mostrarToast_('Acceso restringido: Flota & Combustible habilitado solo para Soporte.');
+    } else if (vista === 'combustible' && !['ADMIN', 'SOPORTE', 'JEFE_SOPORTE', 'PROGRAMACION'].includes(rolNav)) {
+      if (typeof mostrarToast_ === 'function') mostrarToast_('Acceso restringido: Flota & Combustible habilitado solo para Soporte y Programación.');
       vista = 'consultar';
     }
     estado.vista = vista;
@@ -686,6 +661,7 @@
       }
     });
     construirNavegacion();
+    actualizarContadoresSidebar_();
 
     // Actualizar navegación inferior móvil
     document.querySelectorAll('.bottom-nav-item').forEach(b => {

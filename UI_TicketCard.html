@@ -6,6 +6,133 @@
  * El Mini-Mapa In-App (mostrarMiniMapaModal) vive en UI_MiniMapa.html.
  */
 
+function extraerResumenCortoTarjeta_(t) {
+  if (!t) return '';
+  const str = String(t.falla_reportada || t.descripcion_falla || t.descripcion || '').trim();
+  if (!str) return '';
+  const cMatch = str.match(/CAUSA:\s*([\s\S]*?)(?=\r?\nPROCEDIMIENTO:|$)/i);
+  const pMatch = str.match(/PROCEDIMIENTO:\s*([\s\S]*?)(?=\r?\nSOLUCION:|$)/i);
+  if (cMatch || pMatch) {
+    const causa = cMatch ? cMatch[1].trim() : '';
+    let obs = '';
+    if (pMatch) {
+      const pTxt = pMatch[1].trim();
+      const oMatch = pTxt.match(/Obs:\s*([\s\S]*)$/i);
+      if (oMatch) obs = oMatch[1].trim();
+      else if (!/^(RETIRO BODEGA:|Sin materiales requeridos|Materiales:|Intervenci[oó]n t[eé]cnica en sitio|Orden de retiro de materiales)/i.test(pTxt)) {
+        obs = pTxt.replace(/RETIRO BODEGA:\s*[^|]*\|?\s*/i, '').trim();
+      }
+    }
+    return [causa, obs ? ('Obs: ' + obs) : ''].filter(Boolean).join(' · ');
+  }
+  return str.replace(/\s+/g, ' ').trim();
+}
+
+function copiarAlPortapapelesSeguro_(texto, btnEl, msgToast) {
+  const doneFeedback = () => {
+    if (btnEl) {
+      const ic = btnEl.querySelector('.material-symbols-outlined');
+      if (ic) {
+        const orig = ic.textContent;
+        ic.textContent = 'check';
+        btnEl.classList.add('text-emerald-600', 'bg-emerald-50');
+        setTimeout(() => {
+          ic.textContent = orig || 'content_copy';
+          btnEl.classList.remove('text-emerald-600', 'bg-emerald-50');
+        }, 1600);
+      }
+    }
+    if (typeof mostrarToast_ === 'function') {
+      mostrarToast_(msgToast || 'Copiado al portapapeles', 'success');
+    }
+  };
+  const fallbackCopy = () => {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = texto;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      doneFeedback();
+    } catch (_) {}
+  };
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    navigator.clipboard.writeText(texto).then(doneFeedback).catch(fallbackCopy);
+  } else {
+    fallbackCopy();
+  }
+}
+
+function buscarTicketParaCopiar_(ticketId) {
+  const idStr = String(ticketId || '').trim();
+  const pools = [
+    (typeof dashboardTicketsState !== 'undefined' && Array.isArray(dashboardTicketsState.ticketsActuales)) ? dashboardTicketsState.ticketsActuales : null,
+    (typeof programacionState_ !== 'undefined' && programacionState_.dataCache && Array.isArray(programacionState_.dataCache.tickets)) ? programacionState_.dataCache.tickets : null,
+    (typeof _shCacheTickets_ !== 'undefined' && Array.isArray(_shCacheTickets_)) ? _shCacheTickets_ : null,
+    (typeof auditoriaTicketsCache_ !== 'undefined' && Array.isArray(auditoriaTicketsCache_)) ? auditoriaTicketsCache_ : null,
+    (typeof _bodegaDespachosCache_ !== 'undefined' && Array.isArray(_bodegaDespachosCache_)) ? _bodegaDespachosCache_ : null
+  ];
+  for (const p of pools) {
+    if (!p) continue;
+    const hit = p.find(x => String(x.ticket_id || x.codigo || '').trim() === idStr);
+    if (hit) return hit;
+  }
+  if (typeof window._smartHubTicketActual === 'object' && window._smartHubTicketActual && String(window._smartHubTicketActual.ticket_id || '').trim() === idStr) {
+    return window._smartHubTicketActual;
+  }
+  return null;
+}
+
+function copiarResumenTicket_(ev, ticketId) {
+  if (ev) {
+    try { ev.preventDefault(); ev.stopPropagation(); } catch (_) {}
+  }
+  const t = buscarTicketParaCopiar_(ticketId);
+  if (!t) return;
+  const rolU = String((typeof estado !== 'undefined' && estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol) || '').toUpperCase();
+  const fnNomAct = typeof window.sintetizarNombreActividadDB_ === 'function' ? window.sintetizarNombreActividadDB_ : (s => String(s || ''));
+  const fnNomEnt = typeof window.sanearNombreEntidad_ === 'function' ? window.sanearNombreEntidad_ : (s => String(s || ''));
+  const fnNormMats = typeof window.normalizarMaterialesArray_ === 'function' ? window.normalizarMaterialesArray_ : null;
+
+  const actCorta = fnNomAct(t.actividad_nombre || '') || String(t.actividad_nombre || '—');
+  const descResumen = extraerResumenCortoTarjeta_(t) || String(t.descripcion || '').trim() || 'Sin descripción';
+  const arrMats = fnNormMats ? fnNormMats(t.materiales) : (Array.isArray(t.materiales) ? t.materiales : []);
+  const esRetiro = !!(t.es_retiro || /RETIRO BODEGA/i.test(String(t.descripcion || '')) || /DESINSTAL/i.test(String(t.actividad_nombre || '')) || arrMats.some(m => m && (m.es_retiro || String(m.id || '').toUpperCase() === 'RETIRO-BODEGA')));
+
+  let matTxt = '';
+  if (arrMats.length) {
+    matTxt = arrMats.map(m => {
+      if (m && (m.es_retiro || String(m.id || '').toUpperCase() === 'RETIRO-BODEGA')) {
+        return '- RETIRO EN SITIO (Reingreso a Bodega)';
+      }
+      return '- ' + String(m.nombre || 'Material') + ' x' + (m.cantidad || 1) + (m.unidad ? ' ' + m.unidad : '');
+    }).join('\n');
+  } else if (esRetiro) {
+    matTxt = '- RETIRO EN SITIO (Reingreso a Bodega)';
+  } else if (typeof t.materiales === 'string' && t.materiales.trim() && !t.materiales.trim().startsWith('[') && !t.materiales.trim().startsWith('{')) {
+    matTxt = '- ' + t.materiales.trim();
+  } else {
+    matTxt = '- Sin materiales requeridos';
+  }
+
+  const lineas = ['Ticket #' + String(t.ticket_id || ticketId)];
+  if (rolU !== 'BODEGA' && t.entidad_nombre && String(t.tipo_ticket || '').toUpperCase() !== 'INTERNO') {
+    lineas.push('Entidad: ' + fnNomEnt(t.entidad_nombre, t));
+  }
+  lineas.push('Actividad: ' + actCorta);
+  lineas.push('Descripción: ' + descResumen);
+  lineas.push('Materiales:\n' + matTxt);
+
+  const btnEl = ev && (ev.currentTarget || (ev.target && ev.target.closest ? ev.target.closest('button') : null));
+  copiarAlPortapapelesSeguro_(lineas.join('\n'), btnEl, 'Descripción y materiales copiados');
+}
+window.copiarResumenTicket_ = copiarResumenTicket_;
+window.extraerResumenCortoTarjeta_ = extraerResumenCortoTarjeta_;
+
 // =========================================================================
 // RENDERIZADOR UNIVERSAL DE TARJETAS (ESTILO SENCILLO MESA DE TICKETS)
 // =========================================================================
@@ -28,8 +155,10 @@ function renderizarTicketCardUniversal_(t, opts = {}) {
   // Prioridad con estilo pill idéntico a Mesa de Tickets
   const prio = String(t.prioridad || 'Media').trim();
   let prioClass = 'bg-surface-container text-on-surface-variant border-outline-variant/30';
-  if (prio === 'Alta') prioClass = 'bg-rose-50 text-rose-800 border-rose-200 font-bold';
+  if (prio === 'Alta' || prio === 'Crítica') prioClass = 'bg-rose-50 text-rose-800 border-rose-200 font-bold';
   else if (prio === 'Media') prioClass = 'bg-amber-50 text-amber-800 border-amber-200 font-semibold';
+
+  const esRetiroCard = !!t.es_retiro || /RETIRO BODEGA/i.test(String(t.descripcion || '')) || /DESINSTAL/i.test(String(t.actividad_nombre || ''));
 
   // Tipo de entidad y nombre
   const rawDom = String(t.entidad_tipo || t.tipo_ticket || '').toUpperCase(); const entIdU = String(t.entidad_id || '').toUpperCase(); const actU = String(t.actividad_nombre || '').toUpperCase(); const tipoEnt = (rawDom === 'INFRAESTRUCTURA' || entIdU.startsWith('INF') || /INFRAESTRUCTURA|FIBRA TRONCAL/.test(actU)) ? 'INFRA' : ((rawDom === 'ESCUELA' || entIdU.startsWith('ESC') || /ESCUELA/.test(actU)) ? 'ESCUELA' : ((rawDom === 'INTERNO' || String(t.ticket_id).startsWith('INT')) ? 'INTERNO' : 'CLIENTE'));
@@ -89,22 +218,41 @@ function renderizarTicketCardUniversal_(t, opts = {}) {
   if (contexto === 'bodega') {
     const codBodega = t.codigo || t.ticket_id || '';
     const tecBodega = t.tecnico_nombre || asig.tecnico_nombre || 'Sin Asignar';
-    const actBodega = t.actividad_nombre || 'Actividad Técnica';
-    const descBodega = t.descripcion || '';
+    const actBodegaOficial = t.actividad_nombre || 'Actividad Técnica';
+    const actBodega = (typeof window.sintetizarNombreActividadDB_ === 'function' ? window.sintetizarNombreActividadDB_(actBodegaOficial) : '') || actBodegaOficial;
+    const descBodega = extraerResumenCortoTarjeta_(t) || t.descripcion || '';
     const matsBodega = Array.isArray(t.materiales) ? t.materiales : [];
     const esPendReprog = (t.estado === 'PENDIENTE_REPROGRAMACION' || estNorm === 'PENDIENTE_REPROGRAMACION');
+
+    const rawEntNom = t.entidad_nombre || t.nombre_entidad || '';
+    const entNom = (typeof window.sanearNombreEntidad_ === 'function') ? window.sanearNombreEntidad_(rawEntNom, t) : rawEntNom;
+    const munZona = [t.municipio || t.direccion_servicio || '', t.zona ? `Zona ${t.zona}` : ''].filter(Boolean).join(' • ');
 
     return `
       <div class="bg-white rounded-xl border ${esPendReprog ? 'border-rose-200 bg-rose-50/30' : 'border-slate-200'} p-3.5 shadow-xs transition-all hover:border-blue-400 hover:shadow-md ${glowClass}">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-2.5 border-b border-slate-100">
-          <div class="flex items-center gap-2 flex-wrap">
-            <button type="button" onclick="abrirSmartHub('${esc(codBodega)}')" class="font-mono text-xs font-bold text-primary hover:text-blue-700 hover:underline bg-blue-50/80 hover:bg-blue-100 px-2.5 py-0.5 rounded-md border border-blue-200 transition-colors cursor-pointer" title="Abrir tarjeta global con toda la información del ticket">
+          <div class="flex items-center gap-2 flex-wrap min-w-0">
+            <button type="button" onclick="abrirSmartHub('${esc(codBodega)}')" class="font-mono text-xs font-bold text-primary hover:text-blue-700 hover:underline bg-blue-50/80 hover:bg-blue-100 px-2.5 py-0.5 rounded-md border border-blue-200 transition-colors cursor-pointer shrink-0" title="Abrir tarjeta global con toda la información del ticket">
               #${esc(codBodega)}
             </button>
-            <span onclick="abrirSmartHub('${esc(codBodega)}')" class="text-xs font-semibold text-slate-800 hover:text-blue-600 cursor-pointer transition-colors inline-flex items-center gap-1" title="Ver información completa de la orden"><span class="material-symbols-outlined text-[14px] text-brand-600">assignment</span><span>${esc(actBodega)}</span></span>
+            <button type="button" onclick="copiarResumenTicket_(event, '${esc(codBodega)}')" class="p-1 rounded-md text-slate-400 hover:text-blue-700 hover:bg-blue-50 border border-slate-200/80 transition-colors cursor-pointer shrink-0" title="Copiar descripción y materiales">
+              <span class="material-symbols-outlined text-[14px]">content_copy</span>
+            </button>
+            <span onclick="abrirSmartHub('${esc(codBodega)}')" class="text-xs font-semibold text-slate-800 hover:text-blue-600 cursor-pointer transition-colors inline-flex items-center gap-1 shrink-0" title="${esc(actBodegaOficial)}"><span class="material-symbols-outlined text-[14px] text-brand-600">assignment</span><span>${esc(actBodega)}</span></span>
             ${badgeEstadoHtml}
+            ${entNom ? `
+              <span class="text-slate-300 font-light select-none shrink-0">•</span>
+              <span onclick="abrirSmartHub('${esc(codBodega)}')" class="text-xs font-bold text-slate-900 hover:text-blue-600 cursor-pointer truncate max-w-[280px]" title="${esc(entNom)}">${esc(entNom)}</span>
+            ` : ''}
+            ${munZona ? `
+              <span class="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200/60 shrink-0">
+                <span class="material-symbols-outlined text-[12px] text-slate-400">location_on</span>
+                <span>${esc(munZona)}</span>
+              </span>
+            ` : ''}
+            ${esRetiroCard ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 shrink-0">RETIRO DE MATERIALES (REINGRESO A BODEGA)</span>' : ''}
           </div>
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-2 shrink-0">
             <span class="inline-flex items-center gap-1 text-xs text-slate-500 font-mono">
               <span class="material-symbols-outlined text-[15px]">schedule</span>
               <span>${esc(fProg)} ${esc(hProg)}</span>
@@ -148,6 +296,11 @@ function renderizarTicketCardUniversal_(t, opts = {}) {
                 <span class="material-symbols-outlined text-[16px]">report</span>
                 Falta Reportada
               </span>
+            ` : (esRetiroCard ? `
+              <span class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                <span class="material-symbols-outlined text-[16px] text-amber-600">assignment_return</span>
+                Reingreso Pendiente
+              </span>
             ` : `
               <button type="button" onclick="abrirModalFaltaMaterial_('${esc(t.ticket_id)}')"
                       class="h-8 px-3 rounded-xl text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 flex items-center gap-1 transition-all active:scale-95 cursor-pointer"
@@ -155,7 +308,7 @@ function renderizarTicketCardUniversal_(t, opts = {}) {
                 <span class="material-symbols-outlined text-[16px] text-rose-600">warning</span>
                 <span>Reportar falta de material</span>
               </button>
-            `}
+            `)}
           </div>
         </div>
       </div>
@@ -193,15 +346,16 @@ function renderizarTicketCardUniversal_(t, opts = {}) {
   if (soloLecturaCard) {
     footerAccionesHtml = `<button type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 active:scale-95 text-slate-700 text-xs font-semibold shadow-2xs transition-all cursor-pointer" onclick="abrirSmartHub('${esc(t.ticket_id)}')"><span>Ver Detalles →</span></button>`;
   } else if (contexto === 'programacion') {
+    const isAud = (t.estado === 'Auditar');
     const btnTexto = esReprogEstado ? 'Reprogramar' : (esProgramable ? 'Despachar' : 'Reagendar');
     footerAccionesHtml = `
       <div class="flex items-center gap-1">
         ${btnSubsanarCardHtml}
         ${(esProgramado && !esCerrado && !estaConfirmada) ? `<button type="button" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 active:scale-95 text-emerald-800 text-xs font-semibold transition-all cursor-pointer shadow-2xs" onclick="confirmarVisitaUI('${esc(t.ticket_id)}')" title="Confirmar Visita"><span class="material-symbols-outlined text-[13px]">check</span></button>` : ''}
-        ${!esCerrado ? `<button type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-semibold shadow-xs transition-all cursor-pointer" onclick="abrirModalProgramar('${esc(t.ticket_id)}')"><span>${btnTexto} →</span></button>` : `<button type="button" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 active:scale-95 text-slate-700 text-xs font-medium shadow-2xs transition-all cursor-pointer" onclick="abrirSmartHub('${esc(t.ticket_id)}')"><span>Ver</span></button>`}
+        ${isAud ? `<button type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-purple-50 hover:bg-purple-100 border border-purple-200 active:scale-95 text-purple-700 text-xs font-semibold shadow-2xs transition-all cursor-pointer" onclick="abrirSmartHub('${esc(t.ticket_id)}')"><span class="material-symbols-outlined text-[13px]">verified</span><span>En Auditoría →</span></button>` : (!esCerrado ? `<button type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-semibold shadow-xs transition-all cursor-pointer" onclick="abrirModalProgramar('${esc(t.ticket_id)}')"><span>${btnTexto} →</span></button>` : `<button type="button" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 active:scale-95 text-slate-700 text-xs font-medium shadow-2xs transition-all cursor-pointer" onclick="abrirSmartHub('${esc(t.ticket_id)}')"><span>Ver</span></button>`)}
       </div>`;
   } else if (contexto === 'auditoria') {
-    footerAccionesHtml = `<div class="flex items-center gap-1">${['ADMIN', 'JEFE_SOPORTE', 'JEFE_NOC'].includes(rolCard_) ? `<button type="button" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 active:scale-95 text-rose-700 text-xs font-semibold transition-all cursor-pointer shadow-2xs" onclick="rechazarTicketUI('${esc(t.ticket_id)}')" title="Rechazar">Rechazar</button>` : ''}<button type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-purple-700 hover:bg-purple-800 active:scale-95 text-white text-xs font-semibold shadow-xs transition-all cursor-pointer" onclick="aprobarYCerrarUI('${esc(t.ticket_id)}')">Aprobar</button></div>`;
+    footerAccionesHtml = `<div class="flex items-center gap-1">${['ADMIN', 'JEFE_SOPORTE', 'JEFE_NOC', 'PROGRAMACION'].includes(rolCard_) ? `<button type="button" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 active:scale-95 text-rose-700 text-xs font-semibold transition-all cursor-pointer shadow-2xs" onclick="rechazarTicketUI('${esc(t.ticket_id)}')" title="Rechazar">Rechazar</button>` : ''}<button type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-purple-700 hover:bg-purple-800 active:scale-95 text-white text-xs font-semibold shadow-xs transition-all cursor-pointer" onclick="aprobarYCerrarUI('${esc(t.ticket_id)}')">Aprobar</button></div>`;
   } else if (contexto === 'smarthub') {
     footerAccionesHtml = `<div class="flex items-center gap-1">${btnSubsanarCardHtml}${(esProgramado && !esCerrado && ['ADMIN', 'SOPORTE', 'NOC', 'JEFE_SOPORTE', 'JEFE_NOC'].includes(rolCard_)) ? `<button type="button" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-orange-50 hover:bg-orange-100 border border-orange-200 active:scale-95 text-orange-800 text-xs font-semibold transition-all cursor-pointer shadow-2xs" onclick="marcarComoAtendidoUI('${esc(t.ticket_id)}')" title="Marcar como Atendido en Terreno"><span class="material-symbols-outlined text-[13px]">construction</span><span>Atender</span></button>` : ''}<button type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-semibold shadow-xs transition-all cursor-pointer" onclick="abrirSmartHub('${esc(t.ticket_id)}')"><span>SmartHub →</span></button></div>`;
   } else {
@@ -226,20 +380,35 @@ function renderizarTicketCardUniversal_(t, opts = {}) {
   const dataPuntos = isAud ? `data-puntos="${puntosVal}"` : '';
   const dataFecha = isAud ? `data-fecha="${esc(t.fecha_creacion || '')}"` : '';
 
+  const actOficialCard = String(t.actividad_nombre || '—');
+  const actCortaCard = (typeof window.sintetizarNombreActividadDB_ === 'function' ? window.sintetizarNombreActividadDB_(actOficialCard) : '') || actOficialCard;
+  const resumenCortoCard = extraerResumenCortoTarjeta_(t);
+
   return `
     <div class="bg-white rounded-xl border border-slate-200/80 shadow-xs hover:border-blue-400 hover:shadow-md transition-all p-3.5 flex flex-col justify-between gap-2.5 h-full ${glowClass} ${audCardClass}" data-ticket-id="${esc(t.ticket_id)}" ${dataSearch} ${dataZona} ${dataHasFotos} ${dataPuntos} ${dataFecha}>
       <!-- 1. Header Tarjeta -->
       <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-1.5">
           ${checkboxHtml}
-          <button type="button" class="font-data-mono text-[12px] font-bold text-primary hover:underline whitespace-nowrap" onclick="abrirSmartHub('${esc(t.ticket_id)}')">
-            ${esc(t.ticket_id)}
+          ${t._sincronizando ? `
+            <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md font-data-mono text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+              <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
+              <span>${esc(t.ticket_id)}</span>
+            </span>
+          ` : `
+            <button type="button" class="font-data-mono text-[12px] font-bold text-primary hover:underline whitespace-nowrap" onclick="abrirSmartHub('${esc(t.ticket_id)}')">
+              ${esc(t.ticket_id)}
+            </button>
+          `}
+          <button type="button" class="p-1 rounded-md text-slate-400 hover:text-blue-700 hover:bg-blue-50 transition-colors cursor-pointer shrink-0" onclick="copiarResumenTicket_(event, '${esc(t.ticket_id)}')" title="Copiar descripción y materiales">
+            <span class="material-symbols-outlined text-[14px]">content_copy</span>
           </button>
-          ${!esCerrado && antiguedad.badgeCompactoHtml ? antiguedad.badgeCompactoHtml : ''}
+          ${t._sincronizando ? '<span class="text-[10px] text-amber-600 font-semibold italic animate-pulse">Guardando...</span>' : (!esCerrado && antiguedad.badgeCompactoHtml ? antiguedad.badgeCompactoHtml : '')}
         </div>
         <div class="flex items-center gap-1.5">
           <span class="inline-flex px-1.5 py-0.2 rounded-full font-data-mono text-[10px] border ${prioClass}">${esc(prio)}</span>
           <span class="font-data-mono text-[9px] text-slate-400 bg-slate-100 px-1.5 py-0.2 rounded uppercase">${esc(tipoEnt)}</span>
+          ${esRetiroCard ? '<span class="inline-flex items-center gap-0.5 font-data-mono text-[9px] font-bold text-amber-800 bg-amber-100 border border-amber-300 px-1.5 py-0.2 rounded uppercase" title="Bodega notificada: se retirarán materiales en sitio">RETIRO</span>' : ''}
           ${(tipoEnt === 'INFRA' || tipoEnt === 'INFRAESTRUCTURA') && ['ADMIN', 'NOC', 'JEFE_NOC', 'SOPORTE', 'JEFE_SOPORTE'].includes(rolCard_) ? `
             <button type="button" class="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-[10px] font-semibold cursor-pointer shadow-2xs" onclick="event.stopPropagation(); abrirModalFrecuenciasNodo('${esc(t.entidad_nombre || '')}')" title="Ver frecuencias y espectro RF de esta torre">
               <span class="material-symbols-outlined text-[12px] text-cyan-600">settings_input_antenna</span><span>Frecuencias</span>
@@ -248,14 +417,19 @@ function renderizarTicketCardUniversal_(t, opts = {}) {
         </div>
       </div>
 
-      <!-- 2. Cuerpo: Entidad, Actividad y Cuadrilla -->
+      <!-- 2. Cuerpo: Entidad, Actividad Corta, Diagnóstico y Cuadrilla -->
       <div class="cursor-pointer flex flex-col gap-1" onclick="abrirSmartHub('${esc(t.ticket_id)}')">
         <h3 class="font-semibold text-[13px] text-slate-900 leading-snug break-words hover:text-blue-600 transition-colors line-clamp-2 min-h-[36px]" title="${esc(t.entidad_nombre || '—')}">
           ${esc(typeof sanearNombreEntidad_ === 'function' ? sanearNombreEntidad_(t.entidad_nombre, t) : (t.entidad_nombre || '—'))}
         </h3>
-        <p class="text-xs text-slate-500 leading-tight line-clamp-1 min-h-[16px]" title="${esc(t.actividad_nombre || '—')}">
-          ${esc(t.actividad_nombre || '—')}
+        <p class="text-xs font-semibold text-slate-700 leading-tight line-clamp-1" title="${esc(actOficialCard)}">
+          ${esc(actCortaCard)}
         </p>
+        ${resumenCortoCard ? `
+          <p class="text-[11px] text-slate-500 leading-tight line-clamp-1" title="${esc(resumenCortoCard)}">
+            ${esc(resumenCortoCard)}
+          </p>
+        ` : ''}
         
         <div class="min-h-[20px] flex items-center gap-1.5 text-[10.5px] text-slate-600 font-mono mt-0.5 flex-wrap">
           ${tecnicosStr ? `

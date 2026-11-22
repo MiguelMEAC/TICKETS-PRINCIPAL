@@ -13,10 +13,10 @@ const ROLES = ['ADMIN','JEFE_SOPORTE','JEFE_NOC','PROGRAMACION','SOPORTE','NOC',
 
 // Máquina de estados del ticket (transiciones válidas por rol no-ADMIN).
 const WORKFLOW = {
-  'Creado': ['Programado', 'Cancelado'],
+  'Creado': ['Programado', 'Cancelado', 'PENDIENTE_REPROGRAMACION'],
   'Programado': ['Pendiente', 'Auditar', 'Cancelado', 'POSPONER', 'EN_ESPERA', 'PENDIENTE_REPROGRAMACION'],
-  'Pendiente': ['Programado', 'Auditar', 'Cancelado', 'POSPONER', 'EN_ESPERA'],
-  'Auditar': ['Cerrado', 'Programado', 'Pendiente', 'PENDIENTE_REPROGRAMACION', 'REVISOR_SOPORTE', 'DEBUILT_PENDIENTE'],
+  'Pendiente': ['Programado', 'Auditar', 'Cancelado', 'POSPONER', 'EN_ESPERA', 'PENDIENTE_REPROGRAMACION'],
+  'Auditar': ['Cerrado', 'PENDIENTE_REPROGRAMACION', 'REVISOR_SOPORTE', 'DEBUILT_PENDIENTE'],
   'PENDIENTE_REPROGRAMACION': ['Programado', 'Cancelado'],
   'REVISOR_SOPORTE': ['Auditar', 'Cancelado'],
   'DEBUILT_PENDIENTE': ['Auditar', 'Cancelado'],
@@ -26,12 +26,15 @@ const WORKFLOW = {
   'Cancelado': []
 };
 
-// Valida la transición de estado según WORKFLOW. ADMIN puede cualquier transición.
+// Valida la transición de estado según WORKFLOW. ADMIN puede cualquier transición salvo violaciones críticas.
 function validarTransicion(estadoActual, nuevoEstado, rol) {
-  if (rol === 'ADMIN') return true;
   const act = String(estadoActual || '').trim();
   const nue = String(nuevoEstado || '').trim();
   if (act.toUpperCase() === nue.toUpperCase()) return true;
+  if (act.toUpperCase() === 'AUDITAR' && nue.toUpperCase() === 'PROGRAMADO') {
+    throw Error('Transición inválida: No se puede programar directamente un ticket en Auditoría. Debe ser rechazado a PENDIENTE_REPROGRAMACION.');
+  }
+  if (rol === 'ADMIN') return true;
 
   const normKey = s => s.toUpperCase().replace(/\s+/g, '_');
   const actNorm = normKey(act);
@@ -59,7 +62,7 @@ const HEADERS = {
   Registro_Cambios:['cambio_id','fecha','usuario_email','entidad','entidad_id','accion','campo','valor_anterior','valor_nuevo','detalle'],
   Config_Notificaciones:['clave','valor','fecha_actualizacion','actualizado_por'],
   Notificaciones_Log:['notif_id','tipo','clave','ticket_id','destinatarios','estado','detalle','fecha_registro'],
-  Frecuencias_Nodos:['frecuencia_id','nodo_nombre','ap_nombre','canal_mhz','frecuencia_mhz','min_mhz','max_mhz','referencia_equipo','azimut','estado','activo','actualizado_por','fecha_actualizacion'],
+  Frecuencias_Nodos:['frecuencia_id','nodo_nombre','ap_nombre','canal_mhz','frecuencia_mhz','min_mhz','max_mhz','referencia_equipo','estado','activo','actualizado_por','fecha_actualizacion'],
   Tickets_Historico:['ticket_id','tipo_ticket','fecha_creacion','tipo_entidad','entidad_id','entidad_nombre','actividad_id','actividad_nombre','descripcion','direccion_servicio','prioridad','estado','puntos_otorgados','materiales','evidencias_url','creado_por','actualizado_por','fecha_actualizacion','personal_requerido'],
   Asignaciones_Historico:['asignacion_id','ticket_id','evento','fecha_programada','hora_programada','tecnico_id','tecnico_nombre','estado_visita','observacion','puntos_otorgados','evidencias_url','creado_por','fecha_registro'],
   Registro_Cambios_Historico:['cambio_id','fecha','usuario_email','entidad','entidad_id','accion','campo','valor_anterior','valor_nuevo','detalle'],
@@ -128,6 +131,11 @@ function asegurarFaviconUrl_() {
 }
 
 function doGet(e) {
+  // Saneamiento de arranque: asegurar repoblación oficial de frecuencias si está pendiente
+  if (typeof asegurarPoblacionFrecuenciasUnaVez_ === 'function') {
+    try { asegurarPoblacionFrecuenciasUnaVez_(); } catch (_) {}
+  }
+
   const template = HtmlService.createTemplateFromFile('Index');
   let u = (e && e.parameter && (e.parameter.u || e.parameter.user || e.parameter.email)) || '';
   if (!u && e && e.queryString) {
@@ -159,7 +167,7 @@ const API_PUBLICA_ = new Set([
   'cambiarEstadoRadioAP', 'cancelarTicketAdmin', 'cerrarTicket', 'confirmarVisitaTicket',
   'crearNodoInfraestructuraRF', 'crearTicket', 'desactivarEntidadAdmin', 'desactivarVehiculoFlota',
   'detalleLiquidacionTecnico', 'detalleTicket', 'editarJornadaKmFlota', 'editarTanqueadaFlota',
-  'editarTicket', 'editarTicketAdmin', 'eliminarJornadaKmFlota', 'eliminarTanqueadaFlota',
+  'editarTicket', 'editarTicketAdmin', 'eliminarJornadaKmFlota', 'eliminarRadioAP', 'eliminarTanqueadaFlota',
   'guardarConfigNotificacionesBodega', 'guardarEntidadAdmin', 'guardarFrecuenciaNodo',
   'guardarPreferenciaBodega', 'guardarVehiculoFlota', 'listarDespachosBodega',
   'listarEntidadAdminPaginado', 'listarProgramacion', 'listarTicketsPaginado',
@@ -168,9 +176,9 @@ const API_PUBLICA_ = new Set([
   'obtenerHistorialVehiculoFlota', 'obtenerIndiceEntidadAdmin', 'obtenerJornadaPorFechaFlota',
   'obtenerNodosInfraestructura', 'obtenerNotificacionesInApp', 'obtenerOpcionesSelect',
   'obtenerResumenFlotaCombustible', 'obtenerResumenNodosFrecuencias', 'obtenerTecnicosParaFlota',
-  'obtenerVersionEstado', 'posponerTicket', 'programarTicket', 'rechazarTicketJefe',
+  'obtenerVersionEstado', 'poblarHojaFrecuenciasDesdeExcelOriginal', 'posponerTicket', 'programarTicket', 'rechazarTicketJefe',
   'registrarKmFinalFlota', 'registrarKmInicialFlota', 'registrarNuevoCliente', 'registrarTanqueadaFlota',
-  'reportarFaltaMaterial', 'reportePuntosTecnicos', 'subsanarEvidenciasTicket'
+  'reiniciarHistorialTicketsCeroApi', 'reportarFaltaMaterial', 'reportePuntosTecnicos', 'subsanarEvidenciasTicket'
 ]);
 
 function ejecutarApi(fn, args, authToken) {
@@ -238,16 +246,26 @@ function rows_(n) {
     _memRowsCache_[n] = [];
     return [];
   }
+  const headersRaw = v[0];
+  const colsMeta = headersRaw.map(h => {
+    const rawH = String(h || '').trim();
+    const normH = rawH.toLowerCase();
+    const mapped = nuevaCol_(rawH);
+    return {
+      rawH: rawH,
+      normH: normH !== rawH ? normH : '',
+      mapped: (mapped && mapped !== rawH && mapped !== normH) ? mapped : ''
+    };
+  });
   const res = v.slice(1).filter(r => r.some(x => x !== '')).map((r, i) => {
     const o = { _row: i + 2 };
-    v[0].forEach((h, j) => {
-      const rawH = String(h || '').trim();
-      o[rawH] = r[j];
-      const normH = rawH.toLowerCase();
-      if (normH !== rawH) o[normH] = r[j];
-      const mapped = nuevaCol_(rawH);
-      if (mapped && mapped !== rawH && mapped !== normH) o[mapped] = r[j];
-    });
+    for (let j = 0; j < colsMeta.length; j++) {
+      const m = colsMeta[j];
+      const val = r[j];
+      o[m.rawH] = val;
+      if (m.normH) o[m.normH] = val;
+      if (m.mapped) o[m.mapped] = val;
+    }
     return o;
   });
   _memRowsCache_[n] = res;
@@ -277,6 +295,40 @@ function append_(n, o) {
     return '';
   });
   sh.appendRow(fila);
+}
+
+function appendLote_(n, listaObjetos) {
+  if (!Array.isArray(listaObjetos) || !listaObjetos.length) return;
+  if (listaObjetos.length === 1) {
+    append_(n, listaObjetos[0]);
+    return;
+  }
+  limpiarMemRowsCache_(n);
+  const sh = sh_(n);
+  let headers = _memHeadersCache_[n];
+  if (!headers || !headers.length) {
+    const ultCol = sh.getLastColumn();
+    if (ultCol < 1) {
+      headers = HEADERS[n] || [];
+    } else {
+      headers = sh.getRange(1, 1, 1, ultCol).getValues()[0];
+      _memHeadersCache_[n] = headers;
+    }
+  }
+  if (!headers || !headers.length) return;
+  const colsMeta = headers.map(h => {
+    const rawH = String(h || '').trim();
+    const normH = rawH.toLowerCase();
+    const mapped = nuevaCol_(rawH);
+    return { rawH: rawH, normH: normH, mapped: mapped };
+  });
+  const filas = listaObjetos.map(o => colsMeta.map(m => {
+    if (o[m.rawH] !== undefined) return o[m.rawH];
+    if (o[m.normH] !== undefined) return o[m.normH];
+    if (m.mapped && o[m.mapped] !== undefined) return o[m.mapped];
+    return '';
+  }));
+  sh.getRange(sh.getLastRow() + 1, 1, filas.length, headers.length).setValues(filas);
 }
 
 function update_(n, row, o) {

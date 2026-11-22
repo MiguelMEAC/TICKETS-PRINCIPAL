@@ -120,14 +120,23 @@
             const visSec = evalVisible(c);
             seccionOculta = !visSec;
             if (c._secId && cardsPorSeccion[c._secId]) {
-              cardsPorSeccion[c._secId].classList.toggle('hidden', !visSec);
+              const card = cardsPorSeccion[c._secId];
+              card.classList.toggle('hidden', !visSec);
+              card.hidden = !visSec;
+              if (!visSec) card.setAttribute('aria-hidden', 'true');
+              else card.removeAttribute('aria-hidden');
             }
             return;
           }
           if (seccionOculta) {
             c._visible = false;
             const g = grupos[c.nombre];
-            if (g) g.classList.add('hidden');
+            if (g) {
+              g.classList.add('hidden');
+              g.hidden = true;
+              g.setAttribute('aria-hidden', 'true');
+              g.querySelectorAll('input, select, textarea, button').forEach(x => { x.disabled = true; });
+            }
             const el = controles[c.nombre];
             if (el && 'disabled' in el) el.disabled = true;
             return;
@@ -137,6 +146,18 @@
           const g = grupos[c.nombre];
           if (g) {
             g.classList.toggle('hidden', !vis);
+            g.hidden = !vis;
+            if (!vis) {
+              g.setAttribute('aria-hidden', 'true');
+              g.querySelectorAll('input, select, textarea, button').forEach(x => { x.disabled = true; });
+            } else {
+              g.removeAttribute('aria-hidden');
+              if (c.deshabilitado) {
+                g.querySelectorAll('input, select, textarea, button').forEach(x => { x.disabled = true; });
+              } else {
+                g.querySelectorAll('input, select, textarea, button').forEach(x => { x.disabled = false; });
+              }
+            }
             if (typeof c.requerido === 'function') {
               const req = !!c.requerido(ctx);
               const star = g.querySelector('.fk-req-star');

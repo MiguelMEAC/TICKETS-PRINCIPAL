@@ -10,15 +10,15 @@ async function vistaCombustible() {
   if (!container) return;
 
   const rol = String(window.estado?.sesion?.usuario?.rol || '').toUpperCase().trim();
-  if (!['ADMIN', 'SOPORTE', 'JEFE_SOPORTE'].includes(rol)) {
+  if (!['ADMIN', 'SOPORTE', 'JEFE_SOPORTE', 'PROGRAMACION'].includes(rol)) {
     const vistaRetorno = rol === 'TECNICO' ? 'smarthub' : (rol === 'BODEGA' ? 'bodega' : 'consultar');
     container.innerHTML = `
       <div class="max-w-lg mx-auto mt-10 bg-white rounded-2xl border border-rose-200 p-6 text-center shadow-sm">
         <div class="w-12 h-12 mx-auto rounded-xl bg-rose-50 text-rose-600 border border-rose-200 flex items-center justify-center mb-3">
           <span class="material-symbols-outlined text-[26px]">lock</span>
         </div>
-        <h2 class="text-base font-bold text-slate-900">Módulo Restringido a Soporte</h2>
-        <p class="text-xs text-slate-600 mt-1.5">El acceso a Control de Flota &amp; Combustible está habilitado únicamente para el equipo de Soporte.</p>
+        <h2 class="text-base font-bold text-slate-900">Módulo Restringido</h2>
+        <p class="text-xs text-slate-600 mt-1.5">El acceso a Control de Flota &amp; Combustible está habilitado para Soporte y Programación.</p>
         <button type="button" onclick="navegar('${vistaRetorno}')" class="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer">
           <span class="material-symbols-outlined text-[16px]">arrow_back</span>
           <span>Volver a mi vista operativa</span>
@@ -63,7 +63,7 @@ function renderizarShellCombustible_(container) {
         <span>Control de Flota &amp; Combustible</span>
         <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
           <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-          Soporte
+          Operaciones
         </span>
         <span id="pillSyncFlota" class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-blue-50 text-blue-700 border border-blue-200">
           <span class="material-symbols-outlined text-[12px] animate-spin">sync</span>
@@ -169,7 +169,7 @@ function renderizarShellCombustible_(container) {
       <input type="text" id="filtroBuscarVehiculo" oninput="filtrarTarjetasVehiculosDebounced_()" placeholder="Buscar placa, modelo, técnico..." class="no-mayus w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#FF5E14] focus:bg-white text-slate-700 font-sans">
     </div>
 
-    <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:pb-0">
+    <div class="flex flex-wrap items-center gap-1.5">
       <button type="button" onclick="cambiarFiltroTipoVehiculo_('TODOS')" id="btnFiltroTipo_TODOS" class="filtro-tipo-btn inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold rounded-lg bg-slate-800 text-white transition-all cursor-pointer shadow-2xs whitespace-nowrap shrink-0">
         <span>Todos</span>
       </button>

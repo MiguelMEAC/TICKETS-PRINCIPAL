@@ -512,3 +512,160 @@ function sincronizarCatalogoSaneado(nombreHoja, filas, reemplazar) {
     };
   });
 }
+
+/* ------------------------------------------------------------------ *
+ * 6) REINICIO CONTROLADO DE HISTORIAL DE TICKETS A 0 (OPCIONES A + B)
+ * ------------------------------------------------------------------ */
+
+const HOJAS_RESET_TICKETS_ = [
+  'Tickets',
+  'Asignaciones',
+  'Registro_Cambios',
+  'Auditoria',
+  'Notificaciones_Log',
+  'Tickets_Historico',
+  'Asignaciones_Historico',
+  'Registro_Cambios_Historico'
+];
+
+/**
+ * Ejecuta el respaldo completo previo, limpieza de hojas operativas/históricas de tickets
+ * (conservando fila 1 de encabezados y dejando 100% intactos los catálogos maestros y Flota)
+ * y envío a la Papelera de Drive del contenido de `Evidencias_Tickets`.
+ */
+function ejecutarResetHistorialTicketsCero_() {
+  return conLock_(() => {
+    const tz = Session.getScriptTimeZone() || 'America/Bogota';
+    const ts = Utilities.formatDate(new Date(), tz, 'yyyyMMdd_HHmmss');
+    const backupNombre = 'BACKUP_PRE_RESET_TICKETS_' + ts;
+
+    // 1. Respaldo obligatorio previo; si falla, se aborta sin borrar ningún dato.
+    const archivoOriginal = DriveApp.getFileById(SPREADSHEET_ID);
+    const copiaBackup = archivoOriginal.makeCopy(backupNombre);
+    const backupId = copiaBackup.getId();
+    const backupUrl = copiaBackup.getUrl();
+    if (!backupId || !backupUrl) {
+      throw Error('No se pudo confirmar la creación del respaldo previo en Google Drive. Operación abortada.');
+    }
+
+    // 2. Limpieza selectiva únicamente de hojas operativas/históricas de tickets (filas 2..N).
+    const ss = ss_();
+    let totalFilasEliminadas = 0;
+    const detalleHojas = [];
+
+    HOJAS_RESET_TICKETS_.forEach(nombreHoja => {
+      const sh = ss.getSheetByName(nombreHoja);
+      if (!sh) return;
+      const lastRow = sh.getLastRow();
+      if (lastRow > 1) {
+        const filas = lastRow - 1;
+        const cols = Math.max(sh.getLastColumn(), 1);
+        sh.getRange(2, 1, filas, cols).clearContent();
+        if (lastRow > 2) {
+          try {
+            sh.deleteRows(3, lastRow - 2);
+          } catch (_) {
+            // Si la hoja tiene filas congeladas o restricciones de grilla, clearContent ya dejó el rango vacío.
+          }
+        }
+        totalFilasEliminadas += filas;
+        detalleHojas.push({ hoja: nombreHoja, filasEliminadas: filas });
+      } else {
+        detalleHojas.push({ hoja: nombreHoja, filasEliminadas: 0 });
+      }
+    });
+
+    SpreadsheetApp.flush();
+
+    // 3. Envío a Papelera de Google Drive del contenido de Evidencias_Tickets (conservando la carpeta raíz).
+    let driveArchivosPapelera = 0;
+    let driveCarpetasPapelera = 0;
+    const driveErrores = [];
+
+    try {
+      const itRaiz = DriveApp.getRootFolder().getFoldersByName(ROOT_EVIDENCIAS);
+      while (itRaiz.hasNext()) {
+        const carpetaRaiz = itRaiz.next();
+        const itArchivos = carpetaRaiz.getFiles();
+        while (itArchivos.hasNext()) {
+          const archivo = itArchivos.next();
+          try {
+            archivo.setTrashed(true);
+            driveArchivosPapelera++;
+          } catch (errArc) {
+            driveErrores.push(archivo.getName() + ': ' + errArc.message);
+          }
+        }
+        const itSub = carpetaRaiz.getFolders();
+        while (itSub.hasNext()) {
+          const sub = itSub.next();
+          try {
+            sub.setTrashed(true);
+            driveCarpetasPapelera++;
+          } catch (errSub) {
+            driveErrores.push(sub.getName() + ': ' + errSub.message);
+          }
+        }
+      }
+    } catch (errDrive) {
+      driveErrores.push(ROOT_EVIDENCIAS + ': ' + errDrive.message);
+    }
+
+    // 4. Invalidación completa de cachés en servidor.
+    if (typeof limpiarMemRowsCache_ === 'function') {
+      limpiarMemRowsCache_(null, false);
+    }
+    if (typeof invalidarCacheProgramacion_ === 'function') {
+      invalidarCacheProgramacion_();
+    }
+    if (typeof invalidarPuntajesTecnicos_ === 'function') {
+      invalidarPuntajesTecnicos_();
+    }
+    try {
+      const cache = CacheService.getScriptCache();
+      cache.remove('puntajes_tecnicos');
+      cache.remove('version_estado');
+    } catch (_) {}
+
+    return {
+      ok: true,
+      backupNombre: backupNombre,
+      backupId: backupId,
+      backupUrl: backupUrl,
+      totalFilasEliminadas: totalFilasEliminadas,
+      detalleHojas: detalleHojas,
+      driveArchivosPapelera: driveArchivosPapelera,
+      driveCarpetasPapelera: driveCarpetasPapelera,
+      driveErrores: driveErrores,
+      fecha: new Date().toISOString()
+    };
+  });
+}
+
+/**
+ * Opción A: Función ejecutable directamente desde el editor de Google Apps Script.
+ */
+function reiniciarHistorialTicketsCero() {
+  const res = ejecutarResetHistorialTicketsCero_();
+  Logger.log(
+    'Reinicio de tickets a 0 completado. Filas eliminadas: ' + res.totalFilasEliminadas +
+    ' | Drive archivos a papelera: ' + res.driveArchivosPapelera +
+    ' | Drive subcarpetas a papelera: ' + res.driveCarpetasPapelera +
+    ' | Backup URL: ' + res.backupUrl
+  );
+  return res;
+}
+
+/**
+ * Opción B: Endpoint API web exclusivo para ADMIN real con doble confirmación explícita.
+ */
+function reiniciarHistorialTicketsCeroApi(confirmacion) {
+  const u = permitir_(['ADMIN']);
+  if (u && u.rolReal && u.rolReal !== 'ADMIN') {
+    throw Error('Solo un Administrador real puede ejecutar el reinicio.');
+  }
+  if (String(confirmacion || '').trim().toUpperCase() !== 'REINICIAR') {
+    throw Error('Confirmación inválida. Debe escribir exactamente REINICIAR.');
+  }
+  return ejecutarResetHistorialTicketsCero_();
+}

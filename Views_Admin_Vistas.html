@@ -126,7 +126,7 @@
     const meta = ENTIDAD_META[entidad] || { icono: 'dataset', tabIcon: 'dataset', singular: entidad.slice(0, -1), titulo: 'Gestión de ' + entidad };
 
     const tabsHtml = `
-      <div class="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs select-none mb-4">
+      <div class="flex flex-wrap items-center gap-1.5 pb-1 text-xs select-none mb-4">
         ${tabs.map(t => {
           const habilitada = permitidas.includes(t.id);
           const esActivo = t.id === entidad;
@@ -178,12 +178,6 @@
             </div>
           </div>
           <div class="flex items-center gap-2">
-            ${rolActual === 'ADMIN' ? `
-              <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-orange-50 text-orange-800 border border-orange-200 hover:bg-orange-100 transition-colors shadow-2xs" onclick="if(typeof abrirModalConfigDestinatariosBodega_==='function') abrirModalConfigDestinatariosBodega_()" title="Configurar roles destinatarios de alertas de ausencia de material">
-                <span class="material-symbols-outlined text-base text-orange-600">notifications_active</span>
-                <span>Alertas Bodega</span>
-              </button>
-            ` : ''}
             <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/80 transition-colors shadow-2xs" onclick="vistaAdminSeccion('${entidad}')" title="Refrescar catálogo">
               <span class="material-symbols-outlined text-base">refresh</span>
               <span>Refrescar</span>
@@ -249,17 +243,17 @@
           </div>
 
           <!-- Fila Inferior: Filtros de Catálogo Aplicados y Contador -->
-          <div class="mt-3.5 pt-3 border-t border-slate-100 flex items-center justify-between gap-3 overflow-x-auto no-scrollbar">
-            <div class="flex items-center gap-1.5 min-w-max" id="adminQuickFiltersPills">
+          <div class="mt-3.5 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            <div class="flex flex-wrap items-center gap-1.5" id="adminQuickFiltersPills">
               <button type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-2 transition-colors quick-view-pill active filter-tab-btn cursor-pointer" id="tabAdminTodos" onclick="resetearTodosFiltrosAdmin_()">
                 <span>Todos los registros</span>
                 <span id="adminTotalPillBadge" class="px-1.5 py-0.5 rounded bg-blue-100/70 text-blue-900 font-mono text-[10px] font-semibold">${adminState.total || 20}</span>
               </button>
-              <div id="adminActiveFilterPillsContainer" class="flex items-center gap-1.5"></div>
+              <div id="adminActiveFilterPillsContainer" class="flex flex-wrap items-center gap-1.5"></div>
             </div>
 
             <!-- Contador de Registros y Reset -->
-            <div class="flex items-center gap-3 shrink-0">
+            <div class="flex items-center gap-3 shrink-0 ml-auto">
               <span class="text-xs text-slate-500 font-mono" id="adminFooterCountLabel">
                 Mostrando <strong id="adminCountVisible" class="text-slate-800 font-bold">${adminState.total || 20}</strong> registros
               </span>
@@ -416,7 +410,7 @@
           adminState.busqueda = v;
           adminState.pagina = 1;
           cargarPaginaAdmin(1);
-        }, 300);
+        }, 180);
       };
     }
 
@@ -436,8 +430,7 @@
       cargarPaginaAdmin(1);
     };
 
-    await cargarIndiceAdmin();
-    await cargarPaginaAdmin(1);
+    await Promise.all([cargarIndiceAdmin(), cargarPaginaAdmin(1)]);
     pintarContadorLocalAdmin_(valorBusquedaAdmin_());
   }
 

@@ -3,6 +3,27 @@
  * Views_Auditoria_Acciones.html — Modales de aprobación con liquidación de baremos, rechazo y subsanación.
  * Módulo desacoplado de Views_Auditoria (SRP).
  */
+  function resolverPuntosOficialesAuditoria_(tObj) {
+    if (!tObj) return 0;
+    const tipoU = String(tObj.tipo_ticket || '').toUpperCase().trim();
+    const idU = String(tObj.ticket_id || '').toUpperCase().trim();
+    if (tipoU === 'INTERNO' || tipoU.startsWith('INT') || idU.startsWith('INT')) return 0;
+    if (tObj.puntos_otorgados !== undefined && tObj.puntos_otorgados !== null && String(tObj.puntos_otorgados).trim() !== '') {
+      const pTk = Number(tObj.puntos_otorgados);
+      if (!Number.isNaN(pTk) && pTk >= 0) return pTk;
+    }
+    const acts = (typeof estado !== 'undefined' && estado && estado.catalogos && Array.isArray(estado.catalogos.actividades))
+      ? estado.catalogos.actividades
+      : [];
+    const norm_ = v => String(v == null ? '' : v).trim().toLowerCase();
+    const aObj = acts.find(x => norm_(x.actividad_id) === norm_(tObj.actividad_id) || (x.nombre_actividad && norm_(x.nombre_actividad) === norm_(tObj.actividad_nombre)));
+    if (aObj && aObj.valor !== undefined && String(aObj.valor).trim() !== '') {
+      const pAct = Number(aObj.valor);
+      if (!Number.isNaN(pAct) && pAct >= 0) return pAct;
+    }
+    return 0;
+  }
+
   /**
    * Modal de aprobación de auditoría con revisión exhaustiva y puntos fijos/certificados (SOLO LECTURA)
    */
@@ -38,7 +59,8 @@
     const fechaAtencion = evAud.fecha_programada || tObj.fecha_actualizacion || tObj.fecha_creacion || 'Hoy';
     const resumenLabor = evAud.observacion || tObj.descripcion || 'Sin trabajos técnicos detallados en sitio.';
     const cuadrillaNom = evAud.tecnico_nombre || tObj.tecnico_asignado || 'Cuadrilla de campo';
-    const ptsOficiales = Number(tObj.puntos_otorgados && Number(tObj.puntos_otorgados) > 0 ? tObj.puntos_otorgados : 0.5);
+    const ptsOficiales = resolverPuntosOficialesAuditoria_(tObj);
+    const ptsBadgeTxt = ptsOficiales === 0 ? '0 pts (Regla #7)' : ('+' + ptsOficiales + ' pts');
 
     // Materiales utilizados
     const fnNormAudMats = window.normalizarMaterialesArray_ || (typeof normalizarMaterialesArray_ === 'function' ? normalizarMaterialesArray_ : null);
@@ -124,7 +146,7 @@
               <span class="text-xs text-emerald-700">Heredado al marcar como atendido (No modificable)</span>
             </div>
             <div class="font-mono text-lg font-extrabold text-emerald-800 bg-emerald-100 px-3 py-1 rounded-lg border border-emerald-300">
-              +${ptsOficiales} pts
+              ${ptsBadgeTxt}
             </div>
           </div>
 
@@ -222,7 +244,13 @@
       return;
     }
     carga(false);
-    await Swal.fire('Aprobado y Cerrado', 'El ticket ' + ticketId + ' fue aprobado satisfactoriamente con +' + ptsOficiales + ' pts liquidados.', 'success');
+    if (typeof estado !== 'undefined' && estado && estado.resumen) {
+      estado.resumen.auditar = Math.max(0, (estado.resumen.auditar || 1) - 1);
+      estado.resumen.cerrados = (estado.resumen.cerrados || 0) + 1;
+      estado.resumen.activas = Math.max(0, (estado.resumen.activas || 1) - 1);
+      if (typeof actualizarContadoresSidebar_ === 'function') actualizarContadoresSidebar_();
+    }
+    await Swal.fire('Aprobado y Cerrado', 'El ticket ' + ticketId + ' fue aprobado satisfactoriamente con ' + (ptsOficiales === 0 ? '0 pts (Regla #7)' : ('+' + ptsOficiales + ' pts liquidados')) + '.', 'success');
     vistaAuditoria();
   }
 
@@ -294,7 +322,17 @@
           <label class="form-label font-semibold block mb-1 text-xs" for="rechazoEvidencia">
             Evidencia o soporte del rechazo (URL / Drive / Nota adicional, opcional):
           </label>
-          <input id="rechazoEvidencia" class="form-input w-full box-border text-xs rounded-lg border border-slate-300 p-2" type="text" placeholder="https://drive.google.com/... o notas de soporte">
+          <input id="rechazoEvidencia" class="form-input w-full box-border text-xs rounded-lg border border-slate-300 p-2 mb-2" type="text" placeholder="https://drive.google.com/... o notas de soporte">
+
+          <div class="p-2.5 rounded-lg border border-dashed border-slate-300 bg-slate-50 text-center">
+            <label class="cursor-pointer block">
+              <span class="material-symbols-outlined text-slate-500 text-xl block mb-0.5">cloud_upload</span>
+              <span class="text-xs font-semibold text-brand-700 hover:text-brand-800">Adjuntar archivos / fotos de soporte</span>
+              <span class="text-[11px] text-slate-400 block">PNG, JPG, PDF (se subirán a Drive en la carpeta del ticket)</span>
+              <input type="file" id="rechazoArchivosInput" class="hidden" multiple accept="image/*,application/pdf" onchange="window.actualizarListaArchivosRechazoUI_(this)">
+            </label>
+            <div id="rechazoArchivosPreview" class="mt-2 flex flex-wrap gap-1.5 justify-center"></div>
+          </div>
         </div>
       `,
       showCancelButton: true,
@@ -302,7 +340,7 @@
       confirmButtonColor: '#ef4444',
       cancelButtonText: 'Cancelar',
       focusConfirm: false,
-      preConfirm: () => {
+      preConfirm: async () => {
         const inputMotivo = document.getElementById('rechazoMotivo');
         const motivo = (inputMotivo ? inputMotivo.value : '').trim();
         if (!motivo) {
@@ -313,19 +351,41 @@
         const tipoRechazo = radioSel ? radioSel.value : 'DOCUMENTAL';
         const inputEv = document.getElementById('rechazoEvidencia');
         const evidencia = (inputEv ? inputEv.value : '').trim();
-        return { motivo: motivo, evidencia: evidencia, tipoRechazo: tipoRechazo };
+
+        const inputFile = document.getElementById('rechazoArchivosInput');
+        const archivos = [];
+        if (inputFile && inputFile.files && inputFile.files.length > 0) {
+          for (let i = 0; i < inputFile.files.length; i++) {
+            const f = inputFile.files[i];
+            const base64 = await new Promise(resolve => {
+              const reader = new FileReader();
+              reader.onload = e => resolve((e.target.result || '').split(',')[1] || '');
+              reader.onerror = () => resolve('');
+              reader.readAsDataURL(f);
+            });
+            if (base64) {
+              archivos.push({ nombre: f.name, mimeType: f.type || 'application/octet-stream', base64: base64 });
+            }
+          }
+        }
+        return { motivo: motivo, evidencia: evidencia, tipoRechazo: tipoRechazo, archivos: archivos };
       }
     });
 
     if (!res.isConfirmed || !res.value) return;
 
-    carga(true, 'Procesando devolución de auditoría...');
+    carga(true, 'Procesando devolución de auditoría y subiendo evidencias...');
     try {
-      const resp = await api('rechazarTicketJefe', ticketId, res.value.motivo, res.value.evidencia, res.value.tipoRechazo);
+      const resp = await api('rechazarTicketJefe', ticketId, res.value.motivo, res.value.evidencia, res.value.tipoRechazo, res.value.archivos);
       if (res.value.tipoRechazo === 'DOCUMENTAL') {
         await Swal.fire('Devuelto a Soporte', 'El ticket ' + ticketId + ' pasó al estado <strong>REVISOR_SOPORTE</strong> para subsanar evidencias y documentación sin nueva visita técnica.', 'info');
       } else {
         await Swal.fire('Enviado a Reprogramación', 'El ticket ' + ticketId + ' pasó al estado <strong>PENDIENTE_REPROGRAMACION</strong>. El intento anterior quedó congelado en la bitácora inmutable.', 'warning');
+      }
+      if (typeof estado !== 'undefined' && estado && estado.resumen) {
+        estado.resumen.auditar = Math.max(0, (estado.resumen.auditar || 1) - 1);
+        estado.resumen.pendientes = (estado.resumen.pendientes || 0) + 1;
+        if (typeof actualizarContadoresSidebar_ === 'function') actualizarContadoresSidebar_();
       }
       vistaAuditoria();
     } catch (e) {
@@ -382,7 +442,7 @@
   async function aprobarAuditoriaInlineUI_(ticketId) {
     if (!ticketId) return;
     let tObj = (window.auditoriaTicketsCache_ || []).find(x => String(x.ticket_id) === String(ticketId)) || {};
-    const ptsOficiales = Number(tObj.puntos_otorgados && Number(tObj.puntos_otorgados) > 0 ? tObj.puntos_otorgados : 0.5);
+    const ptsOficiales = resolverPuntosOficialesAuditoria_(tObj);
     const inputFeedback = document.getElementById('audInspectorFeedback');
     const feedback = (inputFeedback ? inputFeedback.value : '').trim();
 
@@ -398,7 +458,7 @@
     carga(false);
     await Swal.fire({
       title: '¡Certificado y Liquidado!',
-      html: `El ticket <strong class="data-mono text-purple-700">#TICK-${escapeHtml(ticketId)}</strong> fue aprobado satisfactoriamente.<br><span class="text-xs text-slate-600 font-medium">Se liquidaron <strong>+${ptsOficiales} pts</strong> a la cuadrilla.</span>`,
+      html: `El ticket <strong class="data-mono text-purple-700">#TICK-${escapeHtml(ticketId)}</strong> fue aprobado satisfactoriamente.<br><span class="text-xs text-slate-600 font-medium">${ptsOficiales === 0 ? 'Liquidado con <strong>0 pts (Regla #7)</strong>.' : `Se liquidaron <strong>+${ptsOficiales} pts</strong> a la cuadrilla.`}</span>`,
       icon: 'success',
       timer: 2000,
       showConfirmButton: false
@@ -557,8 +617,11 @@
               </span>
             `).join('') : '<span class="text-xs text-slate-400 italic">Sin materiales reportados</span>'}
           </div>
-          <div class="text-[11px] text-slate-700 bg-slate-50 p-2 rounded-lg border border-slate-200/70 leading-relaxed font-sans">
-            <strong>Resumen técnico:</strong> ${resumen}
+          <div class="space-y-1.5 pt-1">
+            <span class="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 block">Diagnóstico & Observaciones</span>
+            <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200/80 space-y-2">
+              ${(typeof formatearDescripcionFallaHtml_ === 'function') ? formatearDescripcionFallaHtml_(tObj.descripcion) : `<p class="text-xs text-slate-700 leading-relaxed">${esc(resumen)}</p>`}
+            </div>
           </div>
         </div>
 
@@ -610,6 +673,23 @@
       </div>
     `;
   }
+
+  function actualizarListaArchivosRechazoUI_(input) {
+    const prev = document.getElementById('rechazoArchivosPreview');
+    if (!prev || !input || !input.files) return;
+    if (input.files.length === 0) {
+      prev.innerHTML = '';
+      return;
+    }
+    let html = '';
+    for (let i = 0; i < input.files.length; i++) {
+      const f = input.files[i];
+      const kb = Math.round(f.size / 1024);
+      html += `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 text-[10.5px] font-mono"><span class="material-symbols-outlined text-[12px]">attach_file</span>${escapeHtml(f.name)} (${kb} KB)</span>`;
+    }
+    prev.innerHTML = html;
+  }
+  window.actualizarListaArchivosRechazoUI_ = actualizarListaArchivosRechazoUI_;
 
 window.aprobarYCerrarUI = aprobarYCerrarUI;
 window.rechazarTicketUI = rechazarTicketUI;

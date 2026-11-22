@@ -27,15 +27,19 @@ function listarDespachosBodega(filtros) {
   const strHoy = Utilities.formatDate(hoy, timeZone, 'yyyy-MM-dd');
   const strManana = Utilities.formatDate(manana, timeZone, 'yyyy-MM-dd');
 
+  const modo = String(filtros.modo || 'manana').toLowerCase().trim();
   let fechaInicio = strManana;
   let fechaFin = strManana;
 
-  if (filtros.modo === 'hoy') {
+  if (modo === 'hoy') {
     fechaInicio = strHoy;
     fechaFin = strHoy;
-  } else if (filtros.modo === 'rango' && filtros.fechaInicio && filtros.fechaFin) {
-    fechaInicio = String(filtros.fechaInicio).trim();
-    fechaFin = String(filtros.fechaFin).trim();
+  } else if (modo === 'rango' || modo === 'historial') {
+    fechaInicio = filtros.fechaInicio ? String(filtros.fechaInicio).trim() : '2020-01-01';
+    fechaFin = filtros.fechaFin ? String(filtros.fechaFin).trim() : strHoy;
+  } else if (modo === 'cola' || modo === 'todos') {
+    fechaInicio = '';
+    fechaFin = '';
   } else if (filtros.fechaInicio) {
     fechaInicio = String(filtros.fechaInicio).trim();
     fechaFin = filtros.fechaFin ? String(filtros.fechaFin).trim() : fechaInicio;
@@ -55,7 +59,7 @@ function listarDespachosBodega(filtros) {
   const tickets = rows_('Tickets') || [];
   let catalogoMateriales = [];
   try {
-    catalogoMateriales = rows_('Materiales') || [];
+    catalogoMateriales = (typeof catalogoActivo_ === 'function' ? catalogoActivo_('Materiales') : null) || rows_('Materiales') || [];
   } catch (eMat) {
     catalogoMateriales = [];
   }
@@ -73,16 +77,6 @@ function listarDespachosBodega(filtros) {
     const tid = String(t.ticket_id).trim();
     const asig = ultimaAsignacionPorTicket[tid];
 
-    // Fecha programada desde asignación o desde el propio ticket
-    const fProgRaw = (asig && asig.fecha_programada) || t.fecha_programada;
-    const fProg = sanearFechaProgramadaBackend_(fProgRaw);
-    if (!fProg) return;
-
-    if (fProg < fechaInicio || fProg > fechaFin) return;
-
-    const est = String(t.estado || '').trim();
-    if (est !== 'Programado' && est !== 'PENDIENTE_REPROGRAMACION') return;
-
     let listaMateriales = [];
     const matsRaw = t.materiales;
     if (matsRaw) {
@@ -94,7 +88,40 @@ function listarDespachosBodega(filtros) {
     }
     if (!Array.isArray(listaMateriales)) listaMateriales = [];
 
-    // Solo incluir tickets con requerimiento de materiales (D-09 / RF-01)
+    const actUpper = String(t.actividad_nombre || '').toUpperCase();
+    const descUpper = String(t.descripcion || '').toUpperCase();
+    const esRetiro =
+      descUpper.indexOf('RETIRO BODEGA') >= 0 ||
+      actUpper.indexOf('DESINSTAL') >= 0 ||
+      listaMateriales.some(function(m) {
+        return m && (m.es_retiro || m.id === 'RETIRO-BODEGA' || String(m.unidad || '').toUpperCase() === 'RETIRO');
+      });
+
+    // Fecha programada desde asignación o desde el propio ticket
+    const fProgRaw = (asig && asig.fecha_programada) || t.fecha_programada;
+    const fProg = sanearFechaProgramadaBackend_(fProgRaw) || (esRetiro ? (fechaInicio || strHoy) : '');
+
+    const est = String(t.estado || '').trim();
+    const estUpper = est.toUpperCase();
+
+    // Filtros por modo operativo (Alistamiento D+1, Hoy, En Cola o Historial)
+    if (modo === 'cola' || modo === 'todos') {
+      if (['CERRADO', 'CANCELADO'].includes(estUpper)) return;
+    } else if (modo === 'rango' || modo === 'historial') {
+      const fCheck = fProg || sanearFechaProgramadaBackend_(t.fecha_creacion);
+      if (fechaInicio && fCheck && (fCheck < fechaInicio || fCheck > fechaFin)) return;
+    } else {
+      if (!fProg) return;
+      if (!esRetiro && (fProg < fechaInicio || fProg > fechaFin)) return;
+      if (esRetiro && fProgRaw && (fProg < fechaInicio || fProg > fechaFin)) return;
+      if (estUpper !== 'PROGRAMADO' && estUpper !== 'PENDIENTE_REPROGRAMACION' && !esRetiro) return;
+    }
+
+    if (esRetiro && listaMateriales.length === 0) {
+      listaMateriales = [{ id: 'RETIRO-BODEGA', nombre: 'RETIRO EN SITIO: Materiales / equipos por recibir en Bodega', cantidad: 1, unidad: 'RETIRO', es_retiro: true }];
+    }
+
+    // Solo incluir tickets con requerimiento de materiales o retiro a Bodega (D-09 / RF-01)
     if (listaMateriales.length === 0) return;
 
     const materialesEnriquecidos = listaMateriales.map(function(m) {
@@ -105,21 +132,31 @@ function listarDespachosBodega(filtros) {
         id: m.id || (cat ? (cat.material_id || cat.id) : ''),
         nombre: m.nombre || (cat ? cat.nombre : 'Material'),
         cantidad: Number(m.cantidad || 1),
-        unidad: m.unidad || (cat ? (cat.unidad || cat.unidad_medida || 'und') : 'und')
+        unidad: m.unidad || (cat ? (cat.unidad || cat.unidad_medida || 'und') : 'und'),
+        es_retiro: !!(m.es_retiro || mid === 'RETIRO-BODEGA')
       };
     });
 
-    const tecNom = (asig && asig.tecnico_nombre) || t.tecnico_nombre || 'Sin asignar';
+    const tecNom = (asig && asig.tecnico_nombre) || t.tecnico_nombre || (esRetiro ? 'PENDIENTE ASIGNAR CUADRILLA' : 'Sin asignar');
     const tecId = (asig && asig.tecnico_id) || t.tecnico_id || '';
-    const hProg = sanearHoraProgramadaBackend_((asig && asig.hora_programada) || t.hora_programada) || '';
+    const hProg = sanearHoraProgramadaBackend_((asig && asig.hora_programada) || t.hora_programada) || (esRetiro ? 'Por agendar' : '');
     const actNom = t.actividad_nombre || t.tipo_solicitud || 'Actividad Técnica';
     const desc = t.descripcion || '';
 
-    // DTO Cerrado RF-04: sin teléfonos, sin coordenadas GPS, sin puntos ni cliente
+    // DTO Despacho con metadatos para visualización completa y tarjeta global
     despachos.push({
       ticket_id: tid,
       codigo: t.codigo || tid,
       estado: est,
+      es_retiro: esRetiro,
+      entidad_id: t.entidad_id || '',
+      entidad_nombre: t.entidad_nombre || t.nombre_entidad || '',
+      tipo_entidad: t.tipo_entidad || '',
+      tipo_ticket: t.tipo_ticket || '',
+      prioridad: t.prioridad || 'Media',
+      zona: t.zona || t.zona_sede || '',
+      municipio: t.municipio || t.direccion_servicio || '',
+      fecha_creacion: t.fecha_creacion || '',
       actividad_nombre: actNom,
       descripcion: desc,
       proposito: actNom + (desc ? ' — ' + desc : ''),
@@ -134,13 +171,37 @@ function listarDespachosBodega(filtros) {
     });
   });
 
+  let totalEquiposUnd = 0;
+  let totalMetrosCable = 0;
+  const setTecnicos = {};
+  despachos.forEach(function(d) {
+    (d.materiales || []).forEach(function(m) {
+      if (!m.es_retiro) {
+        const cant = Number(m.cantidad) || 0;
+        const und = String(m.unidad || '').toUpperCase().trim();
+        if (und === 'MTS' || und === 'METROS' || und === 'M' || /cable|fibra/i.test(m.nombre || '')) {
+          totalMetrosCable += cant;
+        } else {
+          totalEquiposUnd += cant;
+        }
+      }
+    });
+    if (d.tecnico_id || (d.tecnico_nombre && d.tecnico_nombre !== 'Sin asignar')) {
+      setTecnicos[d.tecnico_id || d.tecnico_nombre] = true;
+    }
+  });
+
   return serializarParaCliente_({
     exito: true,
+    modo: modo,
     fecha_filtro_inicio: fechaInicio,
     fecha_filtro_fin: fechaFin,
     despachos: despachos,
     total_despachos: despachos.length,
     total_con_materiales: despachos.length,
+    total_unidades: totalEquiposUnd,
+    total_metros: totalMetrosCable,
+    total_tecnicos: Object.keys(setTecnicos).length,
     alerta_material_email: !!u.alerta_material_email
   });
 }
@@ -167,8 +228,9 @@ function reportarFaltaMaterial(ticketId, motivo) {
     if (!t) throw new Error('Ticket ' + ticketId + ' no encontrado.');
 
     const estActual = String(t.estado || '').trim();
-    if (estActual !== 'Programado') {
-      throw new Error('Solo se puede reportar falta de material en tickets con estado "Programado" (actual: ' + estActual + ').');
+    const estValidos = ['Programado', 'Pendiente', 'Creado'];
+    if (estValidos.indexOf(estActual) === -1) {
+      throw new Error('Solo se puede reportar falta de material en tickets activos (actual: ' + estActual + ').');
     }
 
     validarTransicion(estActual, 'PENDIENTE_REPROGRAMACION', u.rol);

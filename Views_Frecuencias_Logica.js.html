@@ -491,12 +491,17 @@ function renderizarPistasYTablaRF_() {
           <div id="card_rf_${escRF_(f.frecuencia_id)}" class="bg-white rounded-xl border border-slate-200 p-3 shadow-xs flex flex-col gap-2 text-left hover:border-[#FF5E14]/50 hover:shadow-md transition-all text-slate-800">
             <div class="flex items-center justify-between gap-2">
               <div class="flex items-center gap-2 min-w-0">
-                ${puedeEditar ? `<button type="button" onclick="conmutarEstadoRadioUI_('${escRF_(f.frecuencia_id)}', ${!f.esta_activo})" class="w-6 h-6 rounded flex items-center justify-center border font-bold text-[10px] cursor-pointer transition-colors ${switchColor}" title="${f.esta_activo ? 'Radio encendido (clic para apagar)' : 'Radio apagado (clic para encender)'}"><span class="material-symbols-outlined text-[14px]">${f.esta_activo ? 'bolt' : 'power_settings_new'}</span></button>` : `<span class="w-5 h-5 rounded flex items-center justify-center text-xs ${f.esta_activo ? 'text-emerald-600' : 'text-slate-400'}"><span class="material-symbols-outlined text-[14px]">${f.esta_activo ? 'bolt' : 'power_settings_new'}</span></span>`}
+                <span class="w-6 h-6 rounded-lg bg-orange-50 border border-orange-200 text-[#FF5E14] flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-[14px]">sensors</span>
+                </span>
                 <span class="font-bold text-xs text-slate-800 truncate" title="${escRF_(f.ap_nombre)}">${escRF_(f.ap_nombre)}</span>
               </div>
-              <div class="flex items-center gap-1.5 shrink-0">
+              <div class="flex items-center gap-1 shrink-0">
                 <span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-slate-100 text-slate-700 border border-slate-200">BW: ${canal} MHz</span>
-                ${puedeEditar ? `<button type="button" class="w-6 h-6 rounded bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center cursor-pointer transition-colors" onclick="abrirFormularioFrecuencia_('${escRF_(f.frecuencia_id)}')" title="Editar enlace"><span class="material-symbols-outlined text-[13px]">edit</span></button>` : ''}
+                ${puedeEditar ? `
+                  <button type="button" class="w-6 h-6 rounded bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center cursor-pointer transition-colors" onclick="abrirFormularioFrecuencia_('${escRF_(f.frecuencia_id)}')" title="Editar enlace"><span class="material-symbols-outlined text-[13px]">edit</span></button>
+                  <button type="button" class="w-6 h-6 rounded bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 flex items-center justify-center cursor-pointer transition-colors" onclick="eliminarRadioAPUI_('${escRF_(f.frecuencia_id)}', '${escRF_(f.ap_nombre)}')" title="Eliminar radio AP"><span class="material-symbols-outlined text-[13px]">delete</span></button>
+                ` : ''}
               </div>
             </div>
             <div class="space-y-1">
@@ -539,6 +544,46 @@ async function conmutarEstadoRadioUI_(frecId, activar) {
   }
 }
 
+async function eliminarRadioAPUI_(frecId, apNombre) {
+  if (!frecId) return;
+  const nombreTxt = apNombre || frecId;
+  let confirmado = false;
+  if (typeof Swal !== 'undefined') {
+    const resSwal = await Swal.fire({
+      title: '¿Eliminar Radio AP?',
+      html: `¿Estás seguro de eliminar el enlace <strong>${escRF_(nombreTxt)}</strong>?<br><span class="text-xs text-slate-500">Esta acción liberará de inmediato el canal en el espectro.</span>`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Sí, eliminar AP',
+      cancelButtonText: 'Cancelar',
+      confirmButtonColor: '#e11d48',
+      cancelButtonColor: '#64748b'
+    });
+    confirmado = resSwal.isConfirmed;
+  } else {
+    confirmado = confirm(`¿Estás seguro de eliminar el enlace "${nombreTxt}"?`);
+  }
+  if (!confirmado) return;
+
+  try {
+    const fnLlamar = typeof window.api === 'function' ? () => window.api('eliminarRadioAP', frecId) : () => new Promise((res, rej) => google.script.run.withSuccessHandler(res).withFailureHandler(rej).eliminarRadioAP(frecId));
+    const res = await fnLlamar();
+    if (!res || !res.ok) return notificarRF_(res && res.error ? res.error : 'No se pudo eliminar el radio AP.', true);
+    notificarRF_(res.mensaje || `Radio ${nombreTxt} eliminado exitosamente.`, false);
+    cerrarFormularioFrecuencia_();
+    cambiarNodoSeleccionadoRF(estadoFrecuenciasRF_.nodoActual);
+  } catch (err) {
+    notificarRF_('Error eliminando radio AP: ' + (err && err.message ? err.message : err), true);
+  }
+}
+
+function eliminarDesdeModalFrecuencia_() {
+  const frecId = document.getElementById('frecForm_id')?.value;
+  const apNombre = document.getElementById('frecForm_ap')?.value;
+  if (!frecId) return;
+  eliminarRadioAPUI_(frecId, apNombre);
+}
+
 function abrirModalNuevaTorreRF_() {
   const m = document.getElementById('modalNuevaTorreInfra'), f = document.getElementById('formNuevaTorreInfra');
   if (m && f) { f.reset(); m.classList.remove('hidden'); m.classList.add('flex'); }
@@ -571,6 +616,7 @@ async function guardarNuevaTorreInfraUI(event) {
 function abrirFormularioFrecuencia_(frecId) {
   const modal = document.getElementById('modalFormularioFrecuencia'), form = document.getElementById('formFrecuenciaNodo');
   const lblTitulo = document.getElementById('lblTituloFormFrec'), elEstado = document.getElementById('frecForm_estado');
+  const btnEliminar = document.getElementById('btnEliminarFrecModal');
   if (!modal || !form) return;
   form.reset();
   document.getElementById('frecForm_id').value = '';
@@ -582,11 +628,13 @@ function abrirFormularioFrecuencia_(frecId) {
       const setV = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
       setV('frecForm_id', e.frecuencia_id || ''); setV('frecForm_nodo', e.nodo_nombre || ''); setV('frecForm_ap', e.ap_nombre || '');
       setV('frecForm_canal', String(e.canal_mhz || '20')); setV('frecForm_frec', e.frecuencia_mhz || ''); setV('frecForm_ref', e.referencia_equipo || '');
-      if (elEstado) elEstado.value = e.esta_activo ? 'ACTIVO' : 'INACTIVO';
+      if (elEstado) elEstado.value = 'ACTIVO';
     }
+    if (btnEliminar) { btnEliminar.classList.remove('hidden'); btnEliminar.classList.add('inline-flex'); }
   } else {
     if (lblTitulo) lblTitulo.textContent = 'Nuevo Enlace de Radiofrecuencia';
     if (elEstado) elEstado.value = 'ACTIVO';
+    if (btnEliminar) { btnEliminar.classList.add('hidden'); btnEliminar.classList.remove('inline-flex'); }
   }
   recalcularMinMaxForm_();
   modal.classList.remove('hidden');
@@ -598,6 +646,8 @@ function cerrarFormularioFrecuencia_() {
 }
 window.abrirFormularioFrecuencia_ = abrirFormularioFrecuencia_;
 window.cerrarFormularioFrecuencia_ = cerrarFormularioFrecuencia_;
+window.eliminarRadioAPUI_ = eliminarRadioAPUI_;
+window.eliminarDesdeModalFrecuencia_ = eliminarDesdeModalFrecuencia_;
 
 function recalcularMinMaxForm_() {
   const canal = Number(document.getElementById('frecForm_canal').value || 20), frec = Number(document.getElementById('frecForm_frec').value || 0);
@@ -642,7 +692,7 @@ async function recargarFrecuenciasDesdeHoja_() {
 Object.assign(window, {
   abrirModalFrecuenciasNodo, cerrarModalFrecuenciasNodo, cambiarNodoSeleccionadoRF,
   seleccionarNodoRF_, filtrarTorresReactivoRF_, mostrarDropdownTorresRF_,
-  aplicarFiltroRF_, filtrarRadiosPorTextoRF_, conmutarEstadoRadioUI_, abrirModalNuevaTorreRF_,
+  aplicarFiltroRF_, filtrarRadiosPorTextoRF_, conmutarEstadoRadioUI_, eliminarRadioAPUI_, eliminarDesdeModalFrecuencia_, abrirModalNuevaTorreRF_,
   cerrarModalNuevaTorreRF_, guardarNuevaTorreInfraUI, abrirFormularioFrecuencia_,
   cerrarFormularioFrecuencia_, recalcularMinMaxForm_, guardarFrecuenciaNodoUI,
   recargarFrecuenciasDesdeHoja_, conmutarTabRfMovil_, destacarRadioCardRF_, abrirAPDesdeArcoRF_,

@@ -5,11 +5,15 @@
 
 function catalogoActivo_(hoja){
   const cacheKey = 'cat_activos_' + hoja;
-  let cache = null;
   try {
-    cache = CacheService.getScriptCache();
-    const hit = cache.get(cacheKey);
-    if (hit) return JSON.parse(hit);
+    if (typeof cacheGetGrandes_ === 'function') {
+      const hit = cacheGetGrandes_(cacheKey);
+      if (hit && Array.isArray(hit)) return hit;
+    } else {
+      const cache = CacheService.getScriptCache();
+      const hit = cache ? cache.get(cacheKey) : null;
+      if (hit) return JSON.parse(hit);
+    }
   } catch (e) {}
 
   let regs = rows_(hoja).filter(x => String(x.activo).toUpperCase() === 'SI');
@@ -47,12 +51,17 @@ function catalogoActivo_(hoja){
       activo: inf.activo
     })).filter(n => n.nombre !== '');
     regs.sort((a, b) => a.nombre.localeCompare(b.nombre));
+  } else if (hoja === 'Usuarios') {
+    regs = regs.map(u => ({
+      email: String(u.email || '').trim().toLowerCase(),
+      nombre: String(u.nombre || '').trim(),
+      rol: String(u.rol || '').trim()
+    }));
   }
 
   try {
-    if (cache) {
-      const json = JSON.stringify(regs);
-      if (json.length < 95000) cache.put(cacheKey, json, 1800);
+    if (typeof cachePutGrandes_ === 'function') {
+      cachePutGrandes_(cacheKey, regs, 1800);
     }
   } catch (e) {}
 
@@ -62,13 +71,20 @@ function catalogoActivo_(hoja){
 function obtenerVersionEstado() {
   usuario_();
   try {
+    const cache = CacheService.getScriptCache();
+    const hit = cache ? cache.get('version_estado') : null;
+    if (hit) {
+      return serializarParaCliente_({ ok: true, version: hit, timestamp: Date.now() });
+    }
     const shAud = ss_().getSheetByName('Registro_Cambios') || ss_().getSheetByName('Auditoria');
     const shTk = ss_().getSheetByName('Tickets');
     const rAud = shAud ? shAud.getLastRow() : 0;
     const rTk = shTk ? shTk.getLastRow() : 0;
+    const version = rAud + '_' + rTk;
+    if (cache) cache.put('version_estado', version, 60);
     return serializarParaCliente_({
       ok: true,
-      version: rAud + '_' + rTk,
+      version: version,
       timestamp: Date.now()
     });
   } catch (e) {
@@ -192,7 +208,7 @@ function expandirMapaEntidades_(lista) {
     m[id] = datos;
 
     if (nom) {
-      const nNorm = normalizarBusqueda_(nom);
+      const nNorm = (item[10] !== undefined) ? item[10] : normalizarBusqueda_(nom);
       if (nNorm) m['NOM_' + nNorm] = datos;
     }
   }
@@ -205,7 +221,7 @@ function expandirMapaEntidades_(lista) {
 function maestroEntidades_() {
   if (_memMaestroEntidades) return _memMaestroEntidades;
 
-  const cacheKey = 'maestro_entidades_v3';
+  const cacheKey = 'maestro_entidades_v5';
   let lista = cacheGetGrandes_(cacheKey);
 
   if (!lista || !Array.isArray(lista) || !lista.length) {
@@ -253,10 +269,12 @@ function maestroEntidades_() {
         let nom = '';
         const nPrincipal = iNom >= 0 ? String(fila[iNom] == null ? '' : fila[iNom]).trim() : '';
         const nSede = iSede >= 0 ? String(fila[iSede] == null ? '' : fila[iSede]).trim() : '';
-        if (nPrincipal && nSede) nom = nPrincipal + ' - ' + nSede;
+        if (prefijo === 'ESCUELA') nom = nSede || nPrincipal;
+        else if (nPrincipal && nSede) nom = nPrincipal + ' - ' + nSede;
         else nom = nPrincipal || nSede;
 
-        lista.push([prefijo, id, z, lat, lng, tel, telResp, respNom, respCar, nom]);
+        const nNorm = nom ? normalizarBusqueda_(nom) : '';
+        lista.push([prefijo, id, z, lat, lng, tel, telResp, respNom, respCar, nom, nNorm]);
       }
     };
 
@@ -316,12 +334,16 @@ function obtenerCatalogo(nombre, opciones){
   // grandes y devuelve el conjunto COMPLETO (tope 2000 filas) con proyección
   // mínima por tipo, cacheado 30 min. Los demás tipos ignoran esLigero.
   if (op.esLigero === true && GRANDES.indexOf(nombre) >= 0) {
-    const cacheKey = 'cat_ligero_v3_' + nombre;
-    let cache = null;
+    const cacheKey = 'cat_ligero_v4_' + nombre;
     try {
-      cache = CacheService.getScriptCache();
-      const hit = cache.get(cacheKey);
-      if (hit) return serializarParaCliente_(JSON.parse(hit));
+      if (typeof cacheGetGrandes_ === 'function') {
+        const hit = cacheGetGrandes_(cacheKey);
+        if (hit && Array.isArray(hit)) return serializarParaCliente_(hit);
+      } else {
+        const cache = CacheService.getScriptCache();
+        const hit = cache ? cache.get(cacheKey) : null;
+        if (hit) return serializarParaCliente_(JSON.parse(hit));
+      }
     } catch (e) {}
 
     // infraestructura necesita campos que catalogoActivo_() proyecta fuera
@@ -400,8 +422,9 @@ function obtenerCatalogo(nombre, opciones){
     regs = regs.filter(r => r.id !== '').slice(0, 2000);
 
     try {
-      const json = JSON.stringify(regs);
-      if (cache && json.length < 100000) cache.put(cacheKey, json, 1800);
+      if (typeof cachePutGrandes_ === 'function') {
+        cachePutGrandes_(cacheKey, regs, 1800);
+      }
     } catch (e) {}
     return serializarParaCliente_(regs);
   }
@@ -414,7 +437,7 @@ function obtenerCatalogo(nombre, opciones){
 function invalidarCacheEntidad_(entidad){
   try {
     if (typeof limpiarMemRowsCache_ === 'function') limpiarMemRowsCache_(entidad);
-    if (entidad === 'Usuarios' && typeof invalidarCacheUsuario_ === 'function') invalidarCacheUsuario_();
+    if ((entidad === 'Usuarios' || entidad === 'Tecnicos') && typeof invalidarCacheUsuario_ === 'function') invalidarCacheUsuario_();
     const campos = (HEADERS[entidad] || []).map(c => 'opts_' + entidad + '_' + c);
     campos.push('cat_activos_' + entidad);
     campos.push('indice_' + entidad); // índice de búsqueda en memoria del módulo ADMIN
@@ -425,8 +448,16 @@ function invalidarCacheEntidad_(entidad){
     campos.push('cat_ligero_' + String(entidad || '').toLowerCase());
     campos.push('cat_ligero_v2_' + String(entidad || '').toLowerCase());
     campos.push('cat_ligero_v3_' + String(entidad || '').toLowerCase());
+    campos.push('cat_ligero_v4_' + String(entidad || '').toLowerCase());
+    campos.push('rf_resumen_nodos_v1');
     if (campos.length) CacheService.getScriptCache().removeAll(campos);
     invalidarCacheGrandes_('maestro_entidades_v3');
+    invalidarCacheGrandes_('maestro_entidades_v4');
+    invalidarCacheGrandes_('maestro_entidades_v5');
+    invalidarCacheGrandes_('cat_activos_' + entidad);
+    invalidarCacheGrandes_('cat_ligero_v4_' + String(entidad || '').toLowerCase());
+    invalidarCacheGrandes_('indice_' + entidad);
+    invalidarCacheGrandes_('rows_admin_v1_' + entidad);
     _memMaestroEntidades = null;
     _memMaestroZonas = null;
   } catch (e) {}

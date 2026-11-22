@@ -14,18 +14,64 @@
       if (param.startsWith('{') || param.startsWith('[')) {
         try { t = JSON.parse(param); } catch (e) { t = null; }
       }
-      if (!t && typeof _shCacheTickets_ !== 'undefined' && Array.isArray(_shCacheTickets_)) {
-        const tkSh = _shCacheTickets_.find(x => String(x.ticket_id) === String(param));
-        if (tkSh) {
-          t = Object.assign({}, tkSh);
-          const as = (typeof _shCacheAsignaciones_ !== 'undefined' && _shCacheAsignaciones_[param]) || {};
-          if (as.tecnico_nombre) t.tecnico_asignado = as.tecnico_nombre;
-          if (as.fecha_programada) t.fecha_programada = as.fecha_programada;
-          if (as.hora_programada) t.hora_programada = as.hora_programada;
-          if (as.estado_visita) t.estado_visita = as.estado_visita;
-          if (as.observacion) t.ultima_observacion_visita = as.observacion;
-          if (as.evento) t.ultimo_evento = as.evento;
+      const vistaAct = (typeof estado !== 'undefined' && estado && estado.vista) ? estado.vista : '';
+      const buscarEnDashboard_ = () => {
+        if (typeof dashboardTicketsState !== 'undefined' && Array.isArray(dashboardTicketsState.ticketsActuales)) {
+          const hit = dashboardTicketsState.ticketsActuales.find(x => String(x.ticket_id) === String(param));
+          if (hit) return Object.assign({}, hit);
         }
+        return null;
+      };
+      const buscarEnSmartHub_ = () => {
+        if (typeof _shCacheTickets_ !== 'undefined' && Array.isArray(_shCacheTickets_)) {
+          const tkSh = _shCacheTickets_.find(x => String(x.ticket_id) === String(param));
+          if (tkSh) {
+            const copy = Object.assign({}, tkSh);
+            const as = (typeof _shCacheAsignaciones_ !== 'undefined' && _shCacheAsignaciones_[param]) || {};
+            if (as.tecnico_nombre) copy.tecnico_asignado = as.tecnico_nombre;
+            if (as.fecha_programada) copy.fecha_programada = as.fecha_programada;
+            if (as.hora_programada) copy.hora_programada = as.hora_programada;
+            if (as.estado_visita) copy.estado_visita = as.estado_visita;
+            if (as.observacion) copy.ultima_observacion_visita = as.observacion;
+            if (as.evento) copy.ultimo_evento = as.evento;
+            return copy;
+          }
+        }
+        return null;
+      };
+      const buscarEnProg_ = () => {
+        if (typeof programacionState_ !== 'undefined' && programacionState_.dataCache && Array.isArray(programacionState_.dataCache.tickets)) {
+          const tkProg = programacionState_.dataCache.tickets.find(x => String(x.ticket_id) === String(param));
+          if (tkProg) {
+            const copy = Object.assign({}, tkProg);
+            const as = (programacionState_.dataCache.asignaciones && programacionState_.dataCache.asignaciones[param]) || {};
+            if (as.tecnico_nombre) copy.tecnico_asignado = as.tecnico_nombre;
+            if (as.fecha_programada) copy.fecha_programada = as.fecha_programada;
+            if (as.hora_programada) copy.hora_programada = as.hora_programada;
+            if (as.estado_visita) copy.estado_visita = as.estado_visita;
+            if (as.observacion) copy.ultima_observacion_visita = as.observacion;
+            if (as.evento) copy.ultimo_evento = as.evento;
+            return copy;
+          }
+        }
+        return null;
+      };
+      const buscarEnBodega_ = () => {
+        if (typeof _bodegaDespachosCache_ !== 'undefined' && Array.isArray(_bodegaDespachosCache_)) {
+          const tkBod = _bodegaDespachosCache_.find(x => String(x.ticket_id) === String(param) || String(x.codigo) === String(param));
+          if (tkBod) return Object.assign({}, tkBod);
+        }
+        return null;
+      };
+      const ordenFuentes = vistaAct === 'consultar'
+        ? [buscarEnDashboard_, buscarEnProg_, buscarEnSmartHub_, buscarEnBodega_]
+        : (vistaAct === 'programar'
+          ? [buscarEnProg_, buscarEnDashboard_, buscarEnSmartHub_, buscarEnBodega_]
+          : (vistaAct === 'bodega'
+            ? [buscarEnBodega_, buscarEnDashboard_, buscarEnProg_, buscarEnSmartHub_]
+            : [buscarEnSmartHub_, buscarEnDashboard_, buscarEnProg_, buscarEnBodega_]));
+      for (const fn of ordenFuentes) {
+        if (!t) t = fn();
       }
       if (!t && typeof recuperarSmartHubOfflineCache_ === 'function') {
         const offCache = recuperarSmartHubOfflineCache_();
@@ -39,22 +85,6 @@
             if (as.hora_programada) t.hora_programada = as.hora_programada;
           }
         }
-      }
-      if (!t && typeof programacionState_ !== 'undefined' && programacionState_.dataCache && Array.isArray(programacionState_.dataCache.tickets)) {
-        const tkProg = programacionState_.dataCache.tickets.find(x => String(x.ticket_id) === String(param));
-        if (tkProg) {
-          t = Object.assign({}, tkProg);
-          const as = (programacionState_.dataCache.asignaciones && programacionState_.dataCache.asignaciones[param]) || {};
-          if (as.tecnico_nombre) t.tecnico_asignado = as.tecnico_nombre;
-          if (as.fecha_programada) t.fecha_programada = as.fecha_programada;
-          if (as.hora_programada) t.hora_programada = as.hora_programada;
-          if (as.estado_visita) t.estado_visita = as.estado_visita;
-          if (as.observacion) t.ultima_observacion_visita = as.observacion;
-          if (as.evento) t.ultimo_evento = as.evento;
-        }
-      }
-      if (!t && typeof dashboardTicketsState !== 'undefined' && Array.isArray(dashboardTicketsState.ticketsActuales)) {
-        t = dashboardTicketsState.ticketsActuales.find(x => String(x.ticket_id) === String(param));
       }
       if (!t) {
         carga(true, 'Cargando orden...');
@@ -124,13 +154,26 @@
           return;
         }
         const d = await api('detalleTicket', tId);
+        if (d && d.ticket && !opts._refreshedFromServer) {
+          const estSrv = String(d.ticket.estado || '').trim();
+          const estLoc = String(t.estado || '').trim();
+          if (estSrv && estSrv !== estLoc) {
+            const modalVivo = document.getElementById('ticket-modal');
+            if (modalVivo && window._smartHubTicketActual && String(window._smartHubTicketActual.ticket_id) === String(tId)) {
+              const merged = Object.assign({}, t, d.ticket);
+              return abrirSmartHub(merged, Object.assign({}, opts, { _refreshedFromServer: true }));
+            }
+          }
+        }
         const hist = (d && d.historial) ? d.historial : [];
         const statusEl = document.getElementById('smarthub-historial-status');
         const tecEl = document.getElementById('smarthub-tecnico-asignado');
 
-        // Actualizar contador del tab de trazabilidad y renderizar timeline completo integrado
+        // Actualizar contador del tab de trazabilidad y botón de bitácora
         const badgeTab = document.getElementById('badgeTabSmartHubEventos');
         if (badgeTab) badgeTab.textContent = String(hist.length || 0);
+        const btnEvBadge = document.getElementById('btnEventosBadgeSmartHub');
+        if (btnEvBadge) btnEvBadge.textContent = `${hist.length || 0} eventos`;
 
         const timelineFullEl = document.getElementById('smarthub-timeline-full-container');
         if (timelineFullEl) {

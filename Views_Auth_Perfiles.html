@@ -102,7 +102,7 @@ async function mostrarSelectorPerfiles_(mensajeError) {
               </button>
             </div>
             <p class="text-[11px] text-slate-400 mt-1">
-              Técnicos de campo: digiten su número de cédula sin puntos.
+              Ingresa con tu número de cédula, contraseña o solicita tu código OTP.
             </p>
           </div>
 
@@ -195,7 +195,7 @@ async function procesarLoginUsuario_() {
     }
 
     if (typeof iniciar === 'function') {
-      await iniciar();
+      await iniciar(res.arranque || null);
     } else {
       window.location.reload();
     }
@@ -351,7 +351,7 @@ async function ejecutarCambioRolAdmin_(rolDestino) {
     }
 
     if (typeof iniciar === 'function') {
-      await iniciar();
+      await iniciar(res.arranque || null);
     } else {
       window.location.reload();
     }

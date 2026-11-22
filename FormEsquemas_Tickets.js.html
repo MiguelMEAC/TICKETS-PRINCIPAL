@@ -45,19 +45,32 @@
   }
 
   function parsearDescripcionTicket(desc) {
-    const str = String(desc || '');
-    const cMatch = str.match(/CAUSA:\s*([\s\S]*?)(?=\nPROCEDIMIENTO:|$)/i);
-    const pMatch = str.match(/PROCEDIMIENTO:\s*([\s\S]*?)(?=\nSOLUCION:|$)/i);
+    const str = String(desc || '').trim();
+    if (!str) return { causa: '', procedimiento: '', observaciones: '', solucion: '', descripcionBreve: '' };
+    const cMatch = str.match(/CAUSA:\s*([\s\S]*?)(?=\r?\n(?:PROCEDIMIENTO|REPORTE|OBSERVACIONES|OBS|SOLUCION):|$)/i);
+    const rMatch = str.match(/(?:REPORTE|OBSERVACIONES|OBS|SINTOMA):\s*([\s\S]*?)(?=\r?\n(?:PROCEDIMIENTO|SOLUCION):|$)/i);
+    const pMatch = str.match(/PROCEDIMIENTO:\s*([\s\S]*?)(?=\r?\nSOLUCION:|$)/i);
     const sMatch = str.match(/SOLUCION:\s*([\s\S]*?)$/i);
-    if (cMatch || pMatch || sMatch) {
+    if (cMatch || pMatch || rMatch || sMatch) {
+      let proc = pMatch ? pMatch[1].trim() : '';
+      let obs = rMatch ? rMatch[1].trim() : '';
+      if (!obs && proc) {
+        const oMatch = proc.match(/Obs:\s*([\s\S]*)$/i);
+        if (oMatch) {
+          obs = oMatch[1].trim();
+        } else if (!/^(RETIRO BODEGA:|Sin materiales requeridos|Materiales:|Intervenci[oó]n t[eé]cnica en sitio|Orden de retiro de materiales)/i.test(proc)) {
+          obs = proc.replace(/RETIRO BODEGA:\s*[^|]*\|?\s*/i, '').trim();
+        }
+      }
       return {
         causa: cMatch ? cMatch[1].trim() : '',
-        procedimiento: pMatch ? pMatch[1].trim() : '',
+        procedimiento: proc,
+        observaciones: obs,
         solucion: sMatch ? sMatch[1].trim() : '',
         descripcionBreve: ''
       };
     }
-    return { causa: '', procedimiento: '', solucion: '', descripcionBreve: str.trim() };
+    return { causa: '', procedimiento: '', observaciones: str, solucion: '', descripcionBreve: str };
   }
 
   /**
@@ -194,7 +207,7 @@
       }
 
       // Obligatoriedad por reglas de negocio
-      if (nombre === 'nombre') c.requerido = true;
+      if (nombre === 'nombre' || nombre === 'nombre_completo') c.requerido = true;
       if (nombre === 'email' && entidad === 'Usuarios') c.requerido = true;
       if (nombre === 'tipo_entidad' && entidad === 'Actividades') c.requerido = true;
 
@@ -331,7 +344,8 @@
           opciones: [
             { value: 'Baja', label: 'Baja', icon: 'arrow_downward' },
             { value: 'Media', label: 'Media', icon: 'drag_handle' },
-            { value: 'Alta', label: 'Alta', icon: 'arrow_upward' }
+            { value: 'Alta', label: 'Alta', icon: 'arrow_upward' },
+            { value: 'Crítica', label: 'Crítica', icon: 'priority_high' }
           ]
         },
         {
@@ -451,7 +465,8 @@
           opciones: [
             { value: 'Baja', label: 'Baja', icon: 'arrow_downward' },
             { value: 'Media', label: 'Media', icon: 'drag_handle' },
-            { value: 'Alta', label: 'Alta', icon: 'arrow_upward' }
+            { value: 'Alta', label: 'Alta', icon: 'arrow_upward' },
+            { value: 'Crítica', label: 'Crítica', icon: 'priority_high' }
           ]
         },
         {

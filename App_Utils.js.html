@@ -303,15 +303,45 @@
     const str = String(raw).trim();
     if (!str || str.toLowerCase() === 'sistema' || str.toLowerCase() === 'bot') return 'Sistema / Bot';
 
+    const strLower = str.toLowerCase();
+    const strUser = strLower.split('@')[0];
+
+    // Mapa canónico de operadores y usuarios conocidos
+    const MAPA_USUARIOS_ESTATICOS = {
+      'dayanacontreras2812@gmail.com': 'DAYANA CONTRERAS',
+      'dayanacontreras2812': 'DAYANA CONTRERAS',
+      'dayanacontreras': 'DAYANA CONTRERAS',
+      'miguelcossio': 'MIGUEL COSSIO',
+      'miguelcossio1005@gmail.com': 'MIGUEL COSSIO'
+    };
+    if (MAPA_USUARIOS_ESTATICOS[strLower] || MAPA_USUARIOS_ESTATICOS[strUser]) {
+      return MAPA_USUARIOS_ESTATICOS[strLower] || MAPA_USUARIOS_ESTATICOS[strUser];
+    }
+
     if (typeof estado !== 'undefined' && estado && estado.sesion && estado.sesion.usuario) {
       const su = estado.sesion.usuario;
-      if (su.email && str.toLowerCase() === String(su.email).toLowerCase() && su.nombre) {
+      const suEm = String(su.email || '').toLowerCase().trim();
+      if (suEm && (strLower === suEm || strUser === suEm.split('@')[0]) && su.nombre) {
         return su.nombre;
       }
     }
 
+    if (typeof estado !== 'undefined' && estado && estado.catalogos) {
+      const matchU = (estado.catalogos.usuarios || []).find(u => {
+        const uEm = String(u.email || '').toLowerCase().trim();
+        return uEm === strLower || uEm.split('@')[0] === strUser;
+      });
+      if (matchU && matchU.nombre) return matchU.nombre;
+
+      const matchT = (estado.catalogos.tecnicos || []).find(t => {
+        const tEm = String(t.email || '').toLowerCase().trim();
+        return tEm === strLower || tEm.split('@')[0] === strUser;
+      });
+      if (matchT && matchT.nombre) return matchT.nombre;
+    }
+
     if (typeof _perfilesActivosCache_ !== 'undefined' && Array.isArray(_perfilesActivosCache_)) {
-      const uMatch = _perfilesActivosCache_.find(u => String(u.email || '').toLowerCase() === str.toLowerCase());
+      const uMatch = _perfilesActivosCache_.find(u => String(u.email || '').toLowerCase() === strLower);
       if (uMatch && uMatch.nombre) return uMatch.nombre;
     }
 
@@ -321,11 +351,17 @@
     }
 
     if (str.includes('@')) {
-      const parteUser = str.split('@')[0];
+      const parteUser = str.split('@')[0].replace(/\d+$/, '');
       const partes = parteUser.split(/[._-]+/).filter(Boolean);
       if (partes.length > 0) {
         return partes.map(p => p.charAt(0).toUpperCase() + p.slice(1).toLowerCase()).join(' ');
       }
+    }
+
+    // Si es solo username con números al final (ej: dayanacontreras2812)
+    const sinNum = str.replace(/\d+$/, '');
+    if (sinNum && sinNum !== str) {
+      return sinNum.toUpperCase();
     }
 
     return str;
@@ -419,173 +455,86 @@ window.generarUrlGoogleMaps_ = generarUrlGoogleMaps_;
 window.ocultarPopoversActivos_ = ocultarPopoversActivos_;
 
   /**
-   * Modal SweetAlert2 de Alta Rápida de Cliente para registro directo desde Tickets.
+   * Abre exactamente el mismo Modal CRUD Bento 8:4 de Catálogos (FormKit + construirEsquemaEntidad('Clientes'))
+   * para crear un cliente en BD_CLIENTES desde Nueva Orden y vincularlo al instante.
    */
   async function abrirModalAltaCliente(onClienteCreado) {
-    const viejo = document.getElementById('modalAltaRapidaClienteFlotante');
-    if (viejo) viejo.remove();
+    if (typeof construirEsquemaEntidad !== 'function' || typeof FormKit === 'undefined') {
+      console.warn('FormKit o construirEsquemaEntidad no disponibles');
+      return null;
+    }
 
-    const wrapper = document.createElement('div');
-    wrapper.id = 'modalAltaRapidaClienteFlotante';
-    wrapper.className = 'fixed inset-0 z-[10050] flex items-center justify-center p-3 sm:p-4 bg-slate-900/75 backdrop-blur-xs animate-fadeIn';
-    wrapper.innerHTML = `
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-lg flex flex-col overflow-hidden animate-scaleIn" style="max-height: 90vh;">
-        <!-- Header -->
-        <div class="bg-slate-900 text-white px-4 py-3 sm:px-5 flex items-center justify-between shrink-0">
-          <div class="flex items-center gap-2.5">
-            <div class="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center justify-center shadow-2xs">
-              <span class="material-symbols-outlined text-[20px]">person_add</span>
-            </div>
-            <div>
-              <h3 class="text-sm font-bold text-white leading-tight">Alta Rápida de Cliente</h3>
-              <p class="text-[11px] font-mono text-emerald-400 leading-tight">Registro directo en BD_CLIENTES y vinculación automática</p>
-            </div>
-          </div>
-          <button type="button" class="w-8 h-8 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white flex items-center justify-center transition-colors cursor-pointer text-lg font-bold" id="btnCerrarAltaCliFlotante">&times;</button>
-        </div>
+    const esquema = construirEsquemaEntidad('Clientes');
+    esquema.titulo = 'Crear Cliente';
+    esquema.textoGuardar = 'Crear Registro';
 
-        <!-- Formulario -->
-        <form id="formAltaCliFlotante" class="p-4 sm:p-5 flex flex-col gap-3 overflow-y-auto flex-1 min-h-0 bg-slate-50/50" onsubmit="return false;">
-          <div>
-            <label class="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
-              Nombre Completo <span class="text-rose-500">*</span>
-            </label>
-            <input type="text" id="swal-cli-nombre" required class="w-full text-xs px-3 py-2 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium text-slate-800" placeholder="Ej: JUAN PÉREZ">
-          </div>
+    let clienteVinculado = null;
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <div>
-              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Identificación / NIT</label>
-              <input type="text" id="swal-cli-id" class="w-full text-xs px-3 py-2 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-emerald-500 font-mono text-slate-800" placeholder="Cédula o NIT">
-            </div>
-            <div>
-              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Teléfono Principal</label>
-              <input type="text" id="swal-cli-tel" class="w-full text-xs px-3 py-2 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-emerald-500 font-mono text-slate-800" placeholder="3001234567">
-            </div>
-          </div>
-
-          <div>
-            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Dirección de Servicio</label>
-            <input type="text" id="swal-cli-dir" class="w-full text-xs px-3 py-2 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-emerald-500 text-slate-800" placeholder="Dirección o vereda / punto de referencia">
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <div>
-              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Municipio</label>
-              <input type="text" id="swal-cli-muni" class="w-full text-xs px-3 py-2 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-emerald-500 text-slate-800" placeholder="Ej: Barbosa">
-            </div>
-            <div>
-              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Zona Operativa</label>
-              <input type="text" id="swal-cli-zona" class="w-full text-xs px-3 py-2 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-emerald-500 text-slate-800" placeholder="Ej: BARBOSA / RURAL">
-            </div>
-          </div>
-
-          <div>
-            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Nodo / Torre de Cobertura (Opcional)</label>
-            <input type="text" id="swal-cli-nodo" class="w-full text-xs px-3 py-2 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-emerald-500 text-slate-800 font-mono" placeholder="Ej: NODO BARBOSA">
-          </div>
-
-          <div id="swal-cli-error" class="hidden p-2.5 rounded-xl bg-rose-50 text-rose-800 border border-rose-200 text-xs font-medium flex items-center gap-1.5">
-            <span class="material-symbols-outlined text-[16px] text-rose-600">error</span>
-            <span id="swal-cli-error-txt"></span>
-          </div>
-        </form>
-
-        <!-- Footer -->
-        <div class="p-3 px-4 sm:px-5 bg-white border-t border-slate-200 flex items-center justify-end gap-2 shrink-0">
-          <button type="button" id="btnCancelarAltaCliFlotante" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 border border-slate-200 transition-colors cursor-pointer">
-            Cancelar
-          </button>
-          <button type="button" id="btnConfirmAltaCliFlotante" class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-4 py-2 rounded-xl inline-flex items-center gap-1.5 shadow-sm transition-all active:scale-95 cursor-pointer">
-            <span class="material-symbols-outlined text-[16px]">check_circle</span>
-            <span>Guardar y Vincular</span>
-          </button>
-        </div>
-      </div>
-    `;
-
-    document.body.appendChild(wrapper);
-
-    const cerrarModal = () => wrapper.remove();
-    wrapper.querySelector('#btnCerrarAltaCliFlotante').onclick = cerrarModal;
-    wrapper.querySelector('#btnCancelarAltaCliFlotante').onclick = cerrarModal;
-    wrapper.onclick = (e) => { if (e.target === wrapper) cerrarModal(); };
-
-    const inpNom = wrapper.querySelector('#swal-cli-nombre');
-    setTimeout(() => { if (inpNom) inpNom.focus(); }, 100);
-
-    const btnConfirm = wrapper.querySelector('#btnConfirmAltaCliFlotante');
-    btnConfirm.onclick = async () => {
-      const nom = (inpNom?.value || '').trim();
-      const errBox = wrapper.querySelector('#swal-cli-error');
-      const errTxt = wrapper.querySelector('#swal-cli-error-txt');
-
-      if (!nom) {
-        if (errTxt) errTxt.textContent = 'El nombre completo es obligatorio.';
-        if (errBox) errBox.classList.remove('hidden');
-        inpNom?.focus();
-        return;
-      }
-      if (errBox) errBox.classList.add('hidden');
-
-      const datos = {
-        nombre_completo: nom,
-        identificacion: (wrapper.querySelector('#swal-cli-id')?.value || '').trim(),
-        documento: (wrapper.querySelector('#swal-cli-id')?.value || '').trim(),
-        telefono: (wrapper.querySelector('#swal-cli-tel')?.value || '').trim(),
-        direccion: (wrapper.querySelector('#swal-cli-dir')?.value || '').trim(),
-        municipio: (wrapper.querySelector('#swal-cli-muni')?.value || '').trim(),
-        zona: (wrapper.querySelector('#swal-cli-zona')?.value || '').trim(),
-        nodo: (wrapper.querySelector('#swal-cli-nodo')?.value || '').trim()
-      };
-
-      btnConfirm.disabled = true;
-      btnConfirm.innerHTML = `<span class="material-symbols-outlined text-[16px] animate-spin">sync</span><span>Registrando...</span>`;
-
+    esquema.onGuardar = async function (values) {
+      const payload = Object.assign({}, values);
+      if (typeof carga === 'function') carga(true, 'Registrando cliente en BD...');
       try {
-        const res = await api('registrarNuevoCliente', datos);
-        const cliId = res.clienteId || res.cliente?.cliente_id || ('CLI-' + Date.now().toString().slice(-4));
-        const cli = {
+        const res = await api('registrarNuevoCliente', payload);
+        const cSrv = (res && res.cliente) ? res.cliente : {};
+        const cliId = res.clienteId || cSrv.cliente_id || ('CLI-' + Date.now().toString().slice(-4));
+
+        clienteVinculado = {
           id: cliId,
           cliente_id: cliId,
-          nombre: datos.nombre_completo,
-          nombre_completo: datos.nombre_completo,
-          identificacion: datos.identificacion,
-          documento: datos.documento,
-          telefono: datos.telefono,
-          direccion: datos.direccion,
-          municipio: datos.municipio || 'Sin municipio',
-          zona: datos.zona || 'Sin zona',
-          nodo: datos.nodo || '',
+          nombre: cSrv.nombre_completo || payload.nombre_completo || '',
+          nombre_completo: cSrv.nombre_completo || payload.nombre_completo || '',
+          numero_abonado: cSrv.numero_abonado || payload.numero_abonado || '',
+          documento: cSrv.documento || payload.documento || '',
+          identificacion: cSrv.documento || payload.documento || '',
+          direccion: cSrv.direccion || payload.direccion || '',
+          municipio: cSrv.municipio || payload.municipio || 'Sin municipio',
+          zona: cSrv.zona || payload.zona || 'Sin zona',
+          telefono: cSrv.telefono || payload.telefono || '',
+          telefono_respaldo: cSrv.telefono_respaldo || payload.telefono_respaldo || '',
+          contacto_respaldo_nombre: cSrv.contacto_respaldo_nombre || payload.contacto_respaldo_nombre || '',
+          contacto_respaldo_cargo: cSrv.contacto_respaldo_cargo || payload.contacto_respaldo_cargo || '',
+          latitud: cSrv.latitud || payload.latitud || '',
+          longitud: cSrv.longitud || payload.longitud || '',
+          nodo: cSrv.nodo || payload.nodo || '',
+          tecnologia: cSrv.tecnologia || payload.tecnologia || '',
+          ancho_banda: cSrv.ancho_banda || payload.ancho_banda || '',
+          ip_wan: cSrv.ip_wan || payload.ip_wan || '',
           tipo: 'CLIENTE'
         };
 
-        cerrarModal();
-
-        if (typeof onClienteCreado === 'function') {
-          onClienteCreado(cli);
+        if (typeof invalidarCatalogosFrontend_ === 'function') {
+          invalidarCatalogosFrontend_('Clientes');
         }
-
-        if (window.Swal) {
-          Swal.mixin({ toast: true, position: 'top-end', showConfirmButton: false, timer: 3000, timerProgressBar: true })
-            .fire({ icon: 'success', title: `Cliente ${cli.nombre} (#${cli.id}) vinculado.` });
-        }
-      } catch (err) {
-        btnConfirm.disabled = false;
-        btnConfirm.innerHTML = `<span class="material-symbols-outlined text-[16px]">check_circle</span><span>Guardar y Vincular</span>`;
-        if (errTxt) errTxt.textContent = err.message || 'Error al registrar cliente';
-        if (errBox) errBox.classList.remove('hidden');
+        return res;
+      } finally {
+        if (typeof carga === 'function') carga(false);
       }
     };
+
+    const r = await FormKit.abrir(esquema, {});
+    if (r.cancelado || !clienteVinculado) return null;
+
+    if (typeof onClienteCreado === 'function') {
+      onClienteCreado(clienteVinculado);
+    }
+
+    if (window.Swal) {
+      Swal.mixin({ toast: true, position: 'top-end', showConfirmButton: false, timer: 3000, timerProgressBar: true })
+        .fire({ icon: 'success', title: `Cliente ${clienteVinculado.nombre} (#${clienteVinculado.id}) vinculado.` });
+    }
+    return clienteVinculado;
   }
 
   /**
    * Sincronización reactiva del catálogo de materiales en memoria y almacenamiento local.
    * Si se recibe un nuevo material, lo inyecta a 0 ms y gatilla sincronización de fondo con el servidor.
    */
-  function sincronizarCatalogoMaterialesFrontend_(nuevoMaterial) {
+  function sincronizarCatalogoMaterialesFrontend_(nuevoMaterial, listaBase) {
     if (!window.estado) window.estado = {};
     if (!estado.catalogos) estado.catalogos = {};
+    if (!Array.isArray(estado.catalogos.materiales) && Array.isArray(listaBase)) {
+      estado.catalogos.materiales = listaBase.slice();
+    }
     if (nuevoMaterial && (nuevoMaterial.material_id || nuevoMaterial.id)) {
       const matId = String(nuevoMaterial.material_id || nuevoMaterial.id).trim();
       if (!Array.isArray(estado.catalogos.materiales)) estado.catalogos.materiales = [];
@@ -604,10 +553,18 @@ window.ocultarPopoversActivos_ = ocultarPopoversActivos_;
       } else {
         estado.catalogos.materiales.unshift(item);
       }
+      try {
+        const stored = JSON.parse(localStorage.getItem('teleops_catalogos_v1') || '{}');
+        stored.materiales = estado.catalogos.materiales;
+        localStorage.setItem('teleops_catalogos_v1', JSON.stringify(stored));
+      } catch (_) {}
+      if (typeof window.tfRefrescarSugerenciasMateriales === 'function') {
+        window.tfRefrescarSugerenciasMateriales();
+      }
     }
     if (typeof api === 'function') {
       api('obtenerCatalogo', 'materiales', { forzar: true }).then(fresh => {
-        if (Array.isArray(fresh) && fresh.length) {
+        if (Array.isArray(fresh)) {
           estado.catalogos.materiales = fresh;
           try {
             const stored = JSON.parse(localStorage.getItem('teleops_catalogos_v1') || '{}');
@@ -616,6 +573,61 @@ window.ocultarPopoversActivos_ = ocultarPopoversActivos_;
           } catch (_) {}
           if (typeof window.tfRefrescarSugerenciasMateriales === 'function') {
             window.tfRefrescarSugerenciasMateriales();
+          }
+        }
+      }).catch(() => {});
+    }
+  }
+
+  /**
+   * Sincroniza en caliente el catálogo de actividades (baremos y catálogo Admin)
+   * en estado.catalogos, localStorage y el creador de Tickets sin bloquear la UI.
+   */
+  function sincronizarCatalogoActividadesFrontend_(nuevaActividad, listaBase) {
+    if (!window.estado) window.estado = {};
+    if (!estado.catalogos) estado.catalogos = {};
+    if (!Array.isArray(estado.catalogos.actividades) && Array.isArray(listaBase)) {
+      estado.catalogos.actividades = listaBase.slice();
+    }
+    if (nuevaActividad && (nuevaActividad.actividad_id || nuevaActividad.id)) {
+      const actId = String(nuevaActividad.actividad_id || nuevaActividad.id).trim();
+      if (!Array.isArray(estado.catalogos.actividades)) estado.catalogos.actividades = [];
+      const valorRaw = nuevaActividad.valor !== undefined ? nuevaActividad.valor : nuevaActividad.puntos;
+      const valorNum = Number(valorRaw !== undefined ? valorRaw : 0);
+      const item = {
+        actividad_id: actId,
+        nombre_actividad: String(nuevaActividad.nombre_actividad || nuevaActividad.nombre || '').trim(),
+        descripcion: String(nuevaActividad.descripcion || nuevaActividad.nombre_actividad || nuevaActividad.nombre || '').trim(),
+        tipo_entidad: String(nuevaActividad.tipo_entidad || 'CLIENTE').trim().toUpperCase(),
+        valor: isNaN(valorNum) ? 0 : valorNum,
+        activo: String(nuevaActividad.activo || 'SI').toUpperCase()
+      };
+      const idx = estado.catalogos.actividades.findIndex(a => String(a.actividad_id || a.id) === actId);
+      if (idx >= 0) {
+        estado.catalogos.actividades[idx] = Object.assign({}, estado.catalogos.actividades[idx], item);
+      } else {
+        estado.catalogos.actividades.push(item);
+      }
+      try {
+        const stored = JSON.parse(localStorage.getItem('teleops_catalogos_v1') || '{}');
+        stored.actividades = estado.catalogos.actividades;
+        localStorage.setItem('teleops_catalogos_v1', JSON.stringify(stored));
+      } catch (_) {}
+      if (typeof window.tfRefrescarActividadesTicket === 'function') {
+        window.tfRefrescarActividadesTicket();
+      }
+    }
+    if (typeof api === 'function') {
+      api('obtenerCatalogo', 'actividades', { forzar: true }).then(fresh => {
+        if (Array.isArray(fresh)) {
+          estado.catalogos.actividades = fresh;
+          try {
+            const stored = JSON.parse(localStorage.getItem('teleops_catalogos_v1') || '{}');
+            stored.actividades = fresh;
+            localStorage.setItem('teleops_catalogos_v1', JSON.stringify(stored));
+          } catch (_) {}
+          if (typeof window.tfRefrescarActividadesTicket === 'function') {
+            window.tfRefrescarActividadesTicket();
           }
         }
       }).catch(() => {});
@@ -746,6 +758,7 @@ window.ocultarPopoversActivos_ = ocultarPopoversActivos_;
   }
 
 window.sincronizarCatalogoMaterialesFrontend_ = sincronizarCatalogoMaterialesFrontend_;
+window.sincronizarCatalogoActividadesFrontend_ = sincronizarCatalogoActividadesFrontend_;
 window.abrirModalAltaMaterial = abrirModalAltaMaterial;
 window.abrirModalAltaCliente = abrirModalAltaCliente;
 </script>

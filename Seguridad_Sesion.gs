@@ -31,7 +31,7 @@ function permisosDeRol_(rol) {
     admin:     esAdm,
     bodega:    esAdm || bodega,
     campo:     esAdm || campo,
-    flota:     esAdm || ['SOPORTE', 'JEFE_SOPORTE'].includes(rol)
+    flota:     esAdm || ['SOPORTE', 'JEFE_SOPORTE', 'PROGRAMACION'].includes(rol)
   };
 }
 
@@ -69,7 +69,20 @@ function obtenerSecretoAuth_() {
 }
 
 function obtenerUsuariosActivosSesion_(forzarLive) {
-  if (!forzarLive && Array.isArray(_memUsuariosActivos_)) return _memUsuariosActivos_;
+  if (!forzarLive) {
+    if (Array.isArray(_memUsuariosActivos_)) return _memUsuariosActivos_;
+    try {
+      const cache = CacheService.getScriptCache();
+      const hit = cache ? cache.get('usr_activos_v2') : null;
+      if (hit) {
+        const parsed = JSON.parse(hit);
+        if (Array.isArray(parsed)) {
+          _memUsuariosActivos_ = parsed;
+          return parsed;
+        }
+      }
+    } catch (_) {}
+  }
 
   limpiarMemRowsCache_('Usuarios');
   limpiarMemRowsCache_('Tecnicos');
@@ -79,17 +92,31 @@ function obtenerUsuariosActivosSesion_(forzarLive) {
   (rows_('Usuarios') || []).forEach(x => {
     const em = String(x.email || '').trim().toLowerCase();
     const rol = String(x.rol || '').toUpperCase().trim();
-    const act = String(x.activo || '').trim().toUpperCase() === 'SI';
+    const act = String(x.activo || 'SI').trim().toUpperCase() !== 'NO';
     if (em && act && ROLES.includes(rol)) {
       mapa[em] = {
+        _row: x._row,
         email: em,
         nombre: x.nombre || x.email || '',
         rol: rol,
-        cedula: String(x.cedula || '').replace(/\D/g, ''),
+        cedula: String(x.cedula || x.identificacion || x.documento || '').replace(/\D/g, ''),
+        password: String(x.password || x.pin || x.clave || '').trim(),
+        pin: String(x.pin || x.password || x.clave || '').trim(),
         alerta_material_email: String(x.alerta_material_email || '').trim().toUpperCase() === 'SI' || x.alerta_material_email === true
       };
     }
   });
+
+  // 1.1 Si el usuario en Usuarios no tenía cédula, intentar heredarla de Tecnicos por email
+  try {
+    (rows_('Tecnicos') || []).forEach(t => {
+      const emT = String(t.email || '').trim().toLowerCase();
+      const cedT = String(t.cedula || '').replace(/\D/g, '');
+      if (emT && cedT && mapa[emT] && !mapa[emT].cedula) {
+        mapa[emT].cedula = cedT;
+      }
+    });
+  } catch (_) {}
 
   // 2. Personal técnico de campo registrado en Tecnicos (fuente de verdad para cuadrillas)
   (rows_('Tecnicos') || []).forEach(t => {
@@ -131,6 +158,11 @@ function obtenerUsuariosActivosSesion_(forzarLive) {
 
   const lista = Object.values(mapa);
   _memUsuariosActivos_ = lista;
+  try {
+    const cache = CacheService.getScriptCache();
+    const json = JSON.stringify(lista);
+    if (cache && json.length < 95000) cache.put('usr_activos_v2', json, 600);
+  } catch (_) {}
   return lista;
 }
 
@@ -202,8 +234,8 @@ function establecerUsuarioSesion_(identificador) {
   let rolReal = payload.rolReal;
   let rolEfectivo = payload.rolSim;
 
-  // VALIDACIÓN EN VIVO CADA VEZ: Comprobar directamente en BD que el usuario siga activo
-  const todos = obtenerUsuariosActivosSesion_(true);
+  // VALIDACIÓN EN MEMORIA / CACHÉ: evitar lecturas repetidas a Google Sheets en cada llamada API
+  const todos = obtenerUsuariosActivosSesion_(false);
   const u = buscarUsuarioEnListaSesion_(todos, emailBuscado);
   if (!u || !ROLES.includes(u.rol)) {
     _memUsuarioActivo_ = null;
@@ -246,30 +278,31 @@ function asegurarColumnaCedulaUsuarios_() {
 
 function iniciarSesionUsuario(identificador, credencial) {
   if (!identificador) throw Error('Debe ingresar un correo electrónico o cédula.');
-  asegurarColumnaCedulaUsuarios_();
   const cleanId = String(identificador).trim().toLowerCase();
   const cleanNum = cleanId.replace(/\D/g, '');
   const cleanCred = String(credencial || '').trim();
 
-  // 0. Si corresponde a un técnico inactivo en Tecnicos, alertar de inmediato
-  try {
-    const tecsTodos = rows_('Tecnicos') || [];
-    const tecInactivo = tecsTodos.find(t => {
-      const em = String(t.email || '').toLowerCase().trim();
-      const ced = String(t.cedula || '').replace(/\D/g, '');
-      const inactivo = String(t.activo || '').toUpperCase() === 'NO';
-      return inactivo && (em === cleanId || (cleanNum && ced && ced === cleanNum));
-    });
-    if (tecInactivo) {
-      throw Error('El usuario técnico (' + (tecInactivo.nombre || cleanId) + ') se encuentra inactivo en el sistema.');
-    }
-  } catch (errInac) {
-    if (errInac.message && errInac.message.includes('inactivo')) throw errInac;
-  }
-
-  // Carga unificada de usuarios y técnicos activos
-  let todos = obtenerUsuariosActivosSesion_(true);
+  // 0. Buscar primero en memoria/caché para evitar leer hojas completas en cada login
+  let todos = obtenerUsuariosActivosSesion_(false);
   let u = buscarUsuarioEnListaSesion_(todos, cleanId);
+  if (!u) {
+    try {
+      const tecsTodos = rows_('Tecnicos') || [];
+      const tecInactivo = tecsTodos.find(t => {
+        const em = String(t.email || '').toLowerCase().trim();
+        const ced = String(t.cedula || '').replace(/\D/g, '');
+        const inactivo = String(t.activo || '').toUpperCase() === 'NO';
+        return inactivo && (em === cleanId || (cleanNum && ced && ced === cleanNum));
+      });
+      if (tecInactivo) {
+        throw Error('El usuario técnico (' + (tecInactivo.nombre || cleanId) + ') se encuentra inactivo en el sistema.');
+      }
+    } catch (errInac) {
+      if (errInac.message && errInac.message.includes('inactivo')) throw errInac;
+    }
+    todos = obtenerUsuariosActivosSesion_(true);
+    u = buscarUsuarioEnListaSesion_(todos, cleanId);
+  }
 
   if (!u) {
     throw Error('El usuario (' + cleanId + ') no se encuentra registrado o activo en el sistema.');
@@ -277,8 +310,18 @@ function iniciarSesionUsuario(identificador, credencial) {
 
   let credencialValida = false;
   const cleanEmail = String(u.email || '').toLowerCase().trim();
-  const numCedU = String(u.cedula || '').replace(/\D/g, '');
-  const esTecnicoCampo = String(u.rol || '').toUpperCase() === 'TECNICO';
+  let numCedU = String(u.cedula || '').replace(/\D/g, '');
+  if (!numCedU) {
+    try {
+      const tecs = rows_('Tecnicos') || [];
+      const tec = tecs.find(t => String(t.email || '').toLowerCase().trim() === cleanEmail);
+      if (tec && tec.cedula) {
+        numCedU = String(tec.cedula).replace(/\D/g, '');
+        u.cedula = numCedU;
+      }
+    } catch (_) {}
+  }
+  const cleanNumCred = cleanCred.replace(/\D/g, '');
 
   // 1. Verificar OTP en ScriptCache (por email o por cédula)
   try {
@@ -295,23 +338,33 @@ function iniciarSesionUsuario(identificador, credencial) {
     }
   } catch (_) {}
 
-  // 2. Acceso por cédula exclusivo para técnicos de campo
-  if (!credencialValida && esTecnicoCampo && cleanCred) {
-    const numCred = cleanCred.replace(/\D/g, '');
-    if (numCedU && numCred && numCedU === numCred) credencialValida = true;
+  // 2. Acceso por Cédula registrada (Válido para TODOS los usuarios con cédula registrada en Usuarios o Técnicos)
+  if (!credencialValida && cleanNumCred) {
+    if (numCedU && numCedU === cleanNumCred) {
+      credencialValida = true;
+    }
     if (!credencialValida) {
       try {
         const tecs = rows_('Tecnicos') || [];
         const tec = tecs.find(t => String(t.email || '').toLowerCase().trim() === cleanEmail || (numCedU && String(t.cedula || '').replace(/\D/g, '') === numCedU));
         if (tec && tec.cedula) {
           const numCed = String(tec.cedula).replace(/\D/g, '');
-          if (numCed && numCred && numCed === numCred) credencialValida = true;
+          if (numCed && numCed === cleanNumCred) {
+            credencialValida = true;
+            if (!u.cedula) u.cedula = numCed;
+          }
         }
       } catch (_) {}
     }
   }
 
-  // 3. Validar con cuenta de Google activa en el navegador
+  // 3. Contraseña o PIN configurado en el registro del usuario (si existe en Usuarios)
+  if (!credencialValida && cleanCred) {
+    if (u.password && String(u.password).trim() === cleanCred) credencialValida = true;
+    if (u.pin && String(u.pin).trim() === cleanCred) credencialValida = true;
+  }
+
+  // 4. Validar con cuenta de Google activa en el navegador
   if (!credencialValida) {
     try {
       const activeGoogle = Session.getActiveUser().getEmail().toLowerCase().trim();
@@ -319,19 +372,16 @@ function iniciarSesionUsuario(identificador, credencial) {
     } catch (_) {}
   }
 
-  // 4. Contraseña configurada en el registro del usuario (si existe)
-  if (!credencialValida && cleanCred && u.password && String(u.password) === cleanCred) {
-    credencialValida = true;
-  }
-
   if (!credencialValida) {
-    throw Error(esTecnicoCampo
-      ? 'Credencial incorrecta. Digite su número de cédula o solicite un código OTP a su correo.'
-      : 'Credencial incorrecta. Solicite un código OTP a su correo para ingresar.');
+    throw Error('Credencial incorrecta. Digite su número de cédula, su contraseña o solicite un código OTP a su correo.');
   }
 
   const token = generarTokenSesion_(u.email, u.rol, u.rol);
   establecerUsuarioSesion_(token);
+  let arranque = null;
+  try {
+    if (typeof obtenerArranque === 'function') arranque = obtenerArranque(false);
+  } catch (_) {}
 
   return serializarParaCliente_({
     exito: true,
@@ -341,18 +391,22 @@ function iniciarSesionUsuario(identificador, credencial) {
       nombre: u.nombre || u.email,
       rol: u.rol,
       cedula: u.cedula || ''
-    }
+    },
+    arranque: arranque
   });
 }
 
 function solicitarCodigoAcceso(identificador) {
   if (!identificador) throw Error('Debe ingresar un correo electrónico o cédula.');
-  asegurarColumnaCedulaUsuarios_();
   const cleanId = String(identificador).trim().toLowerCase();
   const cleanNum = cleanId.replace(/\D/g, '');
 
-  let todos = obtenerUsuariosActivosSesion_(true);
+  let todos = obtenerUsuariosActivosSesion_(false);
   let u = buscarUsuarioEnListaSesion_(todos, cleanId);
+  if (!u) {
+    todos = obtenerUsuariosActivosSesion_(true);
+    u = buscarUsuarioEnListaSesion_(todos, cleanId);
+  }
 
   if (!u) {
     throw Error('El usuario (' + cleanId + ') no se encuentra registrado en el sistema.');
@@ -439,10 +493,15 @@ function simularRolAdmin(token, rolDestino) {
   }
   const nuevoToken = generarTokenSesion_(payload.email, 'ADMIN', rolUpper);
   establecerUsuarioSesion_(nuevoToken);
+  let arranque = null;
+  try {
+    if (typeof obtenerArranque === 'function') arranque = obtenerArranque(false);
+  } catch (_) {}
   return {
     exito: true,
     token: nuevoToken,
-    rol: rolUpper
+    rol: rolUpper,
+    arranque: arranque
   };
 }
 
@@ -455,7 +514,7 @@ function usuario_() {
   } catch (e) {}
   if (!email) throw Error('No fue posible obtener el correo corporativo.');
 
-  const todos = obtenerUsuariosActivosSesion_(true);
+  const todos = obtenerUsuariosActivosSesion_(false);
   const u = buscarUsuarioEnListaSesion_(todos, email);
   if (!u || !ROLES.includes(u.rol)) throw Error('Usuario (' + email + ') no autorizado o inactivo.');
 
@@ -475,7 +534,7 @@ function invalidarCacheUsuario_(email) {
   try {
     const cache = CacheService.getScriptCache();
     if (cache) {
-      const keys = ['usr_activos_v1'];
+      const keys = ['usr_activos_v2', 'usr_activos_v1'];
       if (email) keys.push('usr_act_' + String(email).trim().toLowerCase());
       cache.removeAll(keys);
     }
@@ -507,6 +566,31 @@ function audit_(u, entidad, id, accion, campo='', antes='', despues='', detalle=
     valor_nuevo: despues,
     detalle: detalle
   });
+  try { CacheService.getScriptCache().remove('version_estado'); } catch (_) {}
+}
+
+function auditLote_(u, entidad, id, accion, listaCambios, detalle='') {
+  if (!Array.isArray(listaCambios) || !listaCambios.length) return;
+  if (listaCambios.length === 1) {
+    const c = listaCambios[0];
+    audit_(u, entidad, id, accion, c.campo || '', c.antes ?? '', c.despues ?? '', detalle);
+    return;
+  }
+  const ahora = new Date();
+  const lotes = listaCambios.map(c => ({
+    cambio_id: Utilities.getUuid(),
+    fecha: ahora,
+    usuario_email: u.email,
+    entidad: entidad,
+    entidad_id: id,
+    accion: accion,
+    campo: c.campo || '',
+    valor_anterior: c.antes ?? '',
+    valor_nuevo: c.despues ?? '',
+    detalle: detalle
+  }));
+  appendLote_('Registro_Cambios', lotes);
+  try { CacheService.getScriptCache().remove('version_estado'); } catch (_) {}
 }
 
 function auditoria(buscar, desde, hasta) {

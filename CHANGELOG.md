@@ -4,6 +4,35 @@
 
 ---
 
+## [TANDA 184 - Nov 2026] - VERSIÓN 81: REPOBLACIÓN DE BASE DE DATOS DESDE FRECUENCIA OCATICS.XLSX
+- **Extracción Integral y Homologación de 209 Radioenlaces:**
+  - Procesamiento automatizado de 19 hojas de `tools/FRECUENCIA OCATICS.xlsx` homologadas a torres oficiales en `Infraestructura`.
+  - Rescate de modelos de radios en `TORRE ANDES` (`ROCKET PRISMA 5AC`, `POWERBEAM 5 AC`, etc.).
+  - Esquema estricto de 12 columnas canónicas sin columna obsoleta `azimut`.
+  - Implementación de script masivo atómico `poblarHojaFrecuenciasDesdeExcelOriginal()` en `Migraciones_PoblacionFrecuencias.gs` con `conLock_()` y purga de cachés.
+
+---
+
+## [TANDA 183 - Nov 2026] - VERSIÓN 80: REEMPLAZO DE DESACTIVAR AP POR ELIMINAR AP DEFINITIVO
+- **Sustitución de Desactivar por Eliminar AP:**
+  - Se eliminó el botón de apagar/desactivar radio (`bolt`/`power_settings_new`) en las tarjetas de radioenlaces y se incorporó el botón de **Eliminar Radio AP** (`delete`) con confirmación segura SweetAlert2.
+  - En el formulario modal de AP, se eliminó el selector confuso de "Estado Operativo" y se añadió el botón rojo **Eliminar AP** al editar un enlace existente.
+  - Implementado endpoint transaccional `eliminarRadioAP(frecuenciaId)` en `Modulo_Frecuencias.gs` con bloqueo atómico `conLock_()`, remoción física de fila (`deleteRow`) y purga de cachés de servidor.
+  - Registrado `eliminarRadioAP` en `API_PUBLICA_` de `Core.gs`.
+
+---
+
+## [TANDA 182 - Nov 2026] - VERSIÓN 79: SANEAMIENTO ESQUEMA RF — ELIMINACIÓN DE AZIMUT Y PRESERVACIÓN DE REFERENCIA
+- **Deprecación y Eliminación de Columna Obsoleta `azimut`:**
+  - Auditoría demostró que `azimut` estaba 99.6% vacía (225/226 registros sin datos) y no tenía campo en formulario modal ni era utilizada por el motor de colisiones espectrales.
+  - Actualizado `HEADERS.Frecuencias_Nodos` en `Core.gs` reduciendo el esquema a 12 columnas canónicas.
+  - Actualizado `Modulo_Frecuencias.gs` (`guardarFrecuenciaNodo`) eliminando el campo posicional de inserción/actualización.
+  - Implementado saneamiento automático e idempotente en `asegurarHojaFrecuencias_` y migración manual `migrarEliminarColumnaAzimutFrecuencias()` en `Migraciones_Schema.gs` para eliminar la columna en la hoja viva sin desfases de índices.
+- **Preservación Canónica de `referencia_equipo`:**
+  - Mantenida intacta la columna `referencia_equipo` en `Core.gs`, `Consultas_Catalogos.gs`, `Modulo_Frecuencias.gs`, `Views_Frecuencias_Logica.js.html` y `Views_Frecuencias_Nodos.html` para trazabilidad de hardware de radios (MikroTik, Ubiquiti, etc.).
+
+---
+
 ## [TANDA 175 - Nov 2026] - VERSIÓN 62 EN PRODUCCIÓN OPERATIVA
 - **Despliegue Operativo Global (v62):**
   - Desplegado a la versión operativa `v62` en Google Apps Script (`AKfycby_X4bT2HQ1S3m6lN8Bu98tHiU7kMUgQd6Vr5i3nBBEvHX-bLPd5I7ubFpFq604Abl_BA` y `AKfycbwLVpwozFEdg9TI9lj7yHtzc2K3gJluSFOGApryHwxrmmoAFeYI0l7tDSXUc0DqyKRyVw`).

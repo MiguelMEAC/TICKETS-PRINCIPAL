@@ -5,7 +5,7 @@
 
 function cerrarTicket(d) {
   return conLock_(() => {
-    const u = permitir_(['ADMIN','SOPORTE','NOC','JEFE_SOPORTE','JEFE_NOC','PROGRAMACION']);
+    const u = permitir_(['ADMIN','JEFE_SOPORTE','JEFE_NOC','PROGRAMACION']);
     const ticket = rows_('Tickets').find(x => x.ticket_id === d.ticketId);
     if (!ticket) throw Error('Ticket no cerrable.');
     // B1.4: el flujo obliga a pasar por 'Auditar' antes de 'Cerrado' (solo ADMIN exenta).
@@ -106,9 +106,10 @@ function cancelarTicketAdmin(ticketId, motivo, evidencias) {
     const ticket = rows_('Tickets').find(t => t.ticket_id === ticketId);
     if (!ticket) throw new Error('Ticket no encontrado.');
     const urls = guardarEvidencias_(Array.isArray(evidencias) ? evidencias : [], ticketId);
-    update_('Tickets', ticket._row, { estado: 'Cancelado', actualizado_por: usuario.email, fecha_actualizacion: new Date() });
+    update_('Tickets', ticket._row, { estado: 'Cancelado', puntos_otorgados: 0, actualizado_por: usuario.email, fecha_actualizacion: new Date() });
     append_('Asignaciones', { asignacion_id: Utilities.getUuid(), ticket_id: ticketId, evento: 'CANCELACION_ADMIN', fecha_programada: '', hora_programada: '', tecnico_id: '', tecnico_nombre: '', estado_visita: 'Cancelado', observacion: motivo || '', puntos_otorgados: 0, evidencias_url: urls.join('\n'), creado_por: usuario.email, fecha_registro: new Date() });
     audit_(usuario, 'Tickets', ticketId, 'CANCELACION_ADMIN', 'estado', ticket.estado, 'Cancelado', motivo || 'Cancelación administrativa');
+    invalidarPuntajesTecnicos_();
     invalidarCacheProgramacion_();
     return { ok: true };
   });
@@ -218,7 +219,7 @@ function aprobarTicketJefe(ticketId, puntos, feedback) {
       entidadObj = rows_('Escuelas').find(e => normId(e.codigo_dane || e.escuela_id) === normId(ticket.entidad_id));
     }
     let pts = calcularPuntosTipologia_(tip, ticket.tipo_ticket, entidadObj);
-    if (puntos !== undefined && puntos !== null && puntos !== '') {
+    if (pts > 0 && puntos !== undefined && puntos !== null && puntos !== '') {
       const ptsReq = Number(puntos);
       if (!Number.isNaN(ptsReq) && ptsReq >= 0) pts = ptsReq;
     }
@@ -268,7 +269,7 @@ function aprobarTicketJefe(ticketId, puntos, feedback) {
 //   El ticket pasa a estado PENDIENTE_REPROGRAMACION.
 //   Se congela/preserva el intento previo en Asignaciones con la fecha, técnico asignado y motivo.
 //   Al reprogramar, se genera un NUEVO registro de asignación sin sobreescribir ni borrar los anteriores.
-function rechazarTicketJefe(ticketId, motivo, evidenciasUrl, tipoRechazo) {
+function rechazarTicketJefe(ticketId, motivo, evidenciasUrl, tipoRechazo, archivos) {
   return conLock_(() => {
     const u = permitir_(['ADMIN','JEFE_SOPORTE','JEFE_NOC','PROGRAMACION']);
     const ticket = rows_('Tickets').find(x => x.ticket_id === ticketId);
@@ -291,6 +292,20 @@ function rechazarTicketJefe(ticketId, motivo, evidenciasUrl, tipoRechazo) {
       }
     }
 
+    // Subida opcional de archivos de soporte a Google Drive en la carpeta del ticket
+    let urlsArchivos = '';
+    if (Array.isArray(archivos) && archivos.length > 0) {
+      try {
+        const guardadas = guardarEvidencias_(archivos, ticket);
+        if (guardadas && guardadas.length) {
+          urlsArchivos = guardadas.join('\n');
+        }
+      } catch (errArc) {
+        Logger.log('[-] Error subiendo evidencias de rechazo a Drive: ' + errArc.message);
+      }
+    }
+    const evFinal = [evidenciasUrl, urlsArchivos, ticket.evidencias_url].filter(Boolean).join('\n');
+
     const evento = esDocumental ? 'RECHAZO_DOCUMENTAL' : 'RECHAZO_ACTIVIDAD_INCOMPLETA';
     const prefijoObs = esDocumental
       ? '[RECHAZO DOCUMENTAL / FALTA EVIDENCIA - DEVOLUCIÓN A SOPORTE]: '
@@ -300,6 +315,7 @@ function rechazarTicketJefe(ticketId, motivo, evidenciasUrl, tipoRechazo) {
     // Actualizar estado del ticket
     update_('Tickets', ticket._row, {
       estado: estadoDestino,
+      evidencias_url: evFinal,
       actualizado_por: u.email,
       fecha_actualizacion: new Date()
     });
@@ -317,7 +333,7 @@ function rechazarTicketJefe(ticketId, motivo, evidenciasUrl, tipoRechazo) {
       estado_visita: estadoDestino,
       observacion: obsFinal,
       puntos_otorgados: 0,
-      evidencias_url: evidenciasUrl || '',
+      evidencias_url: [evidenciasUrl, urlsArchivos].filter(Boolean).join('\n'),
       creado_por: u.email,
       fecha_registro: new Date()
     });
@@ -405,11 +421,15 @@ function cambiarEstadoTicketAdmin(ticketId, nuevoEstado, motivo) {
     if (!nuevoEstado) throw new Error('El nuevo estado es obligatorio.');
     validarTransicion(ticket.estado, nuevoEstado, 'ADMIN');
 
-    update_('Tickets', ticket._row, {
+    const cambiosEst = {
       estado: nuevoEstado,
       actualizado_por: u.email,
       fecha_actualizacion: new Date()
-    });
+    };
+    if (String(nuevoEstado).trim().toUpperCase() === 'CANCELADO') {
+      cambiosEst.puntos_otorgados = 0;
+    }
+    update_('Tickets', ticket._row, cambiosEst);
 
     append_('Asignaciones', {
       asignacion_id: Utilities.getUuid(),
@@ -428,6 +448,7 @@ function cambiarEstadoTicketAdmin(ticketId, nuevoEstado, motivo) {
     });
 
     audit_(u, 'Tickets', ticket.ticket_id, 'CAMBIO_ESTADO_ADMIN', 'estado', ticket.estado, nuevoEstado, motivoTxt);
+    invalidarPuntajesTecnicos_();
     invalidarCacheProgramacion_();
     return { ok: true };
   });
@@ -441,7 +462,8 @@ function actualizarPrioridadTicketsLote(ticketIds, nuevaPrioridad, motivo) {
   return conLock_(() => {
     const u = permitir_(['ADMIN']);
     if (!Array.isArray(ticketIds) || !ticketIds.length) throw new Error('No se especificaron tickets para actualizar.');
-    const prioValida = ['Alta', 'Media', 'Baja'].find(p => p.toLowerCase() === String(nuevaPrioridad || '').trim().toLowerCase());
+    const normP = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+    const prioValida = ['Crítica', 'Alta', 'Media', 'Baja'].find(p => normP(p) === normP(nuevaPrioridad));
     if (!prioValida) throw new Error('Prioridad no válida: ' + nuevaPrioridad);
 
     const todosTickets = rows_('Tickets');

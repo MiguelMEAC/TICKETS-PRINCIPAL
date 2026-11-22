@@ -3,5 +3,12 @@
 !*.gs
 !*.html
 scratch*
-scratch_*
+scratch/**
+tools/**
+capturas/**
+docs/**
+data/**
+*.md
+*.py
+*.json
 !appsscript.json

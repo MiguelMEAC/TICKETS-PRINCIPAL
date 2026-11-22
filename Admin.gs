@@ -130,17 +130,19 @@ function obtenerIndiceEntidadAdmin(entidad) {
   if (!config) throw new Error('Entidad administrativa inválida.');
 
   const cacheKey = 'indice_' + entidad;
-  let cache = null;
-  try { cache = CacheService.getScriptCache(); } catch (e) { cache = null; }
-  if (cache) {
-    try {
-      const hit = cache.get(cacheKey);
+  try {
+    if (typeof cacheGetGrandes_ === 'function') {
+      const hit = cacheGetGrandes_(cacheKey);
+      if (hit && Array.isArray(hit.indices)) return serializarParaCliente_(hit);
+    } else {
+      const cache = CacheService.getScriptCache();
+      const hit = cache ? cache.get(cacheKey) : null;
       if (hit) {
         const parsed = JSON.parse(hit);
         if (parsed && Array.isArray(parsed.indices)) return serializarParaCliente_(parsed);
       }
-    } catch (e) {}
-  }
+    }
+  } catch (e) {}
 
   // Construcción del índice en UNA sola pasada sobre la única lectura de la hoja.
   const registros = rows_(entidad);
@@ -162,13 +164,11 @@ function obtenerIndiceEntidadAdmin(entidad) {
 
   const salida = { indices: indices, metadatos: metadatosDeIndices_(indices) };
 
-  if (cache) {
-    try {
-      const json = JSON.stringify(salida);
-      // CacheService admite máx. 100KB por entrada: si se pasa, se ignora (se sirven datos frescos).
-      if (json.length < 100000) cache.put(cacheKey, json, 1800);
-    } catch (e) {}
-  }
+  try {
+    if (typeof cachePutGrandes_ === 'function') {
+      cachePutGrandes_(cacheKey, salida, 1800);
+    }
+  } catch (e) {}
 
   return serializarParaCliente_(salida);
 }
@@ -208,11 +208,28 @@ function reportePuntosTecnicos(filtros) {
     };
   });
 
-  // 2. Acumular eventos de cierre con puntos auditados desde Asignaciones
-  const asigs = rows_('Asignaciones');
-  for (let i = 0; i < asigs.length; i++) {
+  // Mapa de tickets vigentes en estado Cerrado (excluye Cancelados, reabiertos e Internos Regla #7)
+  const todosTickets = rows_('Tickets') || [];
+  const ticketsCerradosMap = {};
+  for (let i = 0; i < todosTickets.length; i++) {
+    const tk = todosTickets[i];
+    if (!tk || !tk.ticket_id) continue;
+    const estU = String(tk.estado || tk.Estado || '').trim().toUpperCase();
+    const tipoU = String(tk.tipo_ticket || '').trim().toUpperCase();
+    const idStr = String(tk.ticket_id).trim();
+    if (estU === 'CERRADO' && tipoU !== 'INTERNO' && !idStr.toUpperCase().startsWith('INT')) {
+      ticketsCerradosMap[idStr] = tk;
+    }
+  }
+
+  // 2. Acumular eventos de cierre con puntos auditados desde Asignaciones (orden inverso para deduplicar al cierre más reciente)
+  const asigs = rows_('Asignaciones') || [];
+  const cierresVistos = {};
+  for (let i = asigs.length - 1; i >= 0; i--) {
     const a = asigs[i];
     if (!['CIERRE', 'CIERRE_AUDITADO'].includes(a.evento)) continue;
+    const tkId = String(a.ticket_id || '').trim();
+    if (!tkId || !ticketsCerradosMap[tkId]) continue;
     const pto = Number(a.puntos_otorgados || 0);
     if (pto <= 0) continue;
     if (desde || hasta) {
@@ -223,6 +240,9 @@ function reportePuntosTecnicos(filtros) {
     }
     const aId = String(a.tecnico_id || '').trim();
     const aNom = String(a.tecnico_nombre || '').trim();
+    const claveDedup = tkId + '|' + (aId || aNom.toLowerCase());
+    if (cierresVistos[claveDedup]) continue;
+    cierresVistos[claveDedup] = true;
 
     let target = null;
     if (aId && acumulado[aId]) {
@@ -277,14 +297,30 @@ function detalleLiquidacionTecnico(tecnicoId, filtros) {
   const tecIdStr = String(tecnicoId || '').trim();
   const tecNomStr = String(filtros.tecnicoNombre || '').trim().toLowerCase();
 
-  const asigs = rows_('Asignaciones');
-  const asignaciones = [];
-  const ticketIdsNecesarios = new Set();
+  const todosTickets = rows_('Tickets') || [];
+  const ticketsCerradosMap = {};
+  for (let i = 0; i < todosTickets.length; i++) {
+    const tk = todosTickets[i];
+    if (!tk || !tk.ticket_id) continue;
+    const estU = String(tk.estado || tk.Estado || '').trim().toUpperCase();
+    const tipoU = String(tk.tipo_ticket || '').trim().toUpperCase();
+    const idStr = String(tk.ticket_id).trim();
+    if (estU === 'CERRADO' && tipoU !== 'INTERNO' && !idStr.toUpperCase().startsWith('INT')) {
+      ticketsCerradosMap[idStr] = tk;
+    }
+  }
 
-  for (let i = 0; i < asigs.length; i++) {
+  const asigs = rows_('Asignaciones') || [];
+  const asignaciones = [];
+  const cierresVistos = {};
+
+  for (let i = asigs.length - 1; i >= 0; i--) {
     const a = asigs[i];
     if (!['CIERRE', 'CIERRE_AUDITADO'].includes(a.evento)) continue;
     if (Number(a.puntos_otorgados || 0) <= 0) continue;
+    const tkId = String(a.ticket_id || '').trim();
+    if (!tkId || !ticketsCerradosMap[tkId]) continue;
+
     const matchId = tecIdStr && String(a.tecnico_id) === tecIdStr;
     const matchNom = tecNomStr && String(a.tecnico_nombre || '').toLowerCase() === tecNomStr;
     if (!matchId && !matchNom) continue;
@@ -296,28 +332,23 @@ function detalleLiquidacionTecnico(tecnicoId, filtros) {
       if (hasta && f > hasta) continue;
     }
 
+    const aId = String(a.tecnico_id || '').trim();
+    const aNom = String(a.tecnico_nombre || '').trim().toLowerCase();
+    const claveDedup = tkId + '|' + (aId || aNom);
+    if (cierresVistos[claveDedup]) continue;
+    cierresVistos[claveDedup] = true;
+
     asignaciones.push(a);
-    if (a.ticket_id) ticketIdsNecesarios.add(String(a.ticket_id).trim());
   }
 
-  // Búsqueda selectiva en Tickets únicamente para los ticket_id que pertenecen al técnico
-  const ticketsMap = {};
-  if (ticketIdsNecesarios.size > 0) {
-    const todosTickets = rows_('Tickets');
-    for (let i = 0; i < todosTickets.length; i++) {
-      const t = todosTickets[i];
-      if (t && t.ticket_id && ticketIdsNecesarios.has(String(t.ticket_id).trim())) {
-        ticketsMap[t.ticket_id] = t;
-        if (Object.keys(ticketsMap).length >= ticketIdsNecesarios.size) break; // Terminar tan pronto se localicen todos
-      }
-    }
-  }
+  const ticketsMap = ticketsCerradosMap;
 
   let nombreTecnicoOficial = filtros.tecnicoNombre || '';
   if (asignaciones.length > 0 && asignaciones[0].tecnico_nombre) {
     nombreTecnicoOficial = asignaciones[0].tecnico_nombre;
   } else if (tecIdStr) {
-    const tecRow = rows_('Tecnicos').find(t => String(t.tecnico_id) === tecIdStr);
+    const tecsCat = (typeof catalogoActivo_ === 'function' ? catalogoActivo_('Tecnicos') : null) || rows_('Tecnicos') || [];
+    const tecRow = tecsCat.find(t => String(t.tecnico_id) === tecIdStr) || (rows_('Tecnicos') || []).find(t => String(t.tecnico_id) === tecIdStr);
     if (tecRow && tecRow.nombre) nombreTecnicoOficial = tecRow.nombre;
   }
 
@@ -397,7 +428,7 @@ function guardarEntidadAdmin(entidad, datos) {
         }
       });
       if (entidad === 'Tecnicos' && datos.email) precargarUsuarioTecnico_(datos.email, datos.nombre || existente.nombre);
-      if (entidad === 'Usuarios' && typeof invalidarCacheUsuario_ === 'function') {
+      if ((entidad === 'Usuarios' || entidad === 'Tecnicos') && typeof invalidarCacheUsuario_ === 'function') {
         invalidarCacheUsuario_(datos.email || existente.email);
       }
       
@@ -418,7 +449,7 @@ function guardarEntidadAdmin(entidad, datos) {
     append_(entidad, datos);
     audit_(usuario, entidad, datos[clave], 'CREACION_ADMIN', '', '', '', datos.motivo || 'Creación administrativa');
     if (entidad === 'Tecnicos' && datos.email) precargarUsuarioTecnico_(datos.email, datos.nombre);
-    if (entidad === 'Usuarios' && typeof invalidarCacheUsuario_ === 'function') {
+    if ((entidad === 'Usuarios' || entidad === 'Tecnicos') && typeof invalidarCacheUsuario_ === 'function') {
       invalidarCacheUsuario_(datos.email);
     }
     invalidarCacheEntidad_(entidad);
@@ -461,10 +492,19 @@ function listarEntidadAdminPaginado(entidad, opciones) {
   const especifico = String(op.especifico || '').toUpperCase().trim();
   const inactivos = !!op.inactivos;
 
-  // 1. UNA sola lectura en memoria a través de rows_ (con memoización de ejecución).
-  let registros = rows_(entidad);
+  // 1. Lectura cacheada por fragmentos (>100KB) o en memoria de ejecución vía rows_().
+  let registros = (typeof _memRowsCache_ !== 'undefined' && _memRowsCache_[entidad])
+    ? _memRowsCache_[entidad]
+    : (typeof cacheGetGrandes_ === 'function' ? cacheGetGrandes_('rows_admin_v1_' + entidad) : null);
+  if (!Array.isArray(registros)) {
+    registros = rows_(entidad);
+    if (Array.isArray(registros) && registros.length > 0 && typeof cachePutGrandes_ === 'function') {
+      cachePutGrandes_('rows_admin_v1_' + entidad, registros, 600);
+    }
+  }
+  registros = Array.isArray(registros) ? registros.slice() : [];
 
-  if (!registros || registros.length === 0) {
+  if (registros.length === 0) {
     return serializarParaCliente_({ registros: [], total: 0, limite: limite, pagina: 1, paginas: 1, zonas: [], municipios: [], especificos: [], esRecientes: true });
   }
 

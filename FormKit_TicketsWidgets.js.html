@@ -1,3 +1,27 @@
+<style id="teleops-nueva-orden-styles">
+  #modalNuevaOrdenStitch { position: fixed; inset: 0; z-index: 9500; background: rgba(11, 19, 43, 0.72); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; padding: 12px; }
+  .st-modal-shell { width: 100%; max-width: 1060px; max-height: 92vh; background: #F4F6F9; border-radius: 16px; border: 1px solid #cbd5e1; box-shadow: 0 24px 55px rgba(11, 19, 43, 0.30); display: flex; flex-direction: column; overflow: hidden; text-align: left; }
+  .st-header-navy { background: #0B132B; color: #ffffff; padding: 11px 18px; border-bottom: 1px solid #1e293b; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-shrink: 0; }
+  .st-ctx-bar { background: #ffffff; border-bottom: 1px solid #e2e8f0; padding: 8px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0; }
+  .st-seg { display: inline-flex; align-items: center; gap: 2px; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 8px; padding: 2px; }
+  .st-seg-btn { border: none; background: transparent; color: #475569; font-size: 11px; font-weight: 600; padding: 4px 9px; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; transition: all .12s; }
+  .st-seg-btn:hover { color: #0f172a; }
+  .st-seg-btn.active-navy { background: #0B132B; color: #ffffff; box-shadow: 0 1px 2px rgba(0,0,0,0.12); }
+  .st-seg-btn.active-orange { background: #FF5E14; color: #ffffff; box-shadow: 0 1px 2px rgba(255,94,20,0.28); }
+  .st-seg-btn.active-white { background: #ffffff; color: #0B132B; border: 1px solid #cbd5e1; box-shadow: 0 1px 2px rgba(0,0,0,0.06); }
+  .st-seg-btn.active-amber { background: #ffffff; color: #b45309; border: 1px solid #fcd34d; }
+  .st-seg-btn.active-high { background: #f59e0b; color: #ffffff; }
+  .st-seg-btn.active-crit { background: #e11d48; color: #ffffff; }
+  .st-body-scroll { padding: 14px 16px; overflow-y: auto; flex: 1 1 auto; min-height: 0; }
+  .st-bento-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+  @media (min-width: 1024px) { .st-bento-grid { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: start; } }
+  .st-card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 13px 14px; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); }
+  .st-pill { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 8px; border: 1px solid #cbd5e1; background: #ffffff; color: #334155; font-size: 11.5px; font-weight: 600; cursor: pointer; transition: all .12s; }
+  .st-pill:hover { border-color: #94a3b8; background: #f8fafc; }
+  .st-pill.active-navy { background: #0B132B; color: #ffffff; border-color: #0B132B; }
+  .st-pill.active-orange { background: #FF5E14; color: #ffffff; border-color: #FF5E14; }
+  .st-footer { background: #ffffff; border-top: 1px solid #e2e8f0; padding: 10px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; flex-shrink: 0; }
+</style>
 <script>
 /**
  * FormKit_TicketsWidgets.js.html — Componentes FormKit especializados para Tickets (V8).
@@ -31,7 +55,7 @@
       if (sede) return sede;
       if (x.nombre && String(x.nombre).trim()) {
         const n = String(x.nombre).trim();
-        return n.includes(' - ') ? n.split(' - ')[1].trim() : n;
+        return n.includes(' - ') ? n.split(' - ').slice(1).join(' - ').trim() : n;
       }
       return est || String(x.nombre_escuela || '');
     }
@@ -524,23 +548,56 @@
     if (!estado.catalogos) estado.catalogos = {};
     if (cats.actividades && !estado.catalogos.actividades) estado.catalogos.actividades = cats.actividades;
 
-    // Sincronización obligatoria para garantizar materiales dinámicos siempre frescos
+    // Sincronización obligatoria para garantizar materiales y actividades siempre frescos desde BD
+    const guardarCatEnStorage_ = (campo, lista) => {
+      try {
+        const stored = JSON.parse(localStorage.getItem('teleops_catalogos_v1') || '{}');
+        stored[campo] = lista;
+        localStorage.setItem('teleops_catalogos_v1', JSON.stringify(stored));
+      } catch (_) {}
+    };
+
     if (!Array.isArray(estado.catalogos.materiales) || !estado.catalogos.materiales.length) {
       try {
         const fresh = await api('obtenerCatalogo', 'materiales', { forzar: true });
         if (Array.isArray(fresh)) {
           estado.catalogos.materiales = fresh;
           cats.materiales = fresh;
+          guardarCatEnStorage_('materiales', fresh);
         }
       } catch (_) {}
     } else {
       cats.materiales = estado.catalogos.materiales;
       api('obtenerCatalogo', 'materiales', { forzar: true }).then(fresh => {
-        if (Array.isArray(fresh) && fresh.length) {
+        if (Array.isArray(fresh)) {
           estado.catalogos.materiales = fresh;
           cats.materiales = fresh;
+          guardarCatEnStorage_('materiales', fresh);
           if (typeof window.tfRefrescarSugerenciasMateriales === 'function') {
             window.tfRefrescarSugerenciasMateriales();
+          }
+        }
+      }).catch(() => {});
+    }
+
+    if (!Array.isArray(estado.catalogos.actividades) || !estado.catalogos.actividades.length) {
+      try {
+        const freshActs = await api('obtenerCatalogo', 'actividades', { forzar: true });
+        if (Array.isArray(freshActs)) {
+          estado.catalogos.actividades = freshActs;
+          cats.actividades = freshActs;
+          guardarCatEnStorage_('actividades', freshActs);
+        }
+      } catch (_) {}
+    } else {
+      cats.actividades = estado.catalogos.actividades;
+      api('obtenerCatalogo', 'actividades', { forzar: true }).then(freshActs => {
+        if (Array.isArray(freshActs)) {
+          estado.catalogos.actividades = freshActs;
+          cats.actividades = freshActs;
+          guardarCatEnStorage_('actividades', freshActs);
+          if (typeof window.tfRefrescarActividadesTicket === 'function') {
+            window.tfRefrescarActividadesTicket();
           }
         }
       }).catch(() => {});
@@ -556,164 +613,1830 @@
     }
     const esModoEdicion = !!(tEdit && (tEdit.ticket_id || tEdit.ticketId));
 
-    // --- FLUJO 1: MODO EDICIÓN ADMINISTRATIVA ---
-    if (esModoEdicion) {
-      const esquema = construirEsquemaEditarTicket(tEdit, cats);
-      esquema.onGuardar = async function (values) {
-        const v = values;
-        const esInt = v.tipoTicket === 'INTERNO';
-        let entId = '';
-        if (!esInt) {
-          if (v.entidad && typeof v.entidad === 'object') {
-            const idKey = (typeof TF_ID_ENTIDAD !== 'undefined' && TF_ID_ENTIDAD[v.tipoEntidad]) ? TF_ID_ENTIDAD[v.tipoEntidad] : 'cliente_id';
-            entId = v.entidad.id || v.entidad[idKey] || v.entidad.cliente_id || v.entidad.escuela_id || v.entidad.infra_id || '';
-          } else if (v.entidad) {
-            entId = String(v.entidad);
-          } else {
-            entId = tEdit.entidad_id || '';
-          }
+    // --- FLUJO UNIFICADO STITCH (Creación y Edición) ---
+    return abrirModalNuevaOrdenStitch_(cats, esModoEdicion ? tEdit : null);
+  }
+
+  // =========================================================================
+  // MOTOR DE NUEVA ORDEN COMPACTA STITCH (3 MATRICES + DB REAL + RETIRO BODEGA)
+  // =========================================================================
+  const ST_NOMBRES_CORTOS_BD = {
+    'MANTENIMIENTO CORRECTIVO ESCUELA': 'Correctivo Rural',
+    'MANTENIMIENTO CORRECTIVO ESCUELA URBANA': 'Correctivo Urbano',
+    'MANTENIMIENTO PREVENTIVO ESCUELA': 'Preventivo',
+    'INSTALACION ESCUELA': 'Instalación',
+    'TRASLADO ESCUELA': 'Traslado',
+    'DESINSTALAR ESCUELA': 'Desinstalación',
+    'MATENIMIENTO CORRECTIVO CLIENTE': 'Correctivo Radio',
+    'MANTENIMIENTO CORRECTIVO CLIENTE': 'Correctivo Radio',
+    'MANTENIMIENTO CORRECTIVO CLIENTE FIBRA OPTICA': 'Correctivo Fibra',
+    'MANTENIMIENTO PREVENTIVO CLIENTE': 'Preventivo Radio',
+    'MANTENIMIENTO PREVENTIVO CLIENTE FIBRA OPTICA': 'Preventivo Fibra',
+    'INSTALACION CLIENTE RADIO': 'Instalación Radio',
+    'INSTALACION CLIENTE FIBRA OPTICA': 'Instalación Fibra',
+    'INSTALACION CLIENTES RADIO REFERIDO': 'Instalación Referido',
+    'INSTALACION CLIENTE CORPORATIVO': 'Instalación Corp.',
+    'TRASLADO CLIENTE RADIO': 'Traslado Radio',
+    'TRASLADO CLIENTE FIBRA': 'Traslado Fibra',
+    'TRASLADO CLIENTE CORPORATIVO': 'Traslado Corp.',
+    'DESINSTALACION CLIENTE RADIO': 'Retiro Radio',
+    'DESINSTALACION CLIENTE FIBRA': 'Retiro Fibra',
+    'DESINSTALACION CLIENTE CORPORATIVO': 'Retiro Corp.',
+    'DESINSTALAR FIBRA TRONCAL': 'Retiro Troncal',
+    'MATENIMIENTO CORRECTIVO INFRAESTRUCTURA': 'Correctivo Nodo',
+    'MANTENIMIENTO CORRECTIVO INFRAESTRUCTURA': 'Correctivo Nodo',
+    'MANTENIMIENTO PREVENTIVO INFRAESTRUCTURA': 'Preventivo Nodo',
+    'INSTALACION INFRAESTRUCTURA': 'Instalación Nodo',
+    'INSTALACION FIBRA TRONCAL': 'Fibra Troncal',
+    'DESINSTALACION INFRAESTRUCTURA': 'Desmonte Nodo',
+    'CITA MEDICA': 'Cita Médica',
+    'MANTENIMIENTO DE VEHICULO (MOTO / CARRO)': 'Mant. Vehículo',
+    'LOGISTICA Y ENVIO / RECOGIDA DE ENCOMIENDAS': 'Encomiendas',
+    'DILIGENCIAS ADMINISTRATIVAS / CORRESPONSAL BANCARIO': 'Diligencia Admin.',
+    'ESTUDIO DE FACTIBILIDAD / VIABILIDAD TECNICA EN SITIO': 'Viabilidad Sitio'
+  };
+
+  function sintetizarNombreActividadDB_(nombreRaw) {
+    const clean = String(nombreRaw || '').replace(/\s+/g, ' ').trim();
+    const upper = clean.toUpperCase();
+    if (ST_NOMBRES_CORTOS_BD[upper]) return ST_NOMBRES_CORTOS_BD[upper];
+    const sinParen = clean.replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
+    const palabrasRaw = sinParen.split(' ').filter(Boolean);
+    const sinSufijo = palabrasRaw.length >= 3
+      ? sinParen.replace(/\s+(?:(?:DE|EN|PARA)\s+)?(?:ESCUELAS?|CLIENTES?|INFRAESTRUCTURA)\s*$/i, '').trim()
+      : sinParen;
+    const compacto = (sinSufijo || clean).replace(/^MAT?ENIMIENTO\b/i, 'Mant.');
+    const titulo = compacto
+      .split(' ')
+      .filter(Boolean)
+      .slice(0, 4)
+      .map(w => (w === 'Mant.' ? 'Mant.' : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()))
+      .join(' ');
+    return titulo.length > 30 ? titulo.slice(0, 29).trim() + '…' : (titulo || clean.slice(0, 30));
+  }
+  window.sintetizarNombreActividadDB_ = sintetizarNombreActividadDB_;
+
+  const ST_CAUSAS_LIST = [
+    // ESCUELAS — OPERATIVO
+    { id: 'esc_falla_electrica', dominio: 'ESCUELA', modo: 'operativo', tag: 'PWR', cls: 'bg-amber-100 text-amber-800 border-amber-200', label: 'Falla Eléctrica', hint: 'Sede alarmada, PoE quemado o descarga eléctrica' },
+    { id: 'esc_zona_wifi_cambium', dominio: 'ESCUELA', modo: 'operativo', tag: 'WIFI', cls: 'bg-blue-100 text-blue-800 border-blue-200', label: 'Zona Cambium', hint: 'Cambium E510 sin LAN, flapeando o sin WiFi' },
+    { id: 'esc_mikrotik_corto', dominio: 'ESCUELA', modo: 'operativo', tag: 'HW', cls: 'bg-purple-100 text-purple-700 border-purple-200', label: 'MikroTik Dañada', hint: 'Puertos en corto, bloqueada o quemada' },
+    { id: 'esc_senial_poda', dominio: 'ESCUELA', modo: 'operativo', tag: 'RF', cls: 'bg-emerald-100 text-emerald-800 border-emerald-200', label: 'Alineación / Poda', hint: 'Señal baja -75 a -91 dBm o desalineamiento' },
+    { id: 'esc_antena_sin_lan', dominio: 'ESCUELA', modo: 'operativo', tag: 'LAN', cls: 'bg-rose-100 text-rose-800 border-rose-200', label: 'Sin LAN / UTP', hint: 'Negociando a 10 Mbps, cable trozado o RJ45 sulfatado' },
+    { id: 'esc_instalacion_sede', dominio: 'ESCUELA', modo: 'operativo', tag: 'NEW', cls: 'bg-teal-100 text-teal-800 border-teal-200', label: 'Instalación Sede', hint: 'Montaje completo de sede nueva o reinstalación' },
+    { id: 'esc_upgrade_gigabit', dominio: 'ESCUELA', modo: 'operativo', tag: 'GIGA', cls: 'bg-indigo-100 text-indigo-800 border-indigo-200', label: 'Upgrade Gigabit', hint: 'Migración a MikroTik L41G y Ruijie' },
+    { id: 'esc_traslado_obras', dominio: 'ESCUELA', modo: 'operativo', tag: 'MOV', cls: 'bg-orange-100 text-orange-800 border-orange-200', label: 'Traslado Obras', hint: 'Remodelación, Sentencia T-547 o goteras' },
+    { id: 'esc_interventoria_afiches', dominio: 'ESCUELA', modo: 'operativo', tag: 'AUD', cls: 'bg-pink-100 text-pink-800 border-pink-200', label: 'Afiches / Visita', hint: 'Señalización, stickers de inventario y Colibrí' },
+    { id: 'esc_falla_starlink', dominio: 'ESCUELA', modo: 'operativo', tag: 'SAT', cls: 'bg-cyan-100 text-cyan-900 border-cyan-300 font-bold', label: 'Starlink', hint: 'Equipo Starlink apagado, sin señal o soporte' },
+    // CLIENTES — OPERATIVO
+    { id: 'cli_sin_servicio_poe', dominio: 'CLIENTE', modo: 'operativo', tag: 'PWR', cls: 'bg-amber-100 text-amber-800 border-amber-200', label: 'Sin Servicio / PoE', hint: 'Cliente alarmado o PoE 24V averiado' },
+    { id: 'cli_router_danado', dominio: 'CLIENTE', modo: 'operativo', tag: 'WIFI', cls: 'bg-blue-100 text-blue-800 border-blue-200', label: 'Router Dañado', hint: 'Navigator o TP-Link desconfigurado o quemado' },
+    { id: 'cli_senial_poda', dominio: 'CLIENTE', modo: 'operativo', tag: 'RF', cls: 'bg-emerald-100 text-emerald-800 border-emerald-200', label: 'Alineación / Poda', hint: 'Antena desalineada o árboles obstruyendo enlace' },
+    { id: 'cli_cable_sin_lan', dominio: 'CLIENTE', modo: 'operativo', tag: 'LAN', cls: 'bg-rose-100 text-rose-800 border-rose-200', label: 'Cable / RJ45', hint: 'UTP roto por guadaña o RJ45 sulfatado' },
+    { id: 'cli_instalacion_radio', dominio: 'CLIENTE', modo: 'operativo', tag: 'NEW', cls: 'bg-teal-100 text-teal-800 border-teal-200', label: 'Instalación Radio', hint: 'Alta residencial con antena CPE + Navigator' },
+    { id: 'cli_fibra_drop', dominio: 'CLIENTE', modo: 'operativo', tag: 'FO', cls: 'bg-purple-100 text-purple-800 border-purple-200', label: 'Fibra Drop', hint: 'Acometida fibra drop, fusión o soporte ONT' },
+    { id: 'cli_traslado_mudanza', dominio: 'CLIENTE', modo: 'operativo', tag: 'MOV', cls: 'bg-orange-100 text-orange-800 border-orange-200', label: 'Traslado / WiFi', hint: 'Cambio de domicilio o extensión WiFi interna' },
+    { id: 'cli_upgrade_plan', dominio: 'CLIENTE', modo: 'operativo', tag: 'MIG', cls: 'bg-indigo-100 text-indigo-800 border-indigo-200', label: 'Upgrade Plan', hint: 'Actualización de antena o velocidad contratada' },
+    // INFRAESTRUCTURA — OPERATIVO
+    { id: 'inf_sistema_solar_sfv', dominio: 'INFRAESTRUCTURA', modo: 'operativo', tag: 'SFV', cls: 'bg-yellow-100 text-yellow-800 border-yellow-200', label: 'Sistema Solar', hint: 'Baterías 24V descargadas o controlador MPPT' },
+    { id: 'inf_nodo_caido_tormenta', dominio: 'INFRAESTRUCTURA', modo: 'operativo', tag: 'NOC', cls: 'bg-red-100 text-red-800 border-red-200', label: 'Nodo Caído', hint: 'Pérdida de gestión de torre o daño por tormenta' },
+    { id: 'inf_mikrotik_switch_torre', dominio: 'INFRAESTRUCTURA', modo: 'operativo', tag: 'HW', cls: 'bg-purple-100 text-purple-700 border-purple-200', label: 'Equipo Quemado', hint: 'RB960PGS o radio en corto' },
+    { id: 'inf_alineacion_ptp', dominio: 'INFRAESTRUCTURA', modo: 'operativo', tag: 'RF', cls: 'bg-emerald-100 text-emerald-800 border-emerald-200', label: 'Alineación PTP', hint: 'Platos de alta ganancia movidos o poda troncal' },
+    { id: 'inf_radio_sin_lan', dominio: 'INFRAESTRUCTURA', modo: 'operativo', tag: 'LAN', cls: 'bg-rose-100 text-rose-800 border-rose-200', label: 'Sin LAN / 10M', hint: 'Cuello de botella LAN o pigtail RF defectuoso' },
+    { id: 'inf_independizacion_ap', dominio: 'INFRAESTRUCTURA', modo: 'operativo', tag: 'PTP', cls: 'bg-cyan-100 text-cyan-800 border-cyan-200', label: 'Nuevo AP / PTP', hint: 'Independización de AP o enlace dedicado Mimosa/Plato' },
+    { id: 'inf_preventivo_plagas', dominio: 'INFRAESTRUCTURA', modo: 'operativo', tag: 'MNT', cls: 'bg-stone-100 text-stone-800 border-stone-200', label: 'Plagas / Torre', hint: 'Hormigas, avispas, templetes flojos o pintura' },
+    // RETIROS
+    { id: 'ret_esc_mintic', dominio: 'ESCUELA', modo: 'retiro', tag: 'RET', cls: 'bg-amber-100 text-amber-800 border-amber-200', label: 'Retiro MINTIC', hint: 'Fin de contrato o migración a MINTIC / 1228' },
+    { id: 'ret_esc_parcial', dominio: 'ESCUELA', modo: 'retiro', tag: 'RET', cls: 'bg-amber-100 text-amber-800 border-amber-200', label: 'Retiro Parcial', hint: 'Recuperación puntual de Cambium o AP liberado' },
+    { id: 'ret_cli_cancelacion', dominio: 'CLIENTE', modo: 'retiro', tag: 'RET', cls: 'bg-amber-100 text-amber-800 border-amber-200', label: 'Cancelación', hint: 'Titular solicita retiro definitivo del servicio' },
+    { id: 'ret_cli_mora', dominio: 'CLIENTE', modo: 'retiro', tag: 'RET', cls: 'bg-amber-100 text-amber-800 border-amber-200', label: 'Retiro Mora', hint: 'Recuperación de antena CPE, router y PoE por mora' },
+    { id: 'ret_inf_rebote', dominio: 'INFRAESTRUCTURA', modo: 'retiro', tag: 'RET', cls: 'bg-amber-100 text-amber-800 border-amber-200', label: 'Desmonte Rebote', hint: 'Desmonte completo de rebote o salto sin sedes' },
+    { id: 'ret_inf_sectorial', dominio: 'INFRAESTRUCTURA', modo: 'retiro', tag: 'RET', cls: 'bg-amber-100 text-amber-800 border-amber-200', label: 'Retiro Sectorial', hint: 'Retiro de AP sin clientes o sectorial fuera de servicio' }
+  ];
+
+  const ST_FAMILIAS_EQUIPOS = [
+    { familia: 'Starlink', unidad: 'UND', variantes: ['STARLINK PLATO', 'STARLINK ROUTER', 'STARLINK ADAPTADOR'] },
+    { familia: 'MikroTik', unidad: 'UND', variantes: ['ROUTER MICROTIK 941 2ND', 'ROUTER MICROTIK L41G', 'ROUTER 960 PGS', 'MikroTik HEX 750'] },
+    { familia: 'WiFi Institucional', unidad: 'UND', variantes: ['CAMBIUM E510', 'RUIJIE 2260', 'RUIJIE 2200', 'RUIJIE RG-AP820-L(V3)'] },
+    { familia: 'Antena CPE / WISP', unidad: 'UND', variantes: ['POWERBEAM 5AC 400', 'POWERBEAM 5AC + PLATO', 'LITEBEAM 5AC GEN 2', 'POWERBEAM M5 400', 'LITEBEAM  M5 23'] },
+    { familia: 'Radio Troncal', unidad: 'UND', variantes: ['MIMOSA  C5C', 'MIMOSA C5X', 'Mimosa B5c', 'ROCKET 5AC LITE', 'ROCKET 5AC PRISM GEN2', 'PLATO 30DBI Ubiquiti', 'PLATO 34DBI', 'PICO PROTECTOR MIMOSA C5c', 'PICOPROTECTOR', 'JUMPER N-SMA'] },
+    { familia: 'Routers Residenciales', unidad: 'UND', variantes: ['ROUTER NAVIGATOR R15', 'router tenda n- 300', 'ONT HUAWEI'] },
+    { familia: 'PoE & Energía', unidad: 'UND', variantes: ['POE ACTIVO  24-05A', 'POE ACTIVO 24-1A', 'POE CAMBIUM', 'POE 56V RUIJIE', 'POE PASIVO 1 GBPS', 'POE  56V', 'ESTABILIZADOR PROPC1000'] },
+    { familia: 'Cableado & Red', unidad: 'MTS', variantes: ['CABLE UTP CAT 6', 'RJ45 BLINDADO', 'PATCHCORD CAT 6 1,5M', 'PATCHCORD CAT 6 3M', 'CANALETA 20x12', 'CORAZA AMERICANA 1/2'] },
+    { familia: 'Herrajes & Montaje', unidad: 'UND', variantes: ['BRAZOS EN C', 'BRAZOS EN L', 'CINTA BANDIT 3/8', 'HEBILLA BANDIT 3/8', 'CINTA AUTOFUNDENTE', 'CINTA AISLANTE NEGRO', 'AMARRES PLASTICOS 30CM', 'CHAZOS PLASTICOS CON TORNILLO 5/16', 'GABINETE ESCUELA'] },
+    { familia: 'Fibra Óptica', unidad: 'MTS', variantes: ['cable drop Fibra Óptica 2 Hilos', 'Cable Drop Fibra Óptica 4 Hilos', 'CAJA ROSETA TERMINAL FTTH', 'PATCHCORD FIBRA SC/AP LC/UPS', 'MODULO SFP MONOMODO MIKROTIK S-3553LC20D'] },
+    { familia: 'Sistema Solar SFV', unidad: 'UND', variantes: ['BATERIA LITIO 24V 100A', 'BATERIA LITIO  24V/200Ah', 'BATERIA  GEL 100AH', 'CONTROLADOR MPPT 40A', 'CONTROLADOR MPPT 30A', 'PANEL SOLAR 300W MONO', 'CABLE SOLAR ROJO #4 MM', 'BREAKER 250V 40A'] },
+    { familia: 'Señalización & Torre', unidad: 'UND', variantes: ['AFICHES NUEVO PROYECTO INTER Y EXTER', 'Naftalina Pepas', 'VENENO', 'GUAYA 1/4 GAVANIZADA'] }
+  ];
+
+  const ST_SUGERENCIAS_MAP = {
+    esc_falla_electrica: [
+      { materialId: 'MAT-0037', variant: 'ROUTER MICROTIK 941 2ND', cantidad: 1, short: 'MikroTik RB941' },
+      { materialId: 'MAT-0006', variant: 'POE ACTIVO  24-05A', cantidad: 1, short: 'PoE 24V' },
+      { materialId: 'MAT-0048', variant: 'POE CAMBIUM', cantidad: 1, short: 'PoE Cambium' },
+      { materialId: 'MAT-0400', variant: 'ESTABILIZADOR PROPC1000', cantidad: 1, short: 'Estabilizador' },
+      { materialId: 'MAT-0088', variant: 'CABLE UTP CAT 6', cantidad: 60, short: 'UTP Cat6' },
+      { materialId: 'MAT-0090', variant: 'RJ45 BLINDADO', cantidad: 6, short: 'RJ45' }
+    ],
+    esc_zona_wifi_cambium: [
+      { materialId: 'MAT-0047', variant: 'CAMBIUM E510', cantidad: 1, short: 'Cambium E510' },
+      { materialId: 'MAT-0048', variant: 'POE CAMBIUM', cantidad: 1, short: 'PoE Cambium' },
+      { materialId: 'MAT-0037', variant: 'ROUTER MICROTIK 941 2ND', cantidad: 1, short: 'MikroTik RB941' },
+      { materialId: 'MAT-0088', variant: 'CABLE UTP CAT 6', cantidad: 25, short: 'UTP Cat6' },
+      { materialId: 'MAT-0090', variant: 'RJ45 BLINDADO', cantidad: 4, short: 'RJ45' }
+    ],
+    esc_mikrotik_corto: [
+      { materialId: 'MAT-0037', variant: 'ROUTER MICROTIK 941 2ND', cantidad: 1, short: 'MikroTik RB941' },
+      { materialId: 'MAT-0006', variant: 'POE ACTIVO  24-05A', cantidad: 1, short: 'PoE 24V' },
+      { materialId: 'MAT-0400', variant: 'ESTABILIZADOR PROPC1000', cantidad: 1, short: 'Estabilizador' },
+      { materialId: 'MAT-0093', variant: 'PATCHCORD CAT 6 1,5M', cantidad: 2, short: 'Patchcord' }
+    ],
+    esc_senial_poda: [
+      { materialId: 'MAT-0004', variant: 'POWERBEAM 5AC 400', cantidad: 1, short: 'PowerBeam 5AC' },
+      { materialId: 'MAT-0097', variant: 'CINTA BANDIT 3/8', cantidad: 2, short: 'Band-It' },
+      { materialId: 'MAT-0098', variant: 'HEBILLA BANDIT 3/8', cantidad: 2, short: 'Hebillas' },
+      { materialId: 'MAT-0088', variant: 'CABLE UTP CAT 6', cantidad: 30, short: 'UTP Cat6' }
+    ],
+    esc_antena_sin_lan: [
+      { materialId: 'MAT-0088', variant: 'CABLE UTP CAT 6', cantidad: 40, short: 'UTP Cat6' },
+      { materialId: 'MAT-0090', variant: 'RJ45 BLINDADO', cantidad: 6, short: 'RJ45' },
+      { materialId: 'MAT-0006', variant: 'POE ACTIVO  24-05A', cantidad: 1, short: 'PoE 24V' },
+      { materialId: 'MAT-0004', variant: 'POWERBEAM 5AC 400', cantidad: 1, short: 'PowerBeam 5AC' }
+    ],
+    esc_instalacion_sede: [
+      { materialId: 'MAT-0274', variant: 'POWERBEAM 5AC + PLATO', cantidad: 1, short: 'PowerBeam + Plato' },
+      { materialId: 'MAT-0006', variant: 'POE ACTIVO  24-05A', cantidad: 1, short: 'PoE 24V' },
+      { materialId: 'MAT-0037', variant: 'ROUTER MICROTIK 941 2ND', cantidad: 1, short: 'MikroTik RB941' },
+      { materialId: 'MAT-0047', variant: 'CAMBIUM E510', cantidad: 1, short: 'Cambium E510' },
+      { materialId: 'MAT-0393', variant: 'GABINETE ESCUELA', cantidad: 1, short: 'Gabinete' },
+      { materialId: 'MAT-0088', variant: 'CABLE UTP CAT 6', cantidad: 100, short: 'UTP Cat6' },
+      { materialId: 'MAT-0517', variant: 'AFICHES NUEVO PROYECTO INTER Y EXTER', cantidad: 1, short: 'Afiches' }
+    ],
+    esc_upgrade_gigabit: [
+      { materialId: 'MAT-0073', variant: 'ROUTER MICROTIK L41G', cantidad: 1, short: 'MikroTik L41G' },
+      { materialId: 'MAT-0069', variant: 'RUIJIE 2260', cantidad: 1, short: 'Ruijie 2260' },
+      { materialId: 'MAT-0004', variant: 'POWERBEAM 5AC 400', cantidad: 1, short: 'PowerBeam 5AC' },
+      { materialId: 'MAT-0071', variant: 'POE 56V RUIJIE', cantidad: 1, short: 'PoE Ruijie' },
+      { materialId: 'MAT-0088', variant: 'CABLE UTP CAT 6', cantidad: 30, short: 'UTP Cat6' }
+    ],
+    esc_traslado_obras: [
+      { materialId: 'MAT-0088', variant: 'CABLE UTP CAT 6', cantidad: 80, short: 'UTP Cat6' },
+      { materialId: 'MAT-0090', variant: 'RJ45 BLINDADO', cantidad: 6, short: 'RJ45' },
+      { materialId: 'MAT-0084', variant: 'BRAZOS EN C', cantidad: 1, short: 'Brazo en C' },
+      { materialId: 'MAT-0101', variant: 'CANALETA 20x12', cantidad: 2, short: 'Canaleta' }
+    ],
+    esc_interventoria_afiches: [
+      { materialId: 'MAT-0517', variant: 'AFICHES NUEVO PROYECTO INTER Y EXTER', cantidad: 1, short: 'Afiches' },
+      { materialId: 'MAT-0081', variant: 'CHAZOS PLASTICOS CON TORNILLO 5/16', cantidad: 4, short: 'Chazos' }
+    ],
+    esc_falla_starlink: [
+      { materialId: 'MAT-0062', variant: 'STARLINK PLATO', cantidad: 1, short: 'Starlink Plato' },
+      { materialId: 'MAT-0063', variant: 'STARLINK ROUTER', cantidad: 1, short: 'Starlink Router' },
+      { materialId: 'MAT-0064', variant: 'STARLINK ADAPTADOR', cantidad: 1, short: 'Adaptador SLK' },
+      { materialId: 'MAT-0037', variant: 'ROUTER MICROTIK 941 2ND', cantidad: 1, short: 'MikroTik RB941' },
+      { materialId: 'MAT-0400', variant: 'ESTABILIZADOR PROPC1000', cantidad: 1, short: 'Estabilizador' }
+    ],
+    cli_sin_servicio_poe: [
+      { materialId: 'MAT-0006', variant: 'POE ACTIVO  24-05A', cantidad: 1, short: 'PoE 24V' },
+      { materialId: 'MAT-0522', variant: 'ROUTER NAVIGATOR R15', cantidad: 1, short: 'Router Navigator' },
+      { materialId: 'MAT-0088', variant: 'CABLE UTP CAT 6', cantidad: 30, short: 'UTP Cat6' },
+      { materialId: 'MAT-0090', variant: 'RJ45 BLINDADO', cantidad: 4, short: 'RJ45' }
+    ],
+    cli_router_danado: [
+      { materialId: 'MAT-0522', variant: 'ROUTER NAVIGATOR R15', cantidad: 1, short: 'Router Navigator' },
+      { materialId: 'MAT-0093', variant: 'PATCHCORD CAT 6 1,5M', cantidad: 1, short: 'Patchcord' }
+    ],
+    cli_senial_poda: [
+      { materialId: 'MAT-0002', variant: 'LITEBEAM 5AC GEN 2', cantidad: 1, short: 'LiteBeam 5AC' },
+      { materialId: 'MAT-0084', variant: 'BRAZOS EN C', cantidad: 1, short: 'Brazo en C' },
+      { materialId: 'MAT-0088', variant: 'CABLE UTP CAT 6', cantidad: 25, short: 'UTP Cat6' }
+    ],
+    cli_cable_sin_lan: [
+      { materialId: 'MAT-0088', variant: 'CABLE UTP CAT 6', cantidad: 40, short: 'UTP Cat6' },
+      { materialId: 'MAT-0090', variant: 'RJ45 BLINDADO', cantidad: 4, short: 'RJ45' },
+      { materialId: 'MAT-0006', variant: 'POE ACTIVO  24-05A', cantidad: 1, short: 'PoE 24V' },
+      { materialId: 'MAT-0001', variant: 'LITEBEAM  M5 23', cantidad: 1, short: 'LiteBeam M5' }
+    ],
+    cli_instalacion_radio: [
+      { materialId: 'MAT-0001', variant: 'LITEBEAM  M5 23', cantidad: 1, short: 'LiteBeam M5' },
+      { materialId: 'MAT-0006', variant: 'POE ACTIVO  24-05A', cantidad: 1, short: 'PoE 24V' },
+      { materialId: 'MAT-0522', variant: 'ROUTER NAVIGATOR R15', cantidad: 1, short: 'Router Navigator' },
+      { materialId: 'MAT-0084', variant: 'BRAZOS EN C', cantidad: 1, short: 'Brazo en C' },
+      { materialId: 'MAT-0088', variant: 'CABLE UTP CAT 6', cantidad: 80, short: 'UTP Cat6' }
+    ],
+    cli_fibra_drop: [
+      { materialId: 'MAT-0423', variant: 'cable drop Fibra Óptica 2 Hilos', cantidad: 80, short: 'Drop 2 Hilos' },
+      { materialId: 'MAT-0492', variant: 'ONT HUAWEI', cantidad: 1, short: 'ONT Huawei' },
+      { materialId: 'MAT-0424', variant: 'CAJA ROSETA TERMINAL FTTH', cantidad: 1, short: 'Roseta FTTH' },
+      { materialId: 'MAT-0421', variant: 'PATCHCORD FIBRA SC/AP LC/UPS', cantidad: 1, short: 'Patchcord FO' }
+    ],
+    cli_traslado_mudanza: [
+      { materialId: 'MAT-0088', variant: 'CABLE UTP CAT 6', cantidad: 60, short: 'UTP Cat6' },
+      { materialId: 'MAT-0090', variant: 'RJ45 BLINDADO', cantidad: 6, short: 'RJ45' },
+      { materialId: 'MAT-0084', variant: 'BRAZOS EN C', cantidad: 1, short: 'Brazo en C' },
+      { materialId: 'MAT-0522', variant: 'ROUTER NAVIGATOR R15', cantidad: 1, short: 'Router Navigator' }
+    ],
+    cli_upgrade_plan: [
+      { materialId: 'MAT-0002', variant: 'LITEBEAM 5AC GEN 2', cantidad: 1, short: 'LiteBeam 5AC' },
+      { materialId: 'MAT-0522', variant: 'ROUTER NAVIGATOR R15', cantidad: 1, short: 'Router Navigator' }
+    ],
+    inf_sistema_solar_sfv: [
+      { materialId: 'MAT-0050', variant: 'BATERIA LITIO 24V 100A', cantidad: 1, short: 'Batería 24V' },
+      { materialId: 'MAT-0055', variant: 'CONTROLADOR MPPT 40A', cantidad: 1, short: 'Controlador MPPT' },
+      { materialId: 'MAT-0061', variant: 'PANEL SOLAR 300W MONO', cantidad: 1, short: 'Panel 300W' },
+      { materialId: 'MAT-0153', variant: 'BREAKER 250V 40A', cantidad: 1, short: 'Breaker 40A' }
+    ],
+    inf_nodo_caido_tormenta: [
+      { materialId: 'MAT-0039', variant: 'ROUTER 960 PGS', cantidad: 1, short: 'MikroTik 960PGS' },
+      { materialId: 'MAT-0179', variant: 'POE PASIVO 1 GBPS', cantidad: 1, short: 'PoE Pasivo Giga' },
+      { materialId: 'MAT-0042', variant: 'MIMOSA  C5C', cantidad: 1, short: 'Mimosa C5c' },
+      { materialId: 'MAT-0386', variant: 'PICO PROTECTOR MIMOSA C5c', cantidad: 1, short: 'Pico Protector' }
+    ],
+    inf_mikrotik_switch_torre: [
+      { materialId: 'MAT-0039', variant: 'ROUTER 960 PGS', cantidad: 1, short: 'MikroTik 960PGS' },
+      { materialId: 'MAT-0179', variant: 'POE PASIVO 1 GBPS', cantidad: 1, short: 'PoE Pasivo Giga' },
+      { materialId: 'MAT-0093', variant: 'PATCHCORD CAT 6 1,5M', cantidad: 2, short: 'Patchcord' }
+    ],
+    inf_alineacion_ptp: [
+      { materialId: 'MAT-0018', variant: 'PLATO 30DBI Ubiquiti', cantidad: 1, short: 'Plato 30 dBi' },
+      { materialId: 'MAT-0042', variant: 'MIMOSA  C5C', cantidad: 1, short: 'Mimosa C5c' },
+      { materialId: 'MAT-0155', variant: 'JUMPER N-SMA', cantidad: 2, short: 'Jumper RF' }
+    ],
+    inf_radio_sin_lan: [
+      { materialId: 'MAT-0088', variant: 'CABLE UTP CAT 6', cantidad: 60, short: 'UTP Cat6' },
+      { materialId: 'MAT-0090', variant: 'RJ45 BLINDADO', cantidad: 6, short: 'RJ45' },
+      { materialId: 'MAT-0074', variant: 'PICOPROTECTOR', cantidad: 1, short: 'Picoprotector' }
+    ],
+    inf_independizacion_ap: [
+      { materialId: 'MAT-0042', variant: 'MIMOSA  C5C', cantidad: 1, short: 'Mimosa C5c' },
+      { materialId: 'MAT-0019', variant: 'PLATO 34DBI', cantidad: 1, short: 'Plato 34 dBi' },
+      { materialId: 'MAT-0039', variant: 'ROUTER 960 PGS', cantidad: 1, short: 'MikroTik 960PGS' }
+    ],
+    inf_preventivo_plagas: [
+      { materialId: 'MAT-0322', variant: 'VENENO', cantidad: 1, short: 'Veneno Plagas' },
+      { materialId: 'MAT-0315', variant: 'Naftalina Pepas', cantidad: 1, short: 'Naftalina' },
+      { materialId: 'MAT-0215', variant: 'GUAYA 1/4 GAVANIZADA', cantidad: 10, short: 'Guaya 1/4' }
+    ]
+  };
+
+  async function abrirModalNuevaOrdenStitch_(cats, tEdit) {
+    const prev = document.getElementById('modalNuevaOrdenStitch');
+    if (prev) prev.remove();
+
+    const rolActual = String((typeof estado !== 'undefined' && estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol) || '').toUpperCase();
+    const dominioDefecto = ['NOC', 'JEFE_NOC'].includes(rolActual) ? 'INFRAESTRUCTURA' : 'CLIENTE';
+
+    if ((!Array.isArray(cats.actividades) || !cats.actividades.length) &&
+        (typeof estado === 'undefined' || !estado.catalogos || !Array.isArray(estado.catalogos.actividades) || !estado.catalogos.actividades.length)) {
+      try {
+        const acts = await api('obtenerCatalogo', 'actividades', { forzar: true });
+        if (Array.isArray(acts)) {
+          cats.actividades = acts;
+          if (typeof estado !== 'undefined' && estado.catalogos) estado.catalogos.actividades = acts;
         }
-
-        const payload = {
-          ticketId: tEdit.ticket_id || tEdit.ticketId,
-          motivo: v.motivo,
-          tipoTicket: v.tipoTicket,
-          prioridad: v.prioridad,
-          personalRequerido: v.personalRequerido || '1',
-          tipoEntidad: esInt ? 'INTERNO' : v.tipoEntidad,
-          entidadId: entId,
-          actividadId: v.actividadId,
-          causa: v.causa,
-          procedimiento: v.procedimiento,
-          solucion: v.solucion,
-          descripcionBreve: v.descripcionBreve,
-          materiales: v.materiales || [],
-          evidencias: v.evidencias || [],
-          estado: v.estado
-        };
-
-        if (typeof carga === 'function') carga(true, 'Guardando modificaciones del ticket...');
-        try {
-          const rolEdit = String((typeof estado !== 'undefined' && estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol) || '').toUpperCase();
-          const esAdmin = !!(typeof estado !== 'undefined' && estado.sesion && (
-            (estado.sesion.permisos && estado.sesion.permisos.admin) ||
-            rolEdit === 'ADMIN'));
-          if (esAdmin) {
-            return await api('editarTicketAdmin', payload);
-          } else if (rolEdit === 'PROGRAMACION') {
-            return await api('editarTicket', {
-              ticketId: tEdit.ticket_id || tEdit.ticketId,
-              motivo: v.motivo,
-              personalRequerido: v.personalRequerido || '1'
-            });
-          } else {
-            return await api('editarTicket', payload);
-          }
-        } finally {
-          if (typeof carga === 'function') carga(false);
-        }
-      };
-
-      const resModal = await FormKit.abrir(esquema, {});
-      if (resModal.cancelado) return;
-      await Swal.fire('Ticket Actualizado', 'El ticket ' + (tEdit.ticket_id || '') + ' ha sido modificado y auditado.', 'success');
-      if (typeof cargarTicketsDashboard === 'function') cargarTicketsDashboard();
-      if (typeof navegar === 'function') navegar('consultar');
-      return;
+      } catch (_) {}
     }
 
-    // --- FLUJO 2: MODO CREACIÓN (NUEVA ORDEN BENTO 7:5) ---
-    const esquema = construirEsquemaTicket(cats);
-    let datosBorrador = {};
-    try {
-      const draft = localStorage.getItem('teleops_draft_ticket');
-      if (draft) datosBorrador = JSON.parse(draft) || {};
-    } catch (_) {}
+    const esc = typeof escapeHtml === 'function' ? escapeHtml : (v => String(v == null ? '' : v).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])));
+    const norm = typeof normalizarBusquedaCliente === 'function' ? normalizarBusquedaCliente : (s => String(s || '').toLowerCase());
 
-    esquema.onGuardar = async function (values) {
-      const v = values;
-      const esInt = v.tipoTicket === 'INTERNO';
-      let entId = '';
-      if (!esInt) {
-        if (v.entidad && typeof v.entidad === 'object') {
-          const idKey = (typeof TF_ID_ENTIDAD !== 'undefined' && TF_ID_ENTIDAD[v.tipoEntidad]) ? TF_ID_ENTIDAD[v.tipoEntidad] : 'cliente_id';
-          entId = v.entidad.id || v.entidad[idKey] || v.entidad.cliente_id || v.entidad.escuela_id || v.entidad.infra_id || '';
-        } else if (v.entidad) {
-          entId = String(v.entidad);
-        }
-        if (!entId) {
-          throw new Error('Debe buscar y seleccionar una entidad válida.');
-        }
+    const esEdicion = !!(tEdit && (tEdit.ticket_id || tEdit.ticketId));
+    const esAdminEdit = !!(typeof estado !== 'undefined' && estado.sesion && ((estado.sesion.permisos && estado.sesion.permisos.admin) || rolActual === 'ADMIN'));
+    const esProgramacionEdit = esEdicion && rolActual === 'PROGRAMACION';
+    const ticketIdEdit = esEdicion ? String(tEdit.ticket_id || tEdit.ticketId || '').trim() : '';
+
+    // Hidratación completa cuando se edita un ticket existente
+    let initTipo = 'entidad';
+    let initDom = dominioDefecto;
+    let initModo = 'operativo';
+    let initPrio = 'Media';
+    let initTecs = 1;
+    let initEntidad = null;
+    let initActId = '';
+    let initCausas = [];
+    let initObs = '';
+    let initJust = '';
+    let initSolOriginal = '';
+    let initCarrito = [];
+    let initSinMat = false;
+    let initEstado = 'Creado';
+
+    if (esEdicion) {
+      const esIntEd = String(tEdit.tipo_ticket || '').toUpperCase() === 'INTERNO' || ticketIdEdit.toUpperCase().startsWith('INT');
+      initTipo = esIntEd ? 'interno' : 'entidad';
+
+      const domRaw = String(tEdit.tipo_entidad || tEdit.entidad_tipo || '').trim().toUpperCase();
+      const entIdRaw = String(tEdit.entidad_id || '').trim();
+      const actNomU = String(tEdit.actividad_nombre || '').toUpperCase();
+      if (!esIntEd) {
+        if (domRaw.startsWith('ESC') || entIdRaw.toUpperCase().startsWith('ESC')) initDom = 'ESCUELA';
+        else if (domRaw.startsWith('INFRA') || entIdRaw.toUpperCase().startsWith('INF')) initDom = 'INFRAESTRUCTURA';
+        else initDom = 'CLIENTE';
       }
 
-      const payload = {
-        tipoTicket: v.tipoTicket,
-        prioridad: v.prioridad,
-        personalRequerido: v.personalRequerido || '1',
-        tipoEntidad: esInt ? 'INTERNO' : v.tipoEntidad,
-        entidadId: entId,
-        actividadId: v.actividadId,
-        materiales: v.materiales || [],
-        evidencias: v.evidencias || []
-      };
+      const fnNormMats = typeof window.normalizarMaterialesArray_ === 'function' ? window.normalizarMaterialesArray_ : null;
+      let matsParsed = [];
+      if (fnNormMats) matsParsed = fnNormMats(tEdit.materiales);
+      else {
+        try { matsParsed = Array.isArray(tEdit.materiales) ? tEdit.materiales : JSON.parse(tEdit.materiales || '[]'); } catch (_) { matsParsed = []; }
+      }
+      if (!Array.isArray(matsParsed)) matsParsed = [];
 
-      if (esInt) {
-        payload.descripcionBreve = v.descripcionBreve;
+      const esRetiroEd = !!tEdit.es_retiro ||
+        /RETIRO BODEGA/i.test(String(tEdit.descripcion || '')) ||
+        /DESINSTAL/i.test(actNomU) ||
+        matsParsed.some(m => m && (m.es_retiro || String(m.id || '').toUpperCase() === 'RETIRO-BODEGA' || String(m.unidad || '').toUpperCase() === 'RETIRO'));
+      initModo = (!esIntEd && esRetiroEd) ? 'retiro' : 'operativo';
+
+      const pNorm = String(tEdit.prioridad || 'Media').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+      initPrio = pNorm === 'baja' ? 'Baja' : (pNorm === 'alta' ? 'Alta' : (pNorm === 'critica' ? 'Crítica' : 'Media'));
+      initTecs = Math.min(4, Math.max(1, Number(tEdit.personal_requerido || tEdit.tecnicos_requeridos || 1)));
+
+      if (!esIntEd && entIdRaw) {
+        initEntidad = {
+          id: entIdRaw,
+          cliente_id: entIdRaw,
+          escuela_id: entIdRaw,
+          infra_id: entIdRaw,
+          nombre: tEdit.entidad_nombre || '',
+          nombre_completo: tEdit.entidad_nombre || '',
+          sede: tEdit.entidad_nombre || '',
+          municipio: tEdit.direccion_servicio || '',
+          zona: tEdit.zona || '',
+          telefono: tEdit.telefono_entidad || tEdit.telefono || ''
+        };
+      }
+
+      initActId = String(tEdit.actividad_id || '').trim();
+      if (!initActId && actNomU) {
+        const poolActs = (typeof estado !== 'undefined' && estado.catalogos && Array.isArray(estado.catalogos.actividades)) ? estado.catalogos.actividades : (cats.actividades || []);
+        const hitAct = poolActs.find(a => String(a.nombre_actividad || a.nombre || '').trim().toUpperCase() === actNomU);
+        if (hitAct) initActId = String(hitAct.actividad_id || hitAct.id || '');
+      }
+
+      const rawDesc = String(tEdit.falla_reportada || tEdit.descripcion_falla || tEdit.descripcion || '').trim();
+      if (esIntEd) {
+        initJust = rawDesc;
       } else {
-        payload.causa = v.causa;
-        payload.procedimiento = v.procedimiento;
-        payload.solucion = v.solucion;
+        const descObj = typeof parsearDescripcionTicket === 'function'
+          ? parsearDescripcionTicket(rawDesc)
+          : { causa: '', procedimiento: '', solucion: '', descripcionBreve: rawDesc };
+        initSolOriginal = descObj.solucion || '';
+
+        const causasDispEdit = ST_CAUSAS_LIST.filter(c => c.dominio === initDom && c.modo === initModo);
+        const partesCausa = String(descObj.causa || '').split(',').map(x => x.trim()).filter(Boolean);
+        const noMapeadas = [];
+        partesCausa.forEach(pt => {
+          const ptN = norm(pt);
+          const hitC = causasDispEdit.find(c => norm(c.label) === ptN || norm(c.id) === ptN);
+          if (hitC) {
+            if (!initCausas.includes(hitC.id)) initCausas.push(hitC.id);
+          } else {
+            noMapeadas.push(pt);
+          }
+        });
+
+        const procStr = String(descObj.procedimiento || '').trim();
+        const mObs = procStr.match(/Obs:\s*([\s\S]*)$/i);
+        const obsParts = [];
+        if (noMapeadas.length) obsParts.push(noMapeadas.join(', '));
+        if (mObs && mObs[1].trim()) {
+          obsParts.push(mObs[1].trim());
+        } else if (procStr && !/^(RETIRO BODEGA:|Sin materiales requeridos|Materiales:|Intervenci[oó]n t[eé]cnica en sitio|Orden de retiro de materiales)/i.test(procStr)) {
+          obsParts.push(procStr);
+        } else if (!descObj.causa && descObj.descripcionBreve) {
+          obsParts.push(descObj.descripcionBreve);
+        }
+        initObs = obsParts.join(' | ');
       }
 
-      if (typeof carga === 'function') carga(true, 'Emitiendo Ticket Operativo en Google Sheets...');
-      try {
-        let res = null;
-        try {
-          res = await api('crearTicket', payload);
-        } catch (errApi) {
-          const errStr = String(errApi && errApi.message ? errApi.message : errApi);
-          if (errStr.includes('ALERTA_TICKET_ABIERTO')) {
-            if (typeof carga === 'function') carga(false);
-            const msgLimpio = errStr.replace('ALERTA_TICKET_ABIERTO:', '').trim();
-            const conf = await confirmar(
-              'Cliente con Ticket Abierto',
-              msgLimpio + '. El cliente ya cuenta con una orden activa. ¿Desea confirmar la emisión de un nuevo ticket de todas formas?',
-              { icono: 'warning', confirmButtonText: 'Sí, crear nuevo ticket', cancelButtonText: 'Cancelar y revisar', peligro: true }
-            );
-            if (!conf) {
-              const errCancel = new Error('Operación cancelada por el usuario');
-              errCancel.silencioso = true;
-              throw errCancel;
-            }
-            payload.forzarCreacion = true;
-            if (typeof carga === 'function') carga(true, 'Emitiendo Ticket (autorizado)...');
-            res = await api('crearTicket', payload);
-          } else {
-            throw errApi;
-          }
-        }
+      initCarrito = matsParsed
+        .filter(m => m && !(m.es_retiro || String(m.id || '').toUpperCase() === 'RETIRO-BODEGA'))
+        .map(m => {
+          const nomMat = String(m.nombre || 'Material').trim();
+          const fInf = inferirFamiliaMaterial_(nomMat);
+          return {
+            id: String(m.id || m.material_id || ('MAT-' + Date.now().toString().slice(-4))),
+            nombre: nomMat,
+            familia: fInf || 'Bodega',
+            fromDb: !fInf,
+            cantidad: Math.max(1, Number(m.cantidad || 1)),
+            unidad: String(m.unidad || 'UND')
+          };
+        });
+      initSinMat = (!esIntEd && initModo === 'operativo' && initCarrito.length === 0);
+      initEstado = String(tEdit.estado || 'Creado').trim();
+    }
 
-        try { localStorage.removeItem('teleops_draft_ticket'); } catch (_) {}
-        return res;
-      } finally {
-        if (typeof carga === 'function') carga(false);
+    const st = {
+      tipo: initTipo,
+      dominio: initDom,
+      modo: initModo,
+      prioridad: initPrio,
+      entidad: initEntidad,
+      busquedaEntidad: '',
+      buscandoEntidad: !initEntidad,
+      dropdownEntidadAbierto: false,
+      actividadId: initActId,
+      tecnicos: initTecs,
+      causas: initCausas,
+      observaciones: initObs,
+      solucionOriginal: initSolOriginal,
+      adminJustificacion: initJust,
+      carrito: initCarrito,
+      sinMateriales: initSinMat,
+      busquedaMaterial: '',
+      dropdownMaterialAbierto: false,
+      fotos: [],
+      estadoTicket: initEstado,
+      motivoCambio: '',
+      errorMsg: '',
+      emitiendo: false
+    };
+
+    const memEnt = window._teleopsEntidadesLigerasMem_ = window._teleopsEntidadesLigerasMem_ || { CLIENTE: null, ESCUELA: null, INFRAESTRUCTURA: null };
+    const memRef = window._teleopsEntidadesRefrescadas_ = window._teleopsEntidadesRefrescadas_ || { CLIENTE: false, ESCUELA: false, INFRAESTRUCTURA: false };
+    const entidadesCache = memEnt;
+    const entidadesRefrescadas = memRef;
+
+    const overlay = document.createElement('div');
+    overlay.id = 'modalNuevaOrdenStitch';
+    document.body.appendChild(overlay);
+
+    const cerrarModal = () => {
+      document.removeEventListener('keydown', onKeydown);
+      document.removeEventListener('click', onDocClick);
+      window.tfRefrescarActividadesTicket = null;
+      window.tfRefrescarSugerenciasMateriales = null;
+      overlay.remove();
+    };
+
+    const esActividadActiva_ = (a) => {
+      if (a && a.activo === false) return false;
+      const v = String((a && a.activo !== undefined) ? a.activo : 'SI').trim().toUpperCase();
+      return !['NO', 'FALSE', '0', 'INACTIVO'].includes(v);
+    };
+
+    const normalizarDominioActividad_ = (rawEnt) => {
+      const t = String(rawEnt || '').trim().toUpperCase();
+      if (!t) return 'CLIENTE';
+      if (t.startsWith('INTERN')) return 'INTERNO';
+      if (t.startsWith('CLI')) return 'CLIENTE';
+      if (t.startsWith('ESC')) return 'ESCUELA';
+      if (t.startsWith('INFRA')) return 'INFRAESTRUCTURA';
+      if (t === 'TODAS' || t === 'TODOS' || t === 'ALL') return 'TODAS';
+      return t;
+    };
+
+    const obtenerActividadesFiltradas = () => {
+      const fuente = (typeof estado !== 'undefined' && estado.catalogos && Array.isArray(estado.catalogos.actividades))
+        ? estado.catalogos.actividades
+        : (cats && Array.isArray(cats.actividades) ? cats.actividades : []);
+      const lista = fuente.filter(esActividadActiva_);
+
+      if (st.tipo === 'interno') {
+        return lista.filter(a => normalizarDominioActividad_(a.tipo_entidad) === 'INTERNO');
+      }
+
+      const domU = st.dominio;
+      return lista.filter(a => {
+        const t = normalizarDominioActividad_(a.tipo_entidad);
+        if (t !== domU && t !== 'TODAS') return false;
+        const nomU = String(a.nombre_actividad || a.descripcion || a.nombre || '').toUpperCase();
+        const esRetAct = /DESINSTAL|RETIRO|DESMONTE/.test(nomU);
+        return st.modo === 'retiro' ? esRetAct : !esRetAct;
+      });
+    };
+
+    let causasInicializadas = false;
+
+    const asegurarDefaults = () => {
+      const acts = obtenerActividadesFiltradas();
+      if (acts.length && !acts.some(a => String(a.actividad_id || a.id) === String(st.actividadId))) {
+        st.actividadId = String(acts[0].actividad_id || acts[0].id || '');
+      } else if (!acts.length) {
+        st.actividadId = '';
+      }
+
+      const causasDisp = ST_CAUSAS_LIST.filter(c => c.dominio === st.dominio && c.modo === st.modo);
+      if (!causasInicializadas) {
+        causasInicializadas = true;
+        if (!st.causas.length && causasDisp.length) {
+          st.causas = [causasDisp[0].id];
+        }
+      } else {
+        const causasValidas = st.causas.filter(id => causasDisp.some(c => c.id === id));
+        if (causasValidas.length > 0) {
+          st.causas = causasValidas;
+        } else if (!st.causas.length && causasDisp.length && !esEdicion && !st._causasModificadasManualmente) {
+          st.causas = [causasDisp[0].id];
+        }
       }
     };
 
-    const resModal = await FormKit.abrir(esquema, datosBorrador);
-    if (resModal.cancelado) return;
+    const calcularPuntosMostrar = () => {
+      if (st.tipo === 'interno') return 0;
+      const acts = obtenerActividadesFiltradas();
+      const act = acts.find(a => String(a.actividad_id || a.id) === String(st.actividadId));
+      if (!act) return 0;
+      const base = Number(act.valor !== undefined ? act.valor : (act.puntos || 0));
+      if (base <= 0) return 0;
+      const nomU = String(act.nombre_actividad || act.descripcion || act.nombre || '').toUpperCase();
+      const tecCli = String((st.entidad && st.entidad.tecnologia) || '').toUpperCase();
+      const esFibra = /FIBRA|FTTH|GPON/.test(nomU) || /FIBRA|FTTH|GPON/.test(tecCli);
+      if (esFibra && !/INSTALAC|ALTA|NUEVA/.test(nomU)) return 0;
+      return Number((base * st.tecnicos).toFixed(1));
+    };
 
-    await alertaBoutique(
-      '¡Ticket Operativo Emitido!',
-      `<div class="flex flex-col items-center gap-2 pt-1 text-sm text-slate-600 text-center font-sans">
-        <span class="font-bold text-blue-700 text-lg tracking-tight font-mono">${escapeHtml((resModal.resultado && resModal.resultado.ticketId) || '')}</span>
-        <span>La orden de trabajo fue registrada con LockService V8 garantizado.</span>
-      </div>`,
-      'success'
-    );
+    const inferirFamiliaMaterial_ = (variantOrName) => {
+      const targetN = norm(variantOrName);
+      if (!targetN) return '';
+      const fHit = ST_FAMILIAS_EQUIPOS.find(f =>
+        (f.variantes || []).some(v => {
+          const vN = norm(v);
+          return vN === targetN || targetN.includes(vN) || vN.includes(targetN);
+        })
+      );
+      return fHit ? fHit.familia : '';
+    };
 
-    if (typeof cargarTicketsDashboard === 'function') cargarTicketsDashboard();
-    if (typeof navegar === 'function') navegar('consultar');
+    const variantesPorFamilia_ = (familia, actual) => {
+      const dbMats = ((typeof estado !== 'undefined' && estado.catalogos && Array.isArray(estado.catalogos.materiales))
+        ? estado.catalogos.materiales : []).filter(m => String(m.activo || 'SI').toUpperCase() !== 'NO');
+      const famObj = ST_FAMILIAS_EQUIPOS.find(f => f.familia === familia);
+      const base = famObj ? famObj.variantes : [];
+      const lista = [];
+      const vistos = new Set();
+      const pushUnique = (label) => {
+        const clean = String(label || '').trim();
+        if (!clean) return;
+        const k = norm(clean);
+        if (vistos.has(k)) return;
+        vistos.add(k);
+        lista.push(clean);
+      };
+      base.forEach(v => {
+        const vN = norm(v);
+        const hit = dbMats.find(m => norm(m.nombre) === vN) || dbMats.find(m => norm(m.nombre).includes(vN));
+        pushUnique(hit ? hit.nombre : v);
+      });
+      if (actual) pushUnique(actual);
+      return lista;
+    };
+
+    const obtenerBotonesAccesoRapido_ = () => {
+      if (st.dominio === 'ESCUELA') {
+        return [
+          { familia: 'MikroTik', label: '+ MikroTik', variant: 'ROUTER MICROTIK 941 2ND', qty: 1 },
+          { familia: 'WiFi Institucional', label: '+ Cambium E510', variant: 'CAMBIUM E510', qty: 1 },
+          { familia: 'PoE & Energía', label: '+ PoE / Estab.', variant: 'POE ACTIVO  24-05A', qty: 1 },
+          { familia: 'Antena CPE / WISP', label: '+ PowerBeam 5AC', variant: 'POWERBEAM 5AC 400', qty: 1 },
+          { familia: 'Starlink', label: '+ Starlink', variant: 'STARLINK PLATO', qty: 1 },
+          { familia: 'Cableado & Red', label: '+ UTP / RJ45', variant: 'CABLE UTP CAT 6', qty: 20 }
+        ];
+      }
+      if (st.dominio === 'CLIENTE') {
+        return [
+          { familia: 'Routers Residenciales', label: '+ Router Navigator', variant: 'ROUTER NAVIGATOR R15', qty: 1 },
+          { familia: 'Antena CPE / WISP', label: '+ LiteBeam / CPE', variant: 'LITEBEAM 5AC GEN 2', qty: 1 },
+          { familia: 'Fibra Óptica', label: '+ Fibra Drop / ONT', variant: 'cable drop Fibra Óptica 2 Hilos', qty: 20 },
+          { familia: 'PoE & Energía', label: '+ PoE 24V', variant: 'POE ACTIVO  24-05A', qty: 1 },
+          { familia: 'Cableado & Red', label: '+ UTP / RJ45', variant: 'CABLE UTP CAT 6', qty: 20 }
+        ];
+      }
+      return [
+        { familia: 'Sistema Solar SFV', label: '+ Batería / MPPT', variant: 'BATERIA LITIO 24V 100A', qty: 1 },
+        { familia: 'Radio Troncal', label: '+ Mimosa / Plato', variant: 'MIMOSA  C5C', qty: 1 },
+        { familia: 'MikroTik', label: '+ MikroTik Torre', variant: 'ROUTER 960 PGS', qty: 1 },
+        { familia: 'PoE & Energía', label: '+ PoE Pasivo Giga', variant: 'POE PASIVO 1 GBPS', qty: 1 },
+        { familia: 'Cableado & Red', label: '+ UTP Blindado', variant: 'CABLE UTP CAT 6', qty: 20 }
+      ];
+    };
+
+    const resolverMaterialBD = (variantOrName, matIdOpt, fallbackQty, familiaOpt) => {
+      const dbMats = (typeof estado !== 'undefined' && estado.catalogos && Array.isArray(estado.catalogos.materiales))
+        ? estado.catalogos.materiales
+        : [];
+      let hit = null;
+      if (matIdOpt) hit = dbMats.find(m => String(m.material_id || '').toUpperCase() === String(matIdOpt).toUpperCase());
+      if (!hit && variantOrName) {
+        const vNorm = norm(variantOrName);
+        hit = dbMats.find(m => norm(m.nombre) === vNorm) || dbMats.find(m => norm(m.nombre).includes(vNorm));
+      }
+      const nombreRes = hit ? String(hit.nombre) : String(variantOrName || 'Material');
+      const fam = familiaOpt || inferirFamiliaMaterial_(nombreRes) || (hit && [hit.marca, hit.tipo].filter(Boolean).join(' · ')) || 'Bodega';
+      if (hit) {
+        return { id: String(hit.material_id), nombre: nombreRes, familia: fam, cantidad: Number(fallbackQty || 1), unidad: String(hit.unidad || 'UND') };
+      }
+      return { id: matIdOpt || ('MAT-' + Date.now().toString().slice(-4)), nombre: nombreRes, familia: fam, cantidad: Number(fallbackQty || 1), unidad: 'UND' };
+    };
+
+    const agregarMaterialAlCarrito = (matObj) => {
+      st.sinMateriales = false;
+      const idx = st.carrito.findIndex(x => String(x.id) === String(matObj.id) || norm(x.nombre) === norm(matObj.nombre));
+      if (idx >= 0) {
+        st.carrito[idx].cantidad += Number(matObj.cantidad || 1);
+        if (!st.carrito[idx].familia && matObj.familia) st.carrito[idx].familia = matObj.familia;
+      } else {
+        st.carrito.push(Object.assign({ familia: inferirFamiliaMaterial_(matObj.nombre) || 'Bodega' }, matObj));
+      }
+    };
+
+    const indexarEntidadesBusqueda_ = (dom, lista) => {
+      if (!Array.isArray(lista)) return [];
+      for (let i = 0; i < lista.length; i++) {
+        const x = lista[i];
+        if (x && x._search === undefined) {
+          x._search = norm([x.id, tfEtiqueta(dom, x), x.municipio, x.zona, x.identificacion].join(' '));
+        }
+      }
+      return lista;
+    };
+
+    const cargarEntidadesSiFalta = async (dom) => {
+      const catKey = TF_CATALOGO_ENTIDAD[dom];
+      const storageKey = 'teleops_ent_ligera_v1_' + dom;
+      const hasEstado = typeof estado !== 'undefined' && estado.catalogos;
+      const enEstado = hasEstado ? estado.catalogos[catKey] : undefined;
+      const fueInvalidado = (enEstado === null);
+
+      if (Array.isArray(enEstado) && enEstado.length && !Array.isArray(entidadesCache[dom])) {
+        entidadesCache[dom] = indexarEntidadesBusqueda_(dom, enEstado);
+      }
+      if (!Array.isArray(entidadesCache[dom])) {
+        try {
+          const rawLS = localStorage.getItem(storageKey);
+          if (rawLS) {
+            const parsedLS = JSON.parse(rawLS);
+            if (Array.isArray(parsedLS) && parsedLS.length) {
+              entidadesCache[dom] = indexarEntidadesBusqueda_(dom, parsedLS);
+              if (hasEstado && !Array.isArray(estado.catalogos[catKey])) {
+                estado.catalogos[catKey] = entidadesCache[dom];
+              }
+            }
+          }
+        } catch (_) {}
+      }
+      if (Array.isArray(entidadesCache[dom]) && !fueInvalidado) {
+        renderDropdownEntidades_();
+      }
+      if (entidadesRefrescadas[dom] && Array.isArray(entidadesCache[dom]) && !fueInvalidado) return;
+      entidadesRefrescadas[dom] = true;
+
+      try {
+        const res = await api('obtenerCatalogo', catKey, { esLigero: true, forzar: fueInvalidado });
+        if (Array.isArray(res)) {
+          indexarEntidadesBusqueda_(dom, res);
+          entidadesCache[dom] = res;
+          if (hasEstado) estado.catalogos[catKey] = res;
+          try { localStorage.setItem(storageKey, JSON.stringify(res)); } catch (_) {}
+        } else if (!Array.isArray(entidadesCache[dom])) {
+          entidadesCache[dom] = [];
+        }
+      } catch (_) {
+        if (!Array.isArray(entidadesCache[dom])) entidadesCache[dom] = [];
+      }
+      renderDropdownEntidades_();
+    };
+
+    const renderDropdownEntidades_ = () => {
+      const box = overlay.querySelector('#stEntDropdown');
+      if (!box) return;
+      if (!st.dropdownEntidadAbierto) { box.classList.add('hidden'); return; }
+      box.classList.remove('hidden');
+
+      const lista = entidadesCache[st.dominio];
+      if (!Array.isArray(lista)) {
+        box.innerHTML = '<div class="p-3 text-center text-xs text-slate-400">Cargando catálogo...</div>';
+        return;
+      }
+
+      const palabras = norm(st.busquedaEntidad).split(/\s+/).filter(Boolean);
+      const filtrados = [];
+      for (let i = 0; i < lista.length; i++) {
+        const x = lista[i];
+        if (!palabras.length) {
+          filtrados.push(x);
+        } else {
+          const txt = x._search !== undefined
+            ? x._search
+            : (x._search = norm([x.id, tfEtiqueta(st.dominio, x), x.municipio, x.zona, x.identificacion].join(' ')));
+          let ok = true;
+          for (let j = 0; j < palabras.length; j++) {
+            if (!txt.includes(palabras[j])) { ok = false; break; }
+          }
+          if (ok) filtrados.push(x);
+        }
+        if (filtrados.length >= 40) break;
+      }
+
+      if (!filtrados.length) {
+        box.innerHTML = '<div class="p-3 text-center text-xs text-slate-400">Sin coincidencias en el catálogo</div>';
+        return;
+      }
+
+      box.innerHTML = filtrados.map((x, idx) => {
+        const nom = tfEtiqueta(st.dominio, x);
+        const muni = x.municipio || x.zona || 'Sin municipio';
+        return `
+          <div class="st-ent-opt p-2 px-3 hover:bg-slate-50 cursor-pointer flex items-center justify-between gap-2 border-b border-slate-100" data-idx="${idx}">
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-slate-800 truncate">${esc(nom)}</div>
+              <div class="text-[11px] text-slate-500 truncate">${esc(muni)}</div>
+            </div>
+            <span class="font-data-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0">#${esc(x.id || '')}</span>
+          </div>
+        `;
+      }).join('');
+
+      box.querySelectorAll('.st-ent-opt').forEach(el => {
+        el.onclick = (ev) => {
+          ev.stopPropagation();
+          const item = filtrados[Number(el.dataset.idx)];
+          if (!item) return;
+          st.entidad = item;
+          st.buscandoEntidad = false;
+          st.dropdownEntidadAbierto = false;
+          st.busquedaEntidad = '';
+          render();
+        };
+      });
+    };
+
+    const renderDropdownMateriales_ = () => {
+      const box = overlay.querySelector('#stMatDropdown');
+      if (!box) return;
+      if (!st.dropdownMaterialAbierto) { box.classList.add('hidden'); return; }
+      box.classList.remove('hidden');
+
+      const dbMats = ((typeof estado !== 'undefined' && estado.catalogos && Array.isArray(estado.catalogos.materiales)) ? estado.catalogos.materiales : [])
+        .filter(m => String(m.activo || 'SI').toUpperCase() !== 'NO');
+      const palabras = norm(st.busquedaMaterial).split(/\s+/).filter(Boolean);
+      const filtrados = [];
+      for (let i = 0; i < dbMats.length; i++) {
+        const m = dbMats[i];
+        if (!palabras.length) {
+          filtrados.push(m);
+        } else {
+          const txt = m._search !== undefined
+            ? m._search
+            : (m._search = norm(`${m.material_id || ''} ${m.nombre || ''} ${m.referencia || ''} ${m.marca || ''}`));
+          let ok = true;
+          for (let j = 0; j < palabras.length; j++) {
+            if (!txt.includes(palabras[j])) { ok = false; break; }
+          }
+          if (ok) filtrados.push(m);
+        }
+        if (filtrados.length >= 25) break;
+      }
+
+      if (!filtrados.length) {
+        box.innerHTML = `<div class="p-3 text-center text-xs text-slate-500">Sin materiales coincidentes</div>`;
+        return;
+      }
+
+      box.innerHTML = filtrados.map((m, idx) => `
+        <div class="st-mat-opt p-2 px-3 hover:bg-slate-50 cursor-pointer flex items-center justify-between gap-2 border-b border-slate-100 text-xs" data-idx="${idx}">
+          <div class="min-w-0">
+            <div class="font-semibold text-slate-800 truncate">${esc(m.nombre)}</div>
+            <div class="text-[10px] font-data-mono text-slate-400 truncate">${esc(m.material_id || '')} ${m.marca ? '· ' + esc(m.marca) : ''} ${m.referencia ? '· ' + esc(m.referencia) : ''}</div>
+          </div>
+          <span class="px-1.5 py-0.5 rounded bg-orange-50 text-orange-700 font-data-mono text-[10px] font-bold shrink-0">${esc(m.unidad || 'UND')}</span>
+        </div>
+      `).join('');
+
+      box.querySelectorAll('.st-mat-opt').forEach(el => {
+        el.onmousedown = (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          const m = filtrados[Number(el.dataset.idx)];
+          if (!m) return;
+          const fam = inferirFamiliaMaterial_(m.nombre) || [m.marca, m.tipo].filter(Boolean).join(' · ') || 'Bodega';
+          agregarMaterialAlCarrito({ id: String(m.material_id), nombre: String(m.nombre), familia: fam, cantidad: 1, unidad: String(m.unidad || 'UND'), fromDb: !inferirFamiliaMaterial_(m.nombre) });
+          st.busquedaMaterial = '';
+          st.dropdownMaterialAbierto = false;
+          render();
+        };
+      });
+    };
+
+    const render = () => {
+      asegurarDefaults();
+      const acts = obtenerActividadesFiltradas();
+      const ptsTot = calcularPuntosMostrar();
+      const causasDisp = ST_CAUSAS_LIST.filter(c => c.dominio === st.dominio && c.modo === st.modo);
+
+      // Recolectar sugerencias rápidas por causas activas
+      const sugeridosMap = new Map();
+      if (st.tipo === 'entidad' && st.modo === 'operativo') {
+        st.causas.forEach(cId => {
+          (ST_SUGERENCIAS_MAP[cId] || []).forEach(s => {
+            if (!sugeridosMap.has(s.materialId)) sugeridosMap.set(s.materialId, s);
+          });
+        });
+      }
+      const sugeridos = Array.from(sugeridosMap.values());
+
+      const headerHtml = `
+        <header class="st-header-navy">
+          <div class="flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-lg flex items-center justify-center shadow-xs" style="background:#FF5E14;color:#fff;">
+              <span class="material-symbols-outlined text-[19px]">${esEdicion ? 'edit_document' : 'assignment_add'}</span>
+            </span>
+            <div>
+              <h2 class="text-sm font-bold leading-tight m-0 text-white">
+                ${esEdicion ? (esProgramacionEdit ? `Edición Logística · #${esc(ticketIdEdit)}` : `Editar Orden #${esc(ticketIdEdit)}`) : 'Nueva Orden de Trabajo'}
+              </h2>
+              <p class="text-[11px] text-slate-300 m-0">${esEdicion ? 'Modificación Trazable · Registro_Cambios ·' : 'Mesa de Despacho · OCA TICS ·'} <span class="font-data-mono text-white">Ctrl+Enter ↵</span></p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <span id="stHeaderBaremoBadge" class="px-2.5 py-1 rounded-lg text-xs font-bold font-data-mono border border-slate-700" style="background:#131A33;color:#fb923c;">
+              ${st.tipo === 'interno' ? '0.0 pts (Interno)' : `BAREMO: ${ptsTot.toFixed(1)} pt`}
+            </span>
+            <button type="button" id="stBtnCerrarX" class="p-1.5 text-slate-400 hover:text-white rounded-lg cursor-pointer" title="Cerrar (Esc)">
+              <span class="material-symbols-outlined text-[20px]">close</span>
+            </button>
+          </div>
+        </header>
+      `;
+
+      const disCtxAttr = esProgramacionEdit ? 'disabled style="opacity:0.55;cursor:not-allowed;"' : '';
+      const ctxBarHtml = `
+        <div class="st-ctx-bar">
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="flex items-center gap-1.5">
+              <span class="text-[10px] font-bold uppercase text-slate-400">Tipo:</span>
+              <div class="st-seg">
+                <button type="button" ${disCtxAttr} class="st-seg-btn ${st.tipo === 'entidad' ? 'active-navy' : ''}" data-set-tipo="entidad">Entidad</button>
+                <button type="button" ${disCtxAttr} class="st-seg-btn ${st.tipo === 'interno' ? 'active-navy' : ''}" data-set-tipo="interno">Interno</button>
+              </div>
+            </div>
+            ${st.tipo === 'entidad' ? `
+              <div class="flex items-center gap-1.5">
+                <span class="text-[10px] font-bold uppercase text-slate-400">Dominio:</span>
+                <div class="st-seg">
+                  <button type="button" ${disCtxAttr} class="st-seg-btn ${st.dominio === 'CLIENTE' ? 'active-white' : ''}" data-set-dom="CLIENTE">Cliente</button>
+                  <button type="button" ${disCtxAttr} class="st-seg-btn ${st.dominio === 'ESCUELA' ? 'active-white' : ''}" data-set-dom="ESCUELA">Escuela</button>
+                  <button type="button" ${disCtxAttr} class="st-seg-btn ${st.dominio === 'INFRAESTRUCTURA' ? 'active-white' : ''}" data-set-dom="INFRAESTRUCTURA">Infraestructura</button>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <span class="text-[10px] font-bold uppercase text-slate-400">Modo:</span>
+                <div class="st-seg">
+                  <button type="button" ${disCtxAttr} class="st-seg-btn ${st.modo === 'operativo' ? 'active-white' : ''}" data-set-modo="operativo">Operativo</button>
+                  <button type="button" ${disCtxAttr} class="st-seg-btn ${st.modo === 'retiro' ? 'active-amber' : ''}" data-set-modo="retiro">Retiro / Desinst.</button>
+                </div>
+              </div>
+            ` : ''}
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="text-[10px] font-bold uppercase text-slate-400">Prioridad:</span>
+            <div class="st-seg">
+              <button type="button" ${disCtxAttr} class="st-seg-btn ${st.prioridad === 'Baja' ? 'active-navy' : ''}" data-set-prio="Baja">Baja</button>
+              <button type="button" ${disCtxAttr} class="st-seg-btn ${st.prioridad === 'Media' ? 'active-orange' : ''}" data-set-prio="Media">Media</button>
+              <button type="button" ${disCtxAttr} class="st-seg-btn ${st.prioridad === 'Alta' ? 'active-high' : ''}" data-set-prio="Alta">Alta</button>
+              <button type="button" ${disCtxAttr} class="st-seg-btn ${st.prioridad === 'Crítica' ? 'active-crit' : ''}" data-set-prio="Crítica">Crítica</button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      // COLUMNA IZQUIERDA
+      let secEntidadHtml = '';
+      if (st.tipo === 'entidad') {
+        const mostrarSearch = st.buscandoEntidad || !st.entidad;
+        const nomSel = st.entidad ? tfEtiqueta(st.dominio, st.entidad) : '';
+        const muniSel = st.entidad ? (st.entidad.municipio || st.entidad.zona || 'Sin municipio') : '';
+        secEntidadHtml = `
+          <section class="st-card relative space-y-2.5">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-[18px]" style="color:#FF5E14;">location_on</span>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700 m-0">1. Entidad</h3>
+              </div>
+              ${st.dominio === 'CLIENTE' ? `
+                <button type="button" id="stBtnNuevoCliente" class="text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer bg-transparent border-0" style="color:#FF5E14;">
+                  <span class="material-symbols-outlined text-[15px]">person_add</span>
+                  <span>Nuevo cliente</span>
+                </button>
+              ` : ''}
+            </div>
+
+            ${mostrarSearch ? `
+              <div class="relative" id="stEntBox">
+                <div class="flex items-center gap-2">
+                  <div class="relative flex-1">
+                    <span class="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-[18px] pointer-events-none">search</span>
+                    <input id="stInpEntSearch" type="text" class="form-input text-xs" style="padding-left:32px;padding-right:32px;" autocomplete="off"
+                      value="${esc(st.busquedaEntidad)}" placeholder="Buscar ${st.dominio === 'ESCUELA' ? 'sede por nombre o municipio' : 'por código, nombre o municipio'}...">
+                  </div>
+                  ${st.entidad ? `<button type="button" id="stBtnCancelarCambioEnt" class="px-2.5 py-1.5 text-xs font-semibold text-slate-600 bg-slate-100 rounded-lg border border-slate-200 cursor-pointer">Cancelar</button>` : ''}
+                </div>
+                <div id="stEntDropdown" class="hidden absolute top-full left-0 right-0 mt-1 z-30 bg-white border border-slate-200 rounded-xl shadow-xl max-h-56 overflow-y-auto"></div>
+              </div>
+            ` : `
+              <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                <div class="min-w-0">
+                  <div class="text-xs font-bold text-slate-900 truncate">${esc(nomSel)}</div>
+                  <div class="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
+                    <span class="material-symbols-outlined text-[13px]">location_on</span>
+                    <span>${esc(muniSel)}</span>
+                    <span class="font-data-mono text-[10px] text-slate-400 ml-1">#${esc(st.entidad.id || '')}</span>
+                  </div>
+                </div>
+                <button type="button" id="stBtnCambiarEnt" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white border border-orange-200 text-orange-600 hover:bg-orange-50 cursor-pointer shrink-0">Cambiar</button>
+              </div>
+            `}
+          </section>
+        `;
+      }
+
+      const secActividadHtml = `
+        <section class="st-card space-y-2.5">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-[18px]" style="color:#FF5E14;">assignment</span>
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700 m-0">
+                ${st.tipo === 'interno' ? '1. Tarea Interna (0 pts)' : '2. Actividad y Baremo'}
+              </h3>
+            </div>
+            ${st.tipo === 'entidad' ? `
+              <div class="flex items-center gap-2">
+                <div class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700">
+                  <button type="button" id="stBtnTecMinus" class="px-1 text-slate-500 hover:text-slate-900 cursor-pointer border-0 bg-transparent">-</button>
+                  <span class="font-data-mono">${st.tecnicos} Téc</span>
+                  <button type="button" id="stBtnTecPlus" class="px-1 text-slate-500 hover:text-slate-900 cursor-pointer border-0 bg-transparent">+</button>
+                </div>
+                <span id="stActBaremoBadge" class="px-2 py-0.5 rounded-md text-xs font-bold font-data-mono bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  ${ptsTot.toFixed(1)} pt
+                </span>
+              </div>
+            ` : `
+              <span id="stActBaremoBadge" class="px-2 py-0.5 rounded-md text-[10px] font-bold font-data-mono bg-slate-100 text-slate-600 border border-slate-200">0.0 pts (Regla #7)</span>
+            `}
+          </div>
+
+          <div id="stActPillsWrap" class="flex flex-wrap gap-1.5">
+            ${acts.length ? acts.map(a => {
+              const aid = String(a.actividad_id || a.id || '');
+              const sel = aid === String(st.actividadId);
+              const nom = a.nombre_actividad || a.descripcion || a.nombre || aid;
+              const lbl = sintetizarNombreActividadDB_(nom);
+              return `
+                <button type="button" class="st-pill ${sel ? 'active-navy' : ''}" data-set-act="${esc(aid)}" title="${esc(nom)}">
+                  <span>${esc(lbl)}</span>
+                </button>
+              `;
+            }).join('') : '<span class="text-xs text-slate-400">Sin actividades registradas para este dominio</span>'}
+          </div>
+        </section>
+      `;
+
+      let secDiagOrJustHtml = '';
+      if (st.tipo === 'interno') {
+        secDiagOrJustHtml = `
+          <section class="st-card space-y-2">
+            <div class="flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-[18px]" style="color:#FF5E14;">edit_note</span>
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700 m-0">2. Justificación Operativa *</h3>
+            </div>
+            <textarea id="stTxtInternoJust" class="form-textarea text-xs" rows="3" placeholder="Detalle de la labor administrativa, logística o trámite en campo...">${esc(st.adminJustificacion)}</textarea>
+          </section>
+        `;
+      } else {
+        secDiagOrJustHtml = `
+          <section class="st-card space-y-2.5">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-[18px]" style="color:#FF5E14;">troubleshoot</span>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700 m-0">3. Diagnóstico / Causas y Observaciones</h3>
+              </div>
+              <span class="text-[10px] font-data-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">${st.causas.length} ${st.causas.length === 1 ? 'causa' : 'causas'}</span>
+            </div>
+
+            <div class="flex flex-wrap gap-1.5">
+              ${causasDisp.map(c => {
+                const act = st.causas.includes(c.id);
+                return `
+                  <button type="button" class="st-pill ${act ? 'active-navy' : ''}" data-toggle-causa="${esc(c.id)}" title="${esc(c.hint)}">
+                    <span class="px-1.5 py-0.5 rounded text-[9px] font-data-mono font-bold border ${c.cls}">${esc(c.tag)}</span>
+                    <span>${esc(c.label)}</span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+
+            <div class="space-y-1 pt-1">
+              <label class="block text-[11px] font-semibold text-slate-500">Observaciones / Detalles para el técnico (opcional):</label>
+              <textarea id="stTxtObs" class="form-textarea text-xs" rows="2" placeholder="Síntoma reportado, persona de contacto en sitio, horario o indicación...">${esc(st.observaciones)}</textarea>
+            </div>
+          </section>
+        `;
+      }
+
+      // COLUMNA DERECHA
+      let secMaterialesOrRetiroHtml = '';
+      if (st.tipo === 'entidad') {
+        if (st.modo === 'retiro') {
+          secMaterialesOrRetiroHtml = `
+            <section class="st-card space-y-2.5" style="border-color:#fde68a;">
+              <div class="flex items-center justify-between pb-2 border-b border-amber-100">
+                <div class="flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-[18px] text-amber-600">assignment_return</span>
+                  <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700 m-0">4. Retiro de Materiales · Bodega</h3>
+                </div>
+                <span class="px-2 py-0.5 rounded text-[10px] font-data-mono font-bold bg-amber-50 text-amber-700 border border-amber-200">Aviso a Bodega</span>
+              </div>
+              <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 flex items-start gap-2.5">
+                <span class="material-symbols-outlined text-amber-600 text-[20px] shrink-0">inventory_2</span>
+                <div class="text-xs space-y-1">
+                  <div class="font-bold text-amber-950">Orden marcada para Retiro / Desinstalación</div>
+                  <p class="text-[11px] text-amber-800 m-0 leading-relaxed">
+                    No necesitas listar equipos ni seriales ahora. <strong>Bodega</strong> quedará notificada automáticamente de que se van a retirar materiales en sitio para su recepción y reingreso.
+                  </p>
+                </div>
+              </div>
+            </section>
+          `;
+        } else {
+          const famButtons = obtenerBotonesAccesoRapido_();
+          secMaterialesOrRetiroHtml = `
+            <section class="st-card space-y-2.5">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-[18px]" style="color:#FF5E14;">inventory_2</span>
+                  <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700 m-0">4. Materiales</h3>
+                </div>
+                <button type="button" id="stBtnNuevoMat" class="text-[11px] font-bold bg-transparent border-0 cursor-pointer" style="color:#FF5E14;">+ Nuevo Material</button>
+              </div>
+
+              ${sugeridos.length ? `
+                <div class="p-2 rounded-xl bg-orange-50/70 border border-orange-200 space-y-1.5">
+                  <div class="flex items-center justify-between text-[10px] font-bold uppercase text-orange-800">
+                    <span>Sugerido por diagnóstico:</span>
+                    <button type="button" id="stBtnCargarTodosSug" class="bg-transparent border-0 text-orange-700 font-bold underline cursor-pointer text-[10px]">+ Cargar todos</button>
+                  </div>
+                  <div class="flex flex-wrap gap-1">
+                    ${sugeridos.map((s, idx) => `
+                      <button type="button" class="px-2 py-0.5 rounded-md bg-white hover:bg-orange-100 border border-orange-200 text-[11px] font-semibold text-orange-900 cursor-pointer" data-add-sug="${idx}">
+                        + ${esc(s.short)} (${s.cantidad})
+                      </button>
+                    `).join('')}
+                  </div>
+                </div>
+              ` : ''}
+
+              <div class="relative" id="stMatBox">
+                <div class="relative">
+                  <span class="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-[16px] pointer-events-none">search</span>
+                  <input id="stInpMatSearch" type="text" class="form-input text-xs" style="padding-left:32px;" autocomplete="off"
+                    value="${esc(st.busquedaMaterial)}" placeholder="Buscar material en BD por nombre, marca o código...">
+                </div>
+                <div id="stMatDropdown" class="hidden absolute top-full left-0 right-0 mt-1 z-50 bg-white border border-slate-200 rounded-xl shadow-xl max-h-48 overflow-y-auto"></div>
+              </div>
+
+              <div class="flex flex-wrap gap-1 pt-0.5">
+                ${famButtons.map((f, idx) => `
+                  <button type="button" class="px-2 py-1 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-700 cursor-pointer" data-add-fam="${idx}">
+                    ${esc(f.label)}
+                  </button>
+                `).join('')}
+              </div>
+
+              <div class="space-y-1.5 pt-1 border-t border-slate-100">
+                ${st.carrito.length ? st.carrito.map((m, idx) => {
+                  const fam = m.familia || inferirFamiliaMaterial_(m.nombre) || 'Bodega';
+                  const vars = !m.fromDb ? variantesPorFamilia_(fam, m.nombre) : [];
+                  return `
+                  <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-50 border border-slate-200 text-xs">
+                    <div class="flex-1 min-w-0">
+                      ${vars.length ? `
+                        <div class="flex items-center gap-1.5 font-bold text-slate-800">
+                          <span class="truncate">${esc(fam)}</span>
+                          <span class="text-[10px] font-data-mono px-1 rounded bg-slate-200 text-slate-700 shrink-0">${esc(m.unidad || 'UND')}</span>
+                        </div>
+                        <select data-mat-var="${idx}" class="mt-1 w-full text-[11px] py-1 px-1.5 bg-white border border-slate-200 rounded text-slate-700 font-semibold truncate cursor-pointer">
+                          ${vars.map(v => `<option value="${esc(v)}" ${norm(v) === norm(m.nombre) ? 'selected' : ''}>${esc(v)}</option>`).join('')}
+                        </select>
+                      ` : `
+                        <div class="font-bold text-slate-800 truncate" title="${esc(m.nombre)}">${esc(m.nombre)}</div>
+                        <div class="text-[10px] font-data-mono text-slate-500">${esc(fam)} · ${esc(m.unidad || 'UND')}</div>
+                      `}
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                      <button type="button" class="px-1.5 py-0.5 rounded bg-white border border-slate-300 text-xs font-bold cursor-pointer" data-mat-dec="${idx}">-</button>
+                      <span class="font-data-mono text-xs font-bold px-1">${m.cantidad}</span>
+                      <button type="button" class="px-1.5 py-0.5 rounded bg-white border border-slate-300 text-xs font-bold cursor-pointer" data-mat-inc="${idx}">+</button>
+                      <button type="button" class="px-1.5 py-0.5 rounded text-rose-600 hover:bg-rose-50 border-0 bg-transparent cursor-pointer" data-mat-del="${idx}">✕</button>
+                    </div>
+                  </div>
+                `; }).join('') : `
+                  <label class="flex items-center justify-center gap-2 p-2.5 rounded-lg bg-slate-50 border border-dashed border-slate-300 text-xs font-semibold text-slate-600 cursor-pointer">
+                    <input type="checkbox" id="stChkSinMat" ${st.sinMateriales ? 'checked' : ''}>
+                    <span>No se requirieron materiales</span>
+                  </label>
+                `}
+              </div>
+            </section>
+          `;
+        }
+      }
+
+      const secEvidenciasHtml = `
+        <section class="st-card space-y-2">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-[18px]" style="color:#FF5E14;">photo_camera</span>
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700 m-0">
+                ${st.tipo === 'interno' ? '3. Evidencias (Opcional)' : '5. Evidencias'}
+              </h3>
+            </div>
+            <span class="text-[10px] font-data-mono text-slate-400">${st.fotos.length}/3 fotos</span>
+          </div>
+          <input id="stInpFotos" type="file" multiple accept="image/jpeg,image/png,image/webp,image/jpg" class="hidden">
+          ${st.fotos.length < 3 ? `
+            <label for="stInpFotos" class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-dashed border-slate-300 bg-slate-50 hover:bg-white cursor-pointer text-xs">
+              <span class="text-slate-600 font-medium">Adjuntar fotos de soporte (opcional, máx. 3)</span>
+              <span class="font-bold" style="color:#FF5E14;">Seleccionar</span>
+            </label>
+          ` : ''}
+          ${st.fotos.length ? `
+            <div class="flex flex-wrap gap-2 pt-1">
+              ${st.fotos.map((f, idx) => `
+                <div class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-[11px] font-medium text-emerald-900">
+                  <span class="truncate max-w-[140px]">${esc(f.nombre)}</span>
+                  <button type="button" class="text-rose-600 font-bold border-0 bg-transparent cursor-pointer" data-foto-del="${idx}">✕</button>
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+        </section>
+      `;
+
+      const estadosEditOpc = esEdicion && typeof construirOpcionesEstado === 'function'
+        ? construirOpcionesEstado(tEdit.estado, esAdminEdit)
+        : (esEdicion ? [st.estadoTicket] : []);
+      const secControlAuditHtml = esEdicion ? `
+        <section class="st-card space-y-2.5" style="border-color:#fed7aa;background:#fffbf5;">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-[18px]" style="color:#FF5E14;">verified_user</span>
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700 m-0">Control de Estado y Auditoría</h3>
+            </div>
+            <span class="px-2 py-0.5 rounded text-[10px] font-data-mono font-bold bg-orange-100 text-orange-800 border border-orange-200">OBLIGATORIO</span>
+          </div>
+          ${esProgramacionEdit ? `
+            <div class="p-2 rounded-lg bg-amber-50 border border-amber-200 text-[11px] font-semibold text-amber-900">
+              Candado Logístico PROGRAMACION: Único parámetro editable junto al motivo es Personal Requerido (- / + Técnicos).
+            </div>
+          ` : ''}
+          <div class="space-y-1">
+            <label class="block text-[11px] font-semibold text-slate-600">Estado del Ticket ${!esAdminEdit ? '(Solo Admin)' : ''}</label>
+            <select id="stSelEstadoEdit" ${!esAdminEdit ? 'disabled' : ''} class="form-select text-xs font-semibold">
+              ${estadosEditOpc.map(op => `<option value="${esc(op)}" ${String(op) === String(st.estadoTicket) ? 'selected' : ''}>${esc(op)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="space-y-1">
+            <label class="block text-[11px] font-semibold text-slate-600">Motivo del cambio (auditoría obligatoria) <span class="text-rose-500">*</span></label>
+            <textarea id="stTxtMotivoEdit" class="form-textarea text-xs" rows="2" placeholder="Justificación detallada de este cambio...">${esc(st.motivoCambio)}</textarea>
+          </div>
+        </section>
+      ` : '';
+
+      const footerHtml = `
+        <footer class="st-footer">
+          ${!esEdicion ? `
+            <button type="button" id="stBtnBorrador" class="px-3 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer bg-white">
+              <span class="material-symbols-outlined text-[15px]">save</span>
+              <span>Guardar Borrador</span>
+            </button>
+          ` : `
+            <span class="text-[11px] font-data-mono text-slate-500">Editando ${esc(ticketIdEdit)}</span>
+          `}
+
+          ${st.errorMsg ? `
+            <div class="text-xs text-amber-800 bg-amber-50 border border-amber-200 px-3 py-1 rounded-lg font-medium flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-[15px] text-amber-600">warning</span>
+              <span>${esc(st.errorMsg)}</span>
+            </div>
+          ` : ''}
+
+          <div class="flex items-center gap-2 ml-auto">
+            <button type="button" id="stBtnCancelar" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 border-0 bg-transparent cursor-pointer">Cancelar</button>
+            <button type="button" id="stBtnEmitir" ${st.emitiendo ? 'disabled' : ''} class="px-4 py-2 rounded-lg text-xs font-bold text-white shadow-sm flex items-center gap-1.5 cursor-pointer border-0" style="background:#0B132B;">
+              <span class="material-symbols-outlined text-[15px]" style="color:#FF5E14;">${esEdicion ? 'save' : 'send'}</span>
+              <span>${st.emitiendo ? 'Guardando...' : (esEdicion ? 'Guardar Cambios' : 'Emitir Ticket Operativo')}</span>
+            </button>
+          </div>
+        </footer>
+      `;
+
+      overlay.innerHTML = `
+        <div class="st-modal-shell" id="stModalShell">
+          ${headerHtml}
+          ${ctxBarHtml}
+          <main class="st-body-scroll">
+            <div class="st-bento-grid">
+              <div class="space-y-3.5">
+                ${!esProgramacionEdit ? secEntidadHtml : ''}
+                ${secActividadHtml}
+                ${!esProgramacionEdit ? secDiagOrJustHtml : ''}
+              </div>
+              <div class="space-y-3.5">
+                ${secControlAuditHtml}
+                ${!esProgramacionEdit ? secMaterialesOrRetiroHtml : ''}
+                ${!esProgramacionEdit ? secEvidenciasHtml : ''}
+              </div>
+            </div>
+          </main>
+          ${footerHtml}
+        </div>
+      `;
+
+      // Bindings DOM
+      overlay.querySelector('#stBtnCerrarX').onclick = cerrarModal;
+      overlay.querySelector('#stBtnCancelar').onclick = cerrarModal;
+
+      overlay.querySelectorAll('[data-set-tipo]').forEach(btn => {
+        btn.onclick = () => {
+          if (esProgramacionEdit) return;
+          st.tipo = btn.dataset.setTipo;
+          st.errorMsg = '';
+          render();
+        };
+      });
+
+      overlay.querySelectorAll('[data-set-dom]').forEach(btn => {
+        btn.onclick = () => {
+          if (esProgramacionEdit) return;
+          const nuevoDom = btn.dataset.setDom;
+          if (st.dominio === nuevoDom) return;
+          st.dominio = nuevoDom;
+          st.entidad = null;
+          st.buscandoEntidad = true;
+          st.busquedaEntidad = '';
+          st.errorMsg = '';
+          // Mapeo inteligente de causas equivalentes entre dominios para no perder selección
+          const mapaEquiv = {
+            'cli_sin_servicio_poe': 'esc_falla_electrica',
+            'esc_falla_electrica': 'cli_sin_servicio_poe',
+            'cli_router_danado': 'esc_zona_wifi_cambium',
+            'esc_zona_wifi_cambium': 'cli_router_danado',
+            'cli_senial_poda': 'esc_senial_poda',
+            'esc_senial_poda': 'cli_senial_poda',
+            'cli_cable_sin_lan': 'esc_antena_sin_lan',
+            'esc_antena_sin_lan': 'cli_cable_sin_lan',
+            'cli_instalacion_radio': 'esc_instalacion_sede',
+            'esc_instalacion_sede': 'cli_instalacion_radio',
+            'cli_traslado_mudanza': 'esc_traslado_obras',
+            'esc_traslado_obras': 'cli_traslado_mudanza'
+          };
+          const causasNuevasDisp = ST_CAUSAS_LIST.filter(c => c.dominio === nuevoDom && c.modo === st.modo);
+          const nuevasCausas = [];
+          st.causas.forEach(cId => {
+            const equiv = mapaEquiv[cId];
+            if (equiv && causasNuevasDisp.some(c => c.id === equiv)) {
+              if (!nuevasCausas.includes(equiv)) nuevasCausas.push(equiv);
+            }
+          });
+          if (nuevasCausas.length > 0) {
+            st.causas = nuevasCausas;
+          } else if (causasNuevasDisp.length > 0 && !st._causasModificadasManualmente) {
+            st.causas = [causasNuevasDisp[0].id];
+          }
+          render();
+          cargarEntidadesSiFalta(st.dominio);
+        };
+      });
+
+      overlay.querySelectorAll('[data-set-modo]').forEach(btn => {
+        btn.onclick = () => {
+          if (esProgramacionEdit) return;
+          st.modo = btn.dataset.setModo;
+          st.errorMsg = '';
+          render();
+        };
+      });
+
+      overlay.querySelectorAll('[data-set-prio]').forEach(btn => {
+        btn.onclick = () => {
+          if (esProgramacionEdit) return;
+          st.prioridad = btn.dataset.setPrio;
+          render();
+        };
+      });
+
+      const btnNuevoCli = overlay.querySelector('#stBtnNuevoCliente');
+      if (btnNuevoCli) {
+        btnNuevoCli.onclick = () => {
+          invocarAltaCliente_((nuevoCli) => {
+            if (!Array.isArray(entidadesCache.CLIENTE)) entidadesCache.CLIENTE = [];
+            indexarEntidadesBusqueda_('CLIENTE', [nuevoCli]);
+            entidadesCache.CLIENTE.unshift(nuevoCli);
+            if (typeof estado !== 'undefined' && estado.catalogos) {
+              if (!Array.isArray(estado.catalogos.clientes)) estado.catalogos.clientes = [];
+              estado.catalogos.clientes.unshift(nuevoCli);
+            }
+            try { localStorage.setItem('teleops_ent_ligera_v1_CLIENTE', JSON.stringify(entidadesCache.CLIENTE)); } catch (_) {}
+            st.entidad = nuevoCli;
+            st.buscandoEntidad = false;
+            st.dropdownEntidadAbierto = false;
+            st.errorMsg = '';
+            render();
+          });
+        };
+      }
+
+      const inpEnt = overlay.querySelector('#stInpEntSearch');
+      if (inpEnt) {
+        inpEnt.onfocus = () => {
+          st.dropdownEntidadAbierto = true;
+          cargarEntidadesSiFalta(st.dominio);
+          renderDropdownEntidades_();
+        };
+        inpEnt.oninput = (ev) => {
+          st.busquedaEntidad = ev.target.value;
+          st.dropdownEntidadAbierto = true;
+          renderDropdownEntidades_();
+        };
+      }
+      const btnCambiarEnt = overlay.querySelector('#stBtnCambiarEnt');
+      if (btnCambiarEnt) btnCambiarEnt.onclick = () => { st.buscandoEntidad = true; st.dropdownEntidadAbierto = true; render(); cargarEntidadesSiFalta(st.dominio); const inp = overlay.querySelector('#stInpEntSearch'); if (inp) inp.focus(); };
+      const btnCanCambio = overlay.querySelector('#stBtnCancelarCambioEnt');
+      if (btnCanCambio) btnCanCambio.onclick = () => { st.buscandoEntidad = false; st.dropdownEntidadAbierto = false; render(); };
+
+      const btnTecM = overlay.querySelector('#stBtnTecMinus');
+      const btnTecP = overlay.querySelector('#stBtnTecPlus');
+      if (btnTecM) btnTecM.onclick = () => { st.tecnicos = Math.max(1, st.tecnicos - 1); render(); };
+      if (btnTecP) btnTecP.onclick = () => { st.tecnicos = Math.min(4, st.tecnicos + 1); render(); };
+
+      overlay.querySelectorAll('[data-set-act]').forEach(btn => {
+        btn.onclick = () => { if (esProgramacionEdit) return; st.actividadId = btn.dataset.setAct; render(); };
+      });
+
+      overlay.querySelectorAll('[data-toggle-causa]').forEach(btn => {
+        btn.onclick = () => {
+          st._causasModificadasManualmente = true;
+          const cid = btn.dataset.toggleCausa;
+          const idx = st.causas.indexOf(cid);
+          if (idx >= 0) st.causas.splice(idx, 1);
+          else st.causas.push(cid);
+          st.errorMsg = '';
+          render();
+        };
+      });
+
+      const txtObs = overlay.querySelector('#stTxtObs');
+      if (txtObs) txtObs.oninput = (ev) => { st.observaciones = ev.target.value; };
+      const txtJust = overlay.querySelector('#stTxtInternoJust');
+      if (txtJust) txtJust.oninput = (ev) => { st.adminJustificacion = ev.target.value; };
+
+      const btnNuevoMat = overlay.querySelector('#stBtnNuevoMat');
+      if (btnNuevoMat) {
+        btnNuevoMat.onclick = () => {
+          if (typeof abrirModalAltaMaterial === 'function') {
+            abrirModalAltaMaterial((nuevoMat) => {
+              agregarMaterialAlCarrito({ id: nuevoMat.material_id, nombre: nuevoMat.nombre, cantidad: 1, unidad: nuevoMat.unidad || 'UND' });
+              render();
+            }, st.busquedaMaterial.trim());
+          }
+        };
+      }
+
+      const btnCargarTodos = overlay.querySelector('#stBtnCargarTodosSug');
+      if (btnCargarTodos) {
+        btnCargarTodos.onclick = () => {
+          sugeridos.forEach(s => agregarMaterialAlCarrito(resolverMaterialBD(s.variant, s.materialId, s.cantidad)));
+          render();
+        };
+      }
+      overlay.querySelectorAll('[data-add-sug]').forEach(btn => {
+        btn.onclick = () => {
+          const s = sugeridos[Number(btn.dataset.addSug)];
+          if (s) { agregarMaterialAlCarrito(resolverMaterialBD(s.variant, s.materialId, s.cantidad)); render(); }
+        };
+      });
+      const famButtonsShown = obtenerBotonesAccesoRapido_();
+      overlay.querySelectorAll('[data-add-fam]').forEach(btn => {
+        btn.onclick = () => {
+          const f = famButtonsShown[Number(btn.dataset.addFam)];
+          if (f) {
+            agregarMaterialAlCarrito(resolverMaterialBD(f.variant, null, f.qty || 1, f.familia));
+            render();
+          }
+        };
+      });
+
+      overlay.querySelectorAll('[data-mat-var]').forEach(sel => {
+        sel.onchange = () => {
+          const i = Number(sel.dataset.matVar);
+          if (!st.carrito[i]) return;
+          const res = resolverMaterialBD(sel.value, null, st.carrito[i].cantidad, st.carrito[i].familia);
+          st.carrito[i] = Object.assign({}, st.carrito[i], res, { cantidad: st.carrito[i].cantidad });
+          render();
+        };
+      });
+
+      const inpMat = overlay.querySelector('#stInpMatSearch');
+      if (inpMat) {
+        inpMat.onfocus = () => { st.dropdownMaterialAbierto = true; renderDropdownMateriales_(); };
+        inpMat.oninput = (ev) => { st.busquedaMaterial = ev.target.value; st.dropdownMaterialAbierto = true; renderDropdownMateriales_(); };
+      }
+
+      overlay.querySelectorAll('[data-mat-dec]').forEach(b => {
+        b.onclick = () => {
+          const i = Number(b.dataset.matDec);
+          if (st.carrito[i].cantidad > 1) st.carrito[i].cantidad -= 1;
+          else st.carrito.splice(i, 1);
+          render();
+        };
+      });
+      overlay.querySelectorAll('[data-mat-inc]').forEach(b => {
+        b.onclick = () => { st.carrito[Number(b.dataset.matInc)].cantidad += 1; render(); };
+      });
+      overlay.querySelectorAll('[data-mat-del]').forEach(b => {
+        b.onclick = () => { st.carrito.splice(Number(b.dataset.matDel), 1); render(); };
+      });
+
+      const chkSin = overlay.querySelector('#stChkSinMat');
+      if (chkSin) chkSin.onchange = (ev) => { st.sinMateriales = !!ev.target.checked; if (st.sinMateriales) st.carrito = []; render(); };
+
+      const inpFotos = overlay.querySelector('#stInpFotos');
+      if (inpFotos) {
+        inpFotos.onchange = async (ev) => {
+          const files = Array.from(ev.target.files || []).slice(0, 3 - st.fotos.length);
+          if (!files.length) return;
+          try {
+            const imgs = await Promise.all(files.map(tfRedimensionarImagen));
+            st.fotos.push(...imgs);
+            render();
+          } catch (eImg) {
+            st.errorMsg = eImg.message || 'Error procesando imagen';
+            render();
+          }
+        };
+      }
+      overlay.querySelectorAll('[data-foto-del]').forEach(b => {
+        b.onclick = () => { st.fotos.splice(Number(b.dataset.fotoDel), 1); render(); };
+      });
+
+      const btnBorrador = overlay.querySelector('#stBtnBorrador');
+      if (btnBorrador) {
+        btnBorrador.onclick = () => {
+          try { localStorage.setItem('teleops_draft_ticket_v2', JSON.stringify({ tipo: st.tipo, dominio: st.dominio, modo: st.modo, prioridad: st.prioridad, observaciones: st.observaciones, adminJustificacion: st.adminJustificacion })); } catch (_) {}
+          if (window.Swal) Swal.mixin({ toast: true, position: 'top-end', showConfirmButton: false, timer: 2000 }).fire({ icon: 'success', title: 'Borrador guardado localmente' });
+        };
+      }
+
+      const selEstadoEdit = overlay.querySelector('#stSelEstadoEdit');
+      if (selEstadoEdit) selEstadoEdit.onchange = (ev) => { st.estadoTicket = ev.target.value; };
+      const txtMotivoEdit = overlay.querySelector('#stTxtMotivoEdit');
+      if (txtMotivoEdit) txtMotivoEdit.oninput = (ev) => { st.motivoCambio = ev.target.value; };
+
+      overlay.querySelector('#stBtnEmitir').onclick = async () => {
+        if (st.emitiendo) return;
+        if (esEdicion) {
+          if (!String(st.motivoCambio || '').trim()) {
+            st.errorMsg = 'Indique el motivo del cambio para la auditoría obligatoria.';
+            render();
+            return;
+          }
+          if (!esProgramacionEdit) {
+            if (st.tipo === 'entidad') {
+              if (!st.entidad) { st.errorMsg = 'Debe seleccionar una entidad válida.'; render(); return; }
+              if (!st.actividadId) { st.errorMsg = 'Seleccione una actividad del baremo.'; render(); return; }
+              if (!st.causas.length) { st.errorMsg = 'Seleccione al menos un diagnóstico / causa.'; render(); return; }
+              if (st.modo === 'operativo' && !st.carrito.length && !st.sinMateriales) {
+                st.errorMsg = "Agregue el material o marque 'No se requirieron materiales'."; render(); return;
+              }
+            } else {
+              if (!st.actividadId) { st.errorMsg = 'Seleccione la tarea interna.'; render(); return; }
+              if (!st.adminJustificacion.trim()) { st.errorMsg = 'Ingrese la justificación operativa de la tarea interna.'; render(); return; }
+            }
+          }
+
+          const esIntEd = st.tipo === 'interno';
+          const causasTxtEd = st.causas.map(id => (ST_CAUSAS_LIST.find(c => c.id === id)?.label || id)).join(', ');
+          const payloadEdit = esProgramacionEdit
+            ? { ticketId: ticketIdEdit, motivo: st.motivoCambio.trim(), personalRequerido: String(st.tecnicos) }
+            : {
+                ticketId: ticketIdEdit,
+                motivo: st.motivoCambio.trim(),
+                tipoTicket: esIntEd ? 'INTERNO' : 'CLIENTE',
+                prioridad: st.prioridad,
+                personalRequerido: String(st.tecnicos),
+                tipoEntidad: esIntEd ? 'INTERNO' : st.dominio,
+                entidadId: esIntEd ? '' : String((st.entidad && (st.entidad.id || st.entidad.cliente_id || st.entidad.escuela_id || st.entidad.infra_id)) || ''),
+                actividadId: st.actividadId,
+                modoOperacion: esIntEd ? 'OPERATIVO' : (st.modo === 'retiro' ? 'RETIRO' : 'OPERATIVO'),
+                sinMateriales: Boolean(st.sinMateriales),
+                causa: esIntEd ? '' : causasTxtEd,
+                observaciones: esIntEd ? '' : st.observaciones.trim(),
+                solucion: esIntEd ? '' : st.solucionOriginal,
+                descripcionBreve: esIntEd ? st.adminJustificacion.trim() : '',
+                materiales: (!esIntEd && st.modo === 'operativo') ? st.carrito : [],
+                evidencias: st.fotos,
+                estado: st.estadoTicket
+              };
+
+          // 1. Cierre optimista inmediato (< 10 ms)
+          cerrarModal();
+          if (typeof mostrarToast_ === 'function') {
+            mostrarToast_('✓ Guardando modificaciones de ' + ticketIdEdit + '...');
+          }
+
+          // 2. Mutación local optimista en memoria
+          if (typeof dashboardTicketsState !== 'undefined' && Array.isArray(dashboardTicketsState.ticketsActuales)) {
+            const tFound = dashboardTicketsState.ticketsActuales.find(x => x.ticket_id === ticketIdEdit);
+            if (tFound) {
+              if (payloadEdit.prioridad) tFound.prioridad = payloadEdit.prioridad;
+              if (payloadEdit.personalRequerido) tFound.personal_requerido = Number(payloadEdit.personalRequerido);
+              if (payloadEdit.materiales) tFound.materiales = payloadEdit.materiales;
+              if (payloadEdit.actividadId) tFound.actividad_id = payloadEdit.actividadId;
+            }
+            if (typeof renderizarVistaTickets_ === 'function') {
+              const esAdmin = !!(typeof estado !== 'undefined' && estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol === 'ADMIN');
+              renderizarVistaTickets_(esAdmin);
+            }
+          }
+
+          // 3. Sincronización en segundo plano sin bloquear la pantalla
+          (async () => {
+            try {
+              if (esAdminEdit) {
+                await api('editarTicketAdmin', payloadEdit);
+              } else {
+                await api('editarTicket', payloadEdit);
+              }
+              if (typeof mostrarToast_ === 'function') {
+                mostrarToast_('✓ Ticket ' + ticketIdEdit + ' actualizado con éxito');
+              }
+            } catch (errEdit) {
+              console.error('Error background edit:', errEdit);
+              if (typeof mostrarToast_ === 'function') {
+                mostrarToast_('⚠️ Error al actualizar ticket: ' + (errEdit.message || errEdit));
+              }
+            }
+          })();
+          return;
+        }
+
+        if (st.tipo === 'entidad') {
+          if (!st.entidad) { st.errorMsg = 'Debe seleccionar una entidad válida.'; render(); return; }
+          if (!st.actividadId) { st.errorMsg = 'Seleccione una actividad del baremo.'; render(); return; }
+          if (!st.causas.length) { st.errorMsg = 'Seleccione al menos un diagnóstico / causa.'; render(); return; }
+          if (st.modo === 'operativo' && !st.carrito.length && !st.sinMateriales) {
+            st.errorMsg = "Agregue el material o marque 'No se requirieron materiales'."; render(); return;
+          }
+        } else {
+          if (!st.actividadId) { st.errorMsg = 'Seleccione la tarea interna.'; render(); return; }
+          if (!st.adminJustificacion.trim()) { st.errorMsg = 'Ingrese la justificación operativa de la tarea interna.'; render(); return; }
+        }
+
+        const esInt = st.tipo === 'interno';
+        const causasTxt = st.causas.map(id => (ST_CAUSAS_LIST.find(c => c.id === id)?.label || id)).join(', ');
+        const payload = {
+          tipoTicket: esInt ? 'INTERNO' : 'CLIENTE',
+          prioridad: st.prioridad,
+          personalRequerido: String(st.tecnicos),
+          tipoEntidad: esInt ? 'INTERNO' : st.dominio,
+          entidadId: esInt ? '' : String(st.entidad.id || st.entidad.cliente_id || st.entidad.escuela_id || st.entidad.infra_id || ''),
+          actividadId: st.actividadId,
+          modoOperacion: esInt ? 'OPERATIVO' : (st.modo === 'retiro' ? 'RETIRO' : 'OPERATIVO'),
+          sinMateriales: Boolean(st.sinMateriales),
+          causa: esInt ? '' : causasTxt,
+          observaciones: esInt ? '' : st.observaciones.trim(),
+          descripcionBreve: esInt ? st.adminJustificacion.trim() : '',
+          materiales: (!esInt && st.modo === 'operativo') ? st.carrito : [],
+          evidencias: st.fotos
+        };
+
+        const acts = obtenerActividadesFiltradas();
+        const actHit = acts.find(a => String(a.actividad_id || a.id) === String(st.actividadId));
+        const actNom = actHit ? (actHit.nombre_actividad || actHit.descripcion || actHit.nombre || '') : 'Actividad';
+        const entNom = esInt ? 'LABOR INTERNA' : (st.entidad ? (st.entidad.nombre || st.entidad.nombre_completo || st.entidad.sede || 'Entidad') : '');
+        const tempId = (esInt ? 'INT-TEMP-' : 'OR-TEMP-') + Math.floor(1000 + Math.random() * 9000);
+
+        const descTexto = esInt
+          ? st.adminJustificacion.trim()
+          : `CAUSA: ${causasTxt}\nPROCEDIMIENTO: ${st.observaciones.trim() ? ('Obs: ' + st.observaciones.trim()) : (st.modo === 'retiro' ? 'Orden de retiro de materiales en sitio' : 'Intervención técnica en sitio')}\nSOLUCION: Pendiente intervención en sitio`;
+
+        const ticketOpt = {
+          ticket_id: tempId,
+          _esOptimista: true,
+          _sincronizando: true,
+          tipo_ticket: esInt ? 'INTERNO' : 'CLIENTE',
+          tipo_entidad: esInt ? 'INTERNO' : st.dominio,
+          entidad_id: esInt ? '' : String((st.entidad && (st.entidad.id || st.entidad.cliente_id || st.entidad.escuela_id || st.entidad.infra_id)) || ''),
+          entidad_nombre: entNom,
+          actividad_id: st.actividadId,
+          actividad_nombre: actNom,
+          descripcion: descTexto,
+          direccion_servicio: String(st.entidad && (st.entidad.municipio || st.entidad.zona) || '').trim().toLowerCase(),
+          zona: String(st.entidad && st.entidad.zona || '').trim(),
+          prioridad: st.prioridad,
+          estado: 'Creado',
+          puntos_otorgados: calcularPuntosMostrar(),
+          personal_requerido: Math.max(1, Number(st.tecnicos || 1)),
+          materiales: (!esInt && st.modo === 'operativo') ? st.carrito : [],
+          fecha_creacion: new Date().toISOString()
+        };
+
+        // 1. Cierre optimista inmediato (< 10 ms)
+        cerrarModal();
+
+        // 2. Navegar a Mesa de Tickets si se encuentra en otra vista
+        const vistaAct = (typeof estado !== 'undefined' && estado && estado.vista) ? estado.vista : 'consultar';
+        if (vistaAct !== 'consultar' && typeof navegar === 'function') {
+          navegar('consultar');
+        }
+
+        // 3. Inserción local instantánea en memoria sin esperas de red
+        if (typeof dashboardTicketsState !== 'undefined') {
+          if (!Array.isArray(dashboardTicketsState.ticketsActuales)) dashboardTicketsState.ticketsActuales = [];
+          dashboardTicketsState.ticketsActuales.unshift(ticketOpt);
+          if (Array.isArray(dashboardTicketsState.ticketsBaseSinBusqueda)) {
+            dashboardTicketsState.ticketsBaseSinBusqueda.unshift(ticketOpt);
+          }
+          dashboardTicketsState.total = (dashboardTicketsState.total || 0) + 1;
+          if (typeof estado !== 'undefined' && estado && estado.resumen) {
+            estado.resumen.total = (estado.resumen.total || 0) + 1;
+            estado.resumen.creados = (estado.resumen.creados || 0) + 1;
+            estado.resumen.activas = (estado.resumen.activas || 0) + 1;
+            const elTot = document.getElementById('kpiTotalNum');
+            if (elTot) elTot.textContent = estado.resumen.total;
+            if (typeof actualizarContadoresSidebar_ === 'function') {
+              actualizarContadoresSidebar_(estado.resumen);
+            }
+          }
+          if (typeof renderizarVistaTickets_ === 'function') {
+            const esAdmin = !!(typeof estado !== 'undefined' && estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol === 'ADMIN');
+            renderizarVistaTickets_(esAdmin);
+          }
+        }
+
+        // 4. Toast flotante no bloqueante
+        if (typeof mostrarToast_ === 'function') {
+          mostrarToast_('🚀 Orden emitida para ' + entNom + '. Sincronizando con Sheets...');
+        }
+
+        // 5. Sincronización en segundo plano con Google Sheets
+        (async () => {
+          try {
+            let res = null;
+            try {
+              res = await api('crearTicket', payload);
+            } catch (errApi) {
+              const errStr = String(errApi && errApi.message ? errApi.message : errApi);
+              if (errStr.includes('ALERTA_TICKET_ABIERTO')) {
+                const msgLimpio = errStr.replace('ALERTA_TICKET_ABIERTO:', '').trim();
+                const conf = await confirmar(
+                  'Cliente con Ticket Abierto',
+                  msgLimpio + '. ¿Desea confirmar la emisión de un nuevo ticket de todas formas?',
+                  { icono: 'warning', confirmButtonText: 'Sí, crear nuevo ticket', cancelButtonText: 'Cancelar y revisar', peligro: true }
+                );
+                if (!conf) {
+                  // Revertir ticket optimista
+                  if (typeof dashboardTicketsState !== 'undefined' && Array.isArray(dashboardTicketsState.ticketsActuales)) {
+                    dashboardTicketsState.ticketsActuales = dashboardTicketsState.ticketsActuales.filter(t => t.ticket_id !== tempId);
+                    if (Array.isArray(dashboardTicketsState.ticketsBaseSinBusqueda)) {
+                      dashboardTicketsState.ticketsBaseSinBusqueda = dashboardTicketsState.ticketsBaseSinBusqueda.filter(t => t.ticket_id !== tempId);
+                    }
+                    dashboardTicketsState.total = Math.max(0, (dashboardTicketsState.total || 1) - 1);
+                    if (typeof renderizarVistaTickets_ === 'function') {
+                      const esAdmin = !!(typeof estado !== 'undefined' && estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol === 'ADMIN');
+                      renderizarVistaTickets_(esAdmin);
+                    }
+                  }
+                  return;
+                }
+                payload.forzarCreacion = true;
+                res = await api('crearTicket', payload);
+              } else {
+                throw errApi;
+              }
+            }
+
+            const realId = res && res.ticketId;
+            if (realId && typeof dashboardTicketsState !== 'undefined' && Array.isArray(dashboardTicketsState.ticketsActuales)) {
+              const idx = dashboardTicketsState.ticketsActuales.findIndex(t => t.ticket_id === tempId);
+              if (idx >= 0) {
+                dashboardTicketsState.ticketsActuales[idx].ticket_id = realId;
+                delete dashboardTicketsState.ticketsActuales[idx]._esOptimista;
+                delete dashboardTicketsState.ticketsActuales[idx]._sincronizando;
+              }
+              if (Array.isArray(dashboardTicketsState.ticketsBaseSinBusqueda)) {
+                const bIdx = dashboardTicketsState.ticketsBaseSinBusqueda.findIndex(t => t.ticket_id === tempId);
+                if (bIdx >= 0) {
+                  dashboardTicketsState.ticketsBaseSinBusqueda[bIdx].ticket_id = realId;
+                  delete dashboardTicketsState.ticketsBaseSinBusqueda[bIdx]._esOptimista;
+                  delete dashboardTicketsState.ticketsBaseSinBusqueda[bIdx]._sincronizando;
+                }
+              }
+              if (typeof renderizarVistaTickets_ === 'function') {
+                const esAdmin = !!(typeof estado !== 'undefined' && estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol === 'ADMIN');
+                renderizarVistaTickets_(esAdmin);
+              }
+            }
+            if (typeof mostrarToast_ === 'function') {
+              mostrarToast_('✓ Orden ' + (realId || '') + ' confirmada en Google Sheets');
+            }
+          } catch (errFinal) {
+            console.error('Error background sync crearTicket:', errFinal);
+            if (typeof dashboardTicketsState !== 'undefined' && Array.isArray(dashboardTicketsState.ticketsActuales)) {
+              dashboardTicketsState.ticketsActuales = dashboardTicketsState.ticketsActuales.filter(t => t.ticket_id !== tempId);
+              if (Array.isArray(dashboardTicketsState.ticketsBaseSinBusqueda)) {
+                dashboardTicketsState.ticketsBaseSinBusqueda = dashboardTicketsState.ticketsBaseSinBusqueda.filter(t => t.ticket_id !== tempId);
+              }
+              dashboardTicketsState.total = Math.max(0, (dashboardTicketsState.total || 1) - 1);
+              if (typeof renderizarVistaTickets_ === 'function') {
+                const esAdmin = !!(typeof estado !== 'undefined' && estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol === 'ADMIN');
+                renderizarVistaTickets_(esAdmin);
+              }
+            }
+            const msg = (errFinal && errFinal.message) ? errFinal.message : 'Error al guardar ticket';
+            if (typeof mostrarToast_ === 'function') {
+              mostrarToast_('⚠️ ' + msg);
+            }
+          }
+        })();
+      };
+
+      renderDropdownEntidades_();
+      renderDropdownMateriales_();
+    };
+
+    const onDocClick = (e) => {
+      if (document.querySelector('.swal2-container')) return;
+      const entBox = overlay.querySelector('#stEntBox');
+      if (entBox && !entBox.contains(e.target) && st.dropdownEntidadAbierto) {
+        st.dropdownEntidadAbierto = false;
+        renderDropdownEntidades_();
+      }
+      const matBox = overlay.querySelector('#stMatBox');
+      if (matBox && !matBox.contains(e.target) && st.dropdownMaterialAbierto) {
+        st.dropdownMaterialAbierto = false;
+        renderDropdownMateriales_();
+      }
+    };
+
+    const onKeydown = (e) => {
+      if (document.querySelector('.swal2-container')) return;
+      if (e.key === 'Escape') {
+        if (st.dropdownMaterialAbierto) { st.dropdownMaterialAbierto = false; renderDropdownMateriales_(); }
+        else if (st.dropdownEntidadAbierto) { st.dropdownEntidadAbierto = false; renderDropdownEntidades_(); }
+        else cerrarModal();
+      } else if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        const b = overlay.querySelector('#stBtnEmitir');
+        if (b && !b.disabled) b.click();
+      }
+    };
+
+    const actualizarSoloActividadesDOM_ = () => {
+      asegurarDefaults();
+      const wrap = overlay.querySelector('#stActPillsWrap');
+      if (!wrap) return;
+      const acts = obtenerActividadesFiltradas();
+      const ptsTot = calcularPuntosMostrar();
+      wrap.innerHTML = acts.length ? acts.map(a => {
+        const aid = String(a.actividad_id || a.id || '');
+        const sel = aid === String(st.actividadId);
+        const nom = a.nombre_actividad || a.descripcion || a.nombre || aid;
+        const lbl = sintetizarNombreActividadDB_(nom);
+        return `
+          <button type="button" class="st-pill ${sel ? 'active-navy' : ''}" data-set-act="${esc(aid)}" title="${esc(nom)}">
+            <span>${esc(lbl)}</span>
+          </button>
+        `;
+      }).join('') : '<span class="text-xs text-slate-400">Sin actividades registradas para este dominio</span>';
+      wrap.querySelectorAll('[data-set-act]').forEach(btn => {
+        btn.onclick = () => { st.actividadId = btn.dataset.setAct; render(); };
+      });
+      const bHdr = overlay.querySelector('#stHeaderBaremoBadge');
+      if (bHdr) bHdr.textContent = st.tipo === 'interno' ? '0.0 pts (Interno)' : `BAREMO: ${ptsTot.toFixed(1)} pt`;
+      const bAct = overlay.querySelector('#stActBaremoBadge');
+      if (bAct && st.tipo === 'entidad') bAct.textContent = `${ptsTot.toFixed(1)} pt`;
+    };
+
+    window.tfRefrescarActividadesTicket = () => {
+      if (!document.body.contains(overlay) || st.emitiendo) return;
+      actualizarSoloActividadesDOM_();
+    };
+    window.tfRefrescarSugerenciasMateriales = () => {
+      if (!document.body.contains(overlay) || st.emitiendo) return;
+      if (st.dropdownMaterialAbierto) renderDropdownMateriales_();
+      const actEl = document.activeElement;
+      const escribiendo = actEl && overlay.contains(actEl) && /^(INPUT|TEXTAREA|SELECT)$/i.test(actEl.tagName);
+      if (!escribiendo) render();
+    };
+
+    overlay.onclick = (e) => { if (e.target === overlay && !document.querySelector('.swal2-container')) cerrarModal(); };
+    document.addEventListener('click', onDocClick);
+    document.addEventListener('keydown', onKeydown);
+
+    render();
+    cargarEntidadesSiFalta(st.dominio);
   }
 
   window.abrirModalTicket = abrirModalTicket;

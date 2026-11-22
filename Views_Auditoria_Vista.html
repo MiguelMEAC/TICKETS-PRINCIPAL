@@ -435,26 +435,26 @@
     const esAdminAud_ = rolAud_ === 'ADMIN';
 
     $('#viewContainer').innerHTML = `
-      <div class="card bg-canvas-dots p-3 sm:p-5">
+      <div class="flex flex-col w-full pb-8 text-on-surface">
         <!-- HEADER MAESTRO CON RESUMEN Y CONTADORES -->
-        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 mb-3 pb-3 border-b border-surface-container">
-          <div class="flex items-center gap-2">
-            <span class="p-1.5 rounded-lg bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300">
+        <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3 mb-3 pb-3 border-b border-slate-200/80">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="p-1.5 rounded-lg bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300 shrink-0">
               <span class="material-symbols-outlined text-[20px]">verified</span>
             </span>
             <h2 class="section-title m-0 text-xl font-bold tracking-tight">Auditoría de Calidad &amp; Liquidación de Cuadrillas</h2>
           </div>
-          <div class="flex items-center gap-2 flex-wrap">
-            <span id="audContador" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-purple-50 text-purple-700 border border-purple-200 shadow-sm" style="display:none;">
+          <div class="flex items-center gap-2 flex-wrap shrink-0">
+            <span id="audContador" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-purple-50 text-purple-700 border border-purple-200 shadow-sm whitespace-nowrap" style="display:none;">
               <span class="status-dot dot-purple pulse"></span> <span id="audContadorTexto" class="data-mono font-bold">0</span> por auditar
             </span>
-            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-sm">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-sm whitespace-nowrap">
               <span class="material-symbols-outlined text-[15px]">verified</span> Meta: ≥98.5%
             </span>
-            <button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 active:scale-95 text-slate-700 text-xs font-semibold shadow-2xs transition-all cursor-pointer" onclick="exportarBitacoraAuditoria_()" title="Descargar bitácora en CSV">
+            <button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 active:scale-95 text-slate-700 text-xs font-semibold shadow-2xs transition-all cursor-pointer whitespace-nowrap" onclick="exportarBitacoraAuditoria_()" title="Descargar bitácora en CSV">
               <span class="material-symbols-outlined text-[16px]">download</span> Bitácora CSV
             </button>
-            <button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 active:scale-95 text-slate-700 text-xs font-semibold shadow-2xs transition-all cursor-pointer" onclick="vistaAuditoria()" title="Actualizar bandeja">
+            <button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 active:scale-95 text-slate-700 text-xs font-semibold shadow-2xs transition-all cursor-pointer whitespace-nowrap" onclick="vistaAuditoria()" title="Actualizar bandeja">
               <span class="material-symbols-outlined text-[16px]">sync</span> Refrescar
             </button>
           </div>
@@ -519,26 +519,26 @@
           </div>
 
           <!-- Fila Inferior: Pestañas rápidas + Contador -->
-          <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-3 overflow-x-auto no-scrollbar">
-            <div class="flex items-center gap-1.5 min-w-max">
-              <button type="button" class="px-3 py-1 rounded-lg text-xs font-medium flex items-center gap-2 transition-colors quick-view-pill active aud-tab-btn cursor-pointer" data-tab="todos" onclick="aplicarTabFiltroAuditoria_('todos')">
+          <div class="mt-3 pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button type="button" class="px-3 py-1 rounded-lg text-xs font-medium flex items-center gap-2 transition-colors quick-view-pill active aud-tab-btn cursor-pointer whitespace-nowrap" data-tab="todos" onclick="aplicarTabFiltroAuditoria_('todos')">
                 <span>Todos en Auditoría</span>
                 <span id="tabBadgeAudTodos" class="px-1.5 py-0.5 rounded bg-purple-100/70 text-purple-900 font-mono text-[10px] font-semibold">0</span>
               </button>
-              <button type="button" class="px-3 py-1 rounded-lg text-xs font-medium flex items-center gap-2 transition-colors quick-view-pill aud-tab-btn cursor-pointer" data-tab="fotos" onclick="aplicarTabFiltroAuditoria_('fotos')">
+              <button type="button" class="px-3 py-1 rounded-lg text-xs font-medium flex items-center gap-2 transition-colors quick-view-pill aud-tab-btn cursor-pointer whitespace-nowrap" data-tab="fotos" onclick="aplicarTabFiltroAuditoria_('fotos')">
                 <span class="material-symbols-outlined text-[15px] text-emerald-600">photo_library</span>
                 <span>Con Evidencias</span>
               </button>
-              <button type="button" class="px-3 py-1 rounded-lg text-xs font-medium flex items-center gap-2 transition-colors quick-view-pill aud-tab-btn cursor-pointer" data-tab="sin_fotos" onclick="aplicarTabFiltroAuditoria_('sin_fotos')">
+              <button type="button" class="px-3 py-1 rounded-lg text-xs font-medium flex items-center gap-2 transition-colors quick-view-pill aud-tab-btn cursor-pointer whitespace-nowrap" data-tab="sin_fotos" onclick="aplicarTabFiltroAuditoria_('sin_fotos')">
                 <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
                 <span>Sin Evidencias</span>
               </button>
-              <button type="button" class="px-3 py-1 rounded-lg text-xs font-medium flex items-center gap-2 transition-colors quick-view-pill aud-tab-btn cursor-pointer" data-tab="alta_bonif" onclick="aplicarTabFiltroAuditoria_('alta_bonif')">
+              <button type="button" class="px-3 py-1 rounded-lg text-xs font-medium flex items-center gap-2 transition-colors quick-view-pill aud-tab-btn cursor-pointer whitespace-nowrap" data-tab="alta_bonif" onclick="aplicarTabFiltroAuditoria_('alta_bonif')">
                 <span class="material-symbols-outlined text-[15px] text-purple-600">military_tech</span>
                 <span>Alta Bonificación (+1 pt)</span>
               </button>
             </div>
-            <div class="flex items-center gap-3 shrink-0">
+            <div class="flex items-center gap-3 shrink-0 ml-auto">
               <span class="text-xs text-slate-500 font-mono">
                 Mostrando <strong id="audContadorTextoVisible" class="text-slate-800 font-bold">0</strong> tickets
               </span>
@@ -622,6 +622,14 @@
       if (badgeCont && badgeTxt) {
         badgeCont.style.display = 'inline-flex';
         badgeTxt.textContent = auditoriaTicketsCache_.length;
+      }
+
+      if (typeof estado !== 'undefined' && estado) {
+        if (!estado.resumen) estado.resumen = {};
+        estado.resumen.auditar = auditoriaTicketsCache_.length;
+      }
+      if (typeof actualizarContadoresSidebar_ === 'function') {
+        actualizarContadoresSidebar_();
       }
 
       renderizarWorkspaceAuditoria_();

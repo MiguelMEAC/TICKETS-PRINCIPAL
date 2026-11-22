@@ -23,23 +23,160 @@
   }
 
   /**
-   * Formateador de fallas y diagnósticos técnicos en párrafos estructurados
+   * Desglosa de forma inteligente el texto de descripción de un ticket
+   * extrayendo causas, observaciones/síntoma limpio (sin duplicar materiales) y solución técnica.
+   */
+  function desglosarDescripcionTicket_(texto) {
+    const raw = String(texto || '').trim();
+    if (!raw) {
+      return { causas: [], observaciones: '', solucion: '', esTextoPlano: true };
+    }
+
+    const cMatch = raw.match(/CAUSA:\s*([\s\S]*?)(?=\r?\n(?:PROCEDIMIENTO|REPORTE|OBSERVACIONES|OBS|SOLUCION):|$)/i);
+    const rMatch = raw.match(/(?:REPORTE|OBSERVACIONES|OBS|SINTOMA):\s*([\s\S]*?)(?=\r?\n(?:PROCEDIMIENTO|SOLUCION):|$)/i);
+    const pMatch = raw.match(/PROCEDIMIENTO:\s*([\s\S]*?)(?=\r?\nSOLUCION:|$)/i);
+    const sMatch = raw.match(/SOLUCION:\s*([\s\S]*?)$/i);
+
+    if (!cMatch && !pMatch && !rMatch && !sMatch) {
+      return { causas: [], observaciones: raw, solucion: '', esTextoPlano: true };
+    }
+
+    // 1. Causas como arreglo de cadenas limpias
+    let causas = [];
+    if (cMatch && cMatch[1].trim()) {
+      causas = cMatch[1].split(/[,;]+/).map(c => c.trim()).filter(Boolean);
+    }
+
+    // 2. Observaciones limpias (eliminando posibles textos legados de Materiales)
+    let obs = rMatch ? rMatch[1].trim() : '';
+    if (!obs && pMatch) {
+      const pTxt = pMatch[1].trim();
+      const oMatch = pTxt.match(/Obs:\s*([\s\S]*)$/i);
+      if (oMatch) {
+        obs = oMatch[1].trim();
+      } else {
+        obs = pTxt
+          .replace(/^RETIRO BODEGA:\s*Se retirarán materiales[^|]*\|?\s*/i, '')
+          .replace(/^Sin materiales requeridos\s*\|?\s*/i, '')
+          .replace(/^Materiales:\s*[^|]*\|?\s*/i, '')
+          .replace(/^Intervención técnica en sitio\s*\|?\s*/i, '')
+          .replace(/^Orden de retiro de materiales en sitio\s*\|?\s*/i, '')
+          .trim();
+        if (/^RETIRO BODEGA:\s*/i.test(obs)) {
+          obs = obs.replace(/^RETIRO BODEGA:\s*/i, '').trim();
+        }
+      }
+    }
+
+    // 3. Solución
+    const solucion = sMatch ? sMatch[1].trim() : '';
+
+    return { causas, observaciones: obs, solucion, esTextoPlano: false };
+  }
+
+  /**
+   * Formateador boutique de fallas y diagnósticos técnicos en bloques visuales estructurados:
+   * 1. Diagnóstico & Causas Detectadas (badges interactivos y limpios)
+   * 2. Observaciones & Síntoma Reportado por Mesa (tarjeta descriptiva de alta legibilidad)
+   * 3. Intervención Técnica & Solución (estado visual ámbar o verde)
    */
   function formatearDescripcionFallaHtml_(texto) {
     if (!texto || !String(texto).trim()) {
       return '<p class="text-slate-400 italic">Sin reporte detallado de falla.</p>';
     }
-    const str = String(texto).trim();
-    const lineas = str.split('\n').map(l => l.trim()).filter(Boolean);
-    const formatted = lineas.map(l => {
-      const m = l.match(/^([A-ZÁÉÍÓÚÑa-záéíóúñ\s]{3,25}):\s*(.*)$/);
-      if (m) {
-        return '<p><strong class="font-semibold text-slate-900">' + escapeHtml(m[1].toUpperCase()) + ':</strong> ' + escapeHtml(m[2]) + '</p>';
+
+    const info = desglosarDescripcionTicket_(texto);
+
+    if (info.esTextoPlano) {
+      return [
+        '<div class="p-3 rounded-xl bg-slate-50/90 border border-slate-200/80 space-y-1">',
+        '  <div class="flex items-center gap-1.5 text-slate-500 font-bold text-[10.5px] uppercase tracking-wider">',
+        '    <span class="material-symbols-outlined text-[15px] text-[#FF5E14]">description</span>',
+        '    <span>Descripción de la Labor / Falla</span>',
+        '  </div>',
+        '  <p class="text-xs text-slate-800 font-medium leading-relaxed whitespace-pre-line pl-0.5">' + escapeHtml(info.observaciones) + '</p>',
+        '</div>'
+      ].join('');
+    }
+
+    const htmlPartes = [];
+
+    // A. Bloque de Causas / Diagnóstico Detectado
+    if (info.causas.length) {
+      const chipsHtml = info.causas.map(c => [
+        '<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-50 text-amber-900 border border-amber-200/90 shadow-2xs">',
+        '  <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>',
+        '  <span>' + escapeHtml(c) + '</span>',
+        '</span>'
+      ].join('')).join('');
+
+      htmlPartes.push([
+        '<div class="space-y-1.5">',
+        '  <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">',
+        '    <span class="material-symbols-outlined text-[14px] text-amber-500">troubleshoot</span>',
+        '    <span>Diagnóstico & Causas Detectadas</span>',
+        '  </span>',
+        '  <div class="flex flex-wrap gap-1.5 pt-0.5">' + chipsHtml + '</div>',
+        '</div>'
+      ].join(''));
+    }
+
+    // B. Bloque de Observaciones / Síntoma Reportado
+    if (info.observaciones) {
+      htmlPartes.push([
+        '<div class="p-3 rounded-xl bg-slate-50 border border-slate-200/90 space-y-1">',
+        '  <div class="flex items-center gap-1.5 text-slate-500 font-bold text-[10.5px] uppercase tracking-wider">',
+        '    <span class="material-symbols-outlined text-[15px] text-blue-600">rate_review</span>',
+        '    <span>Observaciones & Síntoma Reportado</span>',
+        '  </div>',
+        '  <p class="text-xs text-slate-800 font-medium leading-relaxed whitespace-pre-line pl-0.5">' + escapeHtml(info.observaciones) + '</p>',
+        '</div>'
+      ].join(''));
+    }
+
+    // C. Bloque de Solución / Estado Técnico
+    const esSolPendiente = !info.solucion || /pendiente/i.test(info.solucion);
+    const estUpperTk = String(ticket.estado || '').trim().toUpperCase();
+    if (esSolPendiente) {
+      if (estUpperTk === 'AUDITAR') {
+        htmlPartes.push([
+          '<div class="flex items-center gap-2 p-2.5 rounded-xl bg-purple-50 border border-purple-200 text-purple-900 text-xs font-medium">',
+          '  <span class="material-symbols-outlined text-[17px] text-purple-600 shrink-0">verified</span>',
+          '  <span>Intervención en terreno finalizada — En proceso de auditoría y certificación</span>',
+          '</div>'
+        ].join(''));
+      } else if (estUpperTk === 'CERRADO') {
+        htmlPartes.push([
+          '<div class="flex items-center gap-2 p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-medium">',
+          '  <span class="material-symbols-outlined text-[17px] text-emerald-600 shrink-0">task_alt</span>',
+          '  <span>Servicio completado y certificado</span>',
+          '</div>'
+        ].join(''));
+      } else {
+        htmlPartes.push([
+          '<div class="flex items-center gap-2 p-2.5 rounded-xl bg-amber-50/70 border border-amber-200/80 text-amber-900 text-xs font-medium">',
+          '  <span class="material-symbols-outlined text-[17px] text-amber-600 shrink-0">pending_actions</span>',
+          '  <span>Pendiente de intervención técnica en campo</span>',
+          '</div>'
+        ].join(''));
       }
-      return '<p>' + escapeHtml(l) + '</p>';
-    });
-    return formatted.join('');
+    } else {
+      htmlPartes.push([
+        '<div class="p-3 rounded-xl bg-emerald-50/80 border border-emerald-200 text-emerald-950 text-xs space-y-1">',
+        '  <div class="flex items-center gap-1.5 text-emerald-700 font-bold text-[10.5px] uppercase tracking-wider">',
+        '    <span class="material-symbols-outlined text-[16px] text-emerald-600">verified</span>',
+        '    <span>Solución Aplicada en Campo</span>',
+        '  </div>',
+        '  <p class="text-xs text-emerald-900 font-semibold leading-relaxed whitespace-pre-line pl-0.5">' + escapeHtml(info.solucion) + '</p>',
+        '</div>'
+      ].join(''));
+    }
+
+    return htmlPartes.join('');
   }
+
+  window.desglosarDescripcionTicket_ = desglosarDescripcionTicket_;
+  window.formatearDescripcionFallaHtml_ = formatearDescripcionFallaHtml_;
 
   /**
    * Renderizador del Stepper Horizontal del Ciclo de Vida del Ticket
@@ -80,7 +217,9 @@
       if (i < idxValido) {
         dot = '<span class="w-2.5 h-2.5 rounded-full bg-emerald-500 flex-shrink-0" title="' + e + ' (Completado)"></span>';
       } else if (i === idxValido) {
-        dot = '<span class="w-3.5 h-3.5 rounded-full bg-brand-600 ring-4 ring-blue-100 flex-shrink-0 animate-pulse" title="' + e + ' (Actual)"></span>';
+        const isAud = (e === 'Auditar');
+        const ringCol = isAud ? 'bg-purple-600 ring-purple-100' : 'bg-brand-600 ring-blue-100';
+        dot = '<span class="w-3.5 h-3.5 rounded-full ' + ringCol + ' ring-4 flex-shrink-0 animate-pulse" title="' + e + ' (Actual)"></span>';
       } else {
         dot = '<span class="w-2.5 h-2.5 rounded-full bg-slate-300 flex-shrink-0" title="' + e + ' (Pendiente)"></span>';
       }
@@ -94,9 +233,12 @@
     const desktopStepsHtml = estados.map((e, i) => {
       let stepContent = '';
       if (i === idxValido) {
+        const isAud = (e === 'Auditar');
+        const txtCol = isAud ? 'text-purple-700' : 'text-brand-600';
+        const ringCol = isAud ? 'bg-purple-600 ring-purple-100' : 'bg-brand-500 ring-blue-100';
         stepContent = [
-          '<div class="flex items-center gap-1.5 font-semibold text-brand-600 shrink-0">',
-          '  <span class="w-2.5 h-2.5 rounded-full bg-brand-500 ring-4 ring-blue-100 flex-shrink-0 animate-pulse"></span>',
+          '<div class="flex items-center gap-1.5 font-semibold ' + txtCol + ' shrink-0">',
+          '  <span class="w-2.5 h-2.5 rounded-full ' + ringCol + ' ring-4 flex-shrink-0 animate-pulse"></span>',
           '  <span>' + e + '</span>' + extraTag,
           '</div>'
         ].join('');
@@ -131,7 +273,7 @@
       '    </div>',
       '    <div class="flex items-center justify-between text-[11px] pt-1 border-t border-slate-100">',
       '      <span class="text-slate-400 font-medium">Etapa ' + (idxValido + 1) + ' de 5:</span>',
-      '      <span class="font-bold text-slate-800 flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-brand-500"></span>' + estados[idxValido] + extraTagMobile + '</span>',
+      '      <span class="font-bold text-slate-800 flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full ' + (estados[idxValido] === 'Auditar' ? 'bg-purple-600' : 'bg-brand-500') + '"></span>' + estados[idxValido] + extraTagMobile + '</span>',
       '    </div>',
       '  </div>',
       '  <!-- Vista Tablet/Desktop Expandida -->',
@@ -177,10 +319,10 @@
 
         if (evStr === 'RECHAZO_REPROGRAMAR' || evStr === 'RECHAZO_AUDITORIA' || evStr.includes('RECHAZO_ACTIVIDAD')) {
           bColor = '#ef4444'; bBg = 'bg-rose-50'; bBorder = 'border-rose-200'; bText = 'text-rose-700'; evIcon = 'warning';
-          labelEvento = 'RECHAZO EN CAMPO';
+          labelEvento = 'RECHAZO AUDITORÍA — REPROGRAMACIÓN';
         } else if (evStr === 'RECHAZO_EVIDENCIAS' || evStr === 'RECHAZO_DOCUMENTAL') {
           bColor = '#f59e0b'; bBg = 'bg-amber-50'; bBorder = 'border-amber-200'; bText = 'text-amber-800'; evIcon = 'photo_camera';
-          labelEvento = 'FALTA DE EVIDENCIAS';
+          labelEvento = 'RECHAZO AUDITORÍA — SUBSANAR SOPORTE';
         } else if (evStr === 'VISITA_PARCIAL_PENDIENTE' || evStr === 'POSPUESTO' || evStr === 'POSPONER') {
           bColor = '#0284c7'; bBg = 'bg-sky-50'; bBorder = 'border-sky-200'; bText = 'text-sky-800'; evIcon = 'pause_circle';
           labelEvento = 'VISITA PARCIAL / POSPUESTO';

@@ -11,6 +11,12 @@
  */
 function asegurarHojaFrecuencias_(ss) {
   ss = ss || SpreadsheetApp.openById(SPREADSHEET_ID);
+  
+  // Asegurar repoblación de frecuencias oficial si está pendiente
+  if (typeof asegurarPoblacionFrecuenciasUnaVez_ === 'function') {
+    try { asegurarPoblacionFrecuenciasUnaVez_(); } catch (_) {}
+  }
+
   let sh = ss.getSheetByName('Frecuencias_Nodos');
   const cols = HEADERS.Frecuencias_Nodos;
   if (!sh) {
@@ -18,6 +24,20 @@ function asegurarHojaFrecuencias_(ss) {
     sh.appendRow(cols);
     try { sh.setFrozenRows(1); } catch (e) {}
     sh.getRange(1, 1, 1, cols.length).setFontWeight('bold').setBackground('#0d6efd').setFontColor('#ffffff');
+  } else {
+    // Saneamiento automático e idempotente: eliminar columna obsoleta 'azimut' si aún existe
+    try {
+      const ultCol = sh.getLastColumn();
+      if (ultCol > 0) {
+        const encabezados = sh.getRange(1, 1, 1, ultCol).getValues()[0];
+        const idxAzimut = encabezados.findIndex(h => String(h || '').trim().toLowerCase() === 'azimut');
+        if (idxAzimut >= 0) {
+          sh.deleteColumn(idxAzimut + 1);
+          limpiarMemRowsCache_('Frecuencias_Nodos');
+          invalidarCacheEntidad_('Frecuencias_Nodos');
+        }
+      }
+    } catch (_) {}
   }
   return sh;
 }
@@ -123,27 +143,40 @@ function normalizarRaizNodo_(str) {
 /**
  * Busca de forma tolerante el nodo oficial en Infraestructura para un nombre de frecuencia dado.
  */
-function encontrarNodoDestinoOficial_(rawNom, listaOficiales) {
+function construirIndiceNodosOficiales_(listaOficiales) {
+  const exactos = new Set();
+  const mapaRaices = {};
+  const raicesLista = [];
+  (listaOficiales || []).forEach(o => {
+    const clean = String(o || '').trim().toUpperCase();
+    if (!clean) return;
+    exactos.add(clean);
+    const raiz = normalizarRaizNodo_(clean);
+    if (raiz) {
+      if (!mapaRaices[raiz]) mapaRaices[raiz] = clean;
+      if (raiz.length >= 3) raicesLista.push({ raiz: raiz, oficial: clean });
+    }
+  });
+  return { exactos: exactos, mapaRaices: mapaRaices, raicesLista: raicesLista };
+}
+
+function encontrarNodoDestinoOficial_(rawNom, listaOIndice) {
   const nomLimpio = String(rawNom || '').trim().toUpperCase();
   if (!nomLimpio) return 'SIN_NODO';
 
-  // 1. Coincidencia exacta
-  const exacto = listaOficiales.find(o => o === nomLimpio);
-  if (exacto) return exacto;
+  const idx = Array.isArray(listaOIndice) ? construirIndiceNodosOficiales_(listaOIndice) : listaOIndice;
+  if (idx.exactos.has(nomLimpio)) return nomLimpio;
 
   const raizFrec = normalizarRaizNodo_(nomLimpio);
+  if (raizFrec && idx.mapaRaices[raizFrec]) return idx.mapaRaices[raizFrec];
 
-  // 2. Coincidencia por raíz normalizada idéntica
-  const porRaiz = listaOficiales.find(o => normalizarRaizNodo_(o) === raizFrec);
-  if (porRaiz) return porRaiz;
-
-  // 3. Coincidencia por inclusión de subcadena (ej: "ARMAS" dentro de "CERROARMAS")
   if (raizFrec.length >= 3) {
-    const porInclusion = listaOficiales.find(o => {
-      const raizOfic = normalizarRaizNodo_(o);
-      return (raizOfic.length >= 3 && (raizOfic.indexOf(raizFrec) >= 0 || raizFrec.indexOf(raizOfic) >= 0));
-    });
-    if (porInclusion) return porInclusion;
+    for (let i = 0; i < idx.raicesLista.length; i++) {
+      const item = idx.raicesLista[i];
+      if (item.raiz.indexOf(raizFrec) >= 0 || raizFrec.indexOf(item.raiz) >= 0) {
+        return item.oficial;
+      }
+    }
   }
 
   return nomLimpio;
@@ -151,20 +184,14 @@ function encontrarNodoDestinoOficial_(rawNom, listaOficiales) {
 
 /**
  * Obtiene todas las frecuencias de un nodo específico con análisis RF completo.
- * Lectura fresca en tiempo real directa de Google Sheets (sin caché obsoleta).
  * Accesible estrictamente para: ADMIN, NOC, JEFE_NOC, SOPORTE, JEFE_SOPORTE.
  */
 function obtenerFrecuenciasPorNodo(nodoNombre) {
   if (Array.isArray(nodoNombre)) nodoNombre = nodoNombre[0];
   permitir_(['ADMIN', 'NOC', 'JEFE_NOC', 'SOPORTE', 'JEFE_SOPORTE']);
-  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  const ss = ss_();
   asegurarHojaFrecuencias_(ss);
 
-  try { 
-    limpiarMemRowsCache_('Frecuencias_Nodos');
-    limpiarMemRowsCache_('Infraestructura');
-    CacheService.getScriptCache().remove('cat_activos_Frecuencias_Nodos'); 
-  } catch (_) {}
   const raw = rows_('Frecuencias_Nodos').filter(r => String(r.estado || '').toUpperCase() !== 'ELIMINADO');
   const busqueda = String(nodoNombre || '').trim().toUpperCase();
   const raizBusqueda = normalizarRaizNodo_(busqueda);
@@ -203,26 +230,27 @@ function obtenerFrecuenciasPorNodo(nodoNombre) {
 }
 
 /**
- * Resumen de todos los nodos/torres que realmente tienen enlaces o frecuencias registradas.
- * Excluye nodos vacíos sin APs para no saturar con cientos de registros inútiles.
+ * Resumen de todos los nodos/torres de la red con conteo y severidad RF.
  * Accesible estrictamente para: ADMIN, NOC, JEFE_NOC, SOPORTE, JEFE_SOPORTE.
  */
 function obtenerResumenNodosFrecuencias() {
   permitir_(['ADMIN', 'NOC', 'JEFE_NOC', 'SOPORTE', 'JEFE_SOPORTE']);
-  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
-  asegurarHojaFrecuencias_(ss);
-
-  try { 
-    limpiarMemRowsCache_('Frecuencias_Nodos');
-    limpiarMemRowsCache_('Infraestructura');
-    CacheService.getScriptCache().remove('cat_activos_Frecuencias_Nodos');
-    CacheService.getScriptCache().remove('cat_activos_Infraestructura');
+  let rfCache = null;
+  try {
+    rfCache = CacheService.getScriptCache();
+    const hit = rfCache ? rfCache.get('rf_resumen_nodos_v1') : null;
+    if (hit) return JSON.parse(hit);
   } catch (_) {}
 
+  const ss = ss_();
+  asegurarHojaFrecuencias_(ss);
+
   const rawFrec = rows_('Frecuencias_Nodos').filter(r => String(r.estado || '').toUpperCase() !== 'ELIMINADO');
-  const rawInfra = rows_('Infraestructura').filter(r => String(r.activo || 'SI').toUpperCase() === 'SI');
+  const rawInfra = (typeof catalogoActivo_ === 'function' ? catalogoActivo_('Infraestructura') : null)
+    || rows_('Infraestructura').filter(r => String(r.activo || 'SI').toUpperCase() === 'SI');
 
   const nombresOficiales = rawInfra.map(i => String(i.nombre || '').trim().toUpperCase()).filter(Boolean);
+  const indiceNodos = construirIndiceNodosOficiales_(nombresOficiales);
   const infoInfraPorNombre = {};
   rawInfra.forEach(inf => {
     const n = String(inf.nombre || '').trim().toUpperCase();
@@ -238,7 +266,7 @@ function obtenerResumenNodosFrecuencias() {
     mapaNodos[n] = {
       nombre: n,
       municipio: inf.municipio || '',
-      tipo: inf.infraestructura || 'TORRE',
+      tipo: inf.infraestructura || inf.tipo || 'TORRE',
       aps: []
     };
   });
@@ -246,14 +274,14 @@ function obtenerResumenNodosFrecuencias() {
   // 2. Asociar cada frecuencia de la base de datos a su nodo oficial unificado
   rawFrec.forEach(r => {
     const rawNom = String(r.nodo_nombre || 'SIN_NODO').trim().toUpperCase();
-    const nodoDestino = encontrarNodoDestinoOficial_(rawNom, nombresOficiales);
+    const nodoDestino = encontrarNodoDestinoOficial_(rawNom, indiceNodos);
     const infraInfo = infoInfraPorNombre[nodoDestino] || {};
 
     if (!mapaNodos[nodoDestino]) {
       mapaNodos[nodoDestino] = {
         nombre: nodoDestino,
         municipio: infraInfo.municipio || '',
-        tipo: infraInfo.infraestructura || 'TORRE',
+        tipo: infraInfo.infraestructura || infraInfo.tipo || 'TORRE',
         aps: []
       };
     }
@@ -289,10 +317,60 @@ function obtenerResumenNodosFrecuencias() {
     return a.nombre.localeCompare(b.nombre);
   });
 
-  return serializarParaCliente_({
+  const resRF = serializarParaCliente_({
     ok: true,
     total_nodos: listaNodos.length,
     nodos: listaNodos
+  });
+  try {
+    const jsonRF = JSON.stringify(resRF);
+    if (rfCache && jsonRF.length < 95000) rfCache.put('rf_resumen_nodos_v1', jsonRF, 300);
+  } catch (_) {}
+  return resRF;
+}
+
+/**
+ * Elimina un enlace de radio AP de forma definitiva de la hoja Frecuencias_Nodos.
+ * Exclusivo para: ADMIN, NOC, JEFE_NOC.
+ */
+function eliminarRadioAP(frecuenciaId) {
+  if (Array.isArray(frecuenciaId)) frecuenciaId = frecuenciaId[0];
+  const u = permitir_(['ADMIN', 'NOC', 'JEFE_NOC']);
+  const idStr = String(frecuenciaId || '').trim();
+  if (!idStr) throw new Error('ID de frecuencia requerido.');
+
+  return conLock_(() => {
+    const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    const sh = asegurarHojaFrecuencias_(ss);
+    const valores = sh.getDataRange().getValues();
+
+    let fila = -1;
+    let apNombre = '';
+    let nodoNombre = '';
+    for (let i = 1; i < valores.length; i++) {
+      if (String(valores[i][0]).trim() === idStr) {
+        fila = i + 1;
+        nodoNombre = String(valores[i][1]).trim();
+        apNombre = String(valores[i][2]).trim();
+        break;
+      }
+    }
+
+    if (fila < 0) throw new Error('No se encontró el enlace con ID ' + idStr);
+
+    sh.deleteRow(fila);
+    SpreadsheetApp.flush();
+    limpiarMemRowsCache_('Frecuencias_Nodos');
+    invalidarCacheEntidad_('Frecuencias_Nodos');
+    try { CacheService.getScriptCache().remove('rf_resumen_nodos_v1'); } catch (_) {}
+
+    return {
+      ok: true,
+      frecuencia_id: idStr,
+      nodo: nodoNombre,
+      ap_nombre: apNombre,
+      mensaje: 'Enlace ' + (apNombre || idStr) + ' eliminado exitosamente.'
+    };
   });
 }
 
@@ -343,9 +421,9 @@ function cambiarEstadoRadioAP(frecuenciaId, nuevoEstado) {
     if (idxFecha > 0) sh.getRange(fila, idxFecha).setValue(ahora);
 
     SpreadsheetApp.flush();
-    SpreadsheetApp.flush();
     limpiarMemRowsCache_('Frecuencias_Nodos');
     invalidarCacheEntidad_('Frecuencias_Nodos');
+    try { CacheService.getScriptCache().remove('rf_resumen_nodos_v1'); } catch (_) {}
 
     return {
       ok: true,
@@ -447,7 +525,7 @@ function guardarFrecuenciaNodo(datos) {
       const valAntActivo = String(valores[filaModificar - 1][cols.indexOf('activo')] || 'SI');
       sh.getRange(filaModificar, 1, 1, cols.length).setValues([[
         idFrecuencia, nodo, ap, canal, frec, min, max,
-        datos.referencia_equipo || '', datos.azimut || '',
+        datos.referencia_equipo || '',
         datos.estado || valAntEstado, datos.activo || valAntActivo,
         u.email, ahora
       ]]);
@@ -456,7 +534,7 @@ function guardarFrecuenciaNodo(datos) {
       idFrecuencia = id_('FRQ-', 'Frecuencias_Nodos', 'frecuencia_id');
       sh.appendRow([
         idFrecuencia, nodo, ap, canal, frec, min, max,
-        datos.referencia_equipo || '', datos.azimut || '',
+        datos.referencia_equipo || '',
         datos.estado || 'ACTIVO', datos.activo || 'SI',
         u.email, ahora
       ]);
@@ -465,6 +543,7 @@ function guardarFrecuenciaNodo(datos) {
     SpreadsheetApp.flush();
     limpiarMemRowsCache_('Frecuencias_Nodos');
     invalidarCacheEntidad_('Frecuencias_Nodos');
+    try { CacheService.getScriptCache().remove('rf_resumen_nodos_v1'); } catch (_) {}
     return {
       ok: true,
       frecuencia_id: idFrecuencia,

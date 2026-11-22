@@ -128,52 +128,54 @@ function listarProgramacion() {
     }
   });
 
-  const mapaZ = mapaZonasEntidades_();
-  tickets.forEach(t => {
-    t.zona = asignarZonaTicket_(t, mapaZ);
-    if (tipoTicketInferido_(t) !== 'INTERNO' && t.entidad_id) {
-      const objC = mapaZ[String(t.tipo_entidad || 'CLIENTE').toUpperCase() + '_' + t.entidad_id];
-      if (objC && typeof objC === 'object') {
-        if (!t.latitud && objC.latitud) t.latitud = objC.latitud;
-        if (!t.longitud && objC.longitud) t.longitud = objC.longitud;
-      }
-    }
-  });
-
-  // BLOQUE 2.2: teléfono y contacto de respaldo ANTES de serializar y de cachear (30 s),
-  // para que el payload cacheado ya traiga telefono_entidad, telefono_respaldo, etc.
-  const mapaTels = mapaTelefonosEntidades_();
-  tickets.forEach(t => {
-    const c = datosContactoTicket_(t, mapaTels);
-    t.telefono_entidad = c.telefono;
-    t.telefono_respaldo = c.telefono_respaldo;
-    t.contacto_respaldo_nombre = c.contacto_respaldo_nombre;
-    t.contacto_respaldo_cargo = c.contacto_respaldo_cargo;
-  });
-
-  // Enriquecer puntos_otorgados si vienen en 0 o vacíos (herencia dinámica de Actividades)
-  try {
-    const actsProg = rows_('Actividades');
-    const normP_ = v => String(v == null ? '' : v).trim().toLowerCase();
-    const mapaActsProg = {};
-    actsProg.forEach(a => {
-      const v = Number(a.valor || 0);
-      if (a.actividad_id) mapaActsProg['id_' + normP_(a.actividad_id)] = v;
-      if (a.nombre_actividad) mapaActsProg['nom_' + normP_(a.nombre_actividad)] = v;
-      if (a.nombre) mapaActsProg['nom_' + normP_(a.nombre)] = v;
-    });
+  if (tickets.length > 0) {
+    const mapaZ = mapaZonasEntidades_();
     tickets.forEach(t => {
-      if ((!t.puntos_otorgados || Number(t.puntos_otorgados) === 0) && tipoTicketInferido_(t) !== 'INTERNO') {
-        const actId = normP_(t.actividad_id);
-        const actNom = normP_(t.actividad_nombre);
-        const pts = mapaActsProg['id_' + actId] !== undefined ? mapaActsProg['id_' + actId] : mapaActsProg['nom_' + actNom];
-        if (pts !== undefined && pts > 0) {
-          t.puntos_otorgados = pts;
+      t.zona = asignarZonaTicket_(t, mapaZ);
+      if (tipoTicketInferido_(t) !== 'INTERNO' && t.entidad_id) {
+        const objC = mapaZ[String(t.tipo_entidad || 'CLIENTE').toUpperCase() + '_' + t.entidad_id];
+        if (objC && typeof objC === 'object') {
+          if (!t.latitud && objC.latitud) t.latitud = objC.latitud;
+          if (!t.longitud && objC.longitud) t.longitud = objC.longitud;
         }
       }
     });
-  } catch (errPts) {
-    console.error('Error enriqueciendo puntos en listarProgramacion:', errPts);
+
+    // BLOQUE 2.2: teléfono y contacto de respaldo ANTES de serializar y de cachear,
+    // para que el payload cacheado ya traiga telefono_entidad, telefono_respaldo, etc.
+    const mapaTels = mapaTelefonosEntidades_();
+    tickets.forEach(t => {
+      const c = datosContactoTicket_(t, mapaTels);
+      t.telefono_entidad = c.telefono;
+      t.telefono_respaldo = c.telefono_respaldo;
+      t.contacto_respaldo_nombre = c.contacto_respaldo_nombre;
+      t.contacto_respaldo_cargo = c.contacto_respaldo_cargo;
+    });
+
+    // Enriquecer puntos_otorgados si vienen en 0 o vacíos (herencia dinámica de Actividades cacheadas)
+    try {
+      const actsProg = (typeof catalogoActivo_ === 'function' ? catalogoActivo_('Actividades') : null) || rows_('Actividades');
+      const normP_ = v => String(v == null ? '' : v).trim().toLowerCase();
+      const mapaActsProg = {};
+      actsProg.forEach(a => {
+        const v = Number(a.valor || 0);
+        if (a.actividad_id) mapaActsProg['id_' + normP_(a.actividad_id)] = v;
+        if (a.nombre_actividad) mapaActsProg['nom_' + normP_(a.nombre_actividad)] = v;
+        if (a.nombre) mapaActsProg['nom_' + normP_(a.nombre)] = v;
+      });
+      tickets.forEach(t => {
+        if ((!t.puntos_otorgados || Number(t.puntos_otorgados) === 0) && tipoTicketInferido_(t) !== 'INTERNO') {
+          const actId = normP_(t.actividad_id);
+          const actNom = normP_(t.actividad_nombre);
+          const pts = mapaActsProg['id_' + actId] !== undefined ? mapaActsProg['id_' + actId] : mapaActsProg['nom_' + actNom];
+          if (pts !== undefined && pts > 0) {
+            t.puntos_otorgados = pts;
+          }
+        }
+      });
+    } catch (errPts) {
+      console.error('Error enriqueciendo puntos en listarProgramacion:', errPts);
+    }
   }
 
   // Traza cronológica de las últimas 50 interacciones de despacho
@@ -201,7 +203,7 @@ function listarProgramacion() {
   if (!esTecnico) {
     try {
       if (typeof cachePutGrandes_ === 'function') {
-        cachePutGrandes_(esBodega ? 'prog_bodega_chunked' : 'prog_default_chunked', salida, 60);
+        cachePutGrandes_(esBodega ? 'prog_bodega_chunked' : 'prog_default_chunked', salida, 300);
       }
     } catch (e) {}
   }
@@ -222,7 +224,11 @@ function programarTicket(d) {
   return conLock_(() => {
     const u = permitir_(['ADMIN','PROGRAMACION','JEFE_SOPORTE','JEFE_NOC']);
     const ticket = rows_('Tickets').find(x => x.ticket_id === d.ticketId);
-    if (!ticket || ['Cerrado', 'Cancelado'].includes(ticket.estado)) throw Error('Ticket no programable.');
+    if (!ticket) throw Error('Ticket no encontrado: ' + d.ticketId);
+    if (['Cerrado', 'Cancelado'].includes(ticket.estado)) throw Error('El ticket ya está ' + ticket.estado + ' y no puede ser programado.');
+    if (ticket.estado === 'Auditar') {
+      throw Error('Ticket en Auditoría: La orden ' + ticket.ticket_id + ' ya fue ejecutada en campo y se encuentra en revisión de auditoría. Para despachar una nueva cuadrilla, el supervisor debe rechazarla en Auditoría hacia Pendiente de Reprogramación.');
+    }
     if (!d.fecha || !d.hora || !d.tecnicoIds?.length) throw Error('Fecha, hora y técnicos son obligatorios.');
     validarTransicion(ticket.estado, 'Programado', u.rol);
 

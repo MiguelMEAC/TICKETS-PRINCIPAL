@@ -4,7 +4,7 @@
  * Sistema de Gestión de Tickets · OCA TICS
  */
 
-const ROLES_FLOTA_ = ['ADMIN', 'SOPORTE', 'JEFE_SOPORTE'];
+const ROLES_FLOTA_ = ['ADMIN', 'SOPORTE', 'JEFE_SOPORTE', 'PROGRAMACION'];
 let _flotaHojasVerificadasMem_ = false;
 let _memFlotaVer_ = null;
 let _memFlotaBundle_ = null;

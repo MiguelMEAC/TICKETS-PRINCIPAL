@@ -385,6 +385,16 @@ function obtenerNotificacionesInApp() {
   const email = String(u.email || '').toLowerCase().trim();
   const miTecId = (rol === 'TECNICO' && typeof tecnicoIdPorEmail_ === 'function') ? tecnicoIdPorEmail_(email) : null;
 
+  let notifCacheKey = '';
+  let notifCache = null;
+  try {
+    notifCache = CacheService.getScriptCache();
+    const ver = (notifCache && notifCache.get('version_estado')) || 'v0';
+    notifCacheKey = 'notif_v1_' + rol + '_' + (miTecId || email) + '_' + ver;
+    const hit = notifCache ? notifCache.get(notifCacheKey) : null;
+    if (hit) return JSON.parse(hit);
+  } catch (_) {}
+
   let rolesFaltaMaterial = ['PROGRAMACION', 'ADMIN', 'JEFE_SOPORTE', 'JEFE_NOC'];
   try {
     const filasCfg = rows_('Config_Notificaciones') || [];
@@ -577,10 +587,17 @@ function obtenerNotificacionesInApp() {
     }
   });
 
-  return serializarParaCliente_({
+  const salidaNotif = serializarParaCliente_({
     exito: true,
     rol: rol,
     email: email,
     notificaciones: items.slice(0, 25)
   });
+  try {
+    if (notifCache && notifCacheKey) {
+      const jsonNotif = JSON.stringify(salidaNotif);
+      if (jsonNotif.length < 90000) notifCache.put(notifCacheKey, jsonNotif, 45);
+    }
+  } catch (_) {}
+  return salidaNotif;
 }
