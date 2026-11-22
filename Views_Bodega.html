@@ -942,7 +942,9 @@ async function confirmarFaltaMaterial_() {
   const motivoTexto = (document.getElementById('modalFaltaMotivoInput')?.value || '').trim();
 
   if (chks.length === 0 && !motivoTexto) {
-    alert('Por favor selecciona al menos un material faltante con su casilla o redacta la explicación en el campo de texto.');
+    if (typeof mostrarToast === 'function') {
+      mostrarToast('Por favor selecciona al menos un material faltante con su casilla o redacta la explicación en el campo de texto.', 'warning');
+    }
     return;
   }
 
@@ -987,8 +989,6 @@ async function confirmarFaltaMaterial_() {
 
     if (typeof mostrarToast === 'function') {
       mostrarToast('Falta de material reportada. El ticket pasó a PENDIENTE_REPROGRAMACION.', 'success');
-    } else {
-      alert('Falta de material reportada con éxito.');
     }
 
     // Refrescar datos y centro de notificaciones
@@ -997,7 +997,9 @@ async function confirmarFaltaMaterial_() {
       window.refrescarNotificacionesInApp_(false);
     }
   } catch (err) {
-    alert('Error al reportar falta de material: ' + (err.message || String(err)));
+    if (typeof mostrarToast === 'function') {
+      mostrarToast('Error al reportar falta de material: ' + (err.message || String(err)), 'error');
+    }
   } finally {
     if (btn) {
       btn.disabled = false;

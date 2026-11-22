@@ -4,6 +4,21 @@
 
 ---
 
+## [AUDITORÍA CONTINUA WAVE 8 M71–M75 - Nov 2026] - VERSIÓN 96 (@96): CACHÉ O(1) UNIFICADO EN `Tickets_Service`/`Seguridad_Sesion`, `0` `alert()` NATIVOS, `0` IMGUR Y CERTIFICACIÓN INTERACTIVA M74
+- **Consistencia Caché O(1), Limpieza & Cero URLs Externas (`M71`):**
+  - `Core.gs:129-131`: `asegurarFaviconUrl_()` retorna `''` eliminando la última referencia externa a Imgur (`IMGUR_COUNT=0`).
+  - `Catalogos_Admin.gs:942,1145`: eliminada variable muerta `nombreCol_` en `maestroEntidades_`; `invalidarCacheEntidad_` ahora invoca `limpiarMemRowsCache_(entidad, false, true)` e `invalidarIndiceO1_(entidad)`.
+  - `Tickets_Service.gs:232,368,606,1216`: eliminada variable muerta `nombreCol_` en `detalleTicket`; `listarTicketsPaginado` reutiliza `todosTickets = tableCachedO1_('Tickets', 120)` en `resumenTickets_` evitando doble lectura; `editarTicketAdmin` usa `tableCachedO1_(nombreHoja, 300)`.
+  - `Seguridad_Sesion.gs:319,345,377,631`: `iniciarSesionUsuario` lee `Tecnicos` mediante `tableCachedO1_('Tecnicos', 300)` y `auditoria` lee `Registro_Cambios` vía `tableCachedO1_('Registro_Cambios', 120)`.
+- **UX No Bloqueante (`M72`), Suite `15/15` (`M73`) & Certificación Interactiva (`M74`):**
+  - `Views_Bodega.html:944-1001` y `UI_MiniMapa.html:293-295`: reemplazados los `alert()` nativos por `mostrarToast(...)` (`NATIVE_ALERT_COUNT=0`).
+  - Suite unitaria Node `vm` ampliada a **`15/15 PASS`** (`UNIT_TESTS_PASSED=15/15`), cubriendo 0 lecturas `getValues()` extra en `listarTicketsPaginado` e `iniciarSesionUsuario` e invalidación O(1) en `auditoria()`.
+  - Chrome Headless CDP (`M74_CDP_ALL_PASSED=true`): `totalIssues=0`, `consoleErrors=[]`, `uncaughtErrors=[]`, `httpErrors=[]`, `nativeAlerts=0`, verificando visualmente `admin_escuelas_starlink_1440x900.png`, `flota_modal_tanqueo_1440x900.png`, `frecuencias_nuevo_enlace_1440x900.png` y `bodega_por_ticket_modal_falta_1440x900.png`.
+- **Despliegue Producción GAS (`M75`):**
+  - Verificadas puertas estáticas (`SYNTAX_CHECK ok=54 err=0`, `NON_CORE_GETVALUES_COUNT=0`, `ORT_HTML_COUNT=0`, `M60_OFFBRAND_COUNT=0`, `NATIVE_ALERT_COUNT=0`, `IMGUR_COUNT=0`) y desplegada versión **`@96`** en los 3 Deployment IDs productivos.
+
+---
+
 ## [AUDITORÍA CONTINUA WAVE 6–7 M63–M70 - Nov 2026] - VERSIÓN 95 (@95): `tableCachedO1_` EN CATÁLOGOS (`0` `getValues()` NO-CORE), FIX FAVICON `403`, CERTIFICACIÓN VISUAL & BENCHMARK 1,200 TICKETS
 - **Optimización Backend `.gs` & Caché O(1) (`M67`):**
   - Refactorizado `Catalogos_Admin.gs` (`maestroEntidades_` -> `leerHoja` y `obtenerOpcionesSelect`) para leer mediante `tableCachedO1_(..., 300)` preservando el guard `'Columna no encontrada: ' + campo`. Verificado **`NON_CORE_GETVALUES_COUNT=0`** fuera de `Core.gs` y **`12/12 PASS`** en suite Node `vm`.

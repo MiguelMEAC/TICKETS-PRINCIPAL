@@ -939,7 +939,6 @@ function maestroEntidades_() {
 
   if (!lista || !Array.isArray(lista) || !lista.length) {
     lista = [];
-    const nombreCol_ = v => String(nuevaCol_(String(v == null ? '' : v).trim())).toLowerCase();
 
     const leerHoja = (hoja, prefijo, colId, colsTel, colsZona, colNom, colSede) => {
       const filas = tableCachedO1_(hoja, 300);
@@ -1142,7 +1141,8 @@ function obtenerCatalogo(nombre, opciones){
 }
 function invalidarCacheEntidad_(entidad){
   try {
-    if (typeof limpiarMemRowsCache_ === 'function') limpiarMemRowsCache_(entidad);
+    if (typeof limpiarMemRowsCache_ === 'function') limpiarMemRowsCache_(entidad, false, true);
+    if (typeof invalidarIndiceO1_ === 'function') invalidarIndiceO1_(entidad);
     if ((entidad === 'Usuarios' || entidad === 'Tecnicos') && typeof invalidarCacheUsuario_ === 'function') invalidarCacheUsuario_();
     const campos = (HEADERS[entidad] || []).map(c => 'opts_' + entidad + '_' + c);
     campos.push('cat_activos_' + entidad);

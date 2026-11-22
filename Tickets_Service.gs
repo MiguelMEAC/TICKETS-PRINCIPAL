@@ -229,7 +229,6 @@ function asignarZonaTicket_(t, mapa) {
 function detalleTicket(id){
 
    const u = usuario_();
-   const nombreCol_ = v => String(nuevaCol_(String(v == null ? '' : v).trim())).toLowerCase();
    let ticket = leerFilaPorIdO1_('Tickets', 'ticket_id', id);
    if (!ticket) {
      ticket = buscarTicketEnHistorico_(id);
@@ -365,7 +364,8 @@ function listarTicketsPaginado(f){
   const fPrioridad = normSinTilde(f.prioridad);
   const fTipo = String(f.tipo || '').trim().toUpperCase();
   const fZona = String(f.zona || '').trim().toUpperCase();
-  let regs = tableCachedO1_('Tickets', 120);
+  const todosTickets = tableCachedO1_('Tickets', 120);
+  let regs = todosTickets;
 
   // FASE 3: Filtrado de seguridad por rol antes de paginación
   if (u && u.rol === 'TECNICO') {
@@ -603,7 +603,7 @@ function listarTicketsPaginado(f){
   }
 
   const zonas = (_memMaestroZonas && _memMaestroZonas.length) ? _memMaestroZonas : ['CENTRO', 'ESTE', 'NORTE', 'OESTE', 'RURAL', 'SUR', 'URBANA'];
-  const resumenVivo = (u && (u.rol === 'TECNICO' || u.rol === 'BODEGA')) ? undefined : resumenTickets_(rows_('Tickets'));
+  const resumenVivo = (u && (u.rol === 'TECNICO' || u.rol === 'BODEGA')) ? undefined : resumenTickets_(todosTickets);
   return serializarParaCliente_({ tickets: proyectarTicketsPorRol_(sub, u), total: total, pagina: p, paginas: paginas, zonas: zonas, resumen: resumenVivo });
 }
 
@@ -1213,7 +1213,7 @@ function editarTicket(ticketIdOObjeto, datos, motivo) {
           const mapaHojaEnt = { CLIENTE: 'Clientes', ESCUELA: 'Escuelas', INFRAESTRUCTURA: 'Infraestructura' };
           const nombreHoja = mapaHojaEnt[nuevoTipoEntidad];
           if (nombreHoja) {
-            const filasEnt = rows_(nombreHoja);
+            const filasEnt = tableCachedO1_(nombreHoja, 300);
             const claveId = (nuevoTipoEntidad === 'CLIENTE') ? 'cliente_id' : (nuevoTipoEntidad === 'ESCUELA' ? 'escuela_id' : 'infra_id');
             const entReg = filasEnt.find(x => normId(x[claveId]) === normId(nuevoEntidadId) || (nuevoTipoEntidad === 'ESCUELA' && normId(x.codigo_dane) === normId(nuevoEntidadId)));
             if (entReg && entReg._row) {

@@ -316,7 +316,7 @@ function iniciarSesionUsuario(identificador, credencial) {
   let u = buscarUsuarioEnListaSesion_(todos, cleanId);
   if (!u) {
     try {
-      const tecsTodos = rows_('Tecnicos') || [];
+      const tecsTodos = tableCachedO1_('Tecnicos', 300) || [];
       const tecInactivo = tecsTodos.find(t => {
         const em = String(t.email || '').toLowerCase().trim();
         const ced = String(t.cedula || '').replace(/\D/g, '');
@@ -342,7 +342,7 @@ function iniciarSesionUsuario(identificador, credencial) {
   let numCedU = String(u.cedula || '').replace(/\D/g, '');
   if (!numCedU) {
     try {
-      const tecs = rows_('Tecnicos') || [];
+      const tecs = tableCachedO1_('Tecnicos', 300) || [];
       const tec = tecs.find(t => String(t.email || '').toLowerCase().trim() === cleanEmail);
       if (tec && tec.cedula) {
         numCedU = String(tec.cedula).replace(/\D/g, '');
@@ -374,7 +374,7 @@ function iniciarSesionUsuario(identificador, credencial) {
     }
     if (!credencialValida) {
       try {
-        const tecs = rows_('Tecnicos') || [];
+        const tecs = tableCachedO1_('Tecnicos', 300) || [];
         const tec = tecs.find(t => String(t.email || '').toLowerCase().trim() === cleanEmail || (numCedU && String(t.cedula || '').replace(/\D/g, '') === numCedU));
         if (tec && tec.cedula) {
           const numCed = String(tec.cedula).replace(/\D/g, '');
@@ -628,7 +628,7 @@ function auditoria(buscar, desde, hasta) {
   const q = normalizarBusqueda_(buscar);
   const dDesde = desde ? String(desde) : '';
   const dHasta = hasta ? String(hasta) : '';
-  const registros = rows_('Registro_Cambios').filter(r => {
+  const registros = (tableCachedO1_('Registro_Cambios', 120) || []).filter(r => {
     const f = r.fecha ? new Date(r.fecha) : null;
     if (dDesde && (!f || f < new Date(dDesde + 'T00:00:00'))) return false;
     if (dHasta && (!f || f > new Date(dHasta + 'T23:59:59'))) return false;
