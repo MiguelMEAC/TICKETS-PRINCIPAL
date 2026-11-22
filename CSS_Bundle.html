@@ -1161,6 +1161,9 @@ html.swal2-shown, body.swal2-shown {
   text-decoration: none !important;
   white-space: nowrap !important;
 }
+.bottom-nav-item.hidden {
+  display: none !important;
+}
 .bottom-nav-menu-sticky {
   flex: 0 0 60px !important;
   min-width: 60px !important;
@@ -1284,7 +1287,39 @@ html.swal2-shown, body.swal2-shown {
   .max-sm\:hidden {
     display: none !important;
   }
+  .max-sm\:block {
+    display: block !important;
+  }
+  .max-sm\:flex {
+    display: flex !important;
+  }
+  .max-sm\:grid {
+    display: grid !important;
+  }
+  .max-sm\:flex-col {
+    flex-direction: column !important;
+  }
+  .max-sm\:w-full {
+    width: 100% !important;
+  }
 }
+.min-h-\[44px\] { min-height: 44px; }
+.min-w-\[44px\] { min-width: 44px; }
+.overflow-x-hidden { overflow-x: hidden; }
+.bg-\[\#0B132B\] { --tw-bg-opacity: 1; background-color: rgb(11 19 43 / var(--tw-bg-opacity, 1)); }
+.text-\[\#0B132B\] { --tw-text-opacity: 1; color: rgb(11 19 43 / var(--tw-text-opacity, 1)); }
+.border-\[\#0B132B\] { --tw-border-opacity: 1; border-color: rgb(11 19 43 / var(--tw-border-opacity, 1)); }
+.bg-\[\#FF5E14\] { --tw-bg-opacity: 1; background-color: rgb(255 94 20 / var(--tw-bg-opacity, 1)); }
+.text-\[\#FF5E14\] { --tw-text-opacity: 1; color: rgb(255 94 20 / var(--tw-text-opacity, 1)); }
+.bg-\[\#00A8E8\] { --tw-bg-opacity: 1; background-color: rgb(0 168 232 / var(--tw-bg-opacity, 1)); }
+.text-\[\#00A8E8\] { --tw-text-opacity: 1; color: rgb(0 168 232 / var(--tw-text-opacity, 1)); }
+.border-\[\#00A8E8\] { --tw-border-opacity: 1; border-color: rgb(0 168 232 / var(--tw-border-opacity, 1)); }
+.bg-\[\#F4F6F9\] { --tw-bg-opacity: 1; background-color: rgb(244 246 249 / var(--tw-bg-opacity, 1)); }
+.z-\[9400\] { z-index: 9400; }
+.z-\[9700\] { z-index: 9700; }
+.z-\[9800\] { z-index: 9800; }
+.z-\[9900\] { z-index: 9900; }
+.z-\[9950\] { z-index: 9950; }
 .scrollbar-thin {
   scrollbar-width: thin;
   scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
@@ -1293,9 +1328,13 @@ html.swal2-shown, body.swal2-shown {
   width: 5px;
   height: 5px;
 }
-.scrollbar-thin::-webkit-scrollbar-thumb {
-  background-color: rgba(148, 163, 184, 0.45);
+.scrollbar-thin::-webkit-scrollbar-thumb,
+.scrollbar-thumb-slate-300::-webkit-scrollbar-thumb {
+  background-color: rgba(148, 163, 184, 0.55);
   border-radius: 9999px;
+}
+.dark .dark\:scrollbar-thumb-slate-600::-webkit-scrollbar-thumb {
+  background-color: rgba(71, 85, 105, 0.75);
 }
 .bg-purple-600, .bg-purple-700 {
   --tw-bg-opacity: 1;
