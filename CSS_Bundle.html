@@ -434,12 +434,12 @@ html.swal2-shown, body.swal2-shown {
   --color-amber-border: #ffd5c2;
   --color-amber-text: #9f3600;
 
-  /* Purple: Auditar, Control de Calidad, Revisión */
-  --color-purple: #8b5cf6;
-  --color-purple-hover: #7c3aed;
-  --color-purple-bg: #f5f3ff;
-  --color-purple-border: #ddd6fe;
-  --color-purple-text: #5b21b6;
+  /* Control de Calidad / Revisión (Paleta Navy Corporativa OCA TICS) */
+  --color-purple: #0B132B;
+  --color-purple-hover: #0f172a;
+  --color-purple-bg: #f1f5f9;
+  --color-purple-border: #cbd5e1;
+  --color-purple-text: #0B132B;
 
   /* Rose: Cancelado, Reincidencia, SLA Crítico / Error */
   --color-rose: #ef4444;
@@ -1274,6 +1274,10 @@ html.swal2-shown, body.swal2-shown {
 }
 .max-w-\[220px\] {
   max-width: 220px;
+}
+@media (min-width: 640px) {
+  .sm\:max-w-none { max-width: none; }
+  .sm\:max-w-\[320px\] { max-width: 320px; }
 }
 .max-h-\[380px\] {
   max-height: 380px;

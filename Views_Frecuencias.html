@@ -215,7 +215,7 @@
         </div>
 
         <!-- Vista Tarjetas de Alta Densidad con Mini-Barra (Auto-Responsive: 1 col móvil, 2 cols tablet, 3-4 cols escritorio) -->
-        <div id="contenedorTarjetasFrecuenciasMovil" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5">
+        <div id="contenedorTarjetasFrecuenciasMovil" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
           <div class="col-span-full py-8 text-center text-slate-400 text-xs italic">Cargando enlaces de radiofrecuencia...</div>
         </div>
       </div>
@@ -390,9 +390,9 @@ function renderizarCampanasAirViewRF_(enlaces, puedeEditar) {
   // 1. BANDAS UNII CON ACENTOS CORPORATIVOS PROFESIONALES
   const bandas = [
     { id: 'UNII-1-2A', nombre: 'UNII-1 / 2A (5100-5350)', f1: 5050, f2: 5350, bg: 'rgba(240, 249, 255, 0.65)', headerBg: '#e0f2fe', textCol: '#0369a1', borderCol: '#bae6fd' },
-    { id: 'UNII-2C', nombre: 'UNII-2C DFS / Ext (5350-5725)', f1: 5350, f2: 5725, bg: 'rgba(238, 242, 255, 0.65)', headerBg: '#e0e7ff', textCol: '#4338ca', borderCol: '#c7d2fe' },
+    { id: 'UNII-2C', nombre: 'UNII-2C DFS / Ext (5350-5725)', f1: 5350, f2: 5725, bg: 'rgba(241, 245, 249, 0.72)', headerBg: '#e2e8f0', textCol: '#0B132B', borderCol: '#cbd5e1' },
     { id: 'UNII-3', nombre: 'UNII-3 (5725-5850)', f1: 5725, f2: 5850, bg: 'rgba(255, 251, 235, 0.65)', headerBg: '#fef3c7', textCol: '#b45309', borderCol: '#fde68a' },
-    { id: 'UNII-5', nombre: 'UNII-5 / 6G (5850-6420)', f1: 5850, f2: 6420, bg: 'rgba(250, 245, 255, 0.65)', headerBg: '#f3e8ff', textCol: '#7e22ce', borderCol: '#e9d5ff' }
+    { id: 'UNII-5', nombre: 'UNII-5 / 6G (5850-6420)', f1: 5850, f2: 6420, bg: 'rgba(236, 253, 245, 0.65)', headerBg: '#d1fae5', textCol: '#047857', borderCol: '#a7f3d0' }
   ];
 
   const bandasVisibles = bandas.filter(b => b.f2 >= minFrec && b.f1 <= maxFrec);

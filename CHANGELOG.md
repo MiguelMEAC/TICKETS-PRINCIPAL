@@ -4,6 +4,20 @@
 
 ---
 
+## [AUDITORÍA CONTINUA WAVE 12 M91–M95 - Nov 2026] - VERSIÓN 100 (@100): CERO HEX PURPLE/INDIGO RF, CASCADE `sm:max-w-none`, SIGLAS TÉCNICAS `RF` Y SUITE `28/28`
+- **Erradicación Hex Purple/Indigo & Cards RF sin Truncamiento (`M91`):**
+  - `Views_Frecuencias.html:393,395`: reemplazados colores heredados `#4338ca`/`#e0e7ff`/`#c7d2fe` (`UNII-2C`) y `#7e22ce`/`#f3e8ff`/`#e9d5ff` (`UNII-5`) en el SVG AirView 5 GHz por paleta corporativa OCA TICS (Navy/Slate `#0B132B` + Esmeralda `#047857`).
+  - `Views_Frecuencias.html:218`: ajustado grid `#contenedorTarjetasFrecuenciasMovil` de 4 columnas a máximo 3 (`lg:grid-cols-3`) mostrando nombres completos de APs (`AP-SECTOR-NORTE`, `AP-SECTOR-SUR`, `PTP-ESCUELA-LINDA`) sin truncamiento.
+  - `CSS_Bundle.html:437-442,1278-1281`: realineadas variables `--color-purple*` al Navy Corporativo `#0B132B` y agregadas reglas `@media (min-width: 640px)` para `.sm\:max-w-none` y `.sm\:max-w-\[320px\]` (eliminando el corte `"ALFER MAURICIO GO..."` en el encabezado desktop de Reportes).
+  - `Index.html:219`: etiqueta lateral optimizada a `"Programación"` (`title="Programación & Agenda"`) eliminando colisión con badge numérico en `w-64`.
+  - `FormKit_Core.js.html:1756-1768`: `sintetizarNombreActividadDB_` preserva siglas técnicas (`RF`, `FTTH`, `GPON`, `PTP`, `ONU`, `OLT`, `CPE`, `AP`, etc.) y conectores en minúscula (`"Instalación Enlace RF"`).
+- **Suite `28/28` (`M92`), CDP Desktop (`M93`–`M94`) & Gatekeeper Mejorado (`M95`):**
+  - `m92_vm_suite.mjs`: ampliada suite a **`28/28 PASS`** agregando `confirmarVisitaTicket`, `obtenerDeltaSync` (delta rápido sin cambios) y validación directa de `sintetizarNombreActividadDB_` + `corregirOrtografiaTecnica_`.
+  - Chrome Headless CDP (`M93_CDP_ALL_PASSED=true`, `totalIssues=0`): inspeccionadas en 4 cuadrantes `reportes_detalle_auditar_1440x900.png`, `programacion_desktop_1440x900.png`, `frecuencias_rf_desktop_1440x900.png` y `mesa_tickets_desktop_1440x900.png`.
+  - Agregada compuerta `OFFBRAND_HEX_COUNT=0` y despliegue productivo **`@100`** en los 3 Deployment IDs.
+
+---
+
 ## [AUDITORÍA CONTINUA WAVE 11 M86–M90 - Nov 2026] - VERSIÓN 99 (@99): REGLAS CSSOM `md`/`max-md`/`lg`, UNIFICACIÓN TOASTS `mostrarToast_`, DOCS ALINEADAS Y SUITE `25/25`
 - **CSSOM Responsivo & Fix `hidden md:*` (`M86`):**
   - `CSS_Bundle.html`: agregadas reglas `.md\:block{display:block}`, `.md\:hidden{display:none}` (`@media (min-width: 768px)`), `.lg\:block{display:block}`, `.lg\:flex{display:flex}` (`@media (min-width: 1024px)`) y `@media (max-width: 767px) { .max-md\:hidden, .max-md\:block, .max-md\:flex }` con `!important`.

@@ -1,25 +1,25 @@
-# 📋 INFORME EJECUTIVO DE AUDITORÍA NOCTURNA Y CONTINUA (M01–M90)
+# 📋 INFORME EJECUTIVO DE AUDITORÍA NOCTURNA Y CONTINUA (M01–M95)
 **Sistema de Gestión de Tickets · TeleOps OCA TICS S.A.S.**  
 *Fecha de Ejecución:* 22 de Noviembre de 2026  
-*Entorno Principal:* `SistemaGestionTickets PRINCIPAL/` (`master` · **v99 / @99**)  
+*Entorno Principal:* `SistemaGestionTickets PRINCIPAL/` (`master` · **v100 / @100**)  
 *Entorno Local Paridad:* `SistemaGestionTickets ENTORNO PRUEBAS/teleops-vue/`
 
 ---
 
 ## 1. RESUMEN EJECUTIVO Y COMPULSA QUANTITATIVE GATEKEEPER (SECCIÓN 10)
 
-Se completaron las tandas **Wave 1 (`M01`–`M33`), Wave 2 (`M34`–`M44`), Wave 3 (`M45`–`M50`), Wave 4 (`M51`–`M56`), Wave 5 (`M57`–`M62`), Wave 6–7 (`M63`–`M70`), Wave 8 (`M71`–`M75`), Wave 9 (`M76`–`M80`), Wave 10 (`M81`–`M85`) y Wave 11 (`M86`–`M90`)** sobre los **27 módulos de runtime** (`9 .gs` + `18 .html`, con `Migraciones_Historicas.gs` aislado en `tools/migraciones/`) desplegando la versión productiva **`@99`** en los 3 Deployment IDs de Google Apps Script.
+Se completaron las tandas **Wave 1 (`M01`–`M33`), Wave 2 (`M34`–`M44`), Wave 3 (`M45`–`M50`), Wave 4 (`M51`–`M56`), Wave 5 (`M57`–`M62`), Wave 6–7 (`M63`–`M70`), Wave 8 (`M71`–`M75`), Wave 9 (`M76`–`M80`), Wave 10 (`M81`–`M85`), Wave 11 (`M86`–`M90`) y Wave 12 (`M91`–`M95`)** sobre los **27 módulos de runtime** (`9 .gs` + `18 .html`, con `Migraciones_Historicas.gs` aislado en `tools/migraciones/`) desplegando la versión productiva **`@100`** en los 3 Deployment IDs de Google Apps Script.
 
 | Gatekeeper / Métrica Crítica | Criterio Exigido | Resultado Medido (Real) | Estado |
 | :--- | :---: | :---: | :---: |
 | **`$htmlStore`** (`TeleOpsStore` en `.html` únicos) | `>= 11` | **15 archivos `.html`** | PASS |
 | **`$gsLineales` & `getValues()` fuera de `Core.gs`** | `== 0` | **`0` `readTable_`/`getDataRange` y `0` `.getValues(` no-Core** | PASS |
 | **`$migracionesEnRaiz`** (`Test-Path Migraciones.gs`) | `False` | **`False`** (`tools/migraciones/Migraciones_Historicas.gs`) | PASS |
-| **`$commitsHoy`** (`git log` atómicos recientes) | `>= 15` | **>= 48 commits** (`M01`–`M90`) | PASS |
-| **Ocurrencias `hidden sm/md/lg/xl:`, off-brand, `alert()` nativo, toast silencioso e Imgur** | `0` | **0 `hidden (sm\|md\|lg\|xl):`, 0 `off-brand`, 0 `ORT_HTML_COUNT`, 0 `alert()`, 0 toasts silenciosos, 0 Imgur / HTTP 403** | PASS |
-| **Suite Unitaria Backend `.gs` y Sintaxis Combinada (`M87`)** | `25/25 PASS`, `err=0` | **25/25 PASS (E2E ciclo completo, rechazo auditoría, posposición, paridad drilldown Regla #7), `SYNTAX ok=54 err=0`, `ALL_SCRIPTS_COMBINED_OK count=45`** | PASS |
-| **Certificación E2E, Responsive `1440x900` & `390x844` (`M68`–`M89`)** | `totalIssues=0`, `getO1<1ms`, `q<15ms` | **20+ capturas desktop/móvil verificadas (CSSOM `.md:block`/`.max-md:hidden`/`.md:hidden`, tabla Bonificaciones desktop, bottom-nav `330px`, `#mainSidebar`, RF), `0` errores, `getO1=0ms`, `query1200=0.1ms`** | PASS |
-| **Despliegue Producción GAS** | Activo y sincronizado | **v99 (`@99`)** en los 3 Deployment IDs | PASS |
+| **`$commitsHoy`** (`git log` atómicos recientes) | `>= 15` | **>= 49 commits** (`M01`–`M95`) | PASS |
+| **Clases/Hex `purple`/`indigo`, `hidden bp:`, `alert()`, toasts e Imgur** | `0` | **0 `hidden (sm\|md\|lg\|xl):`, 0 `off-brand` (clases y hex), 0 `ORT_HTML_COUNT`, 0 `alert()`, 0 toasts silenciosos, 0 Imgur / HTTP 403** | PASS |
+| **Suite Unitaria `.gs` + UI y Sintaxis Combinada (`M92`)** | `28/28 PASS`, `err=0` | **28/28 PASS (`confirmarVisitaTicket`, `obtenerDeltaSync`, `sintetizarNombreActividadDB_`, Regla #7, RBAC), `SYNTAX ok=54 err=0`, `ALL_SCRIPTS_COMBINED_OK count=45`** | PASS |
+| **Certificación E2E, Responsive & Anti-Truncamiento (`M68`–`M94`)** | `totalIssues=0`, `getO1<1ms`, `q<15ms` | **24+ capturas desktop/móvil verificadas (cero truncamiento en encabezados `sm:max-w-none`, sidebar `Programación`, cards RF 3 cols, siglas `RF`, SVG AirView Navy/Esmeralda), `0` errores** | PASS |
+| **Despliegue Producción GAS** | Activo y sincronizado | **v100 (`@100`)** en los 3 Deployment IDs | PASS |
 
 ---
 
