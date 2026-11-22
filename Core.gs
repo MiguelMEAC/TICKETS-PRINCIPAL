@@ -642,4 +642,119 @@ function resolverNombreEntidad_(tipoEntidad, entidadObj) {
   return String(entidadObj.nombre_completo || entidadObj.nombre || '').trim();
 }
 
+// ============================================================
+// 5. COMPATIBILIDAD LIGERA DE MIGRACIONES & MANTENIMIENTO RUNTIME
+// ============================================================
+// Las migraciones históricas one-off (>1,100L) viven aisladas en:
+// tools/migraciones/Migraciones_Historicas.gs
+
+let _poblacionFrecCheckedMem = false;
+
+function asegurarPoblacionFrecuenciasUnaVez_() {
+  if (_poblacionFrecCheckedMem) return { ok: true, ya_ejecutado: true };
+  try {
+    const props = PropertiesService.getScriptProperties();
+    if (props.getProperty('poblacion_excel_v81_completada') === 'SI') {
+      _poblacionFrecCheckedMem = true;
+      return { ok: true, ya_ejecutado: true };
+    }
+    const sh = ss_().getSheetByName('Frecuencias_Nodos');
+    if (sh && sh.getLastRow() > 1) {
+      props.setProperty('poblacion_excel_v81_completada', 'SI');
+      _poblacionFrecCheckedMem = true;
+      return { ok: true, ya_ejecutado: true };
+    }
+  } catch (_) {}
+  return { ok: true, ya_ejecutado: true };
+}
+
+function poblarHojaFrecuenciasDesdeExcelOriginal() {
+  permitir_(['ADMIN']);
+  const sh = ss_().getSheetByName('Frecuencias_Nodos');
+  const total = sh ? Math.max(0, sh.getLastRow() - 1) : 0;
+  return {
+    ok: true,
+    total_enlaces: total,
+    mensaje: 'Tabla Frecuencias_Nodos verificada (' + total + ' enlaces). Seed histórico archivado en tools/migraciones/Migraciones_Historicas.gs.'
+  };
+}
+
+function actualizarBaseDeDatos() {
+  return conLock_(() => {
+    const ss = ss_();
+    const hojasCreadas = [];
+    const columnasAgregadas = {};
+    Object.keys(HEADERS).forEach(nombreHoja => {
+      const colsCanon = HEADERS[nombreHoja] || [];
+      let sh = ss.getSheetByName(nombreHoja);
+      if (!sh) {
+        sh = ss.insertSheet(nombreHoja);
+        sh.appendRow(colsCanon);
+        try { sh.setFrozenRows(1); } catch (_) {}
+        hojasCreadas.push(nombreHoja);
+        return;
+      }
+      const ultCol = Math.max(sh.getLastColumn(), 1);
+      const actuales = sh.getRange(1, 1, 1, ultCol).getValues()[0].map(h => String(h || '').trim().toLowerCase());
+      const faltantes = colsCanon.filter(c => !actuales.includes(String(c || '').trim().toLowerCase()));
+      if (faltantes.length) {
+        sh.getRange(1, ultCol + 1, 1, faltantes.length).setValues([faltantes]);
+        columnasAgregadas[nombreHoja] = faltantes;
+      }
+    });
+    limpiarMemRowsCache_(null, true, true);
+    invalidarVersionEstado_();
+    return { ok: true, migraciones: 'runtime_ligero', hojasCreadas, columnasAgregadas };
+  });
+}
+
+const HOJAS_RESET_TICKETS_ = [
+  'Tickets', 'Asignaciones', 'Registro_Cambios', 'Auditoria',
+  'Notificaciones_Log', 'Tickets_Historico', 'Asignaciones_Historico', 'Registro_Cambios_Historico'
+];
+
+function reiniciarHistorialTicketsCeroApi(confirmacion) {
+  const u = permitir_(['ADMIN']);
+  if (u && u.rolReal && u.rolReal !== 'ADMIN') {
+    throw Error('Solo un Administrador real puede ejecutar el reinicio.');
+  }
+  if (String(confirmacion || '').trim().toUpperCase() !== 'REINICIAR') {
+    throw Error('Confirmación inválida. Debe escribir exactamente REINICIAR.');
+  }
+  return conLock_(() => {
+    const tz = Session.getScriptTimeZone() || 'America/Bogota';
+    const ts = Utilities.formatDate(new Date(), tz, 'yyyyMMdd_HHmmss');
+    const copia = DriveApp.getFileById(SPREADSHEET_ID).makeCopy('BACKUP_PRE_RESET_TICKETS_' + ts);
+    const ss = ss_();
+    let totalFilasEliminadas = 0;
+    const detalleHojas = [];
+    HOJAS_RESET_TICKETS_.forEach(nombreHoja => {
+      const sh = ss.getSheetByName(nombreHoja);
+      if (!sh) return;
+      const lastRow = sh.getLastRow();
+      if (lastRow > 1) {
+        const filas = lastRow - 1;
+        const cols = Math.max(sh.getLastColumn(), 1);
+        sh.getRange(2, 1, filas, cols).clearContent();
+        if (lastRow > 2) { try { sh.deleteRows(3, lastRow - 2); } catch (_) {} }
+        totalFilasEliminadas += filas;
+        detalleHojas.push({ hoja: nombreHoja, filasEliminadas: filas });
+      }
+    });
+    SpreadsheetApp.flush();
+    limpiarMemRowsCache_(null, true, true);
+    if (typeof invalidarCacheProgramacion_ === 'function') invalidarCacheProgramacion_();
+    if (typeof invalidarPuntajesTecnicos_ === 'function') invalidarPuntajesTecnicos_();
+    invalidarVersionEstado_();
+    return {
+      ok: true,
+      backupId: copia.getId(),
+      backupUrl: copia.getUrl(),
+      totalFilasEliminadas,
+      detalleHojas,
+      fecha: new Date().toISOString()
+    };
+  });
+}
+
 
