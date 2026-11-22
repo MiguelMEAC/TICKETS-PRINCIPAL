@@ -483,10 +483,10 @@ function renderizarShellCombustible_(container) {
       <div class="flex items-center gap-2 shrink-0">
         <button type="button" id="btnExportarCsvFlota" onclick="exportarCsvFlota_()" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 active:scale-95 rounded-lg shadow-sm transition-all cursor-pointer" title="Descargar datos en formato CSV para Excel">
           <span class="material-symbols-outlined text-[15px]">download</span>
-          <span class="hidden sm:inline">Exportar CSV</span>
+          <span class="max-sm:hidden inline">Exportar CSV</span>
           <span class="sm:hidden">CSV</span>
         </button>
-        <button type="button" onclick="cerrarModalesFlota_()" class="w-8 h-8 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white flex items-center justify-center transition-colors cursor-pointer text-lg font-bold" title="Cerrar modal (Esc)">&times;</button>
+        <button type="button" onclick="cerrarModalesFlota_()" class="min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white flex items-center justify-center transition-colors cursor-pointer text-lg font-bold" title="Cerrar modal (Esc)">&times;</button>
       </div>
     </div>
 
@@ -587,7 +587,7 @@ function renderizarShellCombustible_(container) {
               <span>Motos vs Camionetas</span>
             </button>
           </div>
-          <div class="text-[11px] text-slate-500 font-data-mono hidden sm:block" id="indicadorContextoGrafico">Visualizando distancia recorrida proporcional</div>
+          <div class="text-[11px] text-slate-500 font-data-mono max-sm:hidden block" id="indicadorContextoGrafico">Visualizando distancia recorrida proporcional</div>
         </div>
 
         <!-- Contenedor dinámico de gráficos visuales -->
@@ -865,12 +865,22 @@ function renderizarShellCombustible_(container) {
       }
     }
 
+    if (!flotaState.vehiculos.length && typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.getDomain === 'function') {
+      const swrFlota = TeleOpsStore.getDomain('combustible');
+      if (swrFlota && Array.isArray(swrFlota.vehiculos) && swrFlota.vehiculos.length) {
+        aplicarListaVehiculosFlota_(swrFlota.vehiculos);
+      }
+    }
+
     const omitirTecnicos = !!flotaState.tecnicosSincronizados && flotaState.tecnicos.length > 0;
     if (silencioso) toggleSyncPillFlota_(true);
 
     try {
       const res = await window.api('obtenerDatosInicialesFlota', omitirTecnicos);
       if (reqId !== flotaState.requestSeq) return;
+      if (res && typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.setDomain === 'function') {
+        TeleOpsStore.setDomain('combustible', res, true);
+      }
 
       const tecs = Array.isArray(res?.tecnicos) ? res.tecnicos : [];
       if (tecs.length) {
@@ -1737,7 +1747,9 @@ async function enviarKmInicialFlota_(e) {
       km_inicial: document.getElementById('inputKmIni_km').value,
       observaciones: document.getElementById('inputKmIni_obs').value
     };
-    const res = await window.api('registrarKmInicialFlota', payload);
+    const res = (typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.optimisticMutate === 'function')
+      ? await TeleOpsStore.optimisticMutate({ fn: 'registrarKmInicialFlota', args: [payload], domain: 'combustible', domainListField: 'vehiculos', domainPk: 'vehiculo_id', domainId: payload.vehiculo_id, patch: { _optimisticKm: Number(payload.km_inicial) } })
+      : await window.api('registrarKmInicialFlota', payload);
     cerrarModalesFlota_();
     if (window.Swal) Swal.fire({ icon: 'success', title: 'Salida Registrada', text: res.mensaje, timer: 1800, showConfirmButton: false });
     if (typeof aplicarResultadoMutacionFlota_ !== 'function' || !aplicarResultadoMutacionFlota_(res)) {
@@ -1765,7 +1777,9 @@ async function enviarKmFinalFlota_(e) {
       km_final: document.getElementById('inputKmFin_km').value,
       observaciones: document.getElementById('inputKmFin_obs').value
     };
-    const res = await window.api('registrarKmFinalFlota', payload);
+    const res = (typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.optimisticMutate === 'function')
+      ? await TeleOpsStore.optimisticMutate({ fn: 'registrarKmFinalFlota', args: [payload], domain: 'combustible', domainListField: 'vehiculos', domainPk: 'vehiculo_id', domainId: payload.vehiculo_id, patch: { kilometraje_actual: Number(payload.km_final) } })
+      : await window.api('registrarKmFinalFlota', payload);
     cerrarModalesFlota_();
     if (window.Swal) Swal.fire({ icon: 'success', title: 'Jornada Cerrada', text: res.mensaje, timer: 2000, showConfirmButton: false });
     if (typeof aplicarResultadoMutacionFlota_ !== 'function' || !aplicarResultadoMutacionFlota_(res)) {
@@ -1793,7 +1807,19 @@ async function enviarTanqueadaFlota_(e) {
       valor_total: document.getElementById('inputTanq_valor').value,
       galones: document.getElementById('inputTanq_galones').value
     };
-    const res = await window.api('registrarTanqueadaFlota', payload);
+    const res = (typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.optimisticMutate === 'function')
+      ? await TeleOpsStore.optimisticMutate({
+          fn: 'registrarTanqueadaFlota',
+          args: [payload],
+          domain: 'combustible',
+          onOptimistic: (dom) => {
+            if (dom && dom.resumen) {
+              dom.resumen.tanqueadasMes = Number(dom.resumen.tanqueadasMes || 0) + 1;
+              dom.resumen.gastoMes = Number(dom.resumen.gastoMes || 0) + Number(payload.valor_total || 0);
+            }
+          }
+        })
+      : await window.api('registrarTanqueadaFlota', payload);
     cerrarModalesFlota_();
     if (window.Swal) Swal.fire({ icon: 'success', title: 'Recibo Guardado', text: res.mensaje, timer: 1800, showConfirmButton: false });
     if (typeof aplicarResultadoMutacionFlota_ !== 'function' || !aplicarResultadoMutacionFlota_(res)) {
