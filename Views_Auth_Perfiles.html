@@ -345,6 +345,10 @@ async function ejecutarCambioRolAdmin_(rolDestino) {
     sessionStorage.removeItem('teleops_user_session'); // Forzar rehidratación
     localStorage.removeItem('teleops_user_session');
     if (window.apiCache) window.apiCache.clear();
+    if (typeof TeleOpsStore !== 'undefined') {
+      if (TeleOpsStore.ticketsMap) TeleOpsStore.ticketsMap.clear();
+      if (typeof TeleOpsStore.invalidateDomain === 'function') TeleOpsStore.invalidateDomain();
+    }
 
     if (typeof mostrarToast_ === 'function') {
       mostrarToast_(`Rol activo cambiado a: ${rolDestino}`);
@@ -369,6 +373,10 @@ function cerrarSesionPorInactividad_(mensaje) {
   localStorage.removeItem('teleops_auth_email');
   localStorage.removeItem('teleops_user_session');
   if (window.apiCache) window.apiCache.clear();
+  if (typeof TeleOpsStore !== 'undefined') {
+    if (TeleOpsStore.ticketsMap) TeleOpsStore.ticketsMap.clear();
+    if (typeof TeleOpsStore.invalidateDomain === 'function') TeleOpsStore.invalidateDomain();
+  }
   if (typeof estado !== 'undefined') {
     estado.sesion = null;
     estado.authEmail = '';
