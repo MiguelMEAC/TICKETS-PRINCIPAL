@@ -15,7 +15,7 @@ El rol `SOPORTE` representa al equipo de primera línea y atención al cliente. 
 
 * **Gestión del Workflow (Regla de Oro):** ✅ Marca los tickets como "Atendido", lo cual transita el estado hacia `Auditar` (para revisión de la jefatura) o hacia `Pendiente` / `En Espera` (de vuelta a Programación). ✅ Puede **posponer**, **confirmar visitas** y **registrar novedades**.
 
-* **Cierre Definitivo (`cerrarTicket`):** ✅ **Actualizado (2026-10-30, decisión D2).** `SOPORTE` **conserva** la facultad de ejecutar el cierre definitivo (`Auditar → Cerrado`) que ya posee en código ([Tickets_CicloVida.gs L8](file:///d:/Documents/MIGUEL%20ARDILA/SistemaGestionTickets/SistemaGestionTickets/Tickets_CicloVida.gs#L6-L8)). Esto **supersede** la regla anterior que lo prohibía. Por paridad de espejo, `NOC` tendrá la misma facultad.
+* **Cierre Definitivo (`cerrarTicket`):** ✅ **Actualizado (2026-10-30, decisión D2).** `SOPORTE` **conserva** la facultad de ejecutar el cierre definitivo (`Auditar → Cerrado`) que ya posee en código ([Tickets_Service.gs](file:///c:/Users/OCA/Documents/PROGRAMACION/SistemaGestionTickets/SistemaGestionTickets%20PRINCIPAL/Tickets_Service.gs)). Esto **supersede** la regla anterior que lo prohibía. Por paridad de espejo, `NOC` tendrá la misma facultad.
 
 * **Cancelación:** ✅ Puede cancelar tickets y actividades programadas *(todos los roles operativos pueden, excepto `TECNICO`)*.
 
@@ -60,4 +60,4 @@ El usuario de Soporte verá su menú de navegación adaptado:
 | Fecha | Cambio |
 | :--- | :--- |
 | 2026-10-29 | Se aclara que `SOPORTE` **sí puede cancelar** (todos los roles operativos salvo `TECNICO`) y que **no cierra** definitivamente (eso es de jefaturas / `PROGRAMACION` / `ADMIN`). Se marca `NOC` como rol espejo. |
-| 2026-10-30 | **D2:** se **revierte** la prohibición de cierre. `SOPORTE` **conserva** `cerrarTicket` (ya lo tenía en código, [Tickets_CicloVida.gs L8](file:///d:/Documents/MIGUEL%20ARDILA/SistemaGestionTickets/SistemaGestionTickets/Tickets_CicloVida.gs#L6-L8)). `NOC` por paridad. |
+| 2026-10-30 | **D2:** se **revierte** la prohibición de cierre. `SOPORTE` **conserva** `cerrarTicket` (ya lo tenía en código, [Tickets_Service.gs](file:///c:/Users/OCA/Documents/PROGRAMACION/SistemaGestionTickets/SistemaGestionTickets%20PRINCIPAL/Tickets_Service.gs)). `NOC` por paridad. |

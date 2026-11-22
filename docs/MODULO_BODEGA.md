@@ -298,7 +298,7 @@ Bodega → [⚠️ Reportar falta de material] → motivo (texto libre obligator
 | Contención LockService | Enviar correo dentro del lock de creación | El digest corre en trigger propio, fuera del lock |
 | `JSON.parse` de materiales | Celdas vacías o malformadas | Parseo defensivo (try/catch) + caché del catálogo |
 | Carga de `Asignaciones` | Append-only con historial extenso | Lectura indexada + `leerFilaPorIdO1_` |
-| Cohesión modular | Base unificada en `UI_TicketCard.html` + `Views_Bodega.html` + `Modulo_Bodega.gs` | Consistente en arquitectura de 28 módulos |
+| Cohesión modular | Base unificada en `UI_TicketCard.html` + `Views_Bodega.html` + `Modulo_Bodega.gs` | Consistente en arquitectura de **27 módulos de runtime (`9 .gs + 18 .html`)** |
 | Colisión namespace GAS | Todo comparte `window` | Prefijo `bodega*`; evitar `const`/`let` de raíz conflictivos |
 | Zona horaria | Cálculo de "mañana" | `Utilities.formatDate(..., America/Bogota)` como en `Programacion.gs` |
 | Estado tras falta de material | Transición de estado | `Programado → PENDIENTE_REPROGRAMACION` ya validada |
