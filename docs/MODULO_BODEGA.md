@@ -126,7 +126,7 @@ Y una acción operativa:
 | `Asignaciones` | Nuevo valor de evento `FALTA_MATERIAL` (sin cambio de estructura) | Respeta la regla append-only. |
 | `Tickets` | **Sin columnas nuevas** | Reutiliza `estado`, `descripcion`, `materiales`. |
 
-> La migración de esquema es automática: `actualizarBaseDeDatos()` en [Migraciones_Schema.gs](file:///d:/Documents/MIGUEL%20ARDILA/SistemaGestionTickets/SistemaGestionTickets/Migraciones_Schema.gs#L189-L256) crea hojas y columnas faltantes a partir de `HEADERS`.
+> La migración de esquema es automática: `actualizarBaseDeDatos()` en `Migraciones.gs` crea hojas y columnas faltantes a partir de `HEADERS`.
 
 ### 5.2 Formato del campo `Tickets.materiales`
 
@@ -136,7 +136,7 @@ Array JSON con la forma:
 [ { "id": "MAT-0001", "nombre": "Cable UTP Cat6", "cantidad": 3 } ]
 ```
 
-Se genera en [FormKit_TicketsWidgets.js.html](file:///d:/Documents/MIGUEL%20ARDILA/SistemaGestionTickets/SistemaGestionTickets/FormKit_TicketsWidgets.js.html#L460-L471) y se persiste en [Tickets_Operaciones.gs](file:///d:/Documents/MIGUEL%20ARDILA/SistemaGestionTickets/SistemaGestionTickets/Tickets_Operaciones.gs#L62). El join con el catálogo `Materiales` aporta `unidad`, `marca`, `referencia`.
+Se genera en `FormKit_Core.js.html` y se persiste en `Tickets_Service.gs`. El join con el catálogo `Materiales` aporta `unidad` (`UND`, `MTS`, `KIT`), `marca`, `referencia`.
 
 ---
 
@@ -170,7 +170,7 @@ Función: [renderizarTicketCardUniversal_()](file:///d:/Documents/MIGUEL%20ARDIL
 - **Se omiten:** teléfono, GPS/Mini-Mapa, puntos, evidencias, acciones de otros flujos.
 - **Se añade:** botón "⚠️ Reportar falta de material".
 
-> ⚠️ **Riesgo de tamaño:** [UI_TicketCard.html](file:///d:/Documents/MIGUEL%20ARDILA/SistemaGestionTickets/SistemaGestionTickets/UI_TicketCard.html) está cerca de 794 líneas. Para respetar el límite de **< 800 líneas**, extraer la rama `bodega` a un archivo propio (p. ej. `UI_TicketCard_Bodega.html`) e incluirlo en `Index.html`.
+> Arquitectura unificada: La rama `bodega` vive cohesivamente en `UI_TicketCard.html`, `Modulo_Bodega.gs` y `Views_Bodega.html` dentro del modelo de 28 módulos consolidados (sin restricción artificial de 800 líneas).
 
 ---
 
@@ -297,8 +297,8 @@ Bodega → [⚠️ Reportar falta de material] → motivo (texto libre obligator
 | Cuota de correo | `MailApp` ~100–1500/día | Riesgo bajo (1 correo/día/usuario + alertas puntuales) |
 | Contención LockService | Enviar correo dentro del lock de creación | El digest corre en trigger propio, fuera del lock |
 | `JSON.parse` de materiales | Celdas vacías o malformadas | Parseo defensivo (try/catch) + caché del catálogo |
-| `Asignaciones` grande | Append-only con historial extenso | Lectura única indexada (patrón de `listarTicketsPaginado`) |
-| Límite 800 líneas | `UI_TicketCard.html` casi al tope | Extraer rama `bodega` a archivo propio |
+| Carga de `Asignaciones` | Append-only con historial extenso | Lectura indexada + `leerFilaPorIdO1_` |
+| Cohesión modular | Base unificada en `UI_TicketCard.html` + `Views_Bodega.html` + `Modulo_Bodega.gs` | Consistente en arquitectura de 28 módulos |
 | Colisión namespace GAS | Todo comparte `window` | Prefijo `bodega*`; evitar `const`/`let` de raíz conflictivos |
 | Zona horaria | Cálculo de "mañana" | `Utilities.formatDate(..., America/Bogota)` como en `Programacion.gs` |
 | Estado tras falta de material | Transición de estado | `Programado → PENDIENTE_REPROGRAMACION` ya validada |
@@ -313,7 +313,7 @@ Bodega → [⚠️ Reportar falta de material] → motivo (texto libre obligator
 - [x] Añadir `roleStyles` para `BODEGA` en `Views_Auth_Perfiles.html`.
 - [x] Ocultar **todas** las vistas y la bottom-nav para rol `BODEGA` en `construirNavegacion()`.
 - [x] Agregar `nav-item` "Bodega · Despachos" (`data-view="bodega"`) en `Index.html`.
-- [x] Registrar ruta `bodega` en el mapa `rutas` de `navegar()` (`App.js.html`).
+- [x] Registrar ruta `bodega` en el mapa `rutas` de `navegar()` (`App_Core.js.html`).
 
 ### FASE 2 — Modelo de datos
 - [x] Añadir `alerta_material_email` a `HEADERS.Usuarios`.

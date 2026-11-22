@@ -134,9 +134,9 @@ Se aplica la **Regla de Interfaz Restringida**: los módulos a los que un rol no
 | `actualizarPrioridadTicketsLote` | `['ADMIN','SOPORTE','JEFE_SOPORTE']` | **Solo `ADMIN`** (decisión D3, 2026-10-30). |
 | `rechazarTicketJefe` | jefaturas + ADMIN | Añadir `JEFE_NOC`. |
 | `cancelarTicketAdmin` / `cancelarActividadAdmin` | `['ADMIN']` | Todos los roles operativos **menos `TECNICO`**. |
-| `Admin.gs` (CRUDs) | `permitir_(['ADMIN'])` para todo | CRUD parcial por entidad según §2.1 (Clientes/Escuelas/Materiales/Infraestructura/Actividades/Técnicos/Zonas). |
-| Navegación UI | solo 4 roles | Añadir vistas/navegación para `NOC`, `JEFE_NOC`, `TECNICO`. |
-| SmartHub (`Views_SmartHub_ModalMarkup.html`) | `['ADMIN','SOPORTE','JEFE_SOPORTE']` | Añadir `NOC`, `JEFE_NOC`; `TECNICO` solo lectura filtrada. |
+| `Catalogos_Admin.gs` (CRUDs) | `permitir_(['ADMIN'])` para todo | CRUD parcial por entidad según §2.1 (Clientes/Escuelas/Materiales/Infraestructura/Actividades/Técnicos/Zonas). |
+| Navegación UI | 8 roles completos en `App_Core.js.html` | Vistas habilitadas para `ADMIN`, `JEFE_SOPORTE`, `JEFE_NOC`, `PROGRAMACION` (incluye Rechazar Auditoría y Flota), `SOPORTE`, `NOC`, `TECNICO`, `BODEGA`. |
+| SmartHub (`Views_SmartHub.html`) | `['ADMIN','SOPORTE','JEFE_SOPORTE','PROGRAMACION']` | Añadir `NOC`, `JEFE_NOC`; `TECNICO` y `BODEGA` solo lectura filtrada con DTOs sanitizados (`sanitizarTicketPorRol_`). |
 
 ---
 
@@ -223,8 +223,8 @@ Hoy `Tecnicos` es un catálogo, no un rol en `ROLES`. El acceso de técnicos est
 [ ] 3. Core.gs -> incluir el rol en los permitir_([...]) de las funciones que le correspondan
 [ ] 4. Views_Auth_Perfiles.html -> añadir entrada en roleStyles (color + ícono)
 [ ] 5. Index.html -> añadir nav-item y bottom-nav-item de su vista (si aplica)
-[ ] 6. App.js.html -> registrar la ruta en navegar() y la lógica en construirNavegacion()
-[ ] 7. Consultas/Core -> crear el endpoint con DTO restringido (proyección de campos)
+[ ] 6. App_Core.js.html -> registrar la ruta en navegar() y la lógica en construirNavegacion()
+[ ] 7. Tickets_Service.gs / Core.gs -> aplicar DTO restringido en sanitizarTicketPorRol_()
 [ ] 8. Actualizar este documento (contexto_global_de_roles.md) y PLAN_IMPLEMENTACION_ROLES_v8.md
 [ ] 9. Probar en navegador (regla #1 de AGENTS.md) con la cuenta del rol nuevo
 ```

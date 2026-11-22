@@ -1,6 +1,6 @@
 # 📅 Perfil de Rol: PROGRAMACION
 
-**Última actualización:** 2026-10-29
+**Última actualización:** 2026-11-22 (v89)
 **Rol (clave técnica):** `PROGRAMACION`
 
 ## 1. Propósito y Definición
@@ -17,9 +17,9 @@ El rol `PROGRAMACION` es el corazón logístico del sistema. Se encarga de la ag
 
   * ✅ Pueden agendar, posponer, confirmar visitas y registrar novedades.
 
-  * ✅ **NUEVO:** Tienen facultad para realizar procesos de auditoría y dar el **Cierre Definitivo** a los tickets.
+  * ✅ **Auditoría y Cierre Definitivo:** Facultad completa para aprobar y dar **Cierre Definitivo** (`aprobarTicketJefe`, `cerrarTicket`) o **Rechazar** (`rechazarTicketJefe`, retorno documental o reprogramación) en la vista de Auditoría & Cierres.
 
-  * ❌ **Rechazar evidencias:** No tienen esta facultad (es de jefaturas / `ADMIN`).
+  * ✅ **Flota & Combustible y Despachos:** Acceso completo a `Modulo_Combustible.gs` / `Views_Combustible.html` (`ROLES_FLOTA_`) y visibilidad/reporte de falta de material en Bodega.
 
 * **Cancelación:** ✅ Pueden cancelar tickets y actividades programadas.
 
@@ -42,6 +42,8 @@ El usuario de Programación verá la siguiente distribución en su sistema, teni
 * ✅ Auditoría & Cierres (`auditoria`) - **ACTIVO**
 
 * ✅ Reportes de Puntos (`reportes`) - **ACTIVO**
+
+* ✅ Flota & Combustible (`combustible`) - **ACTIVO**
 
 * ✅ Catálogos & CRUDs (`admin`) - **ACTIVO PARCIAL** (Tienen acceso a todos, excepto a la pestaña de Usuarios).
 

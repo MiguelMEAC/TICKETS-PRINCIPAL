@@ -1,18 +1,19 @@
 # Roadmap Operativo y Backlog de Mejoras Futuras
 ### Sistema de Gestión de Tickets · TeleOps OCA TICS
-**Última actualización:** Noviembre 2026 (Tanda 172)
+**Última actualización:** Noviembre 2026 (Tanda Nocturna 185 · v89)
 
 ---
 
 ## 1. Estado Actual del Sistema (Hitos Completados)
 
-El sistema se encuentra en un estado robusto, seguro y altamente optimizado tras la ejecución del plan integral en 5 fases:
+El sistema se encuentra en un estado robusto, seguro y altamente optimizado tras la ejecución integral de consolidación, motor reactivo y blindaje operativo:
 
 - [x] **Seguridad P0:** Desacoplamiento total de `eval()`, protección por whitelist `API_PUBLICA_`, validación obligatoria de HMAC y eliminación de passwords hardcodeados o bypasses.
-- [x] **RBAC & Fugas de Datos:** Aislamiento estricto de vistas y DTOs de Bodega (direcciones, GPS y teléfonos ofuscados).
-- [x] **Integridad y Cascada de Datos:** Modelo relacional normalizado. Cascada automática de nombres de nodos en `Infraestructura` hacia `Clientes`, `Escuelas` y `Frecuencias_Nodos`.
-- [x] **Fluidez Cero-Jank:** Debouncing (200ms) en todos los inputs de búsqueda reactiva, invalidación de caché granular por dominio (`prog_`, `tk_mesa_`, `flota_`), y persistencia de vista de tarjetas.
-- [x] **Modularización Estricta (<800L):** 100% de los archivos `.gs` y `.html` cumplen la regla estricta de mantenibilidad (< 800 líneas por archivo).
+- [x] **RBAC & Fugas de Datos:** Aislamiento estricto de vistas y DTOs de `BODEGA` (`sanitizarTicketPorRol_`/`proyectarTicketsPorRol_`, incluyendo tickets de retiro con dirección reservada y GPS/teléfonos ofuscados) y `TECNICO` (solo lectura de sus asignaciones). Rol `PROGRAMACION` habilitado para rechazar en Auditoría y gestionar Flota & Combustible.
+- [x] **Integridad y Cascada de Datos:** Modelo relacional normalizado. Cascada automática de nombres de nodos en `Infraestructura` hacia `Clientes`, `Escuelas` y `Frecuencias_Nodos`. Homologación canónica de unidades (`UND`/`MTS`/`KIT`) y zonas (`EL CARMEN DE CHUCURI`).
+- [x] **Fluidez Extrema (`~1ms` UI + O(1) Backend):** Motor `window.TeleOpsStore` con lectura RAM O(1), hidratación `localStorage`, Optimistic UI, `obtenerBootstrapInicial` + `obtenerDeltaSync`, índice de filas O(1) en `Core.gs` (`leerFilaPorIdO1_`) y liberación micro-atómica de `conLock_()`.
+- [x] **Consolidación Arquitectónica (62 -> 28 Módulos Cohesivos):** Arquitectura unificada en 10 `.gs` + 18 `.html` con 17 `include()` en `Index.html` (reemplazando la antigua fragmentación `<800L`).
+- [x] **Pulido Mobile First & Modal SmartHub Unificado:** Cero scrollbars horizontales (`overflow-x: hidden !important`), `.max-sm:hidden`, stepper de `Auditar` en púrpura corporativo, paridad de eventos de bitácora y tipificación exacta de `ESCUELA`.
 - [x] **Módulo Integral de Flota & Combustible:** Gestión interactiva de tarjetas por vehículo, odómetros de salida/llegada, tanqueos y cálculo de rendimiento consolidado.
 - [x] **Aislamiento Offline Multi-Usuario:** Separación estricta de cachés locales en `localStorage` para prevenir contaminación de datos entre técnicos y administradores que compartan navegador.
 
@@ -39,6 +40,6 @@ Las siguientes iniciativas representan oportunidades de evolución técnica y op
 ## 3. Protocolo de Despliegue y Mantenimiento
 
 Para realizar cualquier nuevo cambio en el código:
-1. **Comprobar Regla de Líneas:** Verificar que ningún archivo modificado supere las 800 líneas.
-2. **Despliegue a Apps Script:** Ejecutar `npx.cmd @google/clasp push --force`.
-3. **Verificación en Vivo (CDP):** Realizar recarga forzada en Chrome y validar con `list_console_messages` que existan 0 errores JavaScript de consola.
+1. **Validar Sintaxis y Cohesión:** Verificar 0 errores sintácticos y 0 colisiones globales de identificadores (`const`/`let` en `window`) en los 28 módulos consolidados.
+2. **Despliegue a Apps Script:** Ejecutar `clasp.cmd push --force` y actualizar versiones/deployments activos.
+3. **Verificación de Runtime / Navegador:** Validar métricas `TeleOpsPerf.stats()`, pruebas funcionales por rol y consola limpia (`0` errores JS).

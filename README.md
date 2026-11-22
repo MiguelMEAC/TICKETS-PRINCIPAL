@@ -9,21 +9,21 @@ Plataforma empresarial de misión crítica para la gestión integral de órdenes
 
 ```mermaid
 flowchart TD
-    subgraph Frontend["Frontend SPA Reactiva (HTML5 / ES6+)"]
-        UI["SPA Modularizada (<800L por componente)"]
-        CSS["Stitch Design System + Tailwind CSS"]
+    subgraph Frontend["Frontend SPA Reactiva (HTML5 / ES6+ · 18 Módulos / 17 Includes)"]
+        UI["SPA Cohesiva por Dominio (18 Archivos .html)"]
+        CSS["Stitch Design System + CSS_Bundle.html (Tailwind Mobile First)"]
         MAPS["Leaflet Mini-Mapas In-App (Coordenadas Decimales)"]
         ALERTS["SweetAlert2 + Toasts Reactivos"]
-        CACHE["Caché Inteligente por Dominio (Micro-Caché SWR)"]
+        CACHE["window.TeleOpsStore ~1ms (RAM O(1) + localStorage SWR + Optimistic UI)"]
         OFFLINE["OfflineManager (Aislamiento Multi-Usuario en LocalStorage)"]
     end
 
-    subgraph Backend["Backend Transaccional (Google Apps Script V8)"]
-        ROUTER["Entrypoint: doGet / ejecutarApi (HMAC Token + Whitelist)"]
-        LOCK["Candado de Concurrencia (LockService 30s)"]
-        RBAC["Control de Acceso Estricto por Rol (permitir_)"]
-        ORM["Micro-ORM Dinámico (rows_, append_, update_)"]
-        MEM["Memoización Transaccional (_memRowsCache_)"]
+    subgraph Backend["Backend Transaccional (Google Apps Script V8 · 10 Módulos .gs)"]
+        ROUTER["Entrypoint: doGet / ejecutarApi (HMAC Token + Whitelist API_PUBLICA_)"]
+        LOCK["Candado Micro-Atómico (LockService 30s sin Side-Effects)"]
+        RBAC["Control de Acceso Estricto por Rol (permitir_ + sanitizarTicketPorRol_)"]
+        ORM["Micro-ORM O(1) (obtenerIndiceFilasO1_, leerFilaPorIdO1_, updatePorIdO1_, obtenerDeltaSync)"]
+        MEM["Caché Transaccional + CacheService por Fragmentos"]
         AUDIT_SYS["Motor de Auditoría Inmutable (Registro_Cambios)"]
     end
 
@@ -89,7 +89,7 @@ El sistema opera bajo una política de permisos estricta validada tanto en front
 | **`ADMIN`** | Control total de la plataforma | CRUDs de infraestructura/usuarios/materiales, edición integral de tickets, auditoría administrativa, configuración de catálogo y monitoreo global. |
 | **`JEFE_SOPORTE`** | Supervisión de soporte técnico y campo | Despacho prioritario, reasignación de cuadrillas, aprobación/rechazo de auditorías con cálculo de puntos. |
 | **`JEFE_NOC`** | Supervisión de red troncal y RF | Administración del espectro electromagnético, nodos de infraestructura, radioenlaces y mitigación de interferencias. |
-| **`PROGRAMACION`**| Despacho y asignación horaria | Programación de tickets en agenda interactiva, asignación de cuadrillas con alerta automática de fuera de zona. |
+| **`PROGRAMACION`**| Despacho, auditoría y flota | Programación de tickets en agenda interactiva, asignación de cuadrillas con alerta automática de fuera de zona, aprobación y rechazo en Auditoría & Cierres, y acceso completo al módulo Flota & Combustible. |
 | **`SOPORTE`** | Mesa de ayuda al cliente | Creación y tipificación de incidentes, validación de coordenadas, seguimiento de estado y comunicación inicial. |
 | **`NOC`** | Operación técnica de red | Apertura de fallas masivas en nodos, visualización del espectro RF y reconfiguración de frecuencias. |
 | **`TECNICO`** | Cuadrillas en campo (Modo Móvil SmartHub) | 스마트Hub: Ruta diaria asignada, marcar "En Ruta", registro de hora de llegada/fin, adjunto de evidencias y cierre en sitio (con soporte offline). |
@@ -99,17 +99,20 @@ El sistema opera bajo una política de permisos estricta validada tanto en front
 
 ## 4. ESTÁNDARES Y REGLAS DE ORO DE DESARROLLO
 
-### 📏 1. Límite Estricto de Líneas (<800L por archivo)
-* **NINGÚN** archivo (`.gs` o `.html`) puede superar las **800 líneas**.
-* Los componentes visuales y la lógica se dividen por responsabilidad única (SRP), utilizando submódulos como `Views_Dashboard_Sparklines.html` o `Views_Combustible_Export.html`.
+### 🧱 1. Arquitectura Consolidada por Dominio (28 Módulos Cohesivos · 17 Includes)
+* Se consolidó la base de código en **28 módulos de alta cohesión** (**10 archivos `.gs` + 18 archivos `.html`**, con solo **17 `<?!= include(...) ?>`** en `Index.html`), eliminando la fragmentación artificial y el antiguo límite de 800 líneas para acelerar el parseo V8 y la carga inicial.
+* **Backend `.gs` (10):** `Core.gs`, `Seguridad_Sesion.gs`, `Tickets_Service.gs`, `Programacion.gs`, `Catalogos_Admin.gs`, `Modulo_Bodega.gs`, `Modulo_Combustible.gs`, `Modulo_Frecuencias.gs`, `Notificaciones.gs`, `Migraciones.gs`.
+* **Frontend `.html` (18):** `Index.html`, `Brand_Assets.html`, `CSS_Bundle.html`, `App_Core.js.html`, `FormKit_Core.js.html`, `UI_TicketCard.html`, `UI_MiniMapa.html`, `UI_CentroNotificaciones.html`, `Views_Auth_Perfiles.html`, `Views_Dashboard.html`, `Views_Programacion.html`, `Views_SmartHub.html`, `Views_Auditoria.html`, `Views_Bodega.html`, `Views_Combustible.html`, `Views_Frecuencias.html`, `Views_Admin.html`, `Views_Reportes.html`.
 
-### 🎴 2. Tarjeta Sencilla Universal de Alta Densidad
+### 🎴 2. Tarjeta Sencilla Universal de Alta Densidad y Mobile First
 * [UI_TicketCard.html](file:///c:/Users/OCA/Documents/PROGRAMACION/SistemaGestionTickets/SistemaGestionTickets%20PRINCIPAL/UI_TicketCard.html) es la **única fuente canónica de renderizado** de tickets en toda la plataforma (Mesa de Tickets, Programación, SmartHub y Auditoría).
 * La vista predeterminada de la Mesa de Tickets es `'tarjetas'`, y se recuerda automáticamente en `localStorage`.
+* Cero desbordamiento horizontal móvil (`overflow-x: hidden !important`), utilidades `.max-sm:hidden` y `.scrollbar-thin` seguras frente a `.hidden`.
 
-### ⚡ 3. Arquitectura Ultra-Fluida Cero-Jank
-* **Debounce Reactivo:** Todos los buscadores de texto (en Programación, Bodega y Flota) aplican un retraso inteligente de `200ms` para evitar bloqueos del hilo principal.
-* **Caché Granular:** La mutación de un dato en un módulo solo invalida la caché de ese dominio específico (`prog_`, `tk_mesa_` o `flota_`), sin purgar la memoria innecesariamente.
+### ⚡ 3. Motor Reactivo `~1ms` (`window.TeleOpsStore`) e Indexación O(1) en Backend
+* **Motor en RAM + Optimistic UI:** `window.TeleOpsStore` en `App_Core.js.html` hidrata desde `localStorage` (`~0ms`), ejecuta filtros/tabs en RAM (`<= 1ms`) y aplica mutaciones optimistas instantáneas con reconciliación y rollback seguro.
+* **Indexación O(1) y Delta Sync:** `Core.gs` mantiene mapas `{ [id]: rowNumber }` en `CacheService` (`obtenerIndiceFilasO1_`, `leerFilaPorIdO1_`, `updatePorIdO1_`) y `Tickets_Service.gs` expone `obtenerBootstrapInicial` y `obtenerDeltaSync(clientVersion)` para minimizar lecturas completas de Google Sheets.
+* **Debounce Reactivo:** Los buscadores de texto operan con debouncing (`200ms`) y consultas locales en memoria antes de acudir a red.
 
 ### 🛡️ 4. Seguridad de Grado Bancario (Zero Trust)
 * **Prohibición de `eval()`:** Todas las llamadas API pasan por la función central `ejecutarApi` con verificación de firma HMAC y lista blanca estricta `API_PUBLICA_`.

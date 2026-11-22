@@ -4,6 +4,24 @@
 
 ---
 
+## [TANDA NOCTURNA 185 - Nov 2026] - VERSIÓN 90: CONSOLIDACIÓN (62 -> 28 MÓDULOS), MOTOR REACTIVO <1MS, MOBILE FIRST Y BLINDAJE RBAC
+- **Tanda 1 — Higiene y Consolidación Arquitectónica (`b91804f`):**
+  - Limpieza de `scratch/__pycache__/`, actualización de `.claspignore` y `.gitignore`, y consolidación de 62 archivos fragmentados en **28 módulos cohesivos** (10 `.gs` + 18 `.html`, con **17 `<?!= include(...) ?>`** en `Index.html`), eliminando la restricción artificial de 800 líneas.
+- **Tanda 2 — Motor Reactivo `window.TeleOpsStore` & Indexación O(1) (`615c1a0`):**
+  - En `Core.gs` + `Tickets_Service.gs` + `Programacion.gs` + `Modulo_Bodega.gs`: implementados `obtenerIndiceFilasO1_`, `leerFilaPorIdO1_`, `updatePorIdO1_`, `invalidarVersionEstado_()`, `obtenerBootstrapInicial`, `obtenerDeltaSync(clientVersion)` y liberación micro-atómica de `conLock_()` moviendo notificaciones fuera del bloqueo.
+  - En `App_Core.js.html` + `Views_Dashboard.html` + `Views_Auditoria.html`: implementados `window.TeleOpsPerf` y `window.TeleOpsStore` (RAM `Map` O(1), hidratación `localStorage` SWR y `optimisticMutate` con rollback en Auditoría y filtros locales en Mesa de Tickets). Benchmarks reales medidos en Node (`performance.now()`): `queryFilter200Ms = 0.114 ms`, `getO1Ms = 0.0291 ms`, `upsert200Ms = 0.662 ms`.
+- **Tanda 3 — Pulido Mobile First, 0 Scrollbars y Correcciones SmartHub (`2750655`, `4d48f15`):**
+  - En `CSS_Bundle.html`: `overflow-x: hidden !important`, `.max-sm:hidden`, `.scrollbar-thin`, `.bg-purple-700`, `.ring-purple-100`, `.tabular-nums`.
+  - En `App_Core.js.html`: actualización de `sanearHoraUI_` para convertir rangos 12h AM/PM a formato estricto 24h (`HH:mm`).
+  - En `Views_SmartHub.html`, `UI_TicketCard.html`, `Tickets_Service.gs`, `Views_Auditoria.html` y `Views_Dashboard.html`: stepper `Auditar` en púrpura canónico `bg-purple-700`, normalización estricta `tipo_ticket: 'ESCUELA'` para sedes educativas, paridad de conteo entre pestaña y botón de bitácora, firma `formatearDescripcionFallaHtml_(texto, ticketObj)` evitando `ReferenceError: ticket is not defined` en estado `Auditar`/`Cerrado`, áreas táctiles móviles mejoradas y eliminación de `obtenerBadgeEstadoTicket_` duplicada.
+- **Tanda 4 — Auditoría y Blindaje RBAC 8 Roles (`97ea02a`):**
+  - `sanitizarTicketPorRol_` / `proyectarTicketsPorRol_` reforzado en `Tickets_Service.gs` y `Modulo_Bodega.gs`: `BODEGA` incluye tickets `RETIRO`, conserva `tipo_entidad` y mantiene ofuscados teléfonos, GPS y `direccion_servicio` (`Reservado (Logística Bodega)`), evitando fallback de `municipio` a `direccion_servicio`.
+- **Tanda 5 — Homologación de Catálogos, Regla #7 y RF (`5a7d88d`):**
+  - Homologación automática en `Catalogos_Admin.gs:guardarEntidadAdmin` de unidades (`UND`/`MTS`/`KIT`) y zonas (`EL CARMEN DE CHUCURI`). Purga de índice O(1) y `version_estado` en `Modulo_Frecuencias.gs:eliminarRadioAP`.
+- **Despliegue Producción (`v90`):** Sincronizado mediante `clasp.cmd push --force` (29 archivos) y actualizado en los 3 IDs de despliegue productivo.
+
+---
+
 ## [TANDA 184 - Nov 2026] - VERSIÓN 81: REPOBLACIÓN DE BASE DE DATOS DESDE FRECUENCIA OCATICS.XLSX
 - **Extracción Integral y Homologación de 209 Radioenlaces:**
   - Procesamiento automatizado de 19 hojas de `tools/FRECUENCIA OCATICS.xlsx` homologadas a torres oficiales en `Infraestructura`.

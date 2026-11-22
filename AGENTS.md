@@ -43,10 +43,12 @@ Ahora que se cuenta con acceso al navegador web (`chrome-devtools` / subagentes 
 
 ### 3. Regla Anti-Colisión de Identificadores en Ámbito Global de GAS:
 - En Google Apps Script todos los `<script>` incluidos mediante `<?!= include(...) ?>` comparten el objeto global `window`.
-- **TERMINANTEMENTE PROHIBIDO** declarar variables o constantes (`const ... =` o `let ... =`) en la raíz de cualquier archivo con nombres que coincidan con funciones globales existentes (ej: `sanearFechaProgUI_`, `sanearHoraProgUI_`). Esto causa un `Uncaught SyntaxError` fatal que silencia y destruye la vista completa. Los utilitarios deben consumirse directamente desde [UI_Formatters.js.html](file:///d:/Documents/MIGUEL%20ARDILA/SistemaGestionTickets/SistemaGestionTickets/UI_Formatters.js.html).
+- **TERMINANTEMENTE PROHIBIDO** declarar variables o constantes (`const ... =` o `let ... =`) en la raíz de cualquier archivo con nombres que coincidan con funciones globales existentes (ej: `sanearFechaProgUI_`, `sanearHoraProgUI_`). Esto causa un `Uncaught SyntaxError` fatal que silencia y destruye la vista completa. Los utilitarios deben consumirse directamente desde [App_Core.js.html](file:///c:/Users/OCA/Documents/PROGRAMACION/SistemaGestionTickets/SistemaGestionTickets%20PRINCIPAL/App_Core.js.html).
 
-### 4. Límite Estricto de Líneas (< 800 líneas por archivo):
-- NINGÚN archivo (`.gs` o `.html`) puede superar las 800 líneas bajo ninguna circunstancia. Este es el punto dulce de cohesión de dominio y permite la lectura completa en una sola llamada de herramientas de IA (`view_file` max 800L). Si un archivo se acerca a 780 líneas, debe modularizarse aplicando Single Responsibility Principle (SRP). Se prohíbe la sobre-fragmentación artificial en micro-archivos menores de 150 líneas cuando pertenecen naturalmente al mismo componente.
+### 4. Cohesión Arquitectónica por Dominio (28 Módulos Consolidados y Motor `~1ms`):
+- Se elimina la antigua restricción artificial de 800 líneas por archivo. La arquitectura canónica se organiza en **28 módulos cohesivos por dominio** (**10 `.gs` + 18 `.html`**, con **17 `include()`** en `Index.html`) para minimizar parseo V8 e `HtmlService.createHtmlOutputFromFile()`.
+- El rendimiento sigue el presupuesto estricto **`~1ms` UI** (`window.TeleOpsStore` en RAM + Optimistic UI + `window.TeleOpsPerf`) y **indexación O(1)** en backend (`obtenerIndiceFilasO1_`, `leerFilaPorIdO1_`, `obtenerDeltaSync`) con bloqueos micro-atómicos `conLock_()` sin efectos secundarios dentro del candado.
+- Todo cambio visual atraviesa la **Regla de las 3 Pasadas del Crítico Interno** (Desktop + Móvil `390px`, 0 barras horizontales, paleta corporativa `DESIGN.md`, áreas táctiles cómodas y ortografía homologada).
 
 ### 5. Prohibición Terminante de Scripts `.cjs`:
 - PROHIBIDO terminantemente crear o ejecutar archivos `.cjs` o scripts Node temporales en el workspace. Toda interacción, depuración e inspección se realiza a través de las herramientas nativas y MCPs (`chrome-devtools`, PowerShell con clasp).

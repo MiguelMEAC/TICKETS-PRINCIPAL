@@ -142,7 +142,7 @@ Los archivos originales de la empresa se depositan en el directorio:
 ### 8.5. `BD DE MATERIALES.xlsx`
 - **Volumen:** 539 ítems válidos.
 - **Estandarización requerida:** Tipos (`EQUIPO`, `CONSUMIBLE`, `HERRAMIENTA`), marcas reconocidas (`UBIQUITI`, `MIKROTIK`, `MIMOSA`, etc.), y unidades homologadas estrictamente a `UND`, `MTS` y `KIT`.
-- **Blindaje en Formularios CRUD:** Se restringen los selectores en `FormEsquemas_Tickets.js.html` y filtros en `Views_Admin_Filtros.html` para impedir texto libre y evitar la reintroducción de unidades obsoletas (`Unidad`, `CMS`, `KM`).
+- **Blindaje en Formularios CRUD:** Se restringen los selectores en `FormKit_Core.js.html` y filtros en `Views_Admin.html` (respaldado por homologación automática en `Catalogos_Admin.gs:guardarEntidadAdmin`) para impedir unidades obsoletas (`Unidad`, `CMS`, `KM`).
 
 ---
 
@@ -163,7 +163,8 @@ Los archivos originales de la empresa se depositan en el directorio:
    - Se reemplaza el catálogo actual por los **539 materiales oficiales**.
    - Unidades permitidas: estrictamente `UND`, `MTS`, `KIT`.
    - Tipos permitidos: estrictamente `EQUIPO`, `CONSUMIBLE`, `HERRAMIENTA`.
-   - Modificación requerida en frontend: `FormEsquemas_Tickets.js.html` bloqueará selects para que no se puedan ingresar unidades o tipos fuera del estándar.
+   - Modificación implementada en frontend/backend: `FormKit_Core.js.html` y `Catalogos_Admin.gs` homologan unidades estrictamente a `UND`, `MTS`, `KIT` y normalizan zonas (`EL CARMEN DE CHUCURI`).
+- **Motor de Acceso O(1) y Delta Sync (v89):** `Core.gs` implementa índices `{ [id]: rowNumber }` en `CacheService` (`obtenerIndiceFilasO1_`, `leerFilaPorIdO1_`, `updatePorIdO1_`) y `Tickets_Service.gs` implementa `obtenerBootstrapInicial` y `obtenerDeltaSync(clientVersion)` para eliminar escaneos lineales completos en mutaciones.
 
 ---
 
@@ -271,7 +272,7 @@ El script automatizado `scratch/sanear_y_fusionar_bd.py` consolidó y generó co
 | 5 | `Infraestructura` | 410 | 19 | 408 nodos con GPS decimal (99.5%); propietarios, teléfonos dobles y cargos desagregados. |
 | 6 | `Actividades` | 32 | 7 | 8 errores tipográficos corregidos (puntos/bonificaciones SLA blindados); 4 actividades internas agregadas. |
 | 7 | `Tecnicos` | 12 | 8 | Cédulas y celulares limpios (10 dígitos); 100% asignados a zonas oficiales. |
-| 8 | `Frecuencias_Nodos` | 226 | 13 | 19 nodos RF únicos, 0 huérfanos; nombres homologados; fechas convertidas a ISO. |
+| 8 | `Frecuencias_Nodos` | 226 | 12 | 19 nodos RF únicos, 0 huérfanos; nombres homologados; columna `azimut` eliminada; fechas convertidas a ISO. |
 | 9 | `Tickets` | 14 | 19 | 14 tickets operativos preservados con fechas en formato ISO y estados válidos. |
 | 10 | `Asignaciones` | 61 | 13 | Fechas y horas estandarizadas a ISO; integridad referencial con técnicos. |
 | 11 | `Registro_Cambios` | 193 | 10 | Fechas ISO; notación científica en valores anteriores/nuevos convertida a enteros limpios. |
