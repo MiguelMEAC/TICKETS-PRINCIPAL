@@ -69,6 +69,10 @@ function copiarAlPortapapelesSeguro_(texto, btnEl, msgToast) {
 
 function buscarTicketParaCopiar_(ticketId) {
   const idStr = String(ticketId || '').trim();
+  if (typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.getTicket === 'function') {
+    const o1Hit = TeleOpsStore.getTicket(idStr);
+    if (o1Hit) return o1Hit;
+  }
   const pools = [
     (typeof dashboardTicketsState !== 'undefined' && Array.isArray(dashboardTicketsState.ticketsActuales)) ? dashboardTicketsState.ticketsActuales : null,
     (typeof programacionState_ !== 'undefined' && programacionState_.dataCache && Array.isArray(programacionState_.dataCache.tickets)) ? programacionState_.dataCache.tickets : null,
@@ -285,7 +289,7 @@ function renderizarTicketCardUniversal_(t, opts = {}) {
               ${matsBodega.length > 0 ? matsBodega.map(m => `
                 <span class="inline-flex items-center gap-1 text-[11px] font-medium bg-slate-100 text-slate-800 px-2 py-0.5 rounded-md border border-slate-200">
                   <span>${esc(m.nombre)}:</span>
-                  <strong class="font-mono text-orange-700">${m.cantidad} ${esc(m.unidad || 'und')}</strong>
+                  <strong class="font-mono text-orange-700">${m.cantidad} ${esc(String(m.unidad || 'UND').toUpperCase())}</strong>
                 </span>
               `).join('') : `
                 <span class="text-[11px] text-slate-400 italic">Sin materiales especificados</span>
@@ -403,7 +407,7 @@ function renderizarTicketCardUniversal_(t, opts = {}) {
               ${esc(t.ticket_id)}
             </button>
           `}
-          <button type="button" class="p-1.5 min-h-[36px] min-w-[36px] sm:min-h-[28px] sm:min-w-[28px] inline-flex items-center justify-center rounded-md text-slate-400 hover:text-blue-700 hover:bg-blue-50 transition-colors cursor-pointer shrink-0" onclick="copiarResumenTicket_(event, '${esc(t.ticket_id)}')" title="Copiar descripción y materiales">
+          <button type="button" class="p-1.5 min-h-[44px] min-w-[44px] sm:min-h-[28px] sm:min-w-[28px] inline-flex items-center justify-center rounded-md text-slate-400 hover:text-blue-700 hover:bg-blue-50 transition-colors cursor-pointer shrink-0" onclick="copiarResumenTicket_(event, '${esc(t.ticket_id)}')" title="Copiar descripción y materiales">
             <span class="material-symbols-outlined text-[14px]">content_copy</span>
           </button>
           ${t._sincronizando ? '<span class="text-[10px] text-amber-600 font-semibold italic animate-pulse">Guardando...</span>' : (!esCerrado && antiguedad.badgeCompactoHtml ? antiguedad.badgeCompactoHtml : '')}
@@ -459,7 +463,7 @@ function renderizarTicketCardUniversal_(t, opts = {}) {
       <!-- 4. Metadatos Fila B: Contacto y Puntos Otorgados -->
       <div class="flex items-center justify-between gap-2 text-xs">
         ${tel ? `
-          <button type="button" class="inline-flex items-center gap-1 px-2.5 py-1 sm:py-0.5 min-h-[38px] sm:min-h-[26px] rounded-md bg-slate-50 hover:bg-blue-50 text-slate-700 hover:text-blue-700 font-data-mono text-[10.5px] tabular-nums font-medium border border-slate-200 hover:border-blue-300 transition-all cursor-pointer shadow-2xs shrink-0 whitespace-nowrap active:scale-95" onclick="copiarTelefono_(event, '${tel.replace(/'/g, "\\'")}')" title="Click para copiar">
+          <button type="button" class="inline-flex items-center gap-1 px-2.5 py-1 sm:py-0.5 min-h-[44px] sm:min-h-[26px] rounded-md bg-slate-50 hover:bg-blue-50 text-slate-700 hover:text-blue-700 font-data-mono text-[10.5px] tabular-nums font-medium border border-slate-200 hover:border-blue-300 transition-all cursor-pointer shadow-2xs shrink-0 whitespace-nowrap active:scale-95" onclick="copiarTelefono_(event, '${tel.replace(/'/g, "\\'")}')" title="Click para copiar">
             <span class="material-symbols-outlined text-[12px] text-blue-600">call</span>
             <span>${esc(tel)}</span>
           </button>
