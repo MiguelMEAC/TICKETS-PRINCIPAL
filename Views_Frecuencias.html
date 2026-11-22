@@ -711,7 +711,7 @@ async function cambiarNodoSeleccionadoRF(nombreNodo) {
   const lblHeader = document.getElementById('lblNombreTorreHeader');
   if (lblHeader) lblHeader.textContent = nombreNodo;
 
-  const pistas = document.getElementById('contenedorPistasEspectro');
+  const svgMount = document.getElementById('svgMountRF') || document.getElementById('contenedorPistasEspectro');
   const contCards = document.getElementById('contenedorTarjetasFrecuenciasMovil');
   const domKeyRF = 'frecuencias:' + String(nombreNodo || 'TODOS').toUpperCase();
   if (typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.getDomain === 'function') {
@@ -720,11 +720,11 @@ async function cambiarNodoSeleccionadoRF(nombreNodo) {
       estadoFrecuenciasRF_.enlaces = swrFrec.frecuencias;
       renderizarVisualizadorRF_(swrFrec);
     } else {
-      if (pistas) pistas.innerHTML = '<div class="text-center text-xs text-slate-400 py-6">Calculando tracks de espectro y colisiones RF...</div>';
+      if (svgMount) svgMount.innerHTML = '<div class="text-center text-xs text-slate-400 py-6">Calculando tracks de espectro y colisiones RF...</div>';
       if (contCards) contCards.innerHTML = '<div class="col-span-full py-8 text-center text-slate-500 text-xs italic">Cargando enlaces de radiofrecuencia...</div>';
     }
   } else {
-    if (pistas) pistas.innerHTML = '<div class="text-center text-xs text-slate-400 py-6">Calculando tracks de espectro y colisiones RF...</div>';
+    if (svgMount) svgMount.innerHTML = '<div class="text-center text-xs text-slate-400 py-6">Calculando tracks de espectro y colisiones RF...</div>';
     if (contCards) contCards.innerHTML = '<div class="col-span-full py-8 text-center text-slate-500 text-xs italic">Cargando enlaces de radiofrecuencia...</div>';
   }
 

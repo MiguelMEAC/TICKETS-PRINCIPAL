@@ -424,6 +424,9 @@ function actualizarKpisBodega_(data) {
       badgeCola.textContent = despachos.length;
     }
   }
+  if (typeof data.total_en_cola === 'number' && typeof actualizarContadoresSidebar_ === 'function') {
+    actualizarContadoresSidebar_({ bodega: data.total_en_cola });
+  }
 }
 
 /**

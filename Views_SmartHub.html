@@ -1473,12 +1473,13 @@ window.renderizarSmartHubModalHtml_ = renderizarSmartHubModalHtml_;
     const bTodas = document.getElementById('btnShTecTodas');
     if (bProg && bTodas) {
       const esProg = _shFiltroTecnicoModo_ === 'programadas';
+      const baseBtn = 'inline-flex items-center justify-center whitespace-nowrap min-h-[44px] sm:min-h-0 flex-1 sm:w-auto px-3 py-1.5 rounded-lg text-xs transition-all cursor-pointer';
       bProg.className = esProg
-        ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-lime-800 shadow-2xs border border-lime-200 transition-all cursor-pointer'
-        : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all cursor-pointer';
+        ? baseBtn + ' font-bold bg-white text-lime-800 shadow-2xs border border-lime-200'
+        : baseBtn + ' font-semibold text-slate-600 hover:text-slate-900';
       bTodas.className = !esProg
-        ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-lime-800 shadow-2xs border border-lime-200 transition-all cursor-pointer'
-        : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all cursor-pointer';
+        ? baseBtn + ' font-bold bg-white text-lime-800 shadow-2xs border border-lime-200'
+        : baseBtn + ' font-semibold text-slate-600 hover:text-slate-900';
     }
     renderizarListaSmartHub_();
   }
@@ -1560,12 +1561,12 @@ window.renderizarSmartHubModalHtml_ = renderizarSmartHubModalHtml_;
     ` : '';
     const barraFiltroTecnicoHtml = esTecnico_ ? `
       <div class="mb-4 flex items-center justify-between flex-wrap gap-2 bg-slate-50 p-2 rounded-xl border border-slate-200/80">
-        <div class="flex items-center gap-1.5">
-          <button type="button" id="btnShTecProg" onclick="filtrarSmartHubTecnico_('programadas')" class="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-lime-800 shadow-2xs border border-lime-200 transition-all cursor-pointer">
-            <span class="material-symbols-outlined text-[15px] mr-1 text-lime-700">calendar_month</span> Programadas Activas <span id="countShTecProg" class="ml-1 font-mono text-[10px]">0</span>
+        <div class="flex items-center gap-1.5 w-full sm:w-auto">
+          <button type="button" id="btnShTecProg" onclick="filtrarSmartHubTecnico_('programadas')" class="inline-flex items-center justify-center whitespace-nowrap min-h-[44px] sm:min-h-0 flex-1 sm:w-auto px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-lime-800 shadow-2xs border border-lime-200 transition-all cursor-pointer">
+            <span class="material-symbols-outlined text-[15px] mr-1 text-lime-700">calendar_month</span><span>Programadas</span><span id="countShTecProg" class="ml-1.5 font-mono text-[10px]">0</span>
           </button>
-          <button type="button" id="btnShTecTodas" onclick="filtrarSmartHubTecnico_('todas')" class="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all cursor-pointer">
-            <span class="material-symbols-outlined text-[15px] mr-1 text-slate-500">list_alt</span> Todas Mis Órdenes <span id="countShTecTodas" class="ml-1 font-mono text-[10px]">0</span>
+          <button type="button" id="btnShTecTodas" onclick="filtrarSmartHubTecnico_('todas')" class="inline-flex items-center justify-center whitespace-nowrap min-h-[44px] sm:min-h-0 flex-1 sm:w-auto px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all cursor-pointer">
+            <span class="material-symbols-outlined text-[15px] mr-1 text-slate-500">list_alt</span><span>Mis Órdenes</span><span id="countShTecTodas" class="ml-1.5 font-mono text-[10px]">0</span>
           </button>
         </div>
         <span class="text-[11px] font-mono text-slate-500 flex items-center gap-1"><span class="material-symbols-outlined text-[14px] text-lime-700">verified_user</span> Vista personal filtrada por tu ID técnico</span>

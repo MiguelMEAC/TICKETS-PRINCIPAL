@@ -4,6 +4,19 @@
 
 ---
 
+## [AUDITORÍA CONTINUA WAVE 17 M116–M120 - Nov 2026] - VERSIÓN 105 (@105): DTO `TECNICO` `prioridad`/`fecha`, RESUMEN `BODEGA`/`TECNICO`, TABS SMARTHUB `44px` 1 LÍNEA, MARQUEE RF PRESERVADO Y CDP 8/8 ROLES
+- **DTO `TECNICO` Completo y Contadores Sidebar por Rol (`Tickets_Service.gs` L65–L70, L131–L138, L663–669, `Views_Bodega.html` L425–428):**
+  - Incluidos `prioridad` y `fecha_creacion` en la proyección segura de `proyectarTicketsPorRol_` para `TECNICO`, corrigiendo el fallback `'MEDIA'` que ocultaba órdenes `'CRÍTICA'` en SmartHub móvil.
+  - Calculado `resumen` real desde `primerLote.total` / `lote.total` en `obtenerArranque()` y `obtenerDeltaSync()` para `BODEGA` (`resumen.bodega`) y `TECNICO` (`resumen.pendientes`), manteniendo aislamiento RBAC sin lecturas extra a Sheets; `Views_Bodega.html` sincroniza `#badgeNavBodega` vía `actualizarContadoresSidebar_`.
+- **Tabs SmartHub Móvil en 1 Línea (`Views_SmartHub.html` L1470–1486, L1561–1573):**
+  - Botones `#btnShTecProg` (`Programadas`) y `#btnShTecTodas` (`Mis Órdenes`) unificados en una sola línea con `whitespace-nowrap min-h-[44px] sm:min-h-0 flex-1` tanto en render inicial como al alternar estado activo.
+- **Preservación DOM AirView & Marquee Zoom RF (`Views_Frecuencias.html` L714–L729):**
+  - Corregido `cambiarNodoSeleccionadoRF()` para escribir estados de carga sobre `#svgMountRF` (`svgMount`) en lugar de sobrescribir `#contenedorPistasEspectro`, evitando destruir `#selectionMarqueeRF` y preservando 100% el gráfico SVG + cuadro de zoom Marquee al cambiar de torre.
+- **Compuertas & Certificación Completa 8/8 Roles (`M118`–`M120`):**
+  - Gatekeeper `m110_gatekeeper.mjs` (`M110_GATEKEEPER_ALL_PASSED=true`, `SYNTAX ok=54 err=0`), suite `m118_vm_suite.mjs` **`43/43 PASS`**, y auditoría CDP real `m119_wave17_cdp.mjs` cerrando la matriz **8/8 roles** (`TECNICO` móvil `CRÍTICA` + tabs `44px`, `JEFE_SOPORTE` Auditoría, `JEFE_NOC` Frecuencias RF con SVG/Marquee, `SOPORTE` Mesa sin botones admin; `totalIssues=0`) desplegada a **`@105`** en los 3 Deployment IDs.
+
+---
+
 ## [AUDITORÍA CONTINUA WAVE 16 M111–M115 - Nov 2026] - VERSIÓN 104 (@104): CONTADORES REALES & `Mbps` LIMPIO EN ADMIN, `total_en_cola` O(1) EN BODEGA, SUITE `40/40` Y CDP MULTI-ROL
 - **Contadores Reales y Unidad Única `Mbps` en Catálogos Admin (`Views_Admin.html` L223–250, L571–593, L678–685, L1095–1182):**
   - Sincronización inmediata en `actualizarBadgeEstado()` de `#adminBadgeEstado`, `#adminTotalPillBadge`, `#adminCountVisible` y `#drawerBadgeTotalFiltradoAdmin` con `adminState.total`, eliminando el falso `20` inicial (`"2 registros"` en lugar de `"20 registros más recientes"` cuando hay `2` clientes).

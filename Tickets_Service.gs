@@ -62,9 +62,11 @@ function obtenerArranque(omitirCatalogos){
   }
   // Pre-carga del primer lote paginado de tickets para arranque instantáneo (0 roundtrips adicionales)
   const primerLote = listarTicketsPaginado({ pagina: 1, limite: 20, estado: 'activas' });
-  const resumen = (u.rol === 'TECNICO' || u.rol === 'BODEGA')
-    ? { total: 0, programados: 0, pendientes: 0, cerrados: 0, activas: 0 }
-    : ((primerLote && primerLote.resumen) || resumenTickets_(tableCachedO1_('Tickets', 120)));
+  const resumen = u.rol === 'BODEGA'
+    ? { total: (primerLote && primerLote.total) || 0, programados: 0, pendientes: 0, cerrados: 0, activas: (primerLote && primerLote.total) || 0, bodega: (primerLote && primerLote.total) || 0 }
+    : (u.rol === 'TECNICO'
+      ? { total: (primerLote && primerLote.total) || 0, programados: (primerLote && primerLote.total) || 0, pendientes: (primerLote && primerLote.total) || 0, cerrados: 0, activas: (primerLote && primerLote.total) || 0, bodega: 0 }
+      : ((primerLote && primerLote.resumen) || resumenTickets_(tableCachedO1_('Tickets', 120))));
   return serializarParaCliente_({
     sesion: {
       usuario: {
@@ -128,9 +130,11 @@ function obtenerDeltaSync(clientVersion) {
   }
 
   const lote = listarTicketsPaginado({ pagina: 1, limite: 50, estado: 'activas' });
-  const resumen = (u.rol === 'TECNICO' || u.rol === 'BODEGA')
-    ? { total: 0, programados: 0, pendientes: 0, cerrados: 0, activas: 0 }
-    : ((lote && lote.resumen) || resumenTickets_(tableCachedO1_('Tickets', 120)));
+  const resumen = u.rol === 'BODEGA'
+    ? { total: (lote && lote.total) || 0, programados: 0, pendientes: 0, cerrados: 0, activas: (lote && lote.total) || 0, bodega: (lote && lote.total) || 0 }
+    : (u.rol === 'TECNICO'
+      ? { total: (lote && lote.total) || 0, programados: (lote && lote.total) || 0, pendientes: (lote && lote.total) || 0, cerrados: 0, activas: (lote && lote.total) || 0, bodega: 0 }
+      : ((lote && lote.resumen) || resumenTickets_(tableCachedO1_('Tickets', 120))));
 
   return serializarParaCliente_({
     ok: true,
@@ -663,6 +667,8 @@ function proyectarTicketsPorRol_(tickets, u) {
     const proyectados = filtrados.map(t => ({
       ticket_id: t.ticket_id,
       estado: t.estado,
+      prioridad: t.prioridad,
+      fecha_creacion: t.fecha_creacion,
       tipo_ticket: t.tipo_ticket,
       tipo_entidad: t.tipo_entidad,
       entidad_nombre: t.entidad_nombre,
