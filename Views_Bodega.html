@@ -257,7 +257,18 @@ window.renderizarShellBodega_ = renderizarShellBodega_;
  */
 async function cargarDatosBodega_() {
   const cont = document.getElementById('contenedorDespachosBodega');
-  if (cont) {
+  let paintedSWR = false;
+  if (_bodegaModoFiltro_ === 'manana' && typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.getDomain === 'function') {
+    const swrBod = TeleOpsStore.getDomain('bodega');
+    if (swrBod && swrBod.exito && Array.isArray(swrBod.despachos)) {
+      _bodegaDespachosCache_ = swrBod.despachos;
+      window._bodegaDespachosCache_ = _bodegaDespachosCache_;
+      actualizarKpisBodega_(swrBod);
+      renderizarContenidoBodega_();
+      paintedSWR = true;
+    }
+  }
+  if (cont && !paintedSWR) {
     cont.innerHTML = `
       <div class="py-12 text-center text-slate-400">
         <div class="spinner mx-auto mb-3"></div>
@@ -279,6 +290,9 @@ async function cargarDatosBodega_() {
 
     _bodegaDespachosCache_ = res.despachos || [];
     window._bodegaDespachosCache_ = _bodegaDespachosCache_;
+    if (_bodegaModoFiltro_ === 'manana' && typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.setDomain === 'function') {
+      TeleOpsStore.setDomain('bodega', res, true);
+    }
 
     // Sincronizar toggle personal de correos (RF-08)
     const chkCorreo = document.getElementById('chkPreferenciaCorreoBodega');
@@ -932,12 +946,28 @@ async function confirmarFaltaMaterial_() {
   }
 
   try {
-    const res = await api('reportarFaltaMaterial', _bodegaTicketReporteActivo_.ticket_id, motivoFinal);
+    const tkIdBod = _bodegaTicketReporteActivo_.ticket_id;
+    const itemBod = _bodegaDespachosCache_.find(x => String(x.ticket_id) === String(tkIdBod));
+    if (itemBod) itemBod.estado = 'PENDIENTE_REPROGRAMACION';
+    cerrarModalFaltaMaterial_();
+    renderizarContenidoBodega_();
+
+    const res = (typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.optimisticMutate === 'function')
+      ? await TeleOpsStore.optimisticMutate({
+          fn: 'reportarFaltaMaterial',
+          args: [tkIdBod, motivoFinal],
+          ticketId: tkIdBod,
+          domain: 'bodega',
+          domainListField: 'despachos',
+          domainPk: 'ticket_id',
+          domainId: tkIdBod,
+          patch: { estado: 'PENDIENTE_REPROGRAMACION' }
+        })
+      : await api('reportarFaltaMaterial', tkIdBod, motivoFinal);
     if (!res || !res.exito) {
       throw new Error((res && res.error) || 'No fue posible registrar la falta de material.');
     }
 
-    cerrarModalFaltaMaterial_();
     if (typeof mostrarToast === 'function') {
       mostrarToast('Falta de material reportada. El ticket pasó a PENDIENTE_REPROGRAMACION.', 'success');
     } else {
