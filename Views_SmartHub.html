@@ -1366,7 +1366,14 @@ window.renderizarSmartHubModalHtml_ = renderizarSmartHubModalHtml_;
         if (typeof estaOffline_ === 'function' && estaOffline_()) {
           throw new TypeError('Failed to fetch (offline)');
         }
-        return await api('cerrarTicket', payload);
+        return (typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.optimisticMutate === 'function')
+          ? await TeleOpsStore.optimisticMutate({
+              fn: 'cerrarTicket',
+              args: [payload],
+              ticketId: ticketId,
+              patch: { estado: 'Cerrado' }
+            })
+          : await api('cerrarTicket', payload);
       } catch (errApi) {
         if (typeof encolarAccionOffline_ === 'function' && (typeof estaOffline_ === 'function' && estaOffline_() || errApi.message.includes('fetch') || errApi.message.includes('offline') || errApi.message.includes('Network'))) {
           encolarAccionOffline_('cerrarTicket', payload);
@@ -1555,6 +1562,32 @@ window.renderizarSmartHubModalHtml_ = renderizarSmartHubModalHtml_;
       </div>
     `;
 
+    const pintarDesdeDataSmartHub_ = (data) => {
+      const tickets = (data && data.tickets) || [];
+      const asignaciones = (data && data.asignaciones) || {};
+      _shCacheTickets_ = tickets;
+      _shCacheAsignaciones_ = asignaciones;
+      _shEsModoOffline_ = false;
+      const programados = tickets.filter(t => t.estado === 'Programado');
+      const porConfirmar = programados.filter(t => (asignaciones[t.ticket_id] || {}).estado_visita !== 'Confirmada');
+      let totalPuntos = 0;
+      if (esTecnico_) {
+        tickets.forEach(t => { if (t.estado === 'Cerrado' || String(t.estado || '').toUpperCase() === 'CERRADO') totalPuntos += Number(t.puntos_otorgados || 0); });
+      } else {
+        programados.forEach(t => { totalPuntos += Number(t.puntos_otorgados || 0); });
+      }
+      const elTot = $('#shKpiTotal'); if (elTot) elTot.textContent = programados.length;
+      const elAtn = $('#shKpiAtencion'); if (elAtn) elAtn.textContent = esTecnico_ ? tickets.length : programados.length;
+      const elCnf = $('#shKpiConfirmar'); if (elCnf) elCnf.textContent = porConfirmar.length;
+      const elPts = $('#shKpiPuntos'); if (elPts) elPts.textContent = totalPuntos + ' PTS';
+      renderizarListaSmartHub_();
+    };
+
+    if (typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.getDomain === 'function') {
+      const swrSH = TeleOpsStore.getDomain('programacion');
+      if (swrSH && Array.isArray(swrSH.tickets)) pintarDesdeDataSmartHub_(swrSH);
+    }
+
     try {
       if (typeof estaOffline_ === 'function' && estaOffline_()) {
         throw new TypeError('Failed to fetch (offline)');
@@ -1562,42 +1595,15 @@ window.renderizarSmartHubModalHtml_ = renderizarSmartHubModalHtml_;
       const data = await api('listarProgramacion');
       const tickets = (data && data.tickets) || [];
       const asignaciones = (data && data.asignaciones) || {};
-      _shCacheTickets_ = tickets;
-      _shCacheAsignaciones_ = asignaciones;
-      _shEsModoOffline_ = false;
+      if (typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.setDomain === 'function') {
+        TeleOpsStore.setDomain('programacion', data, true);
+      }
+      pintarDesdeDataSmartHub_(data);
 
       // Persistir snapshot local para disponibilidad offline
       if (typeof guardarSmartHubOfflineCache_ === 'function') {
         guardarSmartHubOfflineCache_(tickets, asignaciones);
       }
-
-      const cont = $('#smarthubLista');
-      if (!cont) return;
-
-      const programados = tickets.filter(t => t.estado === 'Programado');
-      const porConfirmar = programados.filter(t => {
-        const asig = asignaciones[t.ticket_id] || {};
-        return asig.estado_visita !== 'Confirmada';
-      });
-
-      let totalPuntos = 0;
-      if (esTecnico_) {
-        // Al técnico únicamente se le contabilizan los puntos de órdenes cerradas y auditadas
-        tickets.forEach(t => {
-          if (t.estado === 'Cerrado' || String(t.estado || '').toUpperCase() === 'CERRADO') {
-            totalPuntos += Number(t.puntos_otorgados || 0);
-          }
-        });
-      } else {
-        programados.forEach(t => { totalPuntos += Number(t.puntos_otorgados || 0); });
-      }
-
-      const elTot = $('#shKpiTotal'); if (elTot) elTot.textContent = programados.length;
-      const elAtn = $('#shKpiAtencion'); if (elAtn) elAtn.textContent = esTecnico_ ? tickets.length : programados.length;
-      const elCnf = $('#shKpiConfirmar'); if (elCnf) elCnf.textContent = porConfirmar.length;
-      const elPts = $('#shKpiPuntos'); if (elPts) elPts.textContent = totalPuntos + ' PTS';
-
-      renderizarListaSmartHub_();
     } catch (e) {
       console.warn('[SmartHub] Error de red o conexión:', e);
       let datosOffline = null;
