@@ -1,4 +1,10 @@
 /**
+ * Modulo_Bodega.gs — Servicio Consolidado de Bodega, Despachos y Alistamiento de Materiales.
+ * Migrado desde Consultas_Bodega.gs.
+ */
+
+/* --- SOURCE: Consultas_Bodega.gs --- */
+/**
  * Consultas_Bodega.gs — Módulo de Despachos e Inventario de Bodega
  * Sistema de Gestión de Tickets
  *

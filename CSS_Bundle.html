@@ -1,3 +1,4 @@
+<!-- ===== MÓDULO CONSOLIDADO: Tailwind_Static.html ===== -->
 <style id="teleops-tailwind-static">
 /*! Tailwind CSS v3.4.17 Master Pre-compilado Estático - OCA TICS */
 *, ::before, ::after{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: } ::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: } /* ! tailwindcss v3.4.17 | MIT License | https://tailwindcss.com */*,::after,::before{box-sizing:border-box;border-width:0;border-style:solid;border-color:#e5e7eb} ::after,::before{--tw-content:''}
@@ -345,5 +346,937 @@ dialog{padding:0} textarea{resize:vertical} input::placeholder,textarea::placeho
 .z-\[9600\]{z-index:9600}
 @media (min-width: 640px) {
 .sm\:pb-0{padding-bottom:0px}
+}
+</style>
+
+<!-- ===== MÓDULO CONSOLIDADO: CSS_Tokens.html ===== -->
+<style>
+/* ============================================================
+   SISTEMA DE DISEÑO · TOKENS GLOBALES (:root)
+   Basado en DESIGN.md (Field Operations & Telecom Dispatch)
+   ============================================================ */
+
+html, body {
+  width: 100%;
+  max-width: 100vw;
+  overflow-x: hidden;
+  margin: 0;
+  padding: 0;
+  -webkit-text-size-adjust: 100%;
+}
+html.swal2-shown, body.swal2-shown {
+  overflow: hidden !important;
+  height: 100vh !important;
+  padding-right: 0 !important;
+}
+
+:root {
+  /* --- PALETA OCA TICS MODERN TELECOM (DESIGN.md) --- */
+  --color-canvas: #f4f6f9;
+  --color-surface: #ffffff;
+  --color-surface-dim: #cfdaf1;
+  --color-surface-container-low: #f0f3ff;
+  --color-surface-container: #e7eeff;
+  --color-surface-container-high: #dee8ff;
+  --color-surface-container-highest: #d8e3fa;
+  --color-inverse-surface: #263142;
+  --color-inverse-on-surface: #ebf1ff;
+
+  /* --- BORDES & DELIMITADORES ESTRUCTURALES --- */
+  --color-border-default: #e2e8f0;
+  --color-border: #e2e8f0;
+  --color-border-strong: #cbd5e1;
+  --color-outline: #76767e;
+  --color-outline-variant: #c6c6ce;
+
+  /* --- JERARQUÍA TIPOGRÁFICA DE TEXTO --- */
+  --color-text-primary: #111c2c;
+  --color-text-secondary: #45464d;
+  --color-text-muted: #76767e;
+  --color-on-surface: #111c2c;
+  --color-on-surface-variant: #45464d;
+
+  /* --- IDENTIDAD DE MARCA OCA TICS (NAVY & KINETIC ORANGE) --- */
+  --color-primary-op: #0b132b; /* Deep Midnight Navy */
+  --color-primary-hover: #1b284f;
+  --color-primary-deep: #070d1e;
+  --color-primary-container: #131a33;
+  --color-on-primary: #ffffff;
+  --color-on-primary-container: #bec5e5;
+  --color-secondary-corporate: #1e293b;
+  --color-secondary-muted: #565d79;
+
+  /* --- ACENTOS KINÉTICOS & TELECOMUNICACIONES --- */
+  --color-brand-orange: #ff5e14; /* Telecom Orange OCA TICS */
+  --color-brand-orange-hover: #e04e0c;
+  --color-brand-orange-bg: #fff5ef;
+  --color-brand-orange-border: #ffd5c2;
+  --color-brand-orange-text: #9f3600;
+
+  --color-brand-cyan: #00a8e8; /* Signal Cyan */
+  --color-brand-cyan-hover: #0094cc;
+  --color-brand-cyan-bg: #f0faff;
+  --color-brand-cyan-border: #b8e8fc;
+  --color-brand-cyan-text: #006085;
+
+  /* --- ACENTOS SEMÁNTICOS OPERATIVOS (WORKFLOW LIFECYCLE) --- */
+  /* Emerald: Confirmada, Cerrado, Liquidación Exitosa */
+  --color-emerald: #10b981;
+  --color-emerald-hover: #059669;
+  --color-emerald-bg: #ecfdf5;
+  --color-emerald-border: #a7f3d0;
+  --color-emerald-text: #065f46;
+
+  /* Amber: Por Confirmar, Novedad, En Proceso */
+  --color-amber: #ff5e14; /* Alineado a la firma naranja OCA TICS */
+  --color-amber-hover: #e04e0c;
+  --color-amber-bg: #fff5ef;
+  --color-amber-border: #ffd5c2;
+  --color-amber-text: #9f3600;
+
+  /* Purple: Auditar, Control de Calidad, Revisión */
+  --color-purple: #8b5cf6;
+  --color-purple-hover: #7c3aed;
+  --color-purple-bg: #f5f3ff;
+  --color-purple-border: #ddd6fe;
+  --color-purple-text: #5b21b6;
+
+  /* Rose: Cancelado, Reincidencia, SLA Crítico / Error */
+  --color-rose: #ef4444;
+  --color-rose-hover: #dc2626;
+  --color-rose-bg: #fef2f2;
+  --color-rose-border: #fecaca;
+  --color-rose-text: #991b1b;
+
+  /* Indigo: Programado, En Ruta Técnico */
+  --color-indigo: #2563eb;
+  --color-indigo-hover: #1d4ed8;
+  --color-indigo-bg: #eff6ff;
+  --color-indigo-border: #bfdbfe;
+  --color-indigo-text: #1e40af;
+
+  /* Blue: Técnico / Consultas / Info */
+  --color-blue: #00a8e8;
+  --color-blue-bg: #f0faff;
+  --color-blue-border: #b8e8fc;
+  --color-blue-text: #006085;
+
+  /* --- FAMILIAS TIPOGRÁFICAS --- */
+  --font-brand: 'Space Grotesk', -apple-system, sans-serif;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-fallback: 'Montserrat', sans-serif;
+
+  /* --- ESCALAS TIPOGRÁFICAS --- */
+  --text-headline-xl: 28px;
+  --lh-headline-xl: 36px;
+  --text-headline-lg: 20px;
+  --lh-headline-lg: 28px;
+  --text-headline-sm: 16px;
+  --lh-headline-sm: 24px;
+  --text-body-lg: 15px;
+  --lh-body-lg: 22px;
+  --text-body-md: 14px;
+  --lh-body-md: 20px;
+  --text-body-sm: 13px;
+  --lh-body-sm: 18px;
+  --text-label-md: 13px;
+  --lh-label-md: 16px;
+  --text-label-sm: 11px;
+  --lh-label-sm: 14px;
+  --text-data-mono: 12px;
+  --lh-data-mono: 16px;
+
+  /* --- RADIOS DE CURVATURA --- */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-full: 9999px;
+
+  /* --- ESPACIADO SISTEMÁTICO --- */
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 12px;
+  --space-lg: 20px;
+  --space-xl: 32px;
+  --gutter: 16px;
+  --gutter-desktop: 24px;
+  --margin: 16px;
+  --margin-desktop: 32px;
+
+  /* --- ELEVACIONES & SOMBRAS CALIBRADAS --- */
+  --shadow-none: none;
+  --shadow-xs: 0 1px 2px 0 rgba(11, 19, 43, 0.04);
+  --shadow-card: 0 1px 3px 0 rgba(11, 19, 43, 0.06), 0 1px 2px 0 rgba(11, 19, 43, 0.04);
+  --shadow-md: 0 4px 6px -1px rgba(11, 19, 43, 0.08), 0 2px 4px -2px rgba(11, 19, 43, 0.04);
+  --shadow-lg: 0 10px 15px -3px rgba(11, 19, 43, 0.08), 0 4px 6px -4px rgba(11, 19, 43, 0.04);
+  --shadow-xl: 0 20px 25px -5px rgba(11, 19, 43, 0.1), 0 8px 10px -6px rgba(11, 19, 43, 0.04);
+
+  /* --- ANILLOS DE ENFOQUE (FOCUS RINGS) --- */
+  --focus-ring-dual: 0 0 0 2px #ffffff, 0 0 0 4px #ff5e14;
+  --focus-ring-halo: 0 0 0 3px rgba(255, 94, 20, 0.22);
+  --focus-ring-cyan: 0 0 0 3px rgba(0, 168, 232, 0.20);
+
+  /* --- TRANSICIONES Y MICRO-FEEDBACK --- */
+  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-normal: 200ms cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* ============================================================
+     VARIABLES PUENTE RETROCOMPATIBLES (OCA TICS)
+     ============================================================ */
+  --primary: var(--color-primary-op, #0b132b);
+  --primary-light: #1b284f;
+  --accent: var(--color-brand-orange, #ff5e14);
+  --dark: var(--color-primary-op, #0b132b);
+  --bg: var(--color-canvas);
+  --card: var(--color-surface);
+  --text: var(--color-text-primary);
+  --muted: var(--color-text-secondary);
+  --border: var(--color-border-default);
+  --success: var(--color-emerald);
+  --danger: var(--color-rose);
+  --warning: var(--color-brand-orange);
+  --radius: var(--radius-lg);
+  --shadow: var(--shadow-card);
+
+  /* --- GLASSMORPHISM & BLUR TOKENS --- */
+  --glass-bg: rgba(255, 255, 255, 0.88);
+  --glass-border: rgba(226, 232, 240, 0.8);
+  --glass-blur: blur(12px);
+
+  /* --- TOKENS DE IDENTIDAD STITCH (OCA TICS BOUTIQUE) --- */
+  --color-midnight: #0b132b;
+  --color-kinetic: #ff5e14;
+  --color-cyan-signal: #00a8e8;
+  --color-emerald-lead: #10b981;
+  --shadow-card-hover: 0 10px 25px -5px rgba(11, 19, 43, 0.08), 0 8px 10px -6px rgba(11, 19, 43, 0.03);
+  --shadow-glow-rose: 0 0 8px rgba(244, 63, 94, 0.4);
+  --shadow-glow-emerald: 0 0 8px rgba(16, 185, 129, 0.35);
+  --shadow-glow-cyan: 0 0 10px rgba(0, 168, 232, 0.25);
+  --shadow-pin: 0 0 24px rgba(255, 94, 20, 0.65);
+}
+
+/* Micro-dot Canvas Pattern */
+.bg-canvas-dots {
+  background-color: var(--color-canvas, #f8fafc);
+  background-image: radial-gradient(rgba(148, 163, 184, 0.28) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* Scrollbar sutil y compacto para tablas y modales */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Utilidades Stitch */
+.glass-surface {
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.shadow-card-hover { box-shadow: var(--shadow-card-hover); }
+.shadow-glow-rose { box-shadow: var(--shadow-glow-rose); }
+.shadow-glow-emerald { box-shadow: var(--shadow-glow-emerald); }
+.shadow-glow-cyan { box-shadow: var(--shadow-glow-cyan); }
+.shadow-pin { box-shadow: var(--shadow-pin); }
+
+@keyframes radar-pulse {
+  0% { transform: scale(0.6); opacity: 0.9; }
+  70% { transform: scale(2.4); opacity: 0; }
+  100% { transform: scale(2.6); opacity: 0; }
+}
+.radar-ring {
+  animation: radar-pulse 2.2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+}
+.radar-ring-2 {
+  animation: radar-pulse 2.2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite 0.7s;
+}
+@keyframes pulse-subtle {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.6; transform: scale(1.15); }
+}
+.pulse-dot {
+  animation: pulse-subtle 2s infinite ease-in-out;
+}
+
+/* Mini Mapa Leaflet In-App (Stitch) */
+.teleops-minimap-popup {
+  border-radius: 1rem !important;
+  overflow: hidden !important;
+  padding: 0 !important;
+  background: #ffffff !important;
+  border: 1px solid rgba(226, 232, 240, 0.95) !important;
+  box-shadow: 0 25px 60px -15px rgba(11, 19, 43, 0.45) !important;
+}
+.leaflet-container {
+  background-color: #0f172a;
+  font-family: var(--font-sans, 'Inter', sans-serif);
+}
+.leaflet-control-zoom {
+  border: 1px solid rgba(226, 232, 240, 0.8) !important;
+  border-radius: 8px !important;
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.1) !important;
+}
+.leaflet-control-zoom a {
+  background-color: #ffffff !important;
+  color: #0b132b !important;
+  font-weight: 600 !important;
+  width: 30px !important;
+  height: 30px !important;
+  line-height: 30px !important;
+  transition: all 0.15s ease;
+}
+.leaflet-control-zoom a:hover {
+  background-color: #f1f5f9 !important;
+  color: #ff5e14 !important;
+}
+@keyframes radar-pulse-pin {
+  0% { transform: scale(0.6); opacity: 0.95; }
+  70% { transform: scale(2.4); opacity: 0; }
+  100% { transform: scale(2.6); opacity: 0; }
+}
+.radar-ring-pin {
+  animation: radar-pulse-pin 2.2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+}
+.radar-ring-pin-2 {
+  animation: radar-pulse-pin 2.2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite 0.7s;
+}
+@keyframes gps-user-pulse {
+  0% { transform: scale(0.7); opacity: 0.95; }
+  70% { transform: scale(2.4); opacity: 0; }
+  100% { transform: scale(2.6); opacity: 0; }
+}
+.gps-user-halo {
+  animation: gps-user-pulse 2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+}
+.mapa-modo-oscuro .leaflet-tile {
+  filter: brightness(0.65) invert(1) contrast(2.6) hue-rotate(200deg) saturate(0.3) brightness(0.85);
+}
+</style>
+
+<!-- ===== MÓDULO CONSOLIDADO: CSS_Components.html ===== -->
+<style>
+/* ============================================================
+   SISTEMA DE DISEÑO · COMPONENTES OPERATIVOS (CSS_Components)
+   Estructura base, FormKit, Modales SweetAlert2, Bento y Leaflet
+   Refactorizado a Tailwind CSS (Fase 4 - Purga de selectores obsoletos)
+   ============================================================ */
+
+/* --- ESTRUCTURA FUNDACIONAL & TARJETAS DE MÓDULO (.card) --- */
+.card {
+  background: var(--color-surface, #ffffff);
+  border: 1px solid var(--color-border-default, #e2e8f0);
+  border-radius: var(--radius-xl, 16px);
+  padding: 24px;
+  margin-bottom: 24px;
+  box-shadow: var(--shadow-card);
+  transition: box-shadow var(--transition-normal);
+}
+.section-title {
+  font-family: var(--font-sans, 'Inter', sans-serif);
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--color-text-primary, #0f172a);
+  margin: 0 0 6px 0;
+  letter-spacing: -0.02em;
+}
+
+/* --- CONTROLES DE FORMULARIO BASE (.form-group, .form-input, etc.) --- */
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+.form-label {
+  font-family: var(--font-sans, 'Inter', sans-serif);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-text-secondary, #475569);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.form-input, .form-select, .form-textarea, select.form-input {
+  width: 100%;
+  box-sizing: border-box;
+  height: 38px;
+  padding: 8px 12px;
+  font-family: var(--font-sans, 'Inter', sans-serif);
+  font-size: 0.85rem;
+  color: var(--color-text-primary, #0f172a);
+  background: #ffffff;
+  border: 1px solid var(--color-border-default, #cbd5e1);
+  border-radius: var(--radius-md, 8px);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+  outline: none;
+}
+.form-textarea {
+  height: auto;
+  min-height: 76px;
+  resize: vertical;
+}
+.form-input:focus, .form-select:focus, .form-textarea:focus, select.form-input:focus {
+  background: #ffffff;
+  border-color: var(--color-primary-op, #2563eb);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+.fk-intro {
+  margin-bottom: 14px;
+  font-size: 0.82rem;
+  background: var(--color-surface-container-low, #eff4ff);
+  padding: 12px 14px;
+  border-radius: 10px;
+  border-left: 4px solid var(--color-primary-op, #2563eb);
+}
+
+/* --- TABLA DENSA OPERATIVA (.table-dense) --- */
+.table-wrap { overflow-x: auto; width: 100%; }
+.table-dense {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--text-body-sm);
+  font-family: var(--font-sans);
+}
+.table-dense thead th {
+  height: 34px;
+  padding: 0 8px;
+  background: var(--color-canvas);
+  color: var(--color-text-secondary);
+  font-size: var(--text-label-sm);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  text-align: left;
+  border-bottom: 1px solid var(--color-border-default);
+  white-space: nowrap;
+}
+.table-dense tbody tr {
+  height: 40px;
+  transition: background var(--transition-fast);
+  position: relative;
+}
+.table-dense tbody td {
+  padding: 5px 8px;
+  border-bottom: 1px solid #f1f5f9;
+  color: var(--color-text-primary);
+  vertical-align: middle;
+}
+.table-dense tbody tr:hover { background: var(--color-canvas); }
+.table-dense tbody tr.active, .table-dense tbody tr.selected { background: var(--color-blue-bg); }
+.table-dense tbody tr.active td:first-child::before, .table-dense tbody tr.selected td:first-child::before {
+  content: '';
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 3px;
+  background: var(--color-primary-op);
+  border-radius: 0 2px 2px 0;
+}
+.table-dense th.col-sticky-acciones, .table-dense td.col-sticky-acciones {
+  position: sticky; right: 0;
+  z-index: var(--z-sticky-table, 15);
+  min-width: 125px; width: 130px;
+  text-align: center;
+  padding: 0 8px;
+  background-color: #ffffff;
+}
+.table-dense th.col-sticky-acciones { z-index: 16; background-color: #f8fafc; }
+.table-dense tbody tr:hover td.col-sticky-acciones { background-color: #f1f5f9; }
+
+/* --- SPINNER DE CARGA TRANSVERSAL --- */
+.spinner {
+  width: 32px; height: 32px; border: 3px solid rgba(37, 99, 235, 0.15);
+  border-top-color: var(--color-primary-op, #2563eb); border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.data-mono {
+  font-family: var(--font-mono); font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1, 'cv05' 1; font-size: var(--text-data-mono);
+  line-height: var(--lh-data-mono); letter-spacing: -0.01em;
+}
+
+/* ============================================================
+   SISTEMA DE DISEÑO · MODALES, DRAWERS & OVERLAYS
+   SweetAlert2, Bento Modals, SmartHub, Drawers y Filtros
+   ============================================================ */
+:root {
+  --z-sticky-table: 15;
+  --z-header-nav: 30;
+  --z-bottom-nav: 40;
+  --z-drawer-backdrop: 1000;
+  --z-drawer-panel: 1010;
+  --z-modal-backdrop: 2000;
+  --z-modal-dialog: 2010;
+  --z-swal-container: 10500;
+  --z-popover-tooltip: 11000;
+  --z-toast-feedback: 12000;
+}
+
+/* --- POPOVER FLOTANTE PORTAL GLOBAL (DESCRIPCIÓN / DIAGNÓSTICO) --- */
+#floatingTicketPopover {
+  position: fixed; z-index: var(--z-popover-tooltip); pointer-events: none; opacity: 0;
+  transition: opacity 0.15s cubic-bezier(0.4, 0, 0.2, 1), transform 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+  transform: translateY(4px); width: 360px; max-width: 92vw; background: #ffffff;
+  border: 1px solid #cbd5e1; border-radius: 16px;
+  box-shadow: 0 20px 25px -5px rgba(15, 23, 42, 0.18), 0 8px 10px -6px rgba(15, 23, 42, 0.08); padding: 14px;
+}
+#floatingTicketPopover.visible { opacity: 1; transform: translateY(0); }
+#batchActionBar {
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.25), 0 4px 6px -2px rgba(15, 23, 42, 0.1);
+}
+
+/* --- CONTENEDOR MODAL SWEETALERT2 UNIVERSAL --- */
+.swal2-container { padding: 8px !important; z-index: var(--z-swal-container) !important; overflow: hidden !important; }
+.swal2-popup.swal2-modal {
+  border-radius: 20px !important; padding: 20px 24px !important;
+  background: var(--color-surface, #ffffff) !important; color: var(--color-on-surface, #0b1c30) !important;
+  font-family: var(--font-sans, 'Inter', sans-serif) !important;
+  box-shadow: 0 20px 25px -5px rgba(15, 23, 42, 0.12), 0 8px 10px -6px rgba(15, 23, 42, 0.06) !important;
+  border: 1px solid var(--color-border-default, #e2e8f0) !important;
+}
+.swal2-title {
+  font-family: var(--font-sans, 'Inter', sans-serif) !important; font-size: 1.25rem !important;
+  font-weight: 700 !important; color: var(--color-on-surface, #0b1c30) !important; letter-spacing: -0.015em !important;
+  padding: 0 0 14px 0 !important; border-bottom: 1px solid var(--color-border-default, #e2e8f0) !important; margin-bottom: 16px !important;
+}
+.swal2-html-container { margin: 0 !important; padding: 0 !important; text-align: left !important; }
+
+/* --- CANONICAL UNIFIED MODAL SHELL (BLOQUE VI) --- */
+.swal2-popup.teleops-modal-shell,
+.swal2-popup.fk-modal-bento,
+.swal2-popup.teleops-agenda-modal,
+.swal2-popup.teleops-modal-unified-smarthub {
+  max-width: min(1200px, 96vw) !important;
+  border-radius: 1.25rem !important;
+  padding: 0 !important;
+  background: #f8fafc !important;
+  border: 1px solid #cbd5e1 !important;
+  box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.25), 0 0 0 1px rgba(0, 0, 0, 0.05) !important;
+  color: var(--color-on-surface, #0b1c30) !important;
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+  max-height: 92vh !important;
+}
+
+.swal2-popup.teleops-agenda-modal {
+  max-width: min(760px, 96vw) !important;
+  width: min(760px, 96vw) !important;
+}
+
+.swal2-popup.teleops-modal-unified-smarthub {
+  max-width: 768px !important;
+  width: min(96vw, 48rem) !important;
+  height: auto !important;
+  max-height: 92vh !important;
+  min-height: 0 !important;
+  background: #ffffff !important;
+}
+
+.swal2-popup.teleops-modal-bento-full {
+  max-width: min(1340px, 98vw) !important; width: min(1340px, 98vw) !important;
+  border-radius: 0.75rem !important; padding: 0 !important; background: transparent !important;
+  border: none !important; box-shadow: none !important; overflow: visible !important;
+}
+
+.swal2-popup.teleops-modal-shell .swal2-actions,
+.swal2-popup.fk-modal-bento .swal2-actions,
+.swal2-popup.teleops-modal-bento-full .swal2-actions,
+.swal2-popup.teleops-agenda-modal .swal2-actions,
+.swal2-popup.teleops-modal-unified-smarthub .swal2-actions {
+  display: none !important;
+}
+
+.swal2-popup.teleops-modal-shell .swal2-html-container,
+.swal2-popup.fk-modal-bento .swal2-html-container,
+.swal2-popup.teleops-agenda-modal .swal2-html-container,
+.swal2-popup.teleops-modal-unified-smarthub .swal2-html-container {
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  text-align: left !important;
+  font-family: var(--font-sans, 'Inter', sans-serif);
+}
+.smarthub-drawer {
+  position: fixed; bottom: 0; left: 0; right: 0; max-height: 90vh; background: #ffffff;
+  border-top-left-radius: 24px; border-top-right-radius: 24px; box-shadow: 0 -10px 25px rgba(0, 0, 0, 0.15);
+  z-index: 55; transform: translateY(100%); transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  overflow-y: auto; padding: 20px 20px 32px 20px;
+}
+.smarthub-drawer.open { transform: translateY(0); }
+.drawer-handle { width: 40px; height: 4px; border-radius: 4px; background: #cbd5e1; margin: 0 auto 16px auto; cursor: grab; }
+
+/* --- BENTO TOPBAR & FOOTER STICKY --- */
+.fk-bento-topbar {
+  padding: 16px 24px; background: #ffffff; border-bottom: 1px solid #e2e8f0;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  position: sticky; top: 0; z-index: 20;
+}
+.fk-bento-body { padding: 24px; display: flex; flex-direction: column; gap: 20px; overflow-y: auto; }
+.fk-bento-footer {
+  padding: 16px 24px; background: #ffffff; border-top: 1px solid #e2e8f0;
+  display: flex; flex-direction: column; gap: 12px; position: sticky; bottom: 0; z-index: 20;
+  box-shadow: 0 -4px 6px -1px rgba(15, 23, 42, 0.03);
+}
+@media (min-width: 768px) { .fk-bento-footer { flex-direction: row; align-items: center; justify-content: space-between; } }
+@media (max-width: 640px) {
+  .swal2-popup.fk-modal-bento { border-radius: 16px !important; width: 98vw !important; max-height: 94vh !important; }
+  .fk-bento-topbar { padding: 12px 14px; gap: 8px; }
+  .fk-bento-body { padding: 12px 10px; gap: 12px; }
+  .fk-bento-footer { padding: 12px 14px; gap: 10px; }
+  .fk-card { padding: 14px 12px; border-radius: 12px; gap: 12px; }
+  .fk-card-title { font-size: 14px; }
+}
+
+/* --- COMPONENTES INTERNOS BENTO FORMKIT (.fk-card, .fk-dropzone, etc.) --- */
+.fk-card {
+  background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 20px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04); transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  display: flex; flex-direction: column; gap: 16px;
+}
+.fk-card:hover { border-color: #cbd5e1; }
+.fk-card.fk-card-highlight { border-color: #93c5fd !important; background: #f8fbff !important; box-shadow: 0 4px 14px rgba(37, 99, 235, 0.07) !important; }
+.fk-card-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; border-bottom: 1px solid #f1f5f9; }
+.fk-card-title {
+  font-family: var(--font-sans, 'Inter', sans-serif); font-size: 16px; line-height: 24px;
+  font-weight: 600; color: #0f172a; letter-spacing: -0.01em; display: flex; align-items: center; gap: 8px; margin: 0;
+}
+.fk-card-step { font-family: var(--font-mono, 'JetBrains Mono', monospace); font-size: 11px; font-weight: 500; color: #64748b; letter-spacing: 0.02em; }
+.fk-domain-pill {
+  cursor: pointer; padding: 10px 14px; border-radius: 10px; background: #f8fafc; border: 1px solid #e2e8f0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  text-align: center; transition: all 0.15s ease; user-select: none;
+}
+.fk-domain-pill:hover { background: #f1f5f9; border-color: #cbd5e1; }
+.fk-domain-pill.active { background: #2563eb; color: #ffffff; border-color: #2563eb; box-shadow: 0 2px 4px rgba(37, 99, 235, 0.25); }
+.fk-domain-pill.active span { color: #ffffff !important; }
+.fk-dropzone {
+  padding: 24px 16px; background: #f8fafc; border: 2px dashed #cbd5e1; border-radius: 14px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+  cursor: pointer; transition: all 0.15s ease;
+}
+.fk-dropzone:hover { background: #eff4ff; border-color: #2563eb; }
+
+/* --- TELEOPS BOUTIQUE FILTER DRAWER & CHIPS --- */
+.filter-drawer-backdrop {
+  position: fixed; inset: 0; background-color: rgba(15, 23, 42, 0.38); backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px); z-index: var(--z-drawer-backdrop); opacity: 0; pointer-events: none;
+  transition: opacity 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.filter-drawer-backdrop.active { opacity: 1; pointer-events: auto; }
+.filter-drawer-panel {
+  position: fixed; top: 0; right: 0; height: 100%; width: 100%; max-width: 460px;
+  background-color: #ffffff; z-index: var(--z-drawer-panel);
+  box-shadow: -10px 0 40px -10px rgba(15, 23, 42, 0.16), -2px 0 6px -2px rgba(15, 23, 42, 0.04);
+  display: flex; flex-direction: column; justify-content: space-between;
+  transform: translateX(100%); transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.filter-drawer-panel.open { transform: translateX(0); }
+
+.filter-control-pro {
+  height: 34px; font-size: 11.5px; font-weight: 500; color: #334155; background-color: #ffffff;
+  border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 24px 0 10px; transition: all 0.15s ease-in-out;
+  outline: none; appearance: none; -webkit-appearance: none; box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.02);
+}
+.filter-control-pro:focus { border-color: #2563eb; background-color: #ffffff; box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15); }
+.filter-control-pro.active-filter { border-color: #3b82f6 !important; background-color: #eff6ff !important; color: #1d4ed8 !important; font-weight: 600 !important; }
+
+.quick-view-pill {
+  display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 6px;
+  font-size: 11px; font-weight: 500; white-space: nowrap; border: 1px solid #e2e8f0;
+  background-color: #f8fafc; color: #475569; cursor: pointer; transition: all 0.15s ease-in-out; user-select: none;
+}
+.quick-view-pill.active { background-color: #0f172a !important; color: #ffffff !important; border-color: #0f172a !important; font-weight: 600 !important; }
+
+.chip-filter-btn {
+  padding: 8px 12px; border-radius: 12px; font-size: 12px; font-weight: 500; color: #334155;
+  background: #ffffff; border: 1px solid #e2e8f0; display: inline-flex; align-items: center; gap: 8px;
+  transition: all 0.15s ease-in-out; cursor: pointer; user-select: none;
+}
+.chip-filter-btn:hover { border-color: #cbd5e1; background-color: #f8fafc; }
+
+/* Normalización de ligaduras e iconos Material Symbols */
+.material-symbols-outlined {
+  font-family: 'Material Symbols Outlined', sans-serif; font-weight: normal; font-style: normal;
+  font-size: 20px; line-height: 1; letter-spacing: normal; text-transform: none; display: inline-flex;
+  align-items: center; justify-content: center; white-space: nowrap; word-wrap: normal; direction: ltr;
+  -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: 'liga'; vertical-align: middle; flex-shrink: 0; max-width: 1.5em; overflow: hidden;
+}
+
+/* --- FORMKIT PILL GROUP (SELECTOR TÁCTIL BOUTIQUE STITCH) --- */
+.pill-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  background: #f8fafc;
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  width: 100%;
+}
+.pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #475569;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  cursor: pointer;
+  transition: all 0.15s ease-in-out;
+  user-select: none;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+}
+.pill:hover:not(:disabled) {
+  background: #f1f5f9;
+  color: #0f172a;
+  border-color: #cbd5e1;
+}
+.pill.active {
+  background: #0f172a;
+  color: #ffffff;
+  font-weight: 600;
+  border-color: #0f172a;
+  box-shadow: 0 2px 4px rgba(15, 23, 42, 0.18);
+}
+.pill.active .material-symbols-outlined {
+  color: #38bdf8;
+}
+.pill:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.pill[data-value="Baja"].active {
+  background: #0284c7;
+  border-color: #0369a1;
+  color: #ffffff;
+}
+.pill[data-value="Media"].active {
+  background: #d97706;
+  border-color: #b45309;
+  color: #ffffff;
+}
+.pill[data-value="Alta"].active {
+  background: #e11d48;
+  border-color: #be123c;
+  color: #ffffff;
+}
+@media (max-width: 640px) {
+  .pill { flex: 1 1 calc(50% - 6px); min-height: 44px; justify-content: center; }
+  .pill[data-value="Baja"], .pill[data-value="Media"], .pill[data-value="Alta"] { flex: 1 1 calc(33.3% - 6px); min-height: 44px; }
+  .btn-touch-target { min-height: 44px; min-width: 44px; }
+}
+
+/* --- BARRA DE NAVEGACIÓN INFERIOR MÓVIL (TÁCTIL PRO) --- */
+.bottom-nav-mobile {
+  position: fixed !important;
+  bottom: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  height: 58px !important;
+  background: #ffffff !important;
+  border-top: 1px solid #e2e8f0 !important;
+  box-shadow: 0 -3px 12px rgba(15, 23, 42, 0.07) !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  z-index: 50 !important;
+  padding: 0 !important;
+  padding-bottom: env(safe-area-inset-bottom, 0px) !important;
+}
+.bottom-nav-scroll-container {
+  display: flex !important;
+  align-items: center !important;
+  flex: 1 1 0% !important;
+  min-width: 0 !important;
+  height: 100% !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  -webkit-overflow-scrolling: touch !important;
+  scrollbar-width: none !important;
+}
+.bottom-nav-scroll-container::-webkit-scrollbar {
+  display: none !important;
+}
+@media (max-width: 1023px) {
+  .bottom-nav-mobile {
+    display: flex !important;
+  }
+  body {
+    padding-bottom: 58px;
+  }
+}
+@media (min-width: 1024px) {
+  .bottom-nav-mobile {
+    display: none !important;
+  }
+}
+.bottom-nav-item {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: 1 0 64px !important;
+  min-width: 62px !important;
+  height: 100% !important;
+  padding: 4px 4px !important;
+  color: #64748b !important;
+  font-size: 10px !important;
+  font-weight: 500 !important;
+  background: transparent !important;
+  border: none !important;
+  cursor: pointer !important;
+  transition: all 0.15s ease-in-out !important;
+  user-select: none !important;
+  -webkit-tap-highlight-color: transparent !important;
+  text-decoration: none !important;
+  white-space: nowrap !important;
+}
+.bottom-nav-menu-sticky {
+  flex: 0 0 60px !important;
+  min-width: 60px !important;
+  background: #ffffff !important;
+  border-left: 1px solid #e2e8f0 !important;
+  box-shadow: -4px 0 8px rgba(15, 23, 42, 0.05) !important;
+  z-index: 2 !important;
+}
+.bottom-nav-item:hover {
+  color: #0f172a !important;
+}
+.bottom-nav-item.active {
+  color: #ea580c !important;
+  font-weight: 700 !important;
+}
+.bottom-nav-item .material-symbols-outlined {
+  font-size: 20px !important;
+  line-height: 1 !important;
+  margin-bottom: 2px !important;
+  transition: transform 0.15s ease, color 0.15s ease !important;
+}
+.bottom-nav-item.active .material-symbols-outlined {
+  transform: scale(1.15) !important;
+  color: #ea580c !important;
+}
+.bottom-nav-mobile.hidden,
+.bottom-nav-item.hidden {
+  display: none !important;
+}
+@keyframes teleopsFadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.animate-fadeIn {
+  animation: teleopsFadeIn 0.18s ease-out both;
+}
+
+/* --- UTILIDADES TAILWIND FALTANTES EN BUNDLE ESTÁTICO (NO DESTRUCTIVAS) --- */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+@media (min-width: 640px) {
+  .sm\:no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .sm\:no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .sm\:self-auto {
+    align-self: auto;
+  }
+}
+.custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+}
+.custom-scrollbar::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background-color: rgba(148, 163, 184, 0.45);
+  border-radius: 9999px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(100, 116, 139, 0.65);
+}
+.self-end {
+  align-self: flex-end;
+}
+@media (min-width: 1280px) {
+  .xl\:flex-row {
+    flex-direction: row;
+  }
+  .xl\:items-center {
+    align-items: center;
+  }
+  .xl\:justify-between {
+    justify-content: space-between;
+  }
+}
+.shadow-\[0_4px_20px_-4px_rgba\(15\,23\,42\,0\.04\)\] {
+  box-shadow: 0 4px 20px -4px rgba(15, 23, 42, 0.04);
+}
+.shadow-subtle {
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px -1px rgba(15, 23, 42, 0.03);
+}
+.backdrop-blur-xs {
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+}
+.font-black {
+  font-weight: 900;
+}
+.h-4\.5 {
+  height: 1.125rem;
+}
+.border-0 {
+  border-width: 0px;
+}
+.max-w-\[220px\] {
+  max-width: 220px;
+}
+.max-h-\[380px\] {
+  max-height: 380px;
+}
+.touch-scroll-contain {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 </style>

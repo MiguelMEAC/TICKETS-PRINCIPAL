@@ -38,8 +38,6 @@
     .hidden { display: none; }
   </style>
 
-  <!-- ESTILOS TAILWIND CSS ESTÁTICOS PRE-COMPILADOS (LOCAL EN GAS, 100% DETERMINISTA Y CERO DEPENDENCIAS EXTERNAS) -->
-  <?!= include('Tailwind_Static'); ?>
   <script id="tailwind-config">
     if (typeof tailwind !== 'undefined') {
       tailwind.config = {
@@ -176,9 +174,8 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 
-  <!-- ESTILOS COMPLEMENTARIOS Y COMPONENTES OPERATIVOS CONSOLIDADOS (< 800 LÍNEAS) -->
-  <?!= include('CSS_Tokens'); ?>
-  <?!= include('CSS_Components'); ?>
+  <!-- ESTILOS CONSOLIDADOS OCA TICS (TAILWIND ESTÁTICO + TOKENS + COMPONENTES) -->
+  <?!= include('CSS_Bundle'); ?>
 </head>
 <body class="bg-background font-body-md text-on-surface antialiased">
 
@@ -450,48 +447,22 @@
   </nav>
 
   <script>window._INITIAL_AUTH_USER_ = '<?!= urlUser ?>';</script>
-  <!-- SCRIPTS JS MODULARES (ORDEN DE DEPENDENCIAS ESTRICTO) -->
-  <?!= include('App_Utils.js'); ?>
-  <?!= include('UI_Formatters.js'); ?>
+  <!-- SCRIPTS JS Y VISTAS MODULARES CONSOLIDADAS (ORDEN DE DEPENDENCIAS ESTRICTO) -->
+  <?!= include('App_Core.js'); ?>
   <?!= include('UI_MiniMapa'); ?>
   <?!= include('UI_TicketCard'); ?>
   <?!= include('Views_Auth_Perfiles'); ?>
-  <?!= include('App_OfflineManager'); ?>
-  <?!= include('App.js'); ?>
-  <?!= include('FormKit.js'); ?>
-  <?!= include('FormKit_Widgets.js'); ?>
-  <?!= include('FormKit_TicketsWidgets.js'); ?>
-  <?!= include('FormEsquemas_Tickets.js'); ?>
-  <?!= include('Views_Dashboard_Shell'); ?>
-  <?!= include('Views_Dashboard_Markup'); ?>
-  <?!= include('Views_Dashboard_Filtros'); ?>
-  <?!= include('Views_Dashboard_Sparklines'); ?>
-  <?!= include('Views_Programacion_Base'); ?>
-  <?!= include('Views_Programacion_Filtros'); ?>
-  <?!= include('Views_Programacion_ModalMarkup'); ?>
-  <?!= include('Views_Programacion_ModalAsignar'); ?>
-  <?!= include('Views_Programacion_Bitacora'); ?>
-  <?!= include('Views_Auditoria_Vista'); ?>
-  <?!= include('Views_Auditoria_Acciones'); ?>
-  <?!= include('Views_Reportes_Bonificaciones'); ?>
-  <?!= include('Views_Reportes_Drilldown'); ?>
-  <?!= include('Views_Admin_Filtros'); ?>
-  <?!= include('Views_Admin_Tabla'); ?>
-  <?!= include('Views_Admin_Vistas'); ?>
-  <?!= include('Views_Admin_CRUD'); ?>
-  <?!= include('Views_SmartHub_Detalles'); ?>
-  <?!= include('Views_SmartHub_ModalMarkup'); ?>
-  <?!= include('Views_SmartHub_ModalControlador'); ?>
-  <?!= include('Views_Bodega_Vista'); ?>
-  <?!= include('Views_Bodega_Logica.js'); ?>
+  <?!= include('FormKit_Core.js'); ?>
+  <?!= include('Views_Dashboard'); ?>
+  <?!= include('Views_Programacion'); ?>
+  <?!= include('Views_Auditoria'); ?>
+  <?!= include('Views_Reportes'); ?>
+  <?!= include('Views_Admin'); ?>
+  <?!= include('Views_SmartHub'); ?>
+  <?!= include('Views_Bodega'); ?>
   <?!= include('UI_CentroNotificaciones'); ?>
-  <?!= include('Views_Frecuencias_Nodos'); ?>
-  <?!= include('Views_Frecuencias_AirViewSVG.js'); ?>
-  <?!= include('Views_Frecuencias_Logica.js'); ?>
+  <?!= include('Views_Frecuencias'); ?>
   <?!= include('Views_Combustible'); ?>
-  <?!= include('Views_Combustible_Logica.js'); ?>
-  <?!= include('Views_Combustible_Operaciones.js'); ?>
-  <?!= include('Views_Combustible_Export'); ?>
 
   <!-- BOOTSTRAP DETERMINÍSTICO TRAS LA CARGA COMPLETA DE TODOS LOS MÓDULOS -->
   <script>

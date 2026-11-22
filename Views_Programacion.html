@@ -1,0 +1,2391 @@
+<!-- ===== MÓDULO CONSOLIDADO: Views_Programacion_Base.html ===== -->
+<script>
+/**
+ * Views_Programacion_Base.html — Estado, conmutador de vista y shell principal de Programación.
+ * Módulo desacoplado de Views_Programacion (SRP).
+ */
+  let programacionState_ = {
+    filtroTab: 'todas',
+    filtroBusqueda: '',
+    filtroZona: '',
+    filtroTecnico: '',
+    viewMode: localStorage.getItem('teleops_prog_view_mode') || 'bento',
+    dataCache: null
+  };
+
+  // Sanitizadores universales de fecha y hora provistos canónicamente por UI_Formatters.js.html (sanearHoraProgUI_, sanearFechaProgUI_)
+
+
+  /**
+   * Modo de vista unificado en Tarjetas Bento / Cuadrícula Adaptativa
+   */
+  function cambiarModoVistaProgramacion_(nuevoModo) {
+    programacionState_.viewMode = 'bento';
+    try { localStorage.setItem('teleops_prog_view_mode', 'bento'); } catch (_) {}
+    
+    // Actualizar botones de vista
+    document.querySelectorAll('.view-switch-btn').forEach(btn => {
+      const activo = btn.dataset.mode === programacionState_.viewMode;
+      btn.className = 'view-switch-btn px-3 py-1.5 rounded-lg text-xs flex items-center gap-1.5 transition-all cursor-pointer ' +
+        (activo ? 'bg-white text-blue-700 shadow-xs font-bold' : 'text-slate-600 hover:text-slate-900 font-medium');
+    });
+
+    if (programacionState_.dataCache) {
+      renderizarVistaProgramacion_(programacionState_.dataCache);
+    }
+  }
+
+  /**
+   * VISTA PROGRAMAR: Gestión de asignaciones de campo (Enterprise V3)
+   */
+  async function vistaProgramar() {
+    const vm = programacionState_.viewMode || 'bento';
+
+    $('#viewContainer').innerHTML = `
+      <div class="flex flex-col w-full pb-8 text-slate-800">
+        
+        <!-- HEADER OPERATIVO -->
+        <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-1 mb-2.5">
+          <div>
+            <h1 class="text-xl md:text-2xl font-bold text-slate-900 tracking-tight leading-tight">Programación &amp; Agenda</h1>
+          </div>
+
+          <!-- Acciones de Cabecera -->
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <!-- Botón Bitácora en Vivo -->
+            <button class="h-9 px-3 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/90 rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer" onclick="alternarBitacoraDespacho_()" title="Ver bitácora de interacciones de despacho en vivo">
+              <span class="material-symbols-outlined text-[16px] text-blue-600">history_edu</span>
+              <span class="hidden md:inline">Bitácora en Vivo</span>
+            </button>
+
+            <!-- Botón de Recarga -->
+            <button class="h-9 px-3 bg-white hover:bg-slate-50 text-blue-700 border border-slate-200/90 rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer" onclick="vistaProgramar()">
+              <span class="material-symbols-outlined text-[16px]">sync</span>
+              <span class="hidden md:inline">Actualizar</span>
+            </button>
+          </div>
+        </header>
+
+        <!-- KPI BENTO BAR INTERACTIVA (5 MÉTRICAS DE DESPACHO COMPACTAS) -->
+        <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3 mb-3">
+          <!-- KPI 1: Capacidad Cuadrillas -->
+          <div class="p-2.5 sm:p-3 bg-white border border-slate-200/80 rounded-2xl shadow-2xs flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+              <span class="font-mono text-[10px] uppercase tracking-wider text-slate-400 font-bold">Cuadrillas Campo</span>
+              <span class="material-symbols-outlined text-slate-400 text-base">engineering</span>
+            </div>
+            <div class="flex items-baseline gap-1.5 mt-1.5">
+              <span class="text-xl sm:text-2xl font-bold text-slate-900 [font-variant-numeric:tabular-nums]" id="progCapacidad">--%</span>
+              <span class="font-mono text-[10px] sm:text-[11px] text-blue-700 font-semibold" id="progCapacidadSub">--</span>
+            </div>
+            <div class="w-full bg-slate-100 rounded-full h-1.5 mt-2 overflow-hidden">
+              <div id="progCapacidadBar" class="bg-blue-600 h-1.5 rounded-full transition-all duration-500 w-0"></div>
+            </div>
+          </div>
+
+          <!-- KPI 2: Por Despachar (Clicable) -->
+          <div class="p-2.5 sm:p-3 bg-white hover:bg-amber-50/40 border border-slate-200/80 hover:border-amber-300 rounded-2xl shadow-2xs flex flex-col justify-between cursor-pointer transition-all group" onclick="filtrarTabProgramacion_('pendientes')" title="Clic para filtrar órdenes por despachar">
+            <div class="flex items-center justify-between">
+              <span class="font-mono text-[10px] uppercase tracking-wider text-amber-700 font-bold">Por Despachar</span>
+              <span class="material-symbols-outlined text-amber-500 text-base group-hover:scale-110 transition-transform">pending_actions</span>
+            </div>
+            <div class="flex items-baseline gap-1.5 mt-1.5">
+              <span class="text-xl sm:text-2xl font-bold text-amber-700 [font-variant-numeric:tabular-nums]" id="progPorDespachar">0</span>
+              <span class="font-mono text-[9px] sm:text-[10px] font-semibold text-amber-800 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">Pendientes</span>
+            </div>
+            <div class="text-[10px] sm:text-[11px] text-slate-400 mt-1.5 flex items-center justify-between">
+              <span>Sin técnico asignado</span>
+              <span class="text-amber-600 font-bold text-xs opacity-0 group-hover:opacity-100 transition-opacity">Ver →</span>
+            </div>
+          </div>
+
+          <!-- KPI 3: Programadas / En Ruta (Clicable) -->
+          <div class="p-2.5 sm:p-3 bg-white hover:bg-blue-50/40 border border-slate-200/80 hover:border-blue-300 rounded-2xl shadow-2xs flex flex-col justify-between cursor-pointer transition-all group" onclick="filtrarTabProgramacion_('programadas')" title="Clic para filtrar órdenes programadas">
+            <div class="flex items-center justify-between">
+              <span class="font-mono text-[10px] uppercase tracking-wider text-blue-700 font-bold">Programadas</span>
+              <span class="material-symbols-outlined text-blue-500 text-base group-hover:scale-110 transition-transform">local_shipping</span>
+            </div>
+            <div class="flex items-baseline gap-1.5 mt-1.5">
+              <span class="text-xl sm:text-2xl font-bold text-blue-700 [font-variant-numeric:tabular-nums]" id="progAgendadasHoy">0</span>
+              <span class="font-mono text-[9px] sm:text-[10px] font-semibold text-blue-800 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200">En ruta</span>
+            </div>
+            <div class="text-[10px] sm:text-[11px] text-slate-400 mt-1.5 flex items-center justify-between">
+              <span>Con cuadrilla en campo</span>
+              <span class="text-blue-600 font-bold text-xs opacity-0 group-hover:opacity-100 transition-opacity">Ver →</span>
+            </div>
+          </div>
+
+          <!-- KPI 4: Con Novedad (Clicable) -->
+          <div class="p-2.5 sm:p-3 bg-white hover:bg-rose-50/40 border border-slate-200/80 hover:border-rose-300 rounded-2xl shadow-2xs flex flex-col justify-between cursor-pointer transition-all group" onclick="filtrarTabProgramacion_('novedades')" title="Clic para filtrar visitas por confirmar o con novedad">
+            <div class="flex items-center justify-between">
+              <span class="font-mono text-[10px] uppercase tracking-wider text-rose-700 font-bold">Por Confirmar</span>
+              <span class="material-symbols-outlined text-rose-500 text-base group-hover:scale-110 transition-transform">phone_callback</span>
+            </div>
+            <div class="flex items-baseline gap-1.5 mt-1.5">
+              <span class="text-xl sm:text-2xl font-bold text-rose-700 [font-variant-numeric:tabular-nums]" id="progPorConfirmar">0</span>
+              <span class="font-mono text-[9px] sm:text-[10px] font-semibold text-rose-800 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200">Llamada / Novedad</span>
+            </div>
+            <div class="text-[10px] sm:text-[11px] text-slate-400 mt-1.5 flex items-center justify-between">
+              <span>Requiere reconfirmar</span>
+              <span class="text-rose-600 font-bold text-xs opacity-0 group-hover:opacity-100 transition-opacity">Ver →</span>
+            </div>
+          </div>
+
+          <!-- KPI 5: Atendidas & Cerradas (Clicable, en móviles abarca 2 columnas completas) -->
+          <div class="col-span-2 sm:col-span-1 p-2.5 sm:p-3 bg-white hover:bg-emerald-50/40 border border-slate-200/80 hover:border-emerald-300 rounded-2xl shadow-2xs flex flex-col justify-between cursor-pointer transition-all group" onclick="filtrarTabProgramacion_('completadas')" title="Clic para ver órdenes gestionadas y cerradas">
+            <div class="flex items-center justify-between">
+              <span class="font-mono text-[10px] uppercase tracking-wider text-emerald-700 font-bold">Atendidas / Cerradas</span>
+              <span class="material-symbols-outlined text-emerald-500 text-base group-hover:scale-110 transition-transform">verified</span>
+            </div>
+            <div class="flex items-baseline gap-1.5 mt-1.5">
+              <span class="text-xl sm:text-2xl font-bold text-emerald-700 [font-variant-numeric:tabular-nums]" id="progCompletadas">0</span>
+              <span class="font-mono text-[9px] sm:text-[10px] font-semibold text-emerald-800 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">Completadas</span>
+            </div>
+            <div class="text-[10px] sm:text-[11px] text-slate-400 mt-1.5 flex items-center justify-between">
+              <span>Labor técnica culminada</span>
+              <span class="text-emerald-600 font-bold text-xs opacity-0 group-hover:opacity-100 transition-opacity">Ver →</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- BARRA MULTI-FILTRO BOUTIQUE & BÚSQUEDA PRO (TELEOPS ENTERPRISE) -->
+        <div class="w-full bg-white rounded-2xl border border-slate-200/80 shadow-[0_4px_20px_-4px_rgba(15,23,42,0.04)] p-3.5 sm:p-4 mb-4">
+          <!-- Fila Superior: Buscador amplio + Ordenar + Botón Filtros Minimalista -->
+          <div class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 sm:gap-4">
+            <!-- Buscador Predictivo en Vivo con ⌘K -->
+            <div class="relative flex-1 group">
+              <span class="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-blue-600 transition-colors text-[20px] pointer-events-none">
+                search
+              </span>
+              <input id="progSearchInput" type="text" class="w-full h-11 pl-11 pr-20 bg-slate-50/70 border border-slate-200/70 rounded-xl text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 placeholder:font-normal focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-100 transition-all font-normal outline-none no-mayus" placeholder="Buscar por abonado, ID ticket, municipio, actividad, cuadrilla..." oninput="filtrarProgramacionDebounced_()">
+              <div class="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
+                <button id="progClearSearch" type="button" class="text-slate-400 hover:text-slate-600 w-5 h-5 rounded-full hover:bg-slate-200/60 flex items-center justify-center text-xs hidden cursor-pointer font-bold transition-colors" onclick="limpiarBusquedaProgramacion_()" title="Borrar búsqueda"><span class="material-symbols-outlined text-[13px]">close</span></button>
+                <kbd class="hidden sm:inline-block px-1.5 py-0.5 rounded-md bg-white border border-slate-200 text-slate-400 font-mono text-[10px] shadow-xs pointer-events-none">
+                  ⌘K
+                </kbd>
+              </div>
+            </div>
+
+            <!-- Acciones Derecha: Ordenar y Disparador de Filtros Minimalista -->
+            <div class="flex items-center gap-2.5 shrink-0 justify-between sm:justify-end">
+              <!-- Dropdown Ordenar -->
+              <div class="relative">
+                <select id="selectOrdenarProgramacion" onchange="cambiarOrdenProgramacion_(this.value)" class="h-11 px-3 sm:px-4 rounded-xl bg-slate-50 hover:bg-slate-100/80 border border-slate-200/70 text-slate-700 text-xs font-medium flex items-center gap-2 transition-all cursor-pointer outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-500">
+                  <option value="hora">Ordenar por: Hora de Visita</option>
+                  <option value="prio">Ordenar por: Mayor Prioridad</option>
+                  <option value="zona">Ordenar por: Municipio / Zona</option>
+                  <option value="recientes">Ordenar por: Recientes</option>
+                </select>
+              </div>
+
+              <!-- Botón Filtros Minimalista con Badge Circular -->
+              <button type="button" class="h-11 px-4 sm:px-4.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium flex items-center gap-2.5 transition-all shadow-sm active:scale-[0.98] cursor-pointer" id="btnAbrirFiltrosProgramacion" onclick="toggleDrawerFiltrosProgramacion_(true)">
+                <span class="material-symbols-outlined text-[18px] text-slate-200">tune</span>
+                <span class="tracking-tight font-medium">Filtros</span>
+                <span id="badgeFiltrosActivosProg" class="hidden min-w-[20px] h-5 px-1.5 rounded-full bg-blue-500 text-white font-mono text-[11px] flex items-center justify-center font-semibold">
+                  0
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Fila Inferior: Pestañas horizontales dinámicas + Fechas + Contador -->
+          <div class="mt-3 pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button type="button" class="px-3 py-1.5 rounded-lg text-xs flex items-center gap-2 transition-colors tab-prog-btn active bg-slate-100 text-blue-700 font-bold shadow-2xs cursor-pointer whitespace-nowrap" data-tab="todas" onclick="filtrarTabProgramacion_('todas')">
+                <span>Activas</span>
+                <span id="progBadgeTodas" class="px-1.5 py-0.5 rounded bg-blue-100/70 text-blue-900 font-mono text-[10px] font-semibold">0</span>
+              </button>
+              <button type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-2 transition-colors tab-prog-btn text-slate-600 hover:text-slate-900 cursor-pointer whitespace-nowrap" data-tab="pendientes" onclick="filtrarTabProgramacion_('pendientes')">
+                <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                <span>Por Despachar</span>
+              </button>
+              <button type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-2 transition-colors tab-prog-btn text-slate-600 hover:text-slate-900 cursor-pointer whitespace-nowrap" data-tab="programadas" onclick="filtrarTabProgramacion_('programadas')">
+                <span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span>
+                <span>Programadas</span>
+              </button>
+              <button type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-2 transition-colors tab-prog-btn text-slate-600 hover:text-slate-900 cursor-pointer whitespace-nowrap" data-tab="novedades" onclick="filtrarTabProgramacion_('novedades')">
+                <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
+                <span>Con Novedad</span>
+              </button>
+              <button type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-2 transition-colors tab-prog-btn text-slate-600 hover:text-slate-900 cursor-pointer whitespace-nowrap" data-tab="atendidas" onclick="filtrarTabProgramacion_('atendidas')">
+                <span class="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>
+                <span>Atendidas</span>
+              </button>
+              <button type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-2 transition-colors tab-prog-btn text-slate-600 hover:text-slate-900 cursor-pointer whitespace-nowrap" data-tab="cerradas" onclick="filtrarTabProgramacion_('cerradas')">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                <span>Cerradas</span>
+                <span id="progBadgeCerradas" class="px-1.5 py-0.5 rounded bg-emerald-100/70 text-emerald-800 font-mono text-[10px] font-semibold">0</span>
+              </button>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2.5 ml-auto">
+              <!-- Chips de Fecha Programada (Hoy, Mañana, Semana, Todas) -->
+              <div class="flex flex-wrap items-center gap-1" id="groupFiltroFechaProg">
+                <span class="material-symbols-outlined text-slate-400 text-[15px] mr-0.5" title="Filtrar por fecha de visita">calendar_month</span>
+                <button type="button" class="px-2.5 py-1 rounded-md text-[11px] font-medium transition-all chip-fecha-prog-btn active bg-slate-100 text-slate-800 cursor-pointer whitespace-nowrap" data-fpreset="todas" onclick="aplicarPresetFechaProg_('todas')">Todas</button>
+                <button type="button" class="px-2.5 py-1 rounded-md text-[11px] font-medium transition-all chip-fecha-prog-btn text-slate-500 hover:text-slate-800 hover:bg-slate-50 cursor-pointer whitespace-nowrap" data-fpreset="hoy" onclick="aplicarPresetFechaProg_('hoy')">Hoy</button>
+                <button type="button" class="px-2.5 py-1 rounded-md text-[11px] font-medium transition-all chip-fecha-prog-btn text-slate-500 hover:text-slate-800 hover:bg-slate-50 cursor-pointer whitespace-nowrap" data-fpreset="manana" onclick="aplicarPresetFechaProg_('manana')">Mañana</button>
+                <button type="button" class="px-2.5 py-1 rounded-md text-[11px] font-medium transition-all chip-fecha-prog-btn text-slate-500 hover:text-slate-800 hover:bg-slate-50 cursor-pointer whitespace-nowrap" data-fpreset="semana" onclick="aplicarPresetFechaProg_('semana')">Semana</button>
+              </div>
+
+              <!-- Contador Dinámico y Botón Restablecer -->
+              <div class="flex items-center gap-2.5 text-[12px] text-slate-400 whitespace-nowrap pl-2 border-l border-slate-200/80">
+                <button id="btnResetFiltrosProg" type="button" class="hidden text-xs text-rose-600 hover:text-rose-700 font-medium underline underline-offset-4 decoration-rose-200 hover:decoration-rose-500 transition-colors cursor-pointer flex items-center gap-1" onclick="resetearTodosFiltrosProg_()">
+                  <span class="material-symbols-outlined text-[14px]">filter_alt_off</span>
+                  <span>Restablecer</span>
+                </button>
+                <div>
+                  Mostrando <strong id="lblMostrandoProg" class="text-slate-700 font-semibold font-mono">0 de 0</strong> visitas
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- CONTENEDOR PRINCIPAL DINÁMICO DE LA VISTA (Kanban / Bento / Tabla) -->
+        <div id="progMainContainer" class="w-full">
+          <div class="p-12 text-center text-slate-400 bg-white rounded-2xl border border-slate-200/80 shadow-xs">
+            <div class="spinner mx-auto mb-3"></div>
+            <p class="font-mono text-xs font-semibold text-slate-600">Cargando programación técnica en tiempo real...</p>
+          </div>
+        </div>
+
+        <!-- DRAWER LATERAL DE FILTROS PROGRAMACIÓN & CUADRILLAS -->
+        <div id="backdropFiltrosProgramacion" class="filter-drawer-backdrop" onclick="toggleDrawerFiltrosProgramacion_(false)"></div>
+
+        <aside id="drawerFiltrosProgramacion" class="filter-drawer-panel border-l border-slate-100">
+          <!-- Header del Drawer -->
+          <div class="p-6 pb-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/60">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-primary text-[20px]">tune</span>
+                <h2 class="text-base sm:text-lg font-bold text-slate-900 tracking-tight">Filtros de Despacho</h2>
+              </div>
+              <p class="text-xs text-slate-400 mt-0.5">Segmentación de cuadrillas y zonas en tiempo real</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" class="text-xs text-slate-400 hover:text-slate-900 font-medium underline underline-offset-4 decoration-slate-200 hover:decoration-slate-500 transition-colors cursor-pointer" onclick="resetearTodosFiltrosProg_()">
+                Restablecer
+              </button>
+              <button type="button" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition-colors cursor-pointer" onclick="toggleDrawerFiltrosProgramacion_(false)">
+                <span class="material-symbols-outlined text-[18px]">close</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Contenido Scrollable con filtros y figuritas/iconos -->
+          <div class="flex-1 overflow-y-auto p-6 space-y-6">
+            <!-- Hidden selects for 100% backward compatibility -->
+            <select id="progFiltroZona" class="hidden">
+              <option value="">Zona: Todas</option>
+            </select>
+            <select id="progFiltroTecnico" class="hidden">
+              <option value="">Cuadrilla: Todas</option>
+            </select>
+
+            <!-- SECCIÓN: ZONA & MUNICIPIO -->
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-[15px] text-slate-400">location_on</span>
+                  Zona &amp; Municipio
+                </span>
+                <span id="lblDrawerProgZonaSeleccionada" class="text-[11px] text-blue-600 font-semibold font-mono">Todas</span>
+              </div>
+              <div id="drawerProgZonasContainer" class="grid grid-cols-2 gap-2 max-h-44 overflow-y-auto pr-1">
+                <button type="button" data-zona="" class="chip-drawer-prog-zona chip-filter-btn active col-span-2 w-full" onclick="seleccionarZonaProgDrawer_('')">
+                  <span class="material-symbols-outlined text-[16px] text-blue-600">travel_explore</span>
+                  <span class="flex-1 text-left font-medium">Todas las zonas</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- SECCIÓN: CUADRILLA / TÉCNICO -->
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-[15px] text-slate-400">groups</span>
+                  Cuadrilla / Técnico Asignado
+                </span>
+                <span id="lblDrawerProgTecSeleccionado" class="text-[11px] text-blue-600 font-semibold font-mono">Todas</span>
+              </div>
+              <div id="drawerProgTecsContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-1">
+                <button type="button" data-tec="" class="chip-drawer-prog-tec chip-filter-btn active col-span-1 sm:col-span-2 w-full" onclick="seleccionarTecnicoProgDrawer_('')">
+                  <span class="material-symbols-outlined text-[16px] text-blue-600">badge</span>
+                  <span class="flex-1 text-left font-medium">Todas las cuadrillas</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Footer del Drawer -->
+          <div class="p-5 border-t border-slate-100 bg-slate-50/70 flex items-center justify-between gap-3">
+            <button type="button" class="h-11 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-medium transition-colors cursor-pointer" onclick="toggleDrawerFiltrosProgramacion_(false)">
+              Cancelar
+            </button>
+            <button type="button" class="h-11 flex-1 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-sm transition-all flex items-center justify-center gap-2 active:scale-[0.99] cursor-pointer" onclick="aplicarFiltrosDesdeDrawerProgramacion_()">
+              <span>Aplicar Filtros</span>
+              <span id="drawerBadgeTotalFiltradoProg" class="font-mono text-[11px] font-normal px-2 py-0.5 rounded-md bg-slate-800 text-slate-200">
+                0 visitas
+              </span>
+            </button>
+          </div>
+        </aside>
+
+      </div>
+    `;
+
+    if (programacionState_.dataCache) {
+      poblarFiltrosProgramacion_(programacionState_.dataCache);
+      actualizarMetricasProgramacion_(programacionState_.dataCache);
+      renderizarVistaProgramacion_(programacionState_.dataCache);
+    }
+
+    try {
+      const data = await api('listarProgramacion');
+      programacionState_.dataCache = data;
+      poblarFiltrosProgramacion_(data);
+      actualizarMetricasProgramacion_(data);
+      renderizarVistaProgramacion_(data);
+    } catch (error) {
+      const cont = $('#progMainContainer');
+      if (cont) {
+        cont.innerHTML = `
+          <div class="p-8 text-center text-rose-700 bg-rose-50/80 rounded-2xl border border-rose-200">
+            <span class="material-symbols-outlined text-3xl mb-2">error</span>
+            <p class="font-bold text-sm">Error cargando programación técnica</p>
+            <p class="font-mono text-xs mt-1 text-rose-600">${escapeHtml(error.message)}</p>
+            <button class="mt-3 px-4 py-2 bg-rose-700 hover:bg-rose-800 text-white rounded-xl text-xs font-bold transition-all shadow-xs" onclick="vistaProgramar()">Reintentar</button>
+          </div>
+        `;
+      }
+    }
+  }
+
+  /* ============================================================
+     RENDERIZADOR DE TARJETAS BENTO DE PROGRAMACIÓN (Absorbido de Views_Programacion_Tabla)
+     ============================================================ */
+  function renderCardHTML_(t, asig, isKanban) {
+    if (typeof renderizarTicketCardUniversal_ === 'function') {
+      return renderizarTicketCardUniversal_(t, { asig: asig || {}, contexto: 'programacion', isKanban: !!isKanban });
+    }
+    return '';
+  }
+
+  function renderizarBentoProgramacion_(cont, tickets, asigs) {
+    if (!tickets || tickets.length === 0) {
+      cont.innerHTML = `
+        <div class="p-12 text-center text-slate-400 bg-white rounded-2xl border border-slate-200/80 shadow-xs col-span-full">
+          <span class="material-symbols-outlined text-4xl text-slate-300 mb-2">event_busy</span>
+          <p class="text-sm font-bold text-slate-700">No se encontraron órdenes con estos filtros</p>
+          <p class="text-xs text-slate-400 mt-1">Pruebe limpiando el buscador o cambiando la zona seleccionada.</p>
+        </div>
+      `;
+      return;
+    }
+
+    cont.innerHTML = `
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 w-full items-stretch mb-3">
+        ${tickets.map(t => renderCardHTML_(t, asigs[t.ticket_id] || {}, false)).join('')}
+      </div>
+    `;
+  }
+
+  window.renderCardHTML_ = renderCardHTML_;
+  window.renderizarBentoProgramacion_ = renderizarBentoProgramacion_;
+  window.renderizarTablaProgramacion_ = renderizarBentoProgramacion_;
+  window.renderizarKanbanProgramacion_ = renderizarBentoProgramacion_;
+</script>
+
+<!-- ===== MÓDULO CONSOLIDADO: Views_Programacion_Filtros.html ===== -->
+<script>
+/**
+ * Views_Programacion_Filtros.html — Motor de filtrado reactivo, KPIs, búsqueda, ordenamiento y drawer.
+ * Módulo desacoplado de Views_Programacion (SRP).
+ */
+  /**
+   * Poblar filtros desplegables de Zona y Técnico de forma única y ordenada (Boutique Stitch)
+   */
+  function poblarFiltrosProgramacion_(data) {
+    const tickets = (data && data.tickets) || [];
+    const asigs = (data && data.asignaciones) || {};
+    
+    // Zonas únicas
+    const zonasSet = new Set();
+    tickets.forEach(t => {
+      const z = String(t.zona || t.municipio || '').trim();
+      if (z) zonasSet.add(z);
+    });
+    const zonas = Array.from(zonasSet).sort((a, b) => a.localeCompare(b));
+    const selZona = $('#progFiltroZona');
+    const drawerZonasContainer = $('#drawerProgZonasContainer');
+    const actualZona = programacionState_.filtroZona;
+
+    if (selZona) {
+      selZona.innerHTML = '<option value="">Zona: Todas (' + zonas.length + ')</option>' +
+        zonas.map(z => '<option value="' + escapeHtml(z) + '" ' + (actualZona === z ? 'selected' : '') + '>' + escapeHtml(z) + '</option>').join('');
+      selZona.classList.toggle('active-filter', !!selZona.value);
+    }
+
+    if (drawerZonasContainer) {
+      let htmlZonas = `
+        <button type="button" data-zona="" class="chip-drawer-prog-zona chip-filter-btn ${!actualZona ? 'active' : ''} col-span-2 w-full" onclick="seleccionarZonaProgDrawer_('')">
+          <span class="material-symbols-outlined text-[16px] text-blue-600">travel_explore</span>
+          <span class="flex-1 text-left font-medium">Todas las zonas (${zonas.length})</span>
+        </button>
+      `;
+      zonas.forEach(z => {
+        const act = (actualZona === z) ? 'active' : '';
+        htmlZonas += `
+          <button type="button" data-zona="${escapeHtml(z)}" class="chip-drawer-prog-zona chip-filter-btn ${act} w-full" onclick="seleccionarZonaProgDrawer_('${escapeHtml(z)}')">
+            <span class="material-symbols-outlined text-[15px] text-slate-400">location_on</span>
+            <span class="flex-1 text-left truncate text-xs" title="${escapeHtml(z)}">${escapeHtml(z)}</span>
+          </button>
+        `;
+      });
+      drawerZonasContainer.innerHTML = htmlZonas;
+    }
+
+    // Técnicos únicos
+    const tecsSet = new Set();
+    Object.values(asigs).forEach(a => {
+      const tec = String(a.tecnico_nombre || '').trim();
+      if (tec && tec !== 'Sin técnico asignado') {
+        tec.split(',').forEach(x => {
+          const item = x.trim();
+          if (item) tecsSet.add(item);
+        });
+      }
+    });
+    // Agregar técnicos del catálogo si existen
+    if (typeof estado !== 'undefined' && estado.catalogos && Array.isArray(estado.catalogos.tecnicos)) {
+      estado.catalogos.tecnicos.forEach(tc => {
+        if (tc.nombre) tecsSet.add(String(tc.nombre).trim());
+      });
+    }
+    const tecs = Array.from(tecsSet).sort((a, b) => a.localeCompare(b));
+    const selTec = $('#progFiltroTecnico');
+    const drawerTecsContainer = $('#drawerProgTecsContainer');
+    const actualTec = programacionState_.filtroTecnico;
+
+    if (selTec) {
+      selTec.innerHTML = '<option value="">Cuadrilla: Todas (' + tecs.length + ')</option>' +
+        tecs.map(tc => '<option value="' + escapeHtml(tc) + '" ' + (actualTec === tc ? 'selected' : '') + '>' + escapeHtml(tc) + '</option>').join('');
+      selTec.classList.toggle('active-filter', !!selTec.value);
+    }
+
+    if (drawerTecsContainer) {
+      let htmlTecs = `
+        <button type="button" data-tec="" class="chip-drawer-prog-tec chip-filter-btn ${!actualTec ? 'active' : ''} col-span-1 sm:col-span-2 w-full" onclick="seleccionarTecnicoProgDrawer_('')">
+          <span class="material-symbols-outlined text-[16px] text-blue-600">badge</span>
+          <span class="flex-1 text-left font-medium">Todas las cuadrillas (${tecs.length})</span>
+        </button>
+      `;
+      tecs.forEach(tc => {
+        const act = (actualTec === tc) ? 'active' : '';
+        htmlTecs += `
+          <button type="button" data-tec="${escapeHtml(tc)}" class="chip-drawer-prog-tec chip-filter-btn ${act} w-full" onclick="seleccionarTecnicoProgDrawer_('${escapeHtml(tc)}')">
+            <span class="material-symbols-outlined text-[15px] text-slate-400">engineering</span>
+            <span class="flex-1 text-left truncate text-xs" title="${escapeHtml(tc)}">${escapeHtml(tc)}</span>
+          </button>
+        `;
+      });
+      drawerTecsContainer.innerHTML = htmlTecs;
+    }
+  }
+
+  function actualizarMetricasProgramacion_(data) {
+    const tickets = (data && data.tickets) || [];
+    const asigs = (data && data.asignaciones) || {};
+
+    let porDesp = 0;
+    let agendadas = 0;
+    let porConf = 0;
+    let completadas = 0;
+    const tecsAsignadosHoy = new Set();
+
+    tickets.forEach(t => {
+      const as = asigs[t.ticket_id] || {};
+      const esProg = t.estado === 'Programado';
+      if (t.estado === 'Creado' || t.estado === 'Pendiente') {
+        porDesp++;
+      } else if (esProg) {
+        agendadas++;
+        if (as.estado_visita !== 'Confirmada') {
+          porConf++;
+        }
+        if (as.tecnico_nombre) {
+          as.tecnico_nombre.split(',').forEach(tn => tecsAsignadosHoy.add(tn.trim()));
+        }
+      } else if (t.estado === 'Auditar' || t.estado === 'Cerrado') {
+        completadas++;
+      }
+    });
+
+    const el1 = $('#progPorDespachar');
+    const el2 = $('#progAgendadasHoy');
+    const el3 = $('#progPorConfirmar');
+    const el4 = $('#progCompletadas');
+    if (el1) el1.textContent = porDesp;
+    if (el2) el2.textContent = agendadas;
+    if (el3) el3.textContent = porConf;
+    if (el4) el4.textContent = completadas;
+
+    // Capacidad real
+    let totalTecs = 12;
+    if (typeof estado !== 'undefined' && estado.catalogos && Array.isArray(estado.catalogos.tecnicos) && estado.catalogos.tecnicos.length) {
+      totalTecs = estado.catalogos.tecnicos.length;
+    }
+    const ocupados = tecsAsignadosHoy.size;
+    const pct = totalTecs > 0 ? Math.round((ocupados / totalTecs) * 100) : 0;
+    
+    const elCap = $('#progCapacidad');
+    const elSub = $('#progCapacidadSub');
+    const elBar = $('#progCapacidadBar');
+    if (elCap) elCap.textContent = pct + '%';
+    if (elSub) elSub.textContent = ocupados + ' / ' + totalTecs + ' asignadas';
+    if (elBar) elBar.style.width = Math.min(100, Math.max(0, pct)) + '%';
+  }
+
+  function filtrarTabProgramacion_(tabKey) {
+    programacionState_.filtroTab = tabKey;
+    document.querySelectorAll('.tab-prog-btn').forEach(b => {
+      const act = b.dataset.tab === tabKey;
+      b.className = 'px-2.5 py-1.5 rounded-lg text-xs cursor-pointer transition-all ' +
+        (act ? 'tab-prog-btn active bg-white text-blue-700 shadow-xs font-bold' : 'tab-prog-btn text-slate-600 hover:text-slate-900 font-medium');
+    });
+    if (programacionState_.dataCache) {
+      renderizarVistaProgramacion_(programacionState_.dataCache);
+    }
+  }
+
+  function filtrarProgramacion_() {
+    const inputBusqueda = $('#progSearchInput');
+    const btnClear = $('#progClearSearch');
+    const selZona = $('#progFiltroZona');
+    const selTec = $('#progFiltroTecnico');
+
+    programacionState_.filtroBusqueda = inputBusqueda ? inputBusqueda.value.trim().toLowerCase() : '';
+    programacionState_.filtroZona = selZona ? selZona.value : '';
+    programacionState_.filtroTecnico = selTec ? selTec.value : '';
+
+    if (selZona) selZona.classList.toggle('active-filter', !!selZona.value);
+    if (selTec) selTec.classList.toggle('active-filter', !!selTec.value);
+
+    if (btnClear) {
+      btnClear.classList.toggle('hidden', !programacionState_.filtroBusqueda);
+    }
+
+    // Contabilizar filtros activos para el badge
+    let cantFiltros = 0;
+    if (programacionState_.filtroZona) cantFiltros++;
+    if (programacionState_.filtroTecnico) cantFiltros++;
+    if (programacionState_.filtroFecha) cantFiltros++;
+
+    const badgeFiltros = $('#badgeFiltrosActivosProg');
+    if (badgeFiltros) {
+      badgeFiltros.textContent = cantFiltros;
+      badgeFiltros.classList.toggle('hidden', cantFiltros === 0);
+    }
+
+    // Sincronizar chips de fecha rápida en toolbar
+    const fPreset = programacionState_.filtroFechaPreset || 'todas';
+    document.querySelectorAll('.chip-fecha-prog-btn').forEach(btn => {
+      const esAct = btn.dataset.fpreset === fPreset;
+      btn.classList.toggle('active', esAct);
+      btn.classList.toggle('bg-slate-100', esAct);
+      btn.classList.toggle('text-slate-800', esAct);
+      btn.classList.toggle('text-slate-500', !esAct);
+    });
+
+    // Actualizar labels en Drawer
+    const lblZ = $('#lblDrawerProgZonaSeleccionada');
+    if (lblZ) lblZ.textContent = programacionState_.filtroZona || 'Todas';
+    const lblT = $('#lblDrawerProgTecSeleccionado');
+    if (lblT) lblT.textContent = programacionState_.filtroTecnico || 'Todas';
+
+    // Sincronizar chips en Drawer
+    document.querySelectorAll('.chip-drawer-prog-zona').forEach(btn => {
+      btn.classList.toggle('active', (btn.dataset.zona || '') === (programacionState_.filtroZona || ''));
+    });
+    document.querySelectorAll('.chip-drawer-prog-tec').forEach(btn => {
+      btn.classList.toggle('active', (btn.dataset.tec || '') === (programacionState_.filtroTecnico || ''));
+    });
+
+    const hayFiltros = !!(
+      programacionState_.filtroBusqueda ||
+      programacionState_.filtroZona ||
+      programacionState_.filtroTecnico ||
+      (programacionState_.filtroTab && programacionState_.filtroTab !== 'todas')
+    );
+    const btnReset = $('#btnResetFiltrosProg');
+    if (btnReset) btnReset.classList.toggle('hidden', !hayFiltros);
+
+    if (programacionState_.dataCache) {
+      renderizarVistaProgramacion_(programacionState_.dataCache);
+    }
+  }
+
+  /**
+   * CONTROL DEL DRAWER DE FILTROS PROGRAMACIÓN
+   */
+  function toggleDrawerFiltrosProgramacion_(abrir) {
+    const backdrop = $('#backdropFiltrosProgramacion');
+    const drawer = $('#drawerFiltrosProgramacion');
+    if (!backdrop || !drawer) return;
+    if (abrir) {
+      backdrop.classList.add('active');
+      drawer.classList.add('open');
+      document.body.style.overflow = 'hidden';
+      filtrarProgramacion_();
+    } else {
+      backdrop.classList.remove('active');
+      drawer.classList.remove('open');
+      document.body.style.overflow = '';
+    }
+  }
+
+  function seleccionarZonaProgDrawer_(zona) {
+    programacionState_.filtroZona = zona;
+    const sel = $('#progFiltroZona');
+    if (sel) sel.value = zona;
+    filtrarProgramacion_();
+  }
+
+  function seleccionarTecnicoProgDrawer_(tec) {
+    programacionState_.filtroTecnico = tec;
+    const sel = $('#progFiltroTecnico');
+    if (sel) sel.value = tec;
+    filtrarProgramacion_();
+  }
+
+  function aplicarFiltrosDesdeDrawerProgramacion_() {
+    toggleDrawerFiltrosProgramacion_(false);
+    filtrarProgramacion_();
+  }
+
+  function resetearTodosFiltrosProg_() {
+    const inputBusqueda = $('#progSearchInput');
+    const selZona = $('#progFiltroZona');
+    const selTec = $('#progFiltroTecnico');
+
+    if (inputBusqueda) inputBusqueda.value = '';
+    if (selZona) selZona.value = '';
+    if (selTec) selTec.value = '';
+
+    programacionState_.filtroBusqueda = '';
+    programacionState_.filtroZona = '';
+    programacionState_.filtroTecnico = '';
+    programacionState_.filtroFecha = '';
+    programacionState_.filtroFechaModo = '';
+    programacionState_.filtroFechaPreset = 'todas';
+    programacionState_.filtroTab = 'todas';
+
+    document.querySelectorAll('.tab-prog-btn').forEach(b => {
+      const act = b.dataset.tab === 'todas';
+      b.className = 'px-2.5 py-1.5 rounded-lg text-xs cursor-pointer transition-all ' +
+        (act ? 'tab-prog-btn active bg-white text-blue-700 shadow-xs font-bold' : 'tab-prog-btn text-slate-600 hover:text-slate-900 font-medium');
+    });
+
+    filtrarProgramacion_();
+  }
+
+  function cambiarOrdenProgramacion_(criterio) {
+    programacionState_.orden = criterio;
+    if (programacionState_.dataCache) {
+      renderizarVistaProgramacion_(programacionState_.dataCache);
+    }
+  }
+
+  function limpiarBusquedaProgramacion_() {
+    const inputBusqueda = $('#progSearchInput');
+    if (inputBusqueda) {
+      inputBusqueda.value = '';
+      inputBusqueda.focus();
+    }
+    filtrarProgramacion_();
+  }
+
+  /**
+   * Obtener tickets filtrados según búsqueda, zona, técnico y tab activa
+   */
+  function obtenerTicketsFiltrados_(data) {
+    const tickets = (data && data.tickets) || [];
+    const asigs = (data && data.asignaciones) || {};
+    const tab = programacionState_.filtroTab;
+    const q = programacionState_.filtroBusqueda;
+    const fZona = programacionState_.filtroZona;
+    const fTec = programacionState_.filtroTecnico;
+
+    return tickets.filter(t => {
+      const as = asigs[t.ticket_id] || {};
+      const esProg = t.estado === 'Programado';
+
+      // 1. Filtro de Tab
+      if (tab === 'pendientes') {
+        if (t.estado !== 'Creado' && t.estado !== 'Pendiente') return false;
+      } else if (tab === 'programadas') {
+        if (!esProg) return false;
+      } else if (tab === 'novedades') {
+        if (!esProg || as.estado_visita === 'Confirmada') return false;
+      } else if (tab === 'confirmadas') {
+        if (!esProg || as.estado_visita !== 'Confirmada') return false;
+      } else if (tab === 'atendidas') {
+        if (t.estado !== 'Auditar') return false;
+      } else if (tab === 'cerradas') {
+        if (t.estado !== 'Cerrado') return false;
+      } else if (tab === 'completadas') {
+        if (t.estado !== 'Auditar' && t.estado !== 'Cerrado') return false;
+      } else {
+        // Tab 'todas' (Activas por defecto): Excluir órdenes cerradas y canceladas
+        if (t.estado === 'Cerrado' || t.estado === 'Cancelado') return false;
+      }
+
+      // 2. Filtro de Zona
+      if (fZona) {
+        const zonaTicket = String(t.zona || t.municipio || '').trim().toLowerCase();
+        if (zonaTicket !== fZona.toLowerCase()) return false;
+      }
+
+      // 3. Filtro de Técnico
+      if (fTec) {
+        const tecNombre = String(as.tecnico_nombre || '').toLowerCase();
+        if (!tecNombre.includes(fTec.toLowerCase())) return false;
+      }
+
+      // 4. Búsqueda por texto (ID, nombre, zona, actividad, teléfono, técnico, estado)
+      if (q) {
+        const blob = [
+          t.ticket_id,
+          t.entidad_nombre,
+          t.zona,
+          t.municipio,
+          t.actividad_nombre,
+          t.telefono_entidad,
+          t.telefono,
+          t.estado,
+          as.tecnico_nombre,
+          as.observacion
+        ].map(v => String(v || '').toLowerCase()).join(' ');
+
+        if (!blob.includes(q)) return false;
+      }
+
+      // 5. Filtro de Fecha Programada de Visita
+      if (programacionState_.filtroFecha) {
+        const fp = String(as.fecha_programada || t.fecha_programada || '').slice(0, 10);
+        if (programacionState_.filtroFechaModo === 'semana') {
+          if (!fp || fp < programacionState_.filtroFechaDesde || fp > programacionState_.filtroFechaHasta) return false;
+        } else {
+          if (fp !== programacionState_.filtroFecha) return false;
+        }
+      }
+
+      return true;
+    }).sort((a, b) => {
+      const ord = programacionState_.orden || 'hora';
+      const asA = asigs[a.ticket_id] || {};
+      const asB = asigs[b.ticket_id] || {};
+      if (ord === 'prio') {
+        const normP = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+        const peso = { critica: 4, alta: 3, media: 2, baja: 1 };
+        const diff = (peso[normP(b.prioridad || b.Prioridad)] || 0) - (peso[normP(a.prioridad || a.Prioridad)] || 0);
+        if (diff !== 0) return diff;
+        return String(b.ticket_id || '').localeCompare(String(a.ticket_id || ''));
+      }
+      if (ord === 'zona') {
+        const za = String(a.zona || a.municipio || 'ZZZ').toLowerCase();
+        const zb = String(b.zona || b.municipio || 'ZZZ').toLowerCase();
+        return za.localeCompare(zb) || String(b.ticket_id || '').localeCompare(String(a.ticket_id || ''));
+      }
+      if (ord === 'recientes') {
+        return String(b.ticket_id || '').localeCompare(String(a.ticket_id || ''));
+      }
+      // Default: 'hora' (fecha y hora programada ascendente)
+      const fa = (String(asA.fecha_programada || a.fecha_programada || '9999-12-31').slice(0, 10)) + ' ' + String(asA.hora_programada || a.hora_programada || '23:59');
+      const fb = (String(asB.fecha_programada || b.fecha_programada || '9999-12-31').slice(0, 10)) + ' ' + String(asB.hora_programada || b.hora_programada || '23:59');
+      return fa.localeCompare(fb);
+    });
+  }
+
+  function aplicarPresetFechaProg_(preset) {
+    const pad = n => String(n).padStart(2, '0');
+    const hoy = new Date();
+    programacionState_.filtroFechaPreset = preset;
+
+    if (preset === 'hoy') {
+      programacionState_.filtroFecha = `${hoy.getFullYear()}-${pad(hoy.getMonth() + 1)}-${pad(hoy.getDate())}`;
+      programacionState_.filtroFechaModo = 'exacta';
+    } else if (preset === 'manana') {
+      const man = new Date(hoy.getTime() + 86400000);
+      programacionState_.filtroFecha = `${man.getFullYear()}-${pad(man.getMonth() + 1)}-${pad(man.getDate())}`;
+      programacionState_.filtroFechaModo = 'exacta';
+    } else if (preset === 'semana') {
+      const d7 = new Date(hoy.getTime() + (7 * 86400000));
+      programacionState_.filtroFecha = 'semana';
+      programacionState_.filtroFechaModo = 'semana';
+      programacionState_.filtroFechaDesde = `${hoy.getFullYear()}-${pad(hoy.getMonth() + 1)}-${pad(hoy.getDate())}`;
+      programacionState_.filtroFechaHasta = `${d7.getFullYear()}-${pad(d7.getMonth() + 1)}-${pad(d7.getDate())}`;
+    } else {
+      programacionState_.filtroFecha = '';
+      programacionState_.filtroFechaModo = '';
+    }
+
+    filtrarProgramacion_();
+  }
+  window.aplicarPresetFechaProg_ = aplicarPresetFechaProg_;
+
+
+
+  /**
+   * Renderizador orquestador según modo de vista (Kanban, Bento o Tabla)
+   */
+  function renderizarVistaProgramacion_(data) {
+    const cont = $('#progMainContainer');
+    if (!cont) return;
+
+    const modo = programacionState_.viewMode || 'kanban';
+    const tickets = obtenerTicketsFiltrados_(data);
+    const asigs = (data && data.asignaciones) || {};
+    const todos = (data && data.tickets) || [];
+    const tab = programacionState_.filtroTab;
+
+    const activas = todos.filter(t => t.estado !== 'Cerrado' && t.estado !== 'Cancelado');
+    const cerradas = todos.filter(t => t.estado === 'Cerrado');
+
+    // Actualizar contadores y badges informativos
+    const lblMostrando = $('#lblMostrandoProg');
+    if (lblMostrando) {
+      const baseTotal = (tab === 'cerradas') ? cerradas.length : activas.length;
+      lblMostrando.textContent = `${tickets.length} de ${baseTotal}`;
+    }
+    const badgeTodas = $('#progBadgeTodas');
+    if (badgeTodas) {
+      badgeTodas.textContent = activas.length;
+    }
+    const badgeCerradas = $('#progBadgeCerradas');
+    if (badgeCerradas) {
+      badgeCerradas.textContent = cerradas.length;
+    }
+    const badgeDrawer = $('#drawerBadgeTotalFiltradoProg');
+    if (badgeDrawer) {
+      badgeDrawer.textContent = `${tickets.length} visitas`;
+    }
+
+    renderizarBentoProgramacion_(cont, tickets, asigs);
+  }
+
+  // Versión debounced (200ms) para respuesta visual fluida sin re-renderizar por tecla
+  const filtrarProgramacionDebounced_ = (typeof debounce === 'function')
+    ? debounce(filtrarProgramacion_, 200)
+    : filtrarProgramacion_;
+  window.filtrarProgramacionDebounced_ = filtrarProgramacionDebounced_;
+</script>
+
+<!-- ===== MÓDULO CONSOLIDADO: Views_Programacion_ModalMarkup.html ===== -->
+<script>
+/**
+ * Views_Programacion_ModalMarkup.html — Plantilla HTML y generadores para el modal de despacho operativo.
+ * Rediseño minimalista, ergonómico y optimizado (Col 7:5) basado en la plantilla canónica OCA TICS Suite.
+ * Módulo desacoplado de Views_Programacion (SRP).
+ */
+function generarHtmlMaterialesModal_(ticket) {
+  const fnNormProg = window.normalizarMaterialesArray_ || (typeof normalizarMaterialesArray_ === 'function' ? normalizarMaterialesArray_ : null);
+  const arr = fnNormProg
+    ? fnNormProg(ticket && ticket.materiales)
+    : (Array.isArray(ticket && ticket.materiales) ? ticket.materiales : []);
+
+  if (Array.isArray(arr) && arr.length) {
+    const chipsSlice = arr.slice(0, 3);
+    const hasMore = arr.length > 3;
+
+    return `
+      <div class="pt-2.5 border-t border-slate-200/60">
+        <div class="flex items-center justify-between text-xs mb-2">
+          <span class="font-semibold text-slate-700 flex items-center gap-1">
+            <span class="material-symbols-outlined text-[15px] text-slate-400">inventory_2</span>
+            Materiales y Equipos precargados
+          </span>
+          ${hasMore ? `
+            <button class="text-blue-600 hover:text-blue-700 font-semibold cursor-pointer text-[11px] flex items-center gap-0.5" id="toggleMaterialsBtn" type="button">
+              <span id="toggleMaterialsBtnTxt">Ver los ${arr.length} ítems</span>
+              <span class="material-symbols-outlined text-[14px]" id="toggleIcon">expand_more</span>
+            </button>
+          ` : `
+            <span class="font-mono text-[10px] text-slate-400 font-semibold">${arr.length} ítems</span>
+          `}
+        </div>
+        
+        <!-- Resumen en chips elegantes -->
+        <div class="flex flex-wrap gap-1.5" id="materialsSummaryChips">
+          ${chipsSlice.map(m => `
+            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs text-slate-700 shadow-2xs">
+              <span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span>
+              <span class="font-medium">${escapeHtml(m.nombre || 'Insumo')}</span>
+              <span class="font-mono text-slate-400">(${escapeHtml(m.cantidad || 1)}${m.unidad ? ` ${escapeHtml(m.unidad)}` : ''})</span>
+            </span>
+          `).join('')}
+        </div>
+
+        ${hasMore ? `
+          <!-- Lista desplegable completa (oculta por defecto) -->
+          <div class="hidden mt-2.5 space-y-1 text-xs bg-white rounded-lg p-2.5 border border-slate-200 text-slate-600 max-h-36 overflow-y-auto custom-scrollbar shadow-2xs" id="materialsFullList">
+            ${arr.map((m, idx) => `
+              <div class="flex justify-between items-center py-1 ${idx < arr.length - 1 ? 'border-b border-slate-100' : ''}">
+                <span class="truncate pr-2 font-medium">${escapeHtml(m.nombre || 'Insumo')}</span>
+                <strong class="text-slate-800 font-mono whitespace-nowrap shrink-0">${escapeHtml(m.cantidad || 1)} ${escapeHtml(m.unidad || 'Und')}</strong>
+              </div>
+            `).join('')}
+          </div>
+        ` : ''}
+      </div>
+    `;
+  } else if (typeof ticket.materiales === 'string' && ticket.materiales.trim() && !ticket.materiales.startsWith('[')) {
+    return `
+      <div class="pt-2 border-t border-slate-200/60">
+        <div class="p-2 rounded-lg border border-slate-200 bg-white text-xs text-slate-700 truncate flex items-center gap-2">
+          <span class="material-symbols-outlined text-[15px] text-slate-400 shrink-0">inventory_2</span>
+          <span class="truncate font-mono">${escapeHtml(ticket.materiales)}</span>
+        </div>
+      </div>
+    `;
+  }
+  return '';
+}
+
+function generarOpcionesZonasHtml_(listaZonas, zonaRadicado) {
+  return listaZonas.map(z => {
+    const sel = (z.toUpperCase() === String(zonaRadicado || '').toUpperCase()) ? ' selected' : '';
+    return `<option value="${escapeHtml(z)}"${sel}>${escapeHtml(z)}${z === 'BUCARAMANGA' ? ' (Metropolitana)' : ''}</option>`;
+  }).join('');
+}
+
+function renderizarModalProgramarHtml(p) {
+  const {
+    tId, ticket, entidadNombre, actividadNombre, municipio, zonaRadicado, personalReq,
+    antiguedadModal, defaultFecha, defaultHora, opcionesZonasHtml, htmlMaterialesModal,
+    zonaSeleccionada, puntosKPI, sugerido, otrosTecs, mananaHumana
+  } = p;
+
+  const ptsTexto = puntosKPI ? `+${puntosKPI} Pts` : (ticket.puntos_otorgados ? `+${ticket.puntos_otorgados} Pts` : '+3 Pts');
+
+  // Iniciales sugerido
+  const nomSugerido = sugerido ? String(sugerido.nombre || 'Técnico').trim() : 'Sin asignar';
+  const iniSugerido = (() => {
+    const pts = nomSugerido.split(/\s+/).filter(Boolean);
+    return !pts.length ? 'TC' : (pts.length === 1 ? pts[0].slice(0, 2).toUpperCase() : (pts[0][0] + pts[1][0]).toUpperCase());
+  })();
+
+  const descInfoModal = (typeof desglosarDescripcionTicket_ === 'function')
+    ? desglosarDescripcionTicket_(ticket.descripcion || ticket.diagnostico || '')
+    : { causas: [], observaciones: ticket.descripcion || ticket.diagnostico || '', solucion: '' };
+
+  return `
+    <div class="w-full bg-white rounded-2xl overflow-hidden flex flex-col relative text-slate-800 font-sans text-left max-h-[92vh] animate-in fade-in duration-200">
+      
+      <!-- 1. HEADER LIMPIO Y DESPEJADO -->
+      <header class="px-5 sm:px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-4 bg-white shrink-0">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-orange-50 border border-orange-100 text-[#FF5E14] flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-2xl text-[#FF5E14]">send_to_mobile</span>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2.5 flex-wrap">
+              <h2 class="text-base sm:text-lg font-bold text-slate-900 tracking-tight leading-none" id="modal-title">
+                Despachar Orden ${escapeHtml(tId)}
+              </h2>
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1.5"></span>
+                ${escapeHtml(ticket.estado || 'Pendiente despacho')}
+              </span>
+              ${antiguedadModal.badgeHtml || ''}
+            </div>
+            <p class="text-xs sm:text-sm text-slate-500 mt-1 flex items-center gap-1.5 truncate">
+              <span class="font-medium text-slate-800 truncate">${escapeHtml(entidadNombre)}</span>
+              <span class="text-slate-300">•</span>
+              <span class="inline-flex items-center gap-0.5 text-slate-600 font-medium shrink-0">
+                <span class="material-symbols-outlined text-[15px] text-slate-400">location_on</span>
+                ${escapeHtml(municipio)} (Zona ${escapeHtml(zonaRadicado)})
+              </span>
+            </p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <span class="hidden sm:inline-flex items-center text-[10.5px] font-mono text-slate-400 bg-slate-50 border border-slate-200 px-2 py-0.5 rounded-md">
+            Ctrl+Enter ↵
+          </span>
+          <button class="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer" title="Cerrar ventana (Esc)" type="button" onclick="Swal.close()">
+            <span class="material-symbols-outlined text-xl">close</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- 2. LAYOUT BALANCEADO EN 2 COLUMNAS (7 : 5) -->
+      <div class="grid grid-cols-1 md:grid-cols-12 flex-1 overflow-y-auto divide-y md:divide-y-0 md:divide-x divide-slate-100 custom-scrollbar">
+
+        <!-- ================= COLUMNA IZQUIERDA: DATOS CLAVE DE LA VISITA (7 COLS) ================= -->
+        <div class="col-span-12 md:col-span-7 p-5 sm:p-6 space-y-4 bg-white overflow-y-auto custom-scrollbar">
+
+          <!-- Detalle del Servicio (Compacto y visual) -->
+          <section class="rounded-xl border border-slate-200/80 p-4 bg-slate-50/50 space-y-3 shadow-2xs">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Resumen del Servicio</span>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                  Prioridad ${escapeHtml(ticket.prioridad || 'Media')}
+                </span>
+                <span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200 font-mono">
+                  ${ptsTexto}
+                </span>
+              </div>
+            </div>
+
+            <div class="text-xs text-slate-600 space-y-1.5">
+              <span class="font-semibold text-slate-900 block text-sm leading-snug">
+                ${escapeHtml(actividadNombre)}
+              </span>
+              ${descInfoModal.causas.length ? `
+                <div class="flex items-center gap-1.5 flex-wrap pt-0.5">
+                  ${descInfoModal.causas.map(c => `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 text-amber-900 border border-amber-200 shadow-2xs">${escapeHtml(c)}</span>`).join('')}
+                </div>
+              ` : ''}
+              ${descInfoModal.observaciones ? `
+                <div class="p-2.5 rounded-lg bg-white border border-slate-200/90 text-xs text-slate-700 leading-relaxed shadow-2xs">
+                  <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wide block mb-0.5">Observación / Síntoma:</span>
+                  ${escapeHtml(descInfoModal.observaciones)}
+                </div>
+              ` : (!descInfoModal.causas.length ? `
+                <p class="leading-relaxed text-slate-600">${escapeHtml(ticket.descripcion || 'Falla o mantenimiento preventivo de conectividad.')}</p>
+              ` : '')}
+              ${ticket.contacto_telefono ? `
+                <div class="pt-1 flex items-center gap-2">
+                  <span class="text-slate-400">Contacto:</span>
+                  <button type="button" onclick="copiarTelefono_(event, '${escapeHtml(ticket.contacto_telefono)}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-slate-200 font-mono text-[10.5px] transition-all cursor-pointer shadow-2xs" title="Click para copiar teléfono">
+                    <span class="material-symbols-outlined text-[12px]">call</span><span>${escapeHtml(ticket.contacto_telefono)}</span>
+                  </button>
+                </div>
+              ` : ''}
+            </div>
+
+            <!-- Materiales Resumidos Limpios -->
+            ${htmlMaterialesModal}
+          </section>
+
+          <!-- Fecha y Horario de la Visita -->
+          <section class="space-y-3">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-[16px] text-blue-600">schedule</span>
+                Fecha y Horario de Atención
+              </label>
+              <span class="text-[11px] text-slate-400">Hora local (GMT-5)</span>
+            </div>
+
+            <!-- Selector amigable de día -->
+            <div class="grid grid-cols-3 gap-2">
+              <button class="btn-quick-day py-2 px-3 rounded-xl border border-slate-200 hover:border-slate-300 text-xs font-medium text-slate-700 text-center transition cursor-pointer" data-day="hoy" type="button">
+                Hoy
+              </button>
+              <button class="btn-quick-day py-2 px-3 rounded-xl border-2 border-blue-600 bg-blue-50/50 text-xs font-semibold text-blue-700 text-center transition cursor-pointer shadow-xs" data-day="manana" type="button">
+                Mañana <span class="text-[11px] opacity-80">(${escapeHtml(mananaHumana)})</span>
+              </button>
+              <div class="relative">
+                <input class="w-full py-1.5 px-2 text-xs font-medium border border-slate-200 rounded-xl text-slate-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 outline-none" id="progFecha" type="date" value="${defaultFecha}"/>
+              </div>
+            </div>
+
+            <!-- Turnos limpios -->
+            <div class="grid grid-cols-3 gap-2">
+              <button class="slot-pill py-2.5 px-3 rounded-xl border-2 border-blue-600 bg-blue-50/40 text-left transition cursor-pointer" data-slot="08:00" data-label="Mañana 8:00 AM" type="button">
+                <div class="text-[11px] font-medium text-blue-700 flex items-center gap-1">
+                  <span class="material-symbols-outlined text-[14px] text-amber-500">light_mode</span>
+                  Mañana
+                </div>
+                <div class="text-xs font-bold text-slate-900 mt-0.5">8:00 AM</div>
+              </button>
+              <button class="slot-pill py-2.5 px-3 rounded-xl border border-slate-200 hover:border-slate-300 bg-white text-left transition cursor-pointer" data-slot="14:00" data-label="Tarde 2:00 PM" type="button">
+                <div class="text-[11px] font-medium text-slate-500 flex items-center gap-1">
+                  <span class="material-symbols-outlined text-[14px] text-amber-600">wb_sunny</span>
+                  Tarde
+                </div>
+                <div class="text-xs font-bold text-slate-800 mt-0.5">2:00 PM</div>
+              </button>
+              <button class="slot-pill py-2.5 px-3 rounded-xl border border-slate-200 hover:border-orange-300 bg-white text-left transition cursor-pointer" data-slot="inmediato" data-label="Urgente Inmediato" type="button">
+                <div class="text-[11px] font-medium text-orange-600 flex items-center gap-1">
+                  <span class="material-symbols-outlined text-[14px] text-orange-600">bolt</span>
+                  Urgente
+                </div>
+                <div class="text-xs font-bold text-slate-800 mt-0.5">Inmediato</div>
+              </button>
+            </div>
+            <input type="hidden" id="progHora" value="${defaultHora}">
+            <input type="hidden" id="progZona" value="${escapeHtml(zonaRadicado)}">
+          </section>
+
+          <!-- Indicaciones para el Técnico -->
+          <section class="space-y-2">
+            <label class="text-xs font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1.5" for="progObservaciones">
+              <span class="material-symbols-outlined text-[16px] text-slate-500">notes</span>
+              Indicaciones de Visita
+            </label>
+            <textarea class="w-full p-2.5 text-xs text-slate-800 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition placeholder:text-slate-400 outline-none resize-none leading-relaxed" id="progObservaciones" placeholder="Agrega instrucciones especiales para la llegada del técnico..." rows="2" maxlength="500"></textarea>
+            
+            <!-- 3 sugerencias rápidas amigables -->
+            <div class="flex items-center justify-between flex-wrap gap-1 pt-0.5">
+              <div class="flex items-center gap-1.5 flex-wrap text-xs">
+                <span class="text-[11px] text-slate-400 font-medium">Sugerencias:</span>
+                <button class="btn-suggestion px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs transition cursor-pointer" type="button">
+                  + Llaves en portería
+                </button>
+                <button class="btn-suggestion px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs transition cursor-pointer" type="button">
+                  + Contactar rectora al llegar
+                </button>
+                <button class="btn-suggestion px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs transition cursor-pointer" type="button">
+                  + Requiere escalera 7m
+                </button>
+              </div>
+              <span id="progCharCount" class="text-[9.5px] font-mono text-slate-400 shrink-0">0 / 500 car.</span>
+            </div>
+          </section>
+
+        </div>
+
+        <!-- ================= COLUMNA DERECHA: ASIGNACIÓN RÁPIDA DEL TÉCNICO (5 COLS) ================= -->
+        <div class="col-span-12 md:col-span-5 p-5 sm:p-6 space-y-4 bg-slate-50/40 flex flex-col justify-between overflow-y-auto custom-scrollbar">
+          <div class="space-y-4">
+            
+            <!-- Estado de Dotación / Asignación -->
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-600">Asignar Cuadrilla</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Dotación requerida: ${personalReq} técnico${personalReq > 1 ? 's' : ''}</p>
+              </div>
+              <div class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200" id="statusBadge">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1.5" id="statusBadgeDot"></span>
+                <span id="statusBadgeText">0 asignados</span>
+              </div>
+            </div>
+
+            <!-- Buscador Rápido -->
+            <div class="relative">
+              <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                <span class="material-symbols-outlined text-[17px]">search</span>
+              </span>
+              <input class="w-full h-9 pl-9 pr-3 text-xs bg-white border border-slate-200 rounded-xl text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition shadow-2xs" id="progSearchTec" placeholder="Buscar por nombre o especialidad..." type="text"/>
+            </div>
+
+            <!-- Sección: Técnico sugerido en la zona (Destacado) -->
+            <div class="space-y-1.5" id="suggestedTechSection">
+              <div class="flex items-center justify-between text-xs text-slate-500">
+                <span class="font-medium flex items-center gap-1">
+                  <span class="material-symbols-outlined text-[15px] text-emerald-600">verified</span>
+                  <span id="labelSuggestedZone">Sugerido en ${escapeHtml(zonaSeleccionada)}</span>
+                </span>
+                <span class="text-[11px] text-emerald-600 font-medium bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200/80" id="badgeSuggestedEnZona">En Zona</span>
+              </div>
+
+              <!-- Tarjeta Técnico Sugerido Seleccionado -->
+              <div class="group relative rounded-xl border-2 border-blue-600 bg-white p-3.5 shadow-sm transition hover:shadow cursor-pointer select-none" id="techCardMain" data-id="${sugerido ? escapeHtml(sugerido.tecnico_id) : ''}">
+                <div class="flex items-start justify-between gap-3">
+                  <div class="flex items-center gap-3 min-w-0 flex-1">
+                    <div class="w-10 h-10 rounded-xl bg-slate-900 text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-xs" id="mainTechAvatar">
+                      ${escapeHtml(iniSugerido)}
+                    </div>
+                    <div class="min-w-0 flex-1">
+                      <h4 class="text-xs font-bold text-slate-900 truncate" id="mainTechName">${escapeHtml(nomSugerido)}</h4>
+                      <div class="flex items-center gap-1 text-[11px] text-slate-500 mt-0.5 truncate">
+                        <span class="text-blue-600 font-medium truncate" id="mainTechRole">${escapeHtml(sugerido?.especialidad || 'Especialista en Campo')}</span>
+                        <span>•</span>
+                        <span class="text-slate-400 font-mono shrink-0" id="mainTechId">${sugerido ? escapeHtml(sugerido.tecnico_id) : '—'}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <!-- Check Indicator / Button -->
+                  <button class="h-8 px-2.5 rounded-lg text-xs font-semibold bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 transition flex items-center gap-1 shrink-0 cursor-pointer" id="btnToggleMainTech" type="button">
+                    <span class="material-symbols-outlined text-[16px]" id="mainTechCheckIcon">check</span>
+                    <span id="mainTechBtnLabel">Asignado</span>
+                  </button>
+                </div>
+                <div class="mt-2.5 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+                  <span class="flex items-center gap-1 text-emerald-600 font-medium">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> <span id="mainTechAvailability">Disponible para atención</span>
+                  </span>
+                  <span id="mainTechExtraInfo" class="font-mono text-slate-400">
+                    ${sugerido?.telefono ? `
+                      <span class="inline-flex items-center gap-0.5 text-slate-600" onclick="copiarTelefono_(event, '${escapeHtml(sugerido.telefono)}')">
+                        <span class="material-symbols-outlined text-[11px]">call</span>${escapeHtml(sugerido.telefono)}
+                      </span>
+                    ` : '5.0 ★'}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Opción limpia para ver otros técnicos disponibles sin saturar -->
+            <div class="pt-1">
+              <button class="w-full py-2 px-3 text-xs font-medium text-slate-600 hover:text-slate-900 bg-white hover:bg-slate-100 rounded-xl border border-slate-200 transition flex items-center justify-between cursor-pointer" id="btnToggleOtherTechs" type="button">
+                <span class="flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-[16px] text-slate-400">group</span>
+                  <span id="labelOtherTechsCount">Ver otros técnicos disponibles (${otrosTecs.length})</span>
+                </span>
+                <span class="material-symbols-outlined text-[16px] text-slate-400" id="otherTechsChevron">expand_more</span>
+              </button>
+
+              <!-- Lista desplegable secundaria de técnicos -->
+              <div class="hidden mt-2 space-y-1.5 max-h-60 overflow-y-auto pr-1 custom-scrollbar" id="otherTechsList">
+                <!-- Se inyecta dinámicamente -->
+              </div>
+            </div>
+
+          </div>
+
+        </div>
+
+      </div>
+
+      <!-- 3. FOOTER FUNCIONAL -->
+      <footer class="px-5 sm:px-6 py-4 bg-slate-50 border-t border-slate-200/80 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
+        <!-- Indicador sutil de resumen -->
+        <div class="flex items-center gap-2 text-xs text-slate-600 w-full sm:w-auto">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0" id="footerDot"></span>
+          <span id="footerSummary">
+            Programado para: <strong class="text-slate-900 font-semibold">Mañana 8:00 AM</strong> con <strong class="text-slate-900 font-semibold">${escapeHtml(nomSugerido)}</strong>
+          </span>
+        </div>
+
+        <!-- Botones de Acción -->
+        <div class="flex items-center gap-3 w-full sm:w-auto justify-end">
+          <button class="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-200/60 transition cursor-pointer" type="button" onclick="Swal.close()">
+            Cancelar
+          </button>
+          ${(String(ticket.estado || '').trim().toUpperCase() === 'AUDITAR') ? `
+            <button class="px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-purple-700 opacity-60 cursor-not-allowed flex items-center gap-2" id="progBtnSubmit" type="button" disabled title="Bloqueado: La orden está en Auditoría y no puede programarse.">
+              <span class="material-symbols-outlined text-[16px]">lock</span>
+              <span id="progBtnSubmitText">Bloqueado en Auditoría</span>
+            </button>
+          ` : `
+            <button class="px-6 py-2.5 rounded-xl text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 shadow-sm hover:shadow transition flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed" id="progBtnSubmit" type="button">
+              <span id="progBtnSubmitText">Confirmar y Notificar Cuadrilla</span>
+              <span class="material-symbols-outlined text-[16px] text-[#FF5E14]">arrow_forward</span>
+            </button>
+          `}
+        </div>
+      </footer>
+
+    </div>
+  `;
+}
+
+window.generarHtmlMaterialesModal_ = generarHtmlMaterialesModal_;
+window.generarOpcionesZonasHtml_ = generarOpcionesZonasHtml_;
+window.renderizarModalProgramarHtml = renderizarModalProgramarHtml;
+</script>
+
+<!-- ===== MÓDULO CONSOLIDADO: Views_Programacion_ModalAsignar.html ===== -->
+<script>
+/**
+ * Views_Programacion_ModalAsignar.html — Controlador del modal de asignación y despacho operativo Bento 7:5.
+ * Basado en la plantilla canónica optimizada OCA TICS Suite (Despachar Orden).
+ * Módulo desacoplado de Views_Programacion (SRP).
+ */
+async function abrirModalProgramar(ticketParam) {
+  let ticket = null;
+  let tId = '';
+  let dHistorial = [];
+
+  if (ticketParam && typeof ticketParam === 'object') {
+    ticket = ticketParam;
+    tId = ticket.ticket_id;
+  } else if (typeof ticketParam === 'string') {
+    tId = ticketParam;
+    if (typeof dashboardTicketsState !== 'undefined' && Array.isArray(dashboardTicketsState.ticketsActuales)) {
+      ticket = dashboardTicketsState.ticketsActuales.find(x => String(x.ticket_id) === String(tId));
+    }
+  }
+
+  if (!ticket || !ticket.actividad_nombre || !ticket.entidad_nombre) {
+    carga(true, 'Consultando orden y cuadrillas...');
+    try {
+      const d = await api('detalleTicket', tId);
+      if (d && d.ticket) {
+        ticket = d.ticket;
+        dHistorial = d.historial || [];
+      }
+    } catch (e) {
+      console.error('Error cargando ticket:', e);
+    } finally {
+      carga(false);
+    }
+  }
+
+  if (!ticket) {
+    Swal.fire('Error', 'No se pudo cargar la información de la orden.', 'error');
+    return;
+  }
+
+  const estNormTicket = String(ticket.estado || '').trim().toUpperCase();
+  if (estNormTicket === 'AUDITAR') {
+    Swal.fire({
+      icon: 'warning',
+      title: 'Orden en Auditoría',
+      html: `
+        <div class="text-xs text-slate-600 text-left leading-relaxed">
+          La orden <b class="font-mono text-slate-900">${escapeHtml(ticket.ticket_id)}</b> ya fue ejecutada en campo y se encuentra actualmente en <b>revisión de auditoría</b>.<br><br>
+          <div class="p-2.5 rounded-lg bg-purple-50 border border-purple-200 text-purple-900 text-[11.5px]">
+            <b>Regla Operativa TeleOps:</b> No se permite despachar ni programar cuadrillas para tickets en auditoría. Si se requiere una nueva visita técnica, el supervisor debe <b>Rechazar</b> la orden desde el módulo de <b>Auditoría & Cierres</b> hacia <em>Pendiente de Reprogramación</em>.
+          </div>
+        </div>
+      `,
+      confirmButtonText: 'Entendido',
+      confirmButtonColor: '#7e22ce'
+    });
+    return;
+  }
+
+  // Asegurar catálogo de técnicos en memoria
+  let tecs = (typeof estado !== 'undefined' && estado.catalogos?.tecnicos?.length) ? estado.catalogos.tecnicos : null;
+  if (!tecs) {
+    try {
+      const resTecs = await api('obtenerCatalogo', 'tecnicos');
+      if (Array.isArray(resTecs) && resTecs.length) {
+        if (!estado.catalogos) estado.catalogos = {};
+        estado.catalogos.tecnicos = resTecs;
+        tecs = resTecs;
+      }
+    } catch (e) {
+      console.error('Error cargando técnicos:', e);
+    }
+  }
+  tecs = Array.isArray(tecs) ? tecs : [];
+
+  const rawEntNom = String(ticket.entidad_nombre || ticket.nombre_entidad || 'Entidad sin nombre').trim();
+  const entidadNombre = typeof sanearNombreEntidad_ === 'function' ? sanearNombreEntidad_(rawEntNom, ticket) : rawEntNom;
+  const actividadNombre = String(ticket.actividad_nombre || ticket.nombre_actividad || 'Actividad General').trim();
+  const municipio = String(ticket.direccion_servicio || ticket.municipio || 'Sin municipio').trim();
+  const zonaRadicado = String(ticket.zona || ticket.zona_sede || 'BUCARAMANGA').trim();
+  const personalReq = Math.max(1, Number(ticket.personal_requerido || ticket.tecnicos_requeridos || 1));
+  const puntosKPI = ticket.puntos_otorgados || ticket.puntos || 3;
+
+  const antiguedadModal = (typeof calcularAntiguedadTicket_ === 'function')
+    ? calcularAntiguedadTicket_(ticket.fecha_creacion)
+    : { badgeHtml: '', textoTiempo: '' };
+
+  const hoyDate = new Date();
+  const p2 = n => String(n).padStart(2, '0');
+  const hoyISO = `${hoyDate.getFullYear()}-${p2(hoyDate.getMonth() + 1)}-${p2(hoyDate.getDate())}`;
+
+  const mananaDate = new Date(Date.now() + 86400000);
+  const mananaISO = `${mananaDate.getFullYear()}-${p2(mananaDate.getMonth() + 1)}-${p2(mananaDate.getDate())}`;
+  const meses = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+  const mananaHumana = `${mananaDate.getDate()} ${meses[mananaDate.getMonth()]}`;
+
+  const fnSF = window.sanearFechaProgUI_ || window.sanearFechaUI_ || (f => String(f || ''));
+  const fnSH = window.sanearHoraProgUI_ || window.sanearHoraUI_ || (h => String(h || ''));
+  const defaultFecha = fnSF(ticket.fecha_programada) || mananaISO;
+  const defaultHora = fnSH(ticket.hora_programada) || '08:00';
+
+  // Zonas únicas
+  const zonasSet = new Set(['BUCARAMANGA', 'FLORIDABLANCA', 'PIEDECUESTA', 'BARBOSA', 'SAN GIL', 'CIMITARRA', 'MALAGA', 'NORTE', 'SUR', 'CENTRO']);
+  if (zonaRadicado && zonaRadicado !== 'Sin Zona') zonasSet.add(zonaRadicado.toUpperCase());
+  tecs.forEach(t => {
+    const z = String(t.zona_cobertura || t.zona || '').trim().toUpperCase();
+    if (z) zonasSet.add(z);
+  });
+  const listaZonas = Array.from(zonasSet).sort();
+  const htmlMaterialesModal = (typeof generarHtmlMaterialesModal_ === 'function') ? generarHtmlMaterialesModal_(ticket) : '';
+  const opcionesZonasHtml = (typeof generarOpcionesZonasHtml_ === 'function') ? generarOpcionesZonasHtml_(listaZonas, zonaRadicado) : '';
+
+  const normZ = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const esTecEnZona = (t, zSel) => {
+    const zsNorm = normZ(zSel);
+    if (!zsNorm || zsNorm === 'sin zona' || zsNorm === 'general' || zsNorm === 'interna') return true;
+    const ztNorm = normZ(t.zona_cobertura || t.zona);
+    return ztNorm ? (ztNorm.includes(zsNorm) || zsNorm.includes(ztNorm)) : false;
+  };
+  const obtenerIniciales = (nom) => {
+    const p = String(nom || '').trim().split(/\s+/).filter(Boolean);
+    return !p.length ? 'TC' : (p.length === 1 ? p[0].slice(0, 2).toUpperCase() : (p[0][0] + p[1][0]).toUpperCase());
+  };
+
+  let zonaSeleccionada = zonaRadicado || 'BUCARAMANGA';
+
+  // Técnicos preseleccionados
+  const selectedTecIds = new Set();
+  if (ticket.tecnico_id) {
+    String(ticket.tecnico_id).split(/[\n,;]+/).forEach(id => { if (id.trim()) selectedTecIds.add(id.trim()); });
+  }
+  if (Array.isArray(dHistorial)) {
+    dHistorial.forEach(h => {
+      if (h.tecnico_id && h.estado_visita !== 'Cancelado') selectedTecIds.add(String(h.tecnico_id).trim());
+    });
+  }
+
+  // Determinar técnico sugerido
+  let sugerido = null;
+  if (selectedTecIds.size > 0) {
+    const primerId = Array.from(selectedTecIds)[0];
+    sugerido = tecs.find(t => String(t.tecnico_id) === String(primerId));
+  }
+  if (!sugerido) {
+    sugerido = tecs.find(t => esTecEnZona(t, zonaRadicado)) || tecs[0] || null;
+  }
+  if (sugerido && selectedTecIds.size === 0) {
+    selectedTecIds.add(String(sugerido.tecnico_id));
+  }
+
+  const otrosTecs = tecs.filter(t => !sugerido || String(t.tecnico_id) !== String(sugerido.tecnico_id));
+
+  const modalHtml = renderizarModalProgramarHtml({
+    tId, ticket, entidadNombre, actividadNombre, municipio, zonaRadicado, personalReq,
+    antiguedadModal, defaultFecha, defaultHora, opcionesZonasHtml, htmlMaterialesModal,
+    zonaSeleccionada, puntosKPI, sugerido, otrosTecs, mananaHumana
+  });
+
+  await Swal.fire({
+    html: modalHtml,
+    width: 'min(96vw, 980px)',
+    padding: 0,
+    background: '#ffffff',
+    showConfirmButton: false,
+    showCancelButton: false,
+    customClass: {
+      popup: 'teleops-bento-dispatch-modal !p-0 !rounded-2xl !border-0 !shadow-2xl overflow-hidden w-full max-w-4xl mx-auto',
+      htmlContainer: '!m-0 !p-0 w-full'
+    },
+    didOpen: (popup) => {
+      const inputFecha = popup.querySelector('#progFecha');
+      const inputHora = popup.querySelector('#progHora');
+      const selectZona = popup.querySelector('#progZona');
+      const zonaHelper = popup.querySelector('#progZonaHelper');
+      const textareaObs = popup.querySelector('#progObservaciones');
+      const charCountEl = popup.querySelector('#progCharCount');
+      const btnVoz = popup.querySelector('#progBtnVoz');
+      const btnVozTxt = popup.querySelector('#progBtnVozTxt');
+
+      const toggleMaterialsBtn = popup.querySelector('#toggleMaterialsBtn');
+      const materialsFullList = popup.querySelector('#materialsFullList');
+      const toggleIcon = popup.querySelector('#toggleIcon');
+      const toggleMaterialsBtnTxt = popup.querySelector('#toggleMaterialsBtnTxt');
+
+      const statusBadge = popup.querySelector('#statusBadge');
+      const statusBadgeDot = popup.querySelector('#statusBadgeDot');
+      const statusBadgeText = popup.querySelector('#statusBadgeText');
+      const inputSearchTec = popup.querySelector('#progSearchTec');
+
+      const techCardMain = popup.querySelector('#techCardMain');
+      const btnToggleMainTech = popup.querySelector('#btnToggleMainTech');
+      const mainTechCheckIcon = popup.querySelector('#mainTechCheckIcon');
+      const mainTechBtnLabel = popup.querySelector('#mainTechBtnLabel');
+      const badgeSuggestedEnZona = popup.querySelector('#badgeSuggestedEnZona');
+      const labelSuggestedZone = popup.querySelector('#labelSuggestedZone');
+      const mainTechAvailability = popup.querySelector('#mainTechAvailability');
+
+      const btnToggleOtherTechs = popup.querySelector('#btnToggleOtherTechs');
+      const otherTechsList = popup.querySelector('#otherTechsList');
+      const otherTechsChevron = popup.querySelector('#otherTechsChevron');
+      const labelOtherTechsCount = popup.querySelector('#labelOtherTechsCount');
+
+      const footerDot = popup.querySelector('#footerDot');
+      const footerSummary = popup.querySelector('#footerSummary');
+      const btnSubmit = popup.querySelector('#progBtnSubmit');
+      const btnSubmitText = popup.querySelector('#progBtnSubmitText');
+
+      let selectedDayText = defaultFecha === hoyISO ? 'Hoy' : (defaultFecha === mananaISO ? 'Mañana' : defaultFecha);
+      let selectedSlotText = defaultHora === '14:00' ? '2:00 PM' : (defaultHora === '08:00' ? '8:00 AM' : defaultHora);
+      let queryBusqueda = '';
+
+      // 1. Toggle Materiales
+      if (toggleMaterialsBtn && materialsFullList) {
+        toggleMaterialsBtn.onclick = () => {
+          const isHidden = materialsFullList.classList.contains('hidden');
+          if (isHidden) {
+            materialsFullList.classList.remove('hidden');
+            if (toggleIcon) toggleIcon.textContent = 'expand_less';
+            if (toggleMaterialsBtnTxt) toggleMaterialsBtnTxt.textContent = 'Ocultar detalle';
+          } else {
+            materialsFullList.classList.add('hidden');
+            if (toggleIcon) toggleIcon.textContent = 'expand_more';
+            if (toggleMaterialsBtnTxt) toggleMaterialsBtnTxt.textContent = `Ver los ${materialsFullList.children.length} ítems`;
+          }
+        };
+      }
+
+      // 2. Selector de Día
+      const dayButtons = popup.querySelectorAll('.btn-quick-day');
+      dayButtons.forEach(btn => {
+        btn.onclick = () => {
+          dayButtons.forEach(b => {
+            b.className = 'btn-quick-day py-2 px-3 rounded-xl border border-slate-200 hover:border-slate-300 text-xs font-medium text-slate-700 text-center transition cursor-pointer';
+          });
+          btn.className = 'btn-quick-day py-2 px-3 rounded-xl border-2 border-blue-600 bg-blue-50/50 text-xs font-semibold text-blue-700 text-center transition cursor-pointer shadow-xs';
+          const day = btn.getAttribute('data-day');
+          if (day === 'hoy') {
+            inputFecha.value = hoyISO;
+            selectedDayText = 'Hoy';
+          } else {
+            inputFecha.value = mananaISO;
+            selectedDayText = 'Mañana';
+          }
+          if (mainTechAvailability) {
+            mainTechAvailability.textContent = `Disponible para ${selectedDayText.toLowerCase()}`;
+          }
+          actualizarResumen();
+        };
+      });
+
+      if (inputFecha) {
+        inputFecha.onchange = () => {
+          dayButtons.forEach(b => {
+            b.className = 'btn-quick-day py-2 px-3 rounded-xl border border-slate-200 hover:border-slate-300 text-xs font-medium text-slate-700 text-center transition cursor-pointer';
+          });
+          if (inputFecha.value === hoyISO) {
+            const b = popup.querySelector('.btn-quick-day[data-day="hoy"]');
+            if (b) b.className = 'btn-quick-day py-2 px-3 rounded-xl border-2 border-blue-600 bg-blue-50/50 text-xs font-semibold text-blue-700 text-center transition cursor-pointer shadow-xs';
+            selectedDayText = 'Hoy';
+          } else if (inputFecha.value === mananaISO) {
+            const b = popup.querySelector('.btn-quick-day[data-day="manana"]');
+            if (b) b.className = 'btn-quick-day py-2 px-3 rounded-xl border-2 border-blue-600 bg-blue-50/50 text-xs font-semibold text-blue-700 text-center transition cursor-pointer shadow-xs';
+            selectedDayText = 'Mañana';
+          } else {
+            selectedDayText = inputFecha.value;
+          }
+          if (mainTechAvailability) {
+            mainTechAvailability.textContent = `Disponible para ${selectedDayText}`;
+          }
+          actualizarResumen();
+        };
+      }
+
+      // 3. Selector de Horario (Slot)
+      const slotButtons = popup.querySelectorAll('.slot-pill');
+      slotButtons.forEach(btn => {
+        btn.onclick = () => {
+          slotButtons.forEach(b => {
+            b.classList.remove('border-2', 'border-blue-600', 'bg-blue-50/40');
+            b.classList.add('border', 'border-slate-200', 'bg-white');
+          });
+          btn.classList.remove('border', 'border-slate-200', 'bg-white');
+          btn.classList.add('border-2', 'border-blue-600', 'bg-blue-50/40');
+
+          const slot = btn.getAttribute('data-slot');
+          selectedSlotText = btn.getAttribute('data-label') || slot;
+          if (slot === 'inmediato') {
+            const now = new Date();
+            inputHora.value = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+          } else {
+            inputHora.value = slot;
+          }
+          actualizarResumen();
+        };
+      });
+
+      // 4. Indicaciones Rápidas
+      popup.querySelectorAll('.btn-suggestion').forEach(btn => {
+        btn.onclick = () => {
+          const txt = btn.textContent.replace(/^\+\s*/, '').trim();
+          const prev = textareaObs.value.trim();
+          textareaObs.value = !prev ? txt : (prev.includes(txt) ? prev : prev + ' · ' + txt);
+          if (charCountEl) charCountEl.textContent = `${textareaObs.value.length} / 500 car.`;
+          textareaObs.focus();
+        };
+      });
+      if (textareaObs && charCountEl) {
+        textareaObs.oninput = () => { charCountEl.textContent = `${textareaObs.value.length} / 500 car.`; };
+      }
+
+      // 5. Dictado por voz
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (SpeechRec && btnVoz) {
+        btnVoz.onclick = () => {
+          try {
+            const rec = new SpeechRec();
+            rec.lang = 'es-CO';
+            if (btnVozTxt) btnVozTxt.textContent = 'Escuchando...';
+            btnVoz.classList.add('text-rose-600');
+            rec.onresult = ev => {
+              const res = ev.results[0][0].transcript;
+              const prev = textareaObs.value.trim();
+              textareaObs.value = prev ? (prev + ' ' + res) : res;
+              if (charCountEl) charCountEl.textContent = `${textareaObs.value.length} / 500 car.`;
+            };
+            rec.onend = () => { if (btnVozTxt) btnVozTxt.textContent = 'Dictar'; btnVoz.classList.remove('text-rose-600'); };
+            rec.onerror = () => { if (btnVozTxt) btnVozTxt.textContent = 'Dictar'; btnVoz.classList.remove('text-rose-600'); };
+            rec.start();
+          } catch (e) { console.warn('Voice error:', e); }
+        };
+      } else if (btnVoz) {
+        btnVoz.style.display = 'none';
+      }
+
+      // 6. Asignación y Dotación UI
+      function actualizarDotacionYEstado() {
+        const c = selectedTecIds.size;
+        let badgeCls, dotCls, badgeTxt, fDotCls, canSubmit;
+
+        if (c === personalReq) {
+          badgeCls = 'bg-emerald-50 text-emerald-700 border-emerald-200';
+          dotCls = 'bg-emerald-500';
+          badgeTxt = c === 1 ? '1 técnico asignado' : `${c} asignados (Completo)`;
+          fDotCls = 'bg-emerald-500';
+          canSubmit = true;
+        } else if (c > personalReq) {
+          badgeCls = 'bg-indigo-50 text-indigo-700 border-indigo-200';
+          dotCls = 'bg-indigo-500';
+          badgeTxt = `${c} asignados (+${c - personalReq} Refuerzo)`;
+          fDotCls = 'bg-indigo-500';
+          canSubmit = true;
+        } else if (c === 0) {
+          badgeCls = 'bg-rose-50 text-rose-700 border-rose-200';
+          dotCls = 'bg-rose-500';
+          badgeTxt = 'Sin técnico asignado';
+          fDotCls = 'bg-rose-500';
+          canSubmit = false;
+        } else {
+          badgeCls = 'bg-amber-50 text-amber-700 border-amber-200';
+          dotCls = 'bg-amber-500';
+          badgeTxt = `${c} de ${personalReq} asignados`;
+          fDotCls = 'bg-amber-500';
+          canSubmit = true;
+        }
+
+        if (statusBadge) statusBadge.className = `inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border ${badgeCls}`;
+        if (statusBadgeDot) statusBadgeDot.className = `w-1.5 h-1.5 rounded-full mr-1.5 ${dotCls}`;
+        if (statusBadgeText) statusBadgeText.textContent = badgeTxt;
+        if (footerDot) footerDot.className = `w-2 h-2 rounded-full shrink-0 ${fDotCls}`;
+
+        if (btnSubmit) {
+          btnSubmit.disabled = !canSubmit;
+          btnSubmit.classList.toggle('opacity-50', !canSubmit);
+          btnSubmit.classList.toggle('cursor-not-allowed', !canSubmit);
+        }
+
+        actualizarCardSugeridoUI();
+        actualizarResumen();
+      }
+
+      function actualizarCardSugeridoUI() {
+        if (!sugerido || !techCardMain) return;
+        const isSelected = selectedTecIds.has(String(sugerido.tecnico_id));
+        const esZona = esTecEnZona(sugerido, zonaSeleccionada);
+
+        if (isSelected) {
+          techCardMain.className = 'group relative rounded-xl border-2 border-blue-600 bg-white p-3.5 shadow-sm transition hover:shadow cursor-pointer select-none';
+          if (btnToggleMainTech) {
+            btnToggleMainTech.className = 'h-8 px-2.5 rounded-lg text-xs font-semibold bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 transition flex items-center gap-1 shrink-0 cursor-pointer';
+          }
+          if (mainTechCheckIcon) mainTechCheckIcon.textContent = 'check';
+          if (mainTechBtnLabel) mainTechBtnLabel.textContent = 'Asignado';
+        } else {
+          techCardMain.className = 'group relative rounded-xl border border-slate-200 bg-white p-3.5 transition hover:border-slate-300 cursor-pointer select-none';
+          if (btnToggleMainTech) {
+            btnToggleMainTech.className = 'h-8 px-2.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-blue-50 hover:text-blue-700 border border-slate-200 transition flex items-center gap-1 shrink-0 cursor-pointer';
+          }
+          if (mainTechCheckIcon) mainTechCheckIcon.textContent = 'add';
+          if (mainTechBtnLabel) mainTechBtnLabel.textContent = 'Seleccionar';
+        }
+
+        if (badgeSuggestedEnZona) {
+          badgeSuggestedEnZona.className = esZona
+            ? 'text-[11px] text-emerald-600 font-medium bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200/80'
+            : 'text-[11px] text-amber-600 font-medium bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200/80';
+          badgeSuggestedEnZona.textContent = esZona ? 'En Zona' : (sugerido.zona_cobertura || sugerido.zona || 'Otra Zona');
+        }
+      }
+
+      function renderizarOtrosTecnicos() {
+        if (!otherTechsList) return;
+        const q = normZ(queryBusqueda);
+        const palabras = q.split(/\s+/).filter(Boolean);
+
+        const tecsFiltrados = tecs.filter(t => {
+          if (sugerido && String(t.tecnico_id) === String(sugerido.tecnico_id)) return false;
+          if (!palabras.length) return true;
+          const texto = normZ(`${t.tecnico_id} ${t.nombre} ${t.especialidad || ''} ${t.zona_cobertura || t.zona || ''}`);
+          return palabras.every(p => texto.includes(p));
+        });
+
+        if (labelOtherTechsCount) {
+          labelOtherTechsCount.textContent = `Ver otros técnicos disponibles (${tecsFiltrados.length})`;
+        }
+
+        if (!tecsFiltrados.length) {
+          otherTechsList.innerHTML = '<div class="p-3 text-center text-xs text-slate-400 italic bg-white rounded-xl border border-dashed border-slate-200">No hay otros técnicos disponibles.</div>';
+          return;
+        }
+
+        otherTechsList.innerHTML = tecsFiltrados.map(t => {
+          const isSel = selectedTecIds.has(String(t.tecnico_id));
+          const ini = obtenerIniciales(t.nombre);
+          const zt = String(t.zona_cobertura || t.zona || 'Sin Zona').trim();
+          const esZona = esTecEnZona(t, zonaSeleccionada);
+
+          return `
+            <div class="tech-item-alt flex items-center justify-between p-2.5 rounded-xl border ${isSel ? 'border-blue-400 bg-blue-50/50 shadow-2xs' : 'border-slate-200 bg-white hover:border-slate-300'} transition cursor-pointer select-none text-xs" data-id="${escapeHtml(t.tecnico_id)}">
+              <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                <div class="w-8 h-8 rounded-lg ${isSel ? 'bg-blue-600 text-white' : 'bg-slate-200 text-slate-700'} font-semibold text-xs flex items-center justify-center shrink-0">
+                  ${escapeHtml(ini)}
+                </div>
+                <div class="min-w-0 flex-1">
+                  <div class="font-bold text-slate-800 truncate">${escapeHtml(t.nombre)}</div>
+                  <div class="text-[11px] text-slate-500 flex items-center gap-1 truncate">
+                    <span class="truncate">${escapeHtml(t.especialidad || 'Técnico')}</span>
+                    <span>·</span>
+                    <span class="${esZona ? 'text-emerald-700 font-medium' : 'text-slate-400'} truncate">${escapeHtml(zt)}</span>
+                  </div>
+                </div>
+              </div>
+              <button class="btn-select-alt text-[11px] font-semibold px-2.5 py-1 rounded-lg border transition shrink-0 ml-2 ${isSel ? 'bg-blue-600 text-white border-blue-600' : 'bg-slate-50 text-slate-600 hover:text-blue-600 border-slate-200 hover:bg-blue-50 hover:border-blue-200'}" type="button">
+                ${isSel ? '<span class="material-symbols-outlined text-[13px] mr-0.5 align-middle">check</span> Elegido' : 'Elegir'}
+              </button>
+            </div>
+          `;
+        }).join('');
+
+        otherTechsList.querySelectorAll('.tech-item-alt').forEach(item => {
+          item.onclick = () => {
+            const id = String(item.getAttribute('data-id'));
+            if (selectedTecIds.has(id)) {
+              selectedTecIds.delete(id);
+            } else {
+              selectedTecIds.add(id);
+            }
+            renderizarOtrosTecnicos();
+            actualizarDotacionYEstado();
+          };
+        });
+      }
+
+      // Eventos técnico sugerido
+      if (techCardMain) {
+        techCardMain.onclick = (e) => {
+          if (!sugerido) return;
+          const id = String(sugerido.tecnico_id);
+          if (selectedTecIds.has(id)) {
+            selectedTecIds.delete(id);
+          } else {
+            selectedTecIds.add(id);
+          }
+          actualizarDotacionYEstado();
+        };
+      }
+      if (btnToggleMainTech) {
+        btnToggleMainTech.onclick = (e) => {
+          e.stopPropagation();
+          if (!sugerido) return;
+          const id = String(sugerido.tecnico_id);
+          if (selectedTecIds.has(id)) {
+            selectedTecIds.delete(id);
+          } else {
+            selectedTecIds.add(id);
+          }
+          actualizarDotacionYEstado();
+        };
+      }
+
+      // Desplegable de otros técnicos
+      if (btnToggleOtherTechs && otherTechsList && otherTechsChevron) {
+        btnToggleOtherTechs.onclick = () => {
+          const isHidden = otherTechsList.classList.contains('hidden');
+          if (isHidden) {
+            otherTechsList.classList.remove('hidden');
+            otherTechsChevron.textContent = 'expand_less';
+          } else {
+            otherTechsList.classList.add('hidden');
+            otherTechsChevron.textContent = 'expand_more';
+          }
+        };
+      }
+
+      // Buscador de técnicos
+      if (inputSearchTec) {
+        inputSearchTec.oninput = () => {
+          queryBusqueda = inputSearchTec.value.trim();
+          const q = normZ(queryBusqueda);
+          // Filtrar tarjeta principal
+          if (techCardMain && sugerido) {
+            const matchSugerido = !q || normZ(`${sugerido.tecnico_id} ${sugerido.nombre} ${sugerido.especialidad || ''}`).includes(q);
+            const parentSection = popup.querySelector('#suggestedTechSection');
+            if (parentSection) parentSection.style.display = matchSugerido ? 'block' : 'none';
+          }
+          // Abrir automáticamente la lista de otros si hay búsqueda activa
+          if (q.length > 0 && otherTechsList && otherTechsList.classList.contains('hidden')) {
+            otherTechsList.classList.remove('hidden');
+            if (otherTechsChevron) otherTechsChevron.textContent = 'expand_less';
+          }
+          renderizarOtrosTecnicos();
+        };
+      }
+
+      // Selector de Zona (si existiera selector dinámico)
+      if (selectZona && selectZona.tagName === 'SELECT') {
+        selectZona.onchange = () => {
+          zonaSeleccionada = selectZona.value;
+          if (labelSuggestedZone) labelSuggestedZone.textContent = `Sugerido en ${zonaSeleccionada}`;
+          actualizarDotacionYEstado();
+          renderizarOtrosTecnicos();
+        };
+      }
+
+      // 7. Resumen dinámico del Footer
+      function actualizarResumen() {
+        if (!footerSummary) return;
+        if (!selectedTecIds.size) {
+          footerSummary.innerHTML = `<span class="text-amber-600 font-medium">Seleccione al menos un técnico para despachar</span>`;
+          return;
+        }
+
+        const tecsAsignados = Array.from(selectedTecIds)
+          .map(id => tecs.find(t => String(t.tecnico_id) === String(id)))
+          .filter(Boolean);
+
+        const nombresStr = tecsAsignados.map(t => escapeHtml(t.nombre)).join(', ');
+        footerSummary.innerHTML = `Programado para: <strong class="text-slate-900 font-semibold">${escapeHtml(selectedDayText)} ${escapeHtml(selectedSlotText)}</strong> con <strong class="text-slate-900 font-semibold">${nombresStr || 'Cuadrilla'}</strong>`;
+      }
+
+      // Atajo Ctrl+Enter
+      popup.addEventListener('keydown', e => {
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+          e.preventDefault();
+          if (btnSubmit && !btnSubmit.disabled) btnSubmit.click();
+        }
+      });
+
+      // Submit
+      if (btnSubmit) {
+        btnSubmit.onclick = async () => {
+          const fecha = inputFecha.value;
+          const hora = inputHora.value;
+          const observacion = textareaObs.value.trim();
+          const zona = selectZona.value;
+
+          if (!fecha || !hora || !selectedTecIds.size) {
+            Swal.showValidationMessage('Fecha, hora y al menos un técnico son obligatorios.');
+            return;
+          }
+
+          btnSubmit.disabled = true;
+          if (btnSubmitText) btnSubmitText.textContent = 'Guardando Despacho...';
+
+          // 1. Cierre optimista inmediato (< 10 ms)
+          Swal.close();
+
+          const primerTec = otrosTecs.find(x => selectedTecIds.has(String(x.tecnico_id || x.id)));
+          const primerTecNom = primerTec ? (primerTec.nombre || primerTec.tecnico_nombre) : (sugerido ? sugerido.nombre : 'Cuadrilla');
+
+          // 2. Mutación local optimista en memoria
+          ticket.estado = 'Programado';
+          ticket.tecnico_asignado = primerTecNom;
+          ticket.fecha_programada = fecha;
+          ticket.hora_programada = hora;
+
+          // Refrescar tarjetas de la vista actual en memoria (< 5 ms)
+          if (typeof renderizarVistaTickets_ === 'function') {
+            const esAdmin = !!(typeof estado !== 'undefined' && estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol === 'ADMIN');
+            renderizarVistaTickets_(esAdmin);
+          }
+
+          if (typeof mostrarToast_ === 'function') {
+            mostrarToast_('🚀 Orden ' + ticket.ticket_id + ' despachada a ' + primerTecNom);
+          }
+
+          // 3. Sincronización en segundo plano con Google Sheets
+          (async () => {
+            try {
+              const payload = {
+                ticketId: ticket.ticket_id,
+                fecha,
+                hora,
+                observacion,
+                zona,
+                tecnicoIds: Array.from(selectedTecIds)
+              };
+              const res = await api('programarTicket', payload);
+              if (res?.advertenciasFueraZona?.length > 0) {
+                if (typeof mostrarToast_ === 'function') {
+                  mostrarToast_('⚠️ Nota de zona: ' + res.advertenciasFueraZona.join(', '));
+                }
+              } else {
+                if (typeof mostrarToast_ === 'function') {
+                  mostrarToast_('✓ Despacho de ' + ticket.ticket_id + ' confirmado en Sheets');
+                }
+              }
+            } catch (errProg) {
+              console.error('Error background programarTicket:', errProg);
+              if (typeof mostrarToast_ === 'function') {
+                mostrarToast_('⚠️ Error al guardar programación: ' + (errProg.message || errProg));
+              }
+            }
+          })();
+        };
+      }
+
+      // Inicialización
+      actualizarDotacionYEstado();
+      renderizarOtrosTecnicos();
+    }
+  });
+}
+
+window.abrirModalProgramar = abrirModalProgramar;
+</script>
+
+<!-- ===== MÓDULO CONSOLIDADO: Views_Programacion_Bitacora.html ===== -->
+<script>
+/**
+ * Views_Programacion_Bitacora.html — Confirmación de visitas, registro de novedades y trazabilidad histórica.
+ * Módulo desacoplado de Views_Programacion (SRP).
+ */
+  /**
+   * CONFIRMAR VISITA OPERATIVA
+   */
+  async function confirmarVisitaUI(ticketId, contactoSugerido) {
+    const esquema = construirEsquemaConfirmarVisita(contactoSugerido);
+    esquema.onGuardar = async function (values) {
+      carga(true, 'Confirmando visita...');
+      try {
+        return await api('confirmarVisitaTicket', ticketId, values);
+      } finally {
+        carga(false);
+      }
+    };
+    const r = await FormKit.abrir(esquema, {});
+    if (r.cancelado) return;
+    await Swal.fire('Éxito', 'Visita confirmada correctamente.', 'success');
+    if (typeof programacionState_ !== 'undefined' && programacionState_.dataCache && programacionState_.dataCache.asignaciones) {
+      if (!programacionState_.dataCache.asignaciones[ticketId]) programacionState_.dataCache.asignaciones[ticketId] = {};
+      programacionState_.dataCache.asignaciones[ticketId].estado_visita = 'Confirmada';
+    }
+    if (typeof dashboardTicketsState !== 'undefined' && Array.isArray(dashboardTicketsState.ticketsActuales)) {
+      const tAct = dashboardTicketsState.ticketsActuales.find(x => String(x.ticket_id) === String(ticketId));
+      if (tAct) tAct.estado_visita = 'Confirmada';
+    }
+    if (typeof vistaProgramar === 'function' && estado && estado.vista === 'programar') {
+      vistaProgramar();
+    } else if (typeof cargarTicketsPaginados === 'function' && estado && estado.vista === 'consultar') {
+      cargarTicketsPaginados();
+    } else if (typeof vistaProgramar === 'function') {
+      vistaProgramar();
+    } else {
+      navegar(estado.vista || 'programar');
+    }
+  }
+  /**
+   * REGISTRAR NOVEDAD EN VISITA
+   */
+  async function registrarNovedadVisitaUI(ticketId) {
+    const esquema = construirEsquemaNovedadVisita();
+    esquema.onGuardar = async function (values) {
+      carga(true, 'Registrando novedad...');
+      try {
+        return await api('marcarNovedadVisitaTicket', ticketId, values);
+      } finally {
+        carga(false);
+      }
+    };
+    const r = await FormKit.abrir(esquema, {});
+    if (r.cancelado) return;
+    await Swal.fire('Novedad Registrada', 'La visita queda registrada con novedad (Por Confirmar).', 'info');
+    if (typeof programacionState_ !== 'undefined' && programacionState_.dataCache && programacionState_.dataCache.asignaciones) {
+      if (!programacionState_.dataCache.asignaciones[ticketId]) programacionState_.dataCache.asignaciones[ticketId] = {};
+      programacionState_.dataCache.asignaciones[ticketId].estado_visita = 'Por Confirmar';
+    }
+    if (typeof dashboardTicketsState !== 'undefined' && Array.isArray(dashboardTicketsState.ticketsActuales)) {
+      const tAct = dashboardTicketsState.ticketsActuales.find(x => String(x.ticket_id) === String(ticketId));
+      if (tAct) tAct.estado_visita = 'Por Confirmar';
+    }
+    if (typeof vistaProgramar === 'function' && estado && estado.vista === 'programar') {
+      vistaProgramar();
+    } else if (typeof cargarTicketsPaginados === 'function' && estado && estado.vista === 'consultar') {
+      cargarTicketsPaginados();
+    } else if (typeof vistaProgramar === 'function') {
+      vistaProgramar();
+    } else {
+      navegar(estado.vista || 'programar');
+    }
+  }
+  /**
+   * POSPONER TICKET A ESTADO PENDIENTE CON REPORTE DE AVANCE PARCIAL
+   */
+  async function posponerTicketUI(ticketId) {
+    if (typeof FormKit === 'undefined' || typeof construirEsquemaPosponer !== 'function') {
+      Swal.fire('Error', 'El formulario de aplazamiento no está disponible.', 'error');
+      return;
+    }
+    const esquema = construirEsquemaPosponer();
+    esquema.onGuardar = async function (values) {
+      carga(true, 'Registrando avance y posponiendo ticket...');
+      try {
+        return await api('posponerTicket', ticketId, {
+          seAsistio: values.seAsistio === 'SI',
+          laboresRealizadas: values.laboresRealizadas,
+          motivoPendiente: values.motivoPendiente,
+          evidencias: values.evidencias
+        });
+      } finally {
+        carga(false);
+      }
+    };
+    const r = await FormKit.abrir(esquema, {});
+    if (r.cancelado) return;
+    await Swal.fire('Visita Pospuesta', 'El avance y lo pendiente fueron registrados. El ticket está listo para ser reprogramado.', 'success');
+    if (typeof vistaProgramar === 'function' && estado && estado.vista === 'programar') {
+      vistaProgramar();
+    } else if (typeof cargarTicketsPaginados === 'function' && estado && estado.vista === 'consultar') {
+      cargarTicketsPaginados();
+    } else if (typeof vistaProgramar === 'function') {
+      vistaProgramar();
+    } else {
+      navegar('consultar');
+    }
+  }
+  window.posponerTicketUI = posponerTicketUI;
+  /**
+   * MODAL: TRAZA DE DESPACHO E INTERACCIONES POR TICKET
+   * Permite al programador de técnicos inspeccionar la cronología completa de asignaciones,
+   * reprogramaciones, confirmaciones de visita, novedades y rechazos.
+   */
+  /**
+   * MODAL: TRAZA DE DESPACHO E INTERACCIONES POR TICKET
+   * Permite al programador de técnicos y al operador de SmartHub inspeccionar la cronología completa
+   * de asignaciones, reprogramaciones, visitas en terreno, novedades, evidencias y cierres.
+   */
+  async function verTrazaDespachoTicket(ticketId, opciones = {}) {
+    if (!ticketId) return;
+    const desdeBitacora = typeof opciones === 'boolean' ? opciones : Boolean(opciones && opciones.desdeBitacora);
+    const desdeSmartHub = Boolean(opciones && opciones.desdeSmartHub);
+    let ticket = null;
+    if (programacionState_.dataCache && Array.isArray(programacionState_.dataCache.tickets)) {
+      ticket = programacionState_.dataCache.tickets.find(x => x.ticket_id === ticketId);
+    }
+    if (!ticket && window.dashboardTicketsState && Array.isArray(window.dashboardTicketsState.ticketsActuales)) {
+      ticket = window.dashboardTicketsState.ticketsActuales.find(x => x.ticket_id === ticketId);
+    }
+    const trazaCache = (programacionState_.dataCache && programacionState_.dataCache.traza_por_ticket && programacionState_.dataCache.traza_por_ticket[ticketId]) || [];
+    let listaTraza = [...trazaCache];
+    // Si la traza en caché viene vacía o no tenemos el ticket completo, consultar detalleTicket
+    if (listaTraza.length === 0 || !ticket) {
+      carga(true, 'Consultando traza del ticket...');
+      try {
+        const det = await api('detalleTicket', ticketId);
+        if (det && det.ticket) ticket = det.ticket;
+        if (det && Array.isArray(det.historial)) {
+          listaTraza = det.historial.map(h => ({
+            evento: h.evento || 'REGISTRO',
+            tecnico_nombre: h.tecnico_nombre || '',
+            fecha_programada: h.fecha_programada || '',
+            hora_programada: h.hora_programada || '',
+            estado_visita: h.estado_visita || '',
+            observacion: h.observacion || h.motivo || '',
+            creado_por: h.creado_por || h.usuario || '',
+            fecha_registro: h.fecha_registro || h.fecha || '',
+            evidencias_url: h.evidencias_url || '',
+            puntos_otorgados: h.puntos_otorgados || 0
+          }));
+        }
+      } catch (err) {
+        console.warn('Error cargando traza remota:', err);
+      } finally {
+        carga(false);
+      }
+    }
+    // Ordenar de más reciente a más antiguo
+    listaTraza.sort((a, b) => new Date(b.fecha_registro || 0) - new Date(a.fecha_registro || 0));
+    const estTicket = ticket ? (ticket.estado || '') : '';
+    const rawEntNombre = ticket ? (ticket.entidad_nombre || '—') : '—';
+    const entNombre = typeof sanearNombreEntidad_ === 'function' ? sanearNombreEntidad_(rawEntNombre, ticket) : rawEntNombre;
+    const actNombre = ticket ? (ticket.actividad_nombre || '—') : '—';
+    const zona = ticket ? (ticket.zona || ticket.municipio || 'Sin Zona') : 'Sin Zona';
+    // Extracción limpia del teléfono principal
+    const rawTel = ticket ? (ticket.telefono_entidad || ticket.telefono || ticket.telefono_contacto || '') : '';
+    const tel = rawTel ? (typeof sanearTelefonoUnico_ === 'function' ? sanearTelefonoUnico_(rawTel) : String(rawTel).split(/\s*[\/\-,;]\s*|\s{2,}/)[0].replace(/[^\d+]/g, '').trim()) : '';
+    const badgeEvento = (ev) => {
+      ev = String(ev || '').toUpperCase();
+      if (ev === 'ASIGNACION' || ev === 'PROGRAMACION' || ev === 'PROGRAMADO') {
+        return '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200"><span class="material-symbols-outlined text-[13px]">calendar_month</span> Despacho</span>';
+      } else if (ev === 'CONFIRMACION_VISITA' || ev === 'CONFIRMADA' || ev === 'CONFIRMACION') {
+        return '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200"><span class="material-symbols-outlined text-[13px]">verified</span> Confirmada</span>';
+      } else if (ev === 'NOVEDAD_VISITA' || ev === 'NOVEDAD' || ev === 'POR CONFIRMAR') {
+        return '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200"><span class="material-symbols-outlined text-[13px]">warning</span> Novedad</span>';
+      } else if (ev === 'RECHAZO_AUDITORIA' || ev === 'RECHAZO' || ev === 'RECHAZO_REPROGRAMAR') {
+        return '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-800 border border-rose-200"><span class="material-symbols-outlined text-[13px]">cancel</span> Rechazo</span>';
+      } else if (ev === 'SUBSANACION_EVIDENCIAS' || ev === 'SUBSANACION') {
+        return '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200"><span class="material-symbols-outlined text-[13px]">edit_document</span> Subsanación</span>';
+      } else if (ev === 'AUDITORIA_APROBADA' || ev === 'CIERRE' || ev === 'APROBADO' || ev === 'CIERRE_AUDITADO') {
+        return '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300"><span class="material-symbols-outlined text-[13px]">task_alt</span> Aprobado</span>';
+      }
+      return '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200"><span class="material-symbols-outlined text-[13px]">history</span> ' + escapeHtml(ev) + '</span>';
+    };
+    const isMobile = window.innerWidth < 640;
+    const modalHtml = `
+      <div class="p-3.5 sm:p-5 text-left flex flex-col gap-3 max-h-[90vh] sm:max-h-[85vh] overflow-hidden w-full font-sans">
+        <!-- Header -->
+        <div class="flex items-start justify-between gap-2.5 pb-2.5 border-b border-slate-100">
+          <div class="min-w-0 pr-1">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="font-mono text-sm sm:text-base font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">${escapeHtml(ticketId)}</span>
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-bold font-mono bg-blue-50 text-blue-700 border border-blue-200">${escapeHtml(estTicket)}</span>
+              <span class="text-xs text-slate-500 font-medium truncate inline-flex items-center gap-0.5"><span class="material-symbols-outlined text-[13px] text-blue-600">location_on</span>${escapeHtml(zona)}</span>
+            </div>
+            <h3 class="text-sm sm:text-base font-bold text-slate-900 mt-1 truncate" title="${escapeHtml(entNombre)}">${escapeHtml(entNombre)}</h3>
+            <p class="text-xs text-slate-500 truncate">${escapeHtml(actNombre)}</p>
+          </div>
+          <button type="button" class="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors shrink-0 outline-none focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 active:scale-95 cursor-pointer" onclick="Swal.close()" title="Cerrar (Esc)">
+            <span class="material-symbols-outlined text-lg">close</span>
+          </button>
+        </div>
+        <!-- Barra de Acciones Rápidas -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-50/90 p-2 sm:p-2.5 rounded-xl border border-slate-200/80">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span class="material-symbols-outlined text-sm text-blue-600 shrink-0">timeline</span>
+            <span class="text-xs font-bold text-slate-700 truncate">Historial de Despacho & Cuadrillas</span>
+            <span class="px-1.5 py-0.2 rounded text-[10px] font-mono font-bold bg-white text-slate-600 border border-slate-200 shrink-0">${listaTraza.length}</span>
+          </div>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            ${desdeSmartHub ? `
+              <button type="button" class="px-2.5 py-1 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer shadow-2xs outline-none focus:outline-hidden" onclick="Swal.close(); abrirSmartHub('${escapeHtml(ticketId)}')" title="Regresar a la ficha del ticket">
+                <span class="material-symbols-outlined text-[13px]">arrow_back</span>
+                <span>Ficha SmartHub</span>
+              </button>
+            ` : ''}
+            ${desdeBitacora ? `
+              <button type="button" class="px-2.5 py-1 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer shadow-2xs outline-none focus:outline-hidden" onclick="Swal.close(); alternarBitacoraDespacho_()" title="Volver a la bitácora global">
+                <span class="material-symbols-outlined text-[13px]">arrow_back</span>
+                <span>Bitácora</span>
+              </button>
+            ` : ''}
+            ${tel ? `
+              <button type="button" class="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-brand-600 border border-blue-200 rounded-lg text-xs font-mono font-medium flex items-center gap-1 transition-all cursor-pointer shadow-2xs outline-none focus:outline-hidden" onclick="copiarTelefono_(event, '${escapeHtml(tel)}')" title="Click para copiar teléfono">
+                <span class="material-symbols-outlined text-[13px] text-brand-500">call</span>
+                <span>${escapeHtml(tel)}</span>
+              </button>
+            ` : ''}
+            ${!['Cerrado', 'Cancelado', 'Auditar'].includes(estTicket) ? `
+              <button type="button" class="px-2.5 py-1 bg-blue-700 hover:bg-blue-800 text-white rounded-lg text-xs font-bold flex items-center gap-1 transition-all shadow-2xs outline-none focus:outline-hidden cursor-pointer" onclick="Swal.close(); abrirModalProgramar('${escapeHtml(ticketId)}')">
+                <span class="material-symbols-outlined text-[14px]">calendar_month</span>
+                <span>${estTicket === 'Programado' ? 'Reagendar' : 'Agendar'}</span>
+              </button>
+            ` : ''}
+            ${!desdeSmartHub ? `
+              <button type="button" class="px-2.5 py-1 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all outline-none focus:outline-hidden cursor-pointer" onclick="Swal.close(); abrirSmartHub('${escapeHtml(ticketId)}')">
+                <span>Ver Ficha</span>
+              </button>
+            ` : ''}
+          </div>
+        </div>
+        <!-- Timeline de Eventos -->
+        <div class="flex-1 overflow-y-auto pr-1 space-y-2.5 custom-scrollbar max-h-[55vh] sm:max-h-[50vh] touch-scroll-contain">
+          ${listaTraza.length === 0 ? `
+            <div class="py-8 px-4 text-center bg-slate-50/70 rounded-2xl border border-dashed border-slate-200 flex flex-col items-center justify-center gap-2">
+              <div class="w-12 h-12 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center">
+                <span class="material-symbols-outlined text-2xl">history_toggle_off</span>
+              </div>
+              <h4 class="text-xs sm:text-sm font-bold text-slate-800">Sin historial de eventos previo</h4>
+              <p class="text-[11px] sm:text-xs text-slate-500 max-w-sm">Esta orden se encuentra en etapa inicial y aún no registra asignaciones a cuadrilla, reprogramaciones ni visitas en terreno.</p>
+            </div>
+          ` : listaTraza.map((tr, idx) => {
+            const fechaHora = tr.fecha_registro ? (typeof formatearFechaHoraHist_ === 'function' ? formatearFechaHoraHist_(tr.fecha_registro) : String(tr.fecha_registro).slice(0, 16)) : '—';
+            const fProg = sanearFechaProgUI_(tr.fecha_programada);
+            const hProg = sanearHoraProgUI_(tr.hora_programada);
+            const evFotos = String(tr.evidencias_url || '').split(/[\n,]+/).map(u => u.trim()).filter(u => u.startsWith('http:') || u.startsWith('https:'));
+            let fotosItemHtml = '';
+            if (evFotos.length) {
+              fotosItemHtml = '<div class="flex gap-1.5 flex-wrap pt-1">' + evFotos.map((u, i) => `<a href="${escapeHtml(u)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-md text-[10px] font-semibold hover:bg-emerald-100 transition-colors"><span class="material-symbols-outlined text-[12px]">photo_camera</span><span>Foto ${i+1} ↗</span></a>`).join('') + '</div>';
+            }
+            return `
+              <div class="p-3 bg-white rounded-xl border border-slate-200/90 shadow-2xs hover:border-blue-300 transition-all flex flex-col gap-2">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    ${badgeEvento(tr.evento)}
+                    ${tr.estado_visita ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold font-mono bg-slate-100 text-slate-600 border border-slate-200/60">${escapeHtml(tr.estado_visita)}</span>` : ''}
+                  </div>
+                  <span class="font-mono text-[10px] text-slate-400 font-medium">${escapeHtml(fechaHora)}</span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-2 text-xs pt-1 border-t border-slate-100 bg-slate-50/50 p-2 rounded-lg">
+                  <div class="flex items-center gap-1.5 text-slate-700 min-w-0">
+                    <span class="material-symbols-outlined text-sm text-slate-400 shrink-0">engineering</span>
+                    <span class="truncate">Cuadrilla: <strong class="text-slate-900">${escapeHtml(tr.tecnico_nombre || 'Sin técnico')}</strong></span>
+                  </div>
+                  <div class="flex items-center gap-1.5 text-slate-600 min-w-0">
+                    <span class="material-symbols-outlined text-sm text-blue-500 shrink-0">calendar_month</span>
+                    <span class="truncate">Agenda: <strong class="font-mono text-slate-800">${fProg ? (fProg + (hProg ? ' · ' + hProg : '')) : 'Sin fecha'}</strong></span>
+                  </div>
+                </div>
+                ${tr.observacion ? `
+                  <div class="p-2 bg-slate-50 rounded-lg text-xs text-slate-700 border-l-2 border-blue-500 break-words">
+                    <p class="italic leading-relaxed">"${escapeHtml(tr.observacion)}"</p>
+                  </div>
+                ` : ''}
+                ${fotosItemHtml}
+                ${tr.puntos_otorgados ? `
+                  <div class="text-right text-xs font-bold text-emerald-700">
+                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200">
+                      <span class="material-symbols-outlined text-[12px] text-amber-500">stars</span> +${tr.puntos_otorgados} pts liquidados
+                    </span>
+                  </div>
+                ` : ''}
+                <div class="text-[10px] text-slate-400 flex items-center justify-between pt-0.5">
+                  <span class="truncate">Operador: <strong class="text-slate-600">${escapeHtml((typeof obtenerNombreOperadorHistorial_ === 'function') ? obtenerNombreOperadorHistorial_(tr.creado_por) : (tr.creado_por || 'Sistema'))}</strong></span>
+                  <span class="font-mono text-[9px] text-slate-400 shrink-0">#${listaTraza.length - idx}</span>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `;
+    await Swal.fire({
+      html: modalHtml,
+      width: isMobile ? '96%' : Math.min(680, window.innerWidth * 0.94),
+      padding: 0,
+      background: '#ffffff',
+      showConfirmButton: false,
+      showCancelButton: false,
+      customClass: {
+        popup: '!m-0 !p-0 !rounded-2xl !border-0 !shadow-2xl w-full max-w-2xl overflow-hidden',
+        htmlContainer: '!m-0 !p-0 w-full'
+      }
+    });
+  }
+  window.verTrazaDespachoTicket = verTrazaDespachoTicket;
+  /**
+   * MODAL: BITÁCORA GLOBAL DE DESPACHO EN VIVO
+   * Permite al programador de técnicos ver las últimas 50 operaciones del parque
+   */
+  async function alternarBitacoraDespacho_() {
+    const bitacora = (programacionState_.dataCache && Array.isArray(programacionState_.dataCache.bitacora_despacho))
+      ? programacionState_.dataCache.bitacora_despacho
+      : [];
+    const badgeEvento = (ev) => {
+      ev = String(ev || '').toUpperCase();
+      if (ev === 'ASIGNACION' || ev === 'PROGRAMACION' || ev === 'PROGRAMADO') {
+        return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200"><span class="material-symbols-outlined text-[12px]">calendar_month</span> Despacho</span>';
+      } else if (ev === 'CONFIRMACION_VISITA' || ev === 'CONFIRMADA' || ev === 'CONFIRMACION') {
+        return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200"><span class="material-symbols-outlined text-[12px]">verified</span> Confirmada</span>';
+      } else if (ev === 'NOVEDAD_VISITA' || ev === 'NOVEDAD' || ev === 'POR CONFIRMAR') {
+        return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200"><span class="material-symbols-outlined text-[12px]">warning</span> Novedad</span>';
+      } else if (ev === 'RECHAZO_AUDITORIA' || ev === 'RECHAZO') {
+        return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-800 border border-rose-200"><span class="material-symbols-outlined text-[12px]">cancel</span> Rechazo</span>';
+      } else if (ev === 'AUDITORIA_APROBADA' || ev === 'CIERRE' || ev === 'APROBADO') {
+        return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200"><span class="material-symbols-outlined text-[12px]">task_alt</span> Aprobada</span>';
+      }
+      return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">' + escapeHtml(ev) + '</span>';
+    };
+    const isMobile = window.innerWidth < 640;
+    const modalHtml = `
+      <div class="p-3.5 sm:p-6 text-left flex flex-col gap-3 sm:gap-4 max-h-[90vh] sm:max-h-[85vh] overflow-hidden">
+        <!-- Header con título y botón de cierre táctil pulido -->
+        <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+          <div class="flex items-center gap-2.5 min-w-0 pr-2">
+            <div class="w-9 h-9 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center shrink-0 text-blue-700">
+              <span class="material-symbols-outlined text-xl">history_edu</span>
+            </div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <h3 class="text-sm sm:text-base font-bold text-slate-900 leading-tight">Bitácora Global de Despacho</h3>
+                <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold font-mono bg-blue-100/70 text-blue-800 shrink-0" title="Total de eventos">${bitacora.length}</span>
+              </div>
+              <p class="text-[11px] sm:text-xs text-slate-500 leading-tight mt-0.5">Últimas operaciones de cuadrillas y terreno</p>
+            </div>
+          </div>
+          <button type="button" class="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors shrink-0 outline-none focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 active:scale-95 cursor-pointer" onclick="Swal.close()" title="Cerrar bitácora">
+            <span class="material-symbols-outlined text-lg">close</span>
+          </button>
+        </div>
+        <!-- Buscador con icono y botón de limpieza -->
+        <div class="relative flex items-center">
+          <span class="material-symbols-outlined absolute left-3 text-slate-400 text-sm pointer-events-none">search</span>
+          <input type="text" id="bitacoraSearch" placeholder="Filtrar por ticket, técnico o evento..." class="w-full pl-8 pr-8 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50/80 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 outline-none transition-all" oninput="filtrarBitacoraModal_(this.value)" />
+          <button type="button" id="btnLimpiarSearchBitacora" class="hidden absolute right-2.5 p-0.5 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-200 transition-colors cursor-pointer outline-none" onclick="limpiarSearchBitacora_()" title="Limpiar filtro">
+            <span class="material-symbols-outlined text-sm">cancel</span>
+          </button>
+        </div>
+        <!-- Contenedor scrollable de eventos -->
+        <div id="bitacoraListaCont" class="flex-1 overflow-y-auto pr-1 space-y-2.5 custom-scrollbar max-h-[58vh] sm:max-h-[55vh] touch-scroll-contain">
+          ${bitacora.length === 0 ? `
+            <div class="p-8 sm:p-10 text-center text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+              <span class="material-symbols-outlined text-3xl mb-1 text-slate-300">feed</span>
+              <p class="text-xs font-medium">No hay eventos recientes registrados en la bitácora.</p>
+            </div>
+          ` : bitacora.map(item => `
+            <div class="bitacora-item p-3 sm:p-3.5 bg-white rounded-xl border border-slate-200/90 shadow-2xs hover:border-blue-300 transition-all flex flex-col gap-2" data-search="${escapeHtml((item.ticket_id + ' ' + (item.tecnico_nombre || '') + ' ' + (item.evento || '') + ' ' + (item.observacion || '')).toLowerCase())}">
+              <!-- Cabecera de la tarjeta: Ticket, Evento y Estado de Visita -->
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="font-mono text-xs font-bold text-blue-700 hover:text-blue-900 cursor-pointer hover:underline bg-blue-50/70 px-2 py-0.5 rounded-md border border-blue-100" onclick="Swal.close(); verTrazaDespachoTicket('${escapeHtml(item.ticket_id)}', true)" title="Ver traza">${escapeHtml(item.ticket_id)}</span>
+                  ${badgeEvento(item.evento)}
+                  ${item.estado_visita ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-slate-100 text-slate-600 border border-slate-200/60">${escapeHtml(item.estado_visita)}</span>` : ''}
+                </div>
+                <span class="font-mono text-[10px] text-slate-400 font-medium shrink-0">${item.fecha_registro ? escapeHtml(String(item.fecha_registro).slice(0, 16)) : '—'}</span>
+              </div>
+              <!-- Bloque Cuadrilla y Agenda -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-2 text-xs bg-slate-50/70 p-2 sm:p-2.5 rounded-lg border border-slate-100">
+                <div class="flex items-start gap-1.5 text-slate-700 min-w-0">
+                  <span class="material-symbols-outlined text-sm text-slate-400 shrink-0 mt-0.5">engineering</span>
+                  <div class="leading-snug break-words">Cuadrilla: <strong class="text-slate-900">${escapeHtml(item.tecnico_nombre || 'Sin técnico')}</strong></div>
+                </div>
+                ${item.fecha_programada ? `
+                  <div class="flex items-start gap-1.5 text-slate-600 min-w-0">
+                    <span class="material-symbols-outlined text-sm text-blue-500 shrink-0 mt-0.5">calendar_month</span>
+                    <div class="leading-snug">Agenda: <strong class="font-mono text-slate-800">${escapeHtml(sanearFechaProgUI_(item.fecha_programada))} ${escapeHtml(sanearHoraProgUI_(item.hora_programada))}</strong></div>
+                  </div>
+                ` : '<div class="text-[11px] text-slate-400 italic">Sin agenda pactada</div>'}
+              </div>
+              <!-- Observación de despacho o visita -->
+              ${item.observacion ? `
+                <p class="text-xs italic text-slate-600 bg-amber-50/30 p-2 rounded-lg border-l-2 border-amber-400/80 break-words leading-relaxed">
+                  "${escapeHtml(item.observacion)}"
+                </p>
+              ` : ''}
+              <!-- Footer de tarjeta: Operador y Botón de Acción -->
+              <div class="flex items-center justify-between pt-1 border-t border-slate-100 text-[11px] text-slate-400">
+                <span class="truncate">Operador: <strong class="text-slate-600">${escapeHtml((typeof obtenerNombreOperadorHistorial_ === 'function') ? obtenerNombreOperadorHistorial_(item.creado_por) : (item.creado_por || 'Sistema'))}</strong></span>
+                <button type="button" class="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 active:bg-blue-200 text-blue-700 border border-blue-200/80 rounded-lg text-xs font-semibold cursor-pointer shrink-0 transition-all flex items-center gap-1 shadow-2xs outline-none focus:outline-hidden" onclick="Swal.close(); verTrazaDespachoTicket('${escapeHtml(item.ticket_id)}', true)">
+                  <span>Ver Traza</span>
+                  <span class="material-symbols-outlined text-[13px]">arrow_outward</span>
+                </button>
+              </div>
+            </div>
+          `).join('')}
+          <div id="bitacoraEmptyFilter" class="hidden p-8 text-center text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+            <span class="material-symbols-outlined text-3xl mb-1 text-slate-300">search_off</span>
+            <p class="text-xs font-medium">No se encontraron eventos que coincidan con la búsqueda.</p>
+          </div>
+        </div>
+      </div>
+    `;
+    await Swal.fire({
+      html: modalHtml,
+      width: isMobile ? '96%' : Math.min(760, window.innerWidth * 0.95),
+      padding: 0,
+      background: '#ffffff',
+      showConfirmButton: false,
+      showCancelButton: false,
+      customClass: { popup: 'rounded-2xl overflow-hidden shadow-2xl', container: 'p-2 sm:p-4' }
+    });
+  }
+  function filtrarBitacoraModal_(q) {
+    q = String(q || '').toLowerCase().trim();
+    const btnClear = document.getElementById('btnLimpiarSearchBitacora');
+    if (btnClear) btnClear.classList.toggle('hidden', !q);
+    let visibles = 0;
+    document.querySelectorAll('#bitacoraListaCont .bitacora-item').forEach(el => {
+      const match = !q || (el.dataset.search && el.dataset.search.includes(q));
+      el.style.display = match ? 'flex' : 'none';
+      if (match) visibles++;
+    });
+    const emptyBox = document.getElementById('bitacoraEmptyFilter');
+    if (emptyBox) {
+      emptyBox.classList.toggle('hidden', visibles > 0 || !q);
+    }
+  }
+  function limpiarSearchBitacora_() {
+    const input = document.getElementById('bitacoraSearch');
+    if (input) {
+      input.value = '';
+      filtrarBitacoraModal_('');
+      input.focus();
+    }
+  }
+</script>

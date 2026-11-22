@@ -1,3 +1,250 @@
+<!-- ===== MÓDULO CONSOLIDADO: Views_Bodega_Vista.html ===== -->
+<script>
+/**
+ * Views_Bodega_Vista.html — Módulo de Despachos e Inventario de Bodega
+ * Sistema de Gestión de Tickets
+ *
+ * Implementa la interfaz operativa del rol BODEGA:
+ * - Filtro principal por defecto: Tickets programados para Mañana (D+1).
+ * - Historial y consulta por rango libre de fechas.
+ * - Switch de modo de vista: Por Técnico (Consolidado) / Por Ticket (Trazabilidad).
+ * - DTO restringido: solo técnico, actividad, fecha/hora y materiales.
+ * - Acción operativa: Reportar Falta de Material -> PENDIENTE_REPROGRAMACION.
+ */
+
+var _bodegaDespachosCache_ = [];
+var _bodegaModoFiltro_ = 'manana';
+var _bodegaModoAgrupacion_ = (function() {
+  try { return localStorage.getItem('teleops_bodega_group_mode') || 'tecnico'; } catch (e) { return 'tecnico'; }
+})();
+var _bodegaFechaInicio_ = '';
+var _bodegaFechaFin_ = '';
+var _bodegaTicketReporteActivo_ = null;
+
+window._bodegaDespachosCache_ = _bodegaDespachosCache_;
+window._bodegaModoAgrupacion_ = _bodegaModoAgrupacion_;
+
+/**
+ * Punto de entrada invocado por el enrutador central App.js
+ */
+async function vistaBodega() {
+  const container = document.getElementById('viewContainer');
+  if (!container) return;
+
+  renderizarShellBodega_(container);
+  await cargarDatosBodega_();
+}
+window.vistaBodega = vistaBodega;
+
+/**
+ * Renderiza la estructura base (shell) de la vista de Bodega
+ */
+function renderizarShellBodega_(container) {
+  container.innerHTML = `
+    <div class="space-y-6">
+      <!-- HEADER CON TÍTULO Y ACCIONES RÁPIDAS -->
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-2 border-b border-slate-200/80">
+        <div>
+          <div class="flex items-center gap-2.5">
+            <span class="material-symbols-outlined text-orange-600 text-[28px]">inventory_2</span>
+            <h1 class="font-sans text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">Bodega & Despachos de Material</h1>
+            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-orange-100 text-orange-800 border border-orange-200">
+              Operaciones
+            </span>
+          </div>
+          <p class="font-sans text-xs sm:text-sm text-slate-500 mt-1">
+            Alistamiento, consolidado por cuadrilla y trazabilidad de materiales para servicios programados.
+          </p>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <!-- RF-08: Toggle Personal de Recepción de Alertas de Despacho -->
+          <label class="h-9 px-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-200/90 flex items-center gap-2 cursor-pointer transition-all select-none text-xs font-medium text-slate-700 shadow-2xs" title="Activar o desactivar la recepción de alertas diarias de despacho">
+            <span class="material-symbols-outlined text-[16px] text-orange-600">notifications_active</span>
+            <span>Recibir alertas de despacho</span>
+            <input type="checkbox" id="chkPreferenciaCorreoBodega" class="sr-only peer" onchange="cambiarPreferenciaCorreoBodega_(this.checked)">
+            <div class="w-7 h-4 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-orange-600 relative"></div>
+          </label>
+          ${(typeof estado !== 'undefined' && estado.sesion && estado.sesion.permisos && estado.sesion.permisos.admin) ? `
+            <button onclick="abrirModalConfigDestinatariosBodega_()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 active:scale-95 text-slate-700 text-xs font-semibold shadow-2xs transition-all cursor-pointer" title="Configurar roles destinatarios de alertas de ausencia de material">
+              <span class="material-symbols-outlined text-[16px] text-violet-600">admin_panel_settings</span>
+              <span>Destinatarios Alerta</span>
+            </button>
+          ` : ''}
+          <button onclick="cargarDatosBodega_()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 active:scale-95 text-slate-700 text-xs font-semibold shadow-2xs transition-all cursor-pointer" title="Actualizar datos">
+            <span class="material-symbols-outlined text-[16px] text-emerald-600">sync</span>
+            <span>Refrescar</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- TOOLBAR DE FILTROS Y AGRUPACIÓN -->
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-[0_4px_20px_-4px_rgba(15,23,42,0.04)] p-3 sm:p-4 space-y-3">
+        <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+          <!-- Pestañas de Modo de Bodega -->
+          <div class="flex flex-wrap items-center gap-1.5 p-1 bg-slate-100/80 rounded-xl border border-slate-200/60">
+            <button id="btnBodegaManana" onclick="cambiarFiltroFechaBodega_('manana')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-orange-700 shadow-2xs border border-orange-200 transition-all whitespace-nowrap flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-[15px]">inventory_2</span>
+              <span>Alistamiento Mañana (D+1)</span>
+            </button>
+            <button id="btnBodegaHoy" onclick="cambiarFiltroFechaBodega_('hoy')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all whitespace-nowrap flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-[15px]">today</span>
+              <span>Hoy (Urgencias)</span>
+            </button>
+            <button id="btnBodegaCola" onclick="cambiarFiltroFechaBodega_('cola')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all whitespace-nowrap flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-[15px]">pending_actions</span>
+              <span>En Cola / Por Programar</span>
+              <span id="badgeBodegaColaNum" class="px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold bg-orange-100 text-orange-800">...</span>
+            </button>
+            <button id="btnBodegaRango" onclick="cambiarFiltroFechaBodega_('rango')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all whitespace-nowrap flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-[15px]">date_range</span>
+              <span>Historial & Auditoría</span>
+            </button>
+          </div>
+
+          <!-- Inputs de rango de fecha (ocultos por defecto) -->
+          <div id="contenedorRangoBodega" class="hidden flex items-center gap-2 flex-wrap">
+            <div class="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1">
+              <span class="text-[11px] font-semibold text-slate-500">Desde:</span>
+              <input type="date" id="bodegaFechaIni" class="bg-transparent text-xs text-slate-700 outline-none" onchange="aplicarRangoFechasBodega_()">
+            </div>
+            <div class="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1">
+              <span class="text-[11px] font-semibold text-slate-500">Hasta:</span>
+              <input type="date" id="bodegaFechaFin" class="bg-transparent text-xs text-slate-700 outline-none" onchange="aplicarRangoFechasBodega_()">
+            </div>
+          </div>
+
+          <!-- Switch de agrupación: Por Técnico / Por Ticket -->
+          <div class="flex items-center gap-1.5 p-1 bg-slate-100/80 rounded-xl border border-slate-200/60 ml-auto">
+            <button id="btnBodegaAgrupTecnico" onclick="cambiarAgrupacionBodega_('tecnico')" class="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all">
+              <span class="material-symbols-outlined text-[16px]">engineering</span>
+              <span>Por Técnico</span>
+            </button>
+            <button id="btnBodegaAgrupTicket" onclick="cambiarAgrupacionBodega_('ticket')" class="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all">
+              <span class="material-symbols-outlined text-[16px]">confirmation_number</span>
+              <span>Por Ticket</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Fila secundaria: Buscador rápido -->
+        <div class="relative">
+          <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-[18px]">search</span>
+          <input type="text" id="bodegaBuscador" placeholder="Buscar por técnico, ID de ticket, actividad o nombre de material..." 
+                 class="w-full h-9 pl-9 pr-4 bg-slate-50/70 border border-slate-200/70 rounded-xl text-xs text-slate-800 placeholder:text-slate-400 focus:bg-white focus:border-orange-500 focus:ring-2 focus:ring-orange-100 transition-all outline-none"
+                 oninput="filtrarDespachosBodegaDebounced_()">
+        </div>
+      </div>
+
+      <!-- KPIS BENTO DE DESPACHO -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+          <div class="flex items-center justify-between">
+            <span id="kpiBodegaTituloTickets" class="text-xs font-semibold text-slate-500">Tickets Programados</span>
+            <span class="material-symbols-outlined text-slate-400 text-[20px]">calendar_today</span>
+          </div>
+          <div class="mt-2 flex items-baseline gap-2">
+            <span id="kpiBodegaTickets" class="text-2xl font-bold text-slate-800 font-mono">0</span>
+            <span id="kpiBodegaFechaBadge" class="text-[11px] font-medium text-slate-400">cargando...</span>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+          <div class="flex items-center justify-between">
+            <span id="kpiBodegaTituloTecnicos" class="text-xs font-semibold text-slate-500">Técnicos con Despacho</span>
+            <span class="material-symbols-outlined text-orange-500 text-[20px]">group</span>
+          </div>
+          <div class="mt-2 flex items-baseline gap-2">
+            <span id="kpiBodegaTecnicos" class="text-2xl font-bold text-orange-700 font-mono">0</span>
+            <span id="kpiBodegaSubtituloTecnicos" class="text-[11px] font-medium text-slate-400">cuadrillas asignadas</span>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+          <div class="flex items-center justify-between">
+            <span id="kpiBodegaTituloUnidades" class="text-xs font-semibold text-slate-500">Total Unidades Material</span>
+            <span class="material-symbols-outlined text-emerald-500 text-[20px]">category</span>
+          </div>
+          <div class="mt-2 flex items-baseline gap-2 flex-wrap">
+            <span id="kpiBodegaUnidades" class="text-2xl font-bold text-emerald-700 font-mono">0</span>
+            <span id="kpiBodegaSubtituloUnidades" class="text-[11px] font-medium text-slate-400">equipos requeridos</span>
+            <span id="kpiBodegaMetrosBadge" class="hidden text-[11px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded-md font-mono"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- CONTENEDOR PRINCIPAL DE RESULTADOS -->
+      <div id="contenedorDespachosBodega" class="min-h-[280px]">
+        <div class="py-12 text-center text-slate-400">
+          <div class="spinner mx-auto mb-3"></div>
+          <p class="text-xs font-medium">Consultando despachos agendados...</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL DE DIÁLOGO: REPORTAR FALTA DE MATERIAL -->
+    <dialog id="modalFaltaMaterialBodega" class="backdrop:bg-slate-900/40 backdrop:backdrop-blur-xs rounded-2xl border border-slate-200 shadow-2xl p-0 w-[95vw] max-w-lg overflow-hidden">
+      <div class="bg-white p-5 space-y-4">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+          <div class="flex items-center gap-2">
+            <span class="material-symbols-outlined text-rose-600 text-[22px]">warning</span>
+            <h3 class="font-bold text-slate-800 text-sm sm:text-base">Reportar Falta de Material</h3>
+          </div>
+          <button onclick="cerrarModalFaltaMaterial_()" class="text-slate-400 hover:text-slate-600 text-sm font-bold p-1 flex items-center"><span class="material-symbols-outlined text-[16px]">close</span></button>
+        </div>
+
+        <div class="bg-rose-50 border border-rose-200 rounded-xl p-3 text-xs text-rose-800">
+          <p class="font-semibold flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">warning</span><span>Acción con impacto en la operación:</span></p>
+          <p class="mt-0.5">El ticket pasará automáticamente a estado <strong>PENDIENTE_REPROGRAMACION</strong> y se registrará trazabilidad inmutable para Programación y Jefaturas.</p>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between text-xs text-slate-600">
+            <span>Ticket:</span>
+            <span id="modalFaltaTicketId" class="font-mono font-bold text-slate-900">#---</span>
+          </div>
+          <div class="flex items-center justify-between text-xs text-slate-600">
+            <span>Técnico Asignado:</span>
+            <span id="modalFaltaTecnico" class="font-medium text-slate-900">---</span>
+          </div>
+          <div class="text-xs text-slate-600 pt-1">
+            <div class="flex items-center justify-between mb-1">
+              <span class="font-medium text-slate-700">Selecciona el material con faltante de stock: <span class="text-rose-500">*</span></span>
+              <span class="text-[10px] text-slate-400">Marca las casillas</span>
+            </div>
+            <div id="modalFaltaMaterialesLista" class="space-y-1.5 max-h-36 overflow-y-auto bg-slate-50 p-2 rounded-xl border border-slate-200"></div>
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <label class="block text-xs font-semibold text-slate-700">
+            Observaciones o justificación adicional (opcional):
+          </label>
+          <textarea id="modalFaltaMotivoInput" rows="2" 
+                    placeholder="Detalles sobre el faltante o situación con proveedores..." 
+                    class="w-full text-xs p-2.5 rounded-xl border border-slate-200 focus:border-rose-500 focus:ring-2 focus:ring-rose-100 outline-none resize-none"></textarea>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <button onclick="cerrarModalFaltaMaterial_()" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-colors">
+            Cancelar
+          </button>
+          <button id="btnConfirmarFaltaMaterial" onclick="confirmarFaltaMaterial_()" class="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-sm flex items-center gap-1.5 transition-all">
+            <span class="material-symbols-outlined text-[16px]">send</span>
+            <span>Confirmar y Reportar</span>
+          </button>
+        </div>
+      </div>
+    </dialog>
+  `;
+
+  if (typeof actualizarEstadoBotonesAgrupacion_ === 'function') {
+    actualizarEstadoBotonesAgrupacion_();
+  }
+}
+window.renderizarShellBodega_ = renderizarShellBodega_;
+</script>
+
+<!-- ===== MÓDULO CONSOLIDADO: Views_Bodega_Logica.js.html ===== -->
 <script>
 /**
  * Views_Bodega_Logica.js.html — Controlador y Lógica Operativa de Bodega & Despachos

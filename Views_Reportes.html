@@ -1,3 +1,4 @@
+<!-- ===== MÓDULO CONSOLIDADO: Views_Reportes_Bonificaciones.html ===== -->
 <script>
   /* ============================================================
      MÓDULO DE REPORTES & BONIFICACIONES (FASE 6 - STITCH ENTERPRISE)
@@ -646,4 +647,592 @@ window.repState_ = repState_;
 window.drilldownCache_ = drilldownCache_;
 window.exportarLiquidacionCSV_ = exportarLiquidacionCSV_;
 window.vistaReportePuntos = vistaReportePuntos;
+</script>
+
+<!-- ===== MÓDULO CONSOLIDADO: Views_Reportes_Drilldown.html ===== -->
+<script>
+/**
+ * Views_Reportes_Drilldown.html — Controlador modal de auditoría individual, skeletons y navegación temporal.
+ * Módulo desacoplado de Views_Reportes (SRP).
+ */
+  /* ============================================================
+     COMPONENTE DRILL-DOWN: AUDITORÍA INDIVIDUAL DE BONIFICACIONES
+     - Modal Amplio (Wide Dialog) con Tailwind CSS
+     - Gestión Dinámica del Tiempo (Navegación Mes Anterior / Siguiente)
+     - Loading State (Skeleton Shimmer)
+     - Desglose de Actividades con Enlace a SmartHub
+     - Exportación individual a CSV
+     ============================================================ */
+
+  let drilldownState_ = {
+    tecnicoId: '',
+    tecnicoNombre: '',
+    ranking: 1,
+    desde: '',
+    hasta: '',
+    currentDateCursor: new Date(),
+    modoHistorico: false,
+    itemsCache: []
+  };
+
+  /**
+   * Abre el Modal de Drill-down para un técnico heredando el filtro activo
+   */
+  window.abrirDrilldownTecnico_ = function(tecnicoId, tecnicoNombre, ranking = 1) {
+    const elD = document.getElementById('repDesde');
+    const elH = document.getElementById('repHasta');
+    let desde = elD ? elD.value : '';
+    let hasta = elH ? elH.value : '';
+
+    const hoy = new Date();
+    let cursor = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
+    let modoHistorico = false;
+
+    if (desde) {
+      const parts = desde.split('-');
+      if (parts.length === 3) {
+        cursor = new Date(Number(parts[0]), Number(parts[1]) - 1, 1);
+      }
+    } else if (!desde && !hasta) {
+      modoHistorico = true;
+    }
+
+    drilldownState_ = {
+      tecnicoId: tecnicoId || '',
+      tecnicoNombre: tecnicoNombre || 'Técnico',
+      ranking: ranking || 1,
+      desde: desde,
+      hasta: hasta,
+      currentDateCursor: cursor,
+      modoHistorico: modoHistorico,
+      itemsCache: []
+    };
+
+    const initials = (drilldownState_.tecnicoNombre || 'TK')
+      .split(' ')
+      .filter(Boolean)
+      .map(w => w[0])
+      .slice(0, 2)
+      .join('')
+      .toUpperCase();
+
+    const modalHtml = `
+      <div class="teleops-drilldown-modal flex flex-col max-h-[90vh] text-left font-sans bg-white text-slate-800 overflow-hidden">
+        <!-- 1. HEADER EJECUTIVO LUMINOUS BOUTIQUE -->
+        <header class="shrink-0 px-4 sm:px-7 py-4 sm:py-5 bg-white border-b border-slate-200/80 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 sm:gap-3.5 min-w-0">
+            <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-violet-600 text-white flex items-center justify-center font-bold text-sm sm:text-base font-mono shadow-sm ring-4 ring-blue-50 shrink-0 select-none">
+              ${escapeHtml(initials)}
+            </div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                <h3 class="text-base sm:text-xl font-bold text-slate-900 tracking-tight truncate max-w-[220px] sm:max-w-none">${escapeHtml(drilldownState_.tecnicoNombre)}</h3>
+                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80 whitespace-nowrap">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Cuadrilla Verificada
+                </span>
+                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-mono font-bold bg-amber-50 text-amber-700 border border-amber-200/80 whitespace-nowrap">
+                  <span class="material-symbols-outlined text-[13px] sm:text-[14px] text-amber-600">emoji_events</span><span>Rank #${drilldownState_.ranking}</span>
+                </span>
+              </div>
+              <p class="text-[11px] sm:text-xs text-slate-500 mt-0.5 flex items-center gap-1.5 truncate">
+                <span class="font-medium text-slate-600">Auditoría Individual</span>
+                <span class="text-slate-300">&bull;</span>
+                <span>Planilla de Bonificación</span>
+              </p>
+            </div>
+          </div>
+          <button type="button" onclick="Swal.close()" class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-400 hover:text-slate-700 flex items-center justify-center transition-all cursor-pointer border border-slate-200/60 shadow-2xs active:scale-95 shrink-0" title="Cerrar (Esc)">
+            <span class="material-symbols-outlined text-[18px] sm:text-[19px]">close</span>
+          </button>
+        </header>
+
+        <!-- 2. BARRA DE GESTIÓN TEMPORAL ELEGANTE -->
+        <nav aria-label="Navegación temporal de auditoría" class="shrink-0 px-4 sm:px-7 py-2.5 sm:py-3 bg-slate-50/70 border-b border-slate-200/70 flex flex-wrap items-center justify-between gap-2.5">
+          <!-- Stepper Mensual -->
+          <div class="flex items-center gap-1.5 sm:gap-2">
+            <button type="button" onclick="navegarMesDrilldown_(-1)" class="w-8 h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 flex items-center justify-center transition-all shadow-2xs hover:border-slate-300 active:scale-95 cursor-pointer shrink-0" title="Mes Anterior">
+              <span class="material-symbols-outlined text-[18px]">chevron_left</span>
+            </button>
+            <div id="drilldownPeriodoBadge" class="h-8 px-2.5 sm:px-3 rounded-lg bg-white border border-slate-200 text-slate-800 text-[11px] sm:text-xs font-semibold flex items-center gap-1.5 sm:gap-2 shadow-2xs whitespace-nowrap">
+              <span class="material-symbols-outlined text-[15px] text-blue-600 shrink-0">calendar_month</span>
+              <span id="drilldownPeriodoLabel" class="tracking-tight text-slate-700">Calculando período...</span>
+            </div>
+            <button type="button" onclick="navegarMesDrilldown_(1)" class="w-8 h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 flex items-center justify-center transition-all shadow-2xs hover:border-slate-300 active:scale-95 cursor-pointer shrink-0" title="Mes Siguiente">
+              <span class="material-symbols-outlined text-[18px]">chevron_right</span>
+            </button>
+          </div>
+
+          <!-- Presets Segmented Tabs -->
+          <div class="bg-slate-200/60 p-1 rounded-xl flex items-center gap-1 border border-slate-200/70 select-none overflow-x-auto max-w-full">
+            <button type="button" id="drilldownBtnEsteMes" onclick="aplicarPresetDrilldown_('este_mes')" class="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-medium text-slate-600 hover:text-slate-900 transition-all cursor-pointer whitespace-nowrap">
+              Este Mes
+            </button>
+            <button type="button" id="drilldownBtnMesAnterior" onclick="aplicarPresetDrilldown_('mes_anterior')" class="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-medium text-slate-600 hover:text-slate-900 transition-all cursor-pointer whitespace-nowrap">
+              Mes Anterior
+            </button>
+            <button type="button" id="drilldownBtnHistorico" onclick="aplicarPresetDrilldown_('historico')" class="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-medium text-slate-600 hover:text-slate-900 transition-all cursor-pointer whitespace-nowrap">
+              Histórico Completo
+            </button>
+          </div>
+        </nav>
+
+        <!-- 3. CONTENIDO DINÁMICO (BENTO CARDS + TABLA DETALLADA) CON SCROLLBAR ÚNICA -->
+        <div id="drilldownBodyContenido" class="flex-1 min-h-0 p-4 sm:p-7 overflow-y-auto space-y-4 sm:space-y-5 custom-scrollbar">
+          <!-- Inyección dinámica de renderizarSkeletonDrilldown_() y luego renderizarDetalleDrilldown_() -->
+        </div>
+
+        <!-- 4. FOOTER MAESTRO -->
+        <footer class="shrink-0 px-4 sm:px-7 py-3 bg-slate-50/90 border-t border-slate-200/80 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+          <div class="text-[11px] sm:text-xs text-slate-500 font-medium flex items-center gap-2">
+            <span class="relative flex h-2 w-2 shrink-0">
+              <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+              <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+            </span>
+            <span id="drilldownFooterResumen" class="truncate">Auditoría verificada en tiempo real</span>
+          </div>
+          <div class="flex items-center gap-2 shrink-0 justify-end">
+            <button type="button" onclick="exportarDetalleDrilldownCSV_()" id="btnDrilldownExportar" class="h-9 px-3.5 rounded-xl text-xs font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-200/80 transition-all inline-flex items-center gap-1.5 cursor-pointer shadow-2xs hover:border-slate-300 active:scale-95 whitespace-nowrap shrink-0" title="Descargar auditoría en formato CSV">
+              <span class="material-symbols-outlined text-[16px] text-emerald-600">file_download</span>
+              <span>Exportar CSV</span>
+            </button>
+            <button type="button" onclick="Swal.close()" class="h-9 px-4 rounded-xl text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 transition-all inline-flex items-center justify-center gap-1 cursor-pointer shadow-2xs active:scale-95 whitespace-nowrap shrink-0">
+              <span>Cerrar</span>
+              <span class="text-[10px] text-slate-400 font-mono">Esc</span>
+            </button>
+          </div>
+        </footer>
+      </div>
+    `;
+
+    Swal.fire({
+      width: 'min(96vw, 68rem)',
+      padding: '0',
+      showConfirmButton: false,
+      showCloseButton: false,
+      background: '#ffffff',
+      customClass: {
+        popup: 'teleops-drilldown-popup rounded-2xl shadow-2xl overflow-hidden border border-slate-200/90 p-0 text-left w-full max-w-5xl',
+        htmlContainer: 'teleops-drilldown-html-container m-0 p-0'
+      },
+      html: modalHtml
+    });
+
+    actualizarLabelPeriodoDrilldown_();
+    ejecutarFetchDrilldown_();
+  };
+
+  function formatearNombreMesAno_(d) {
+    const meses = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+    return `${meses[d.getMonth()]} ${d.getFullYear()}`;
+  }
+
+  function actualizarLabelPeriodoDrilldown_() {
+    const lbl = document.getElementById('drilldownPeriodoLabel');
+    const btnEste = document.getElementById('drilldownBtnEsteMes');
+    const btnAnt = document.getElementById('drilldownBtnMesAnterior');
+    const btnHist = document.getElementById('drilldownBtnHistorico');
+
+    const resetBtns = () => {
+      [btnEste, btnAnt, btnHist].forEach(b => {
+        if (b) {
+          b.className = 'px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all cursor-pointer';
+        }
+      });
+    };
+    const setActive = (b) => {
+      if (b) {
+        b.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-900 bg-white shadow-2xs transition-all cursor-pointer';
+      }
+    };
+
+    resetBtns();
+
+    if (!lbl) return;
+    if (drilldownState_.modoHistorico) {
+      lbl.textContent = 'Histórico Completo';
+      setActive(btnHist);
+    } else if (drilldownState_.desde && drilldownState_.hasta) {
+      if (drilldownState_.desde.slice(0, 7) === drilldownState_.hasta.slice(0, 7)) {
+        const parts = drilldownState_.desde.split('-');
+        const cursor = new Date(Number(parts[0]), Number(parts[1]) - 1, 1);
+        lbl.textContent = formatearNombreMesAno_(cursor);
+      } else {
+        lbl.textContent = `${drilldownState_.desde} al ${drilldownState_.hasta}`;
+      }
+      const hoy = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      const esteMesDesde = `${hoy.getFullYear()}-${pad(hoy.getMonth() + 1)}-01`;
+      if (drilldownState_.desde === esteMesDesde) {
+        setActive(btnEste);
+      }
+    } else {
+      lbl.textContent = formatearNombreMesAno_(drilldownState_.currentDateCursor);
+    }
+  }
+
+  function renderizarSkeletonDrilldown_() {
+    const body = document.getElementById('drilldownBodyContenido');
+    if (!body) return;
+    body.innerHTML = `
+      <!-- SKELETON KPIS BENTO -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 animate-pulse">
+        <div class="h-24 bg-slate-100 rounded-xl border border-slate-200/60 p-4 space-y-2">
+          <div class="h-3 bg-slate-200 rounded w-16"></div>
+          <div class="h-7 bg-slate-300 rounded w-24"></div>
+        </div>
+        <div class="h-24 bg-slate-100 rounded-xl border border-slate-200/60 p-4 space-y-2">
+          <div class="h-3 bg-slate-200 rounded w-20"></div>
+          <div class="h-7 bg-slate-300 rounded w-16"></div>
+        </div>
+        <div class="h-24 bg-slate-100 rounded-xl border border-slate-200/60 p-4 space-y-2">
+          <div class="h-3 bg-slate-200 rounded w-24"></div>
+          <div class="h-7 bg-slate-300 rounded w-20"></div>
+        </div>
+        <div class="h-24 bg-slate-100 rounded-xl border border-slate-200/60 p-4 space-y-2">
+          <div class="h-3 bg-slate-200 rounded w-20"></div>
+          <div class="h-7 bg-slate-300 rounded w-16"></div>
+        </div>
+      </div>
+      <!-- SKELETON TABLA -->
+      <div class="bg-white rounded-xl border border-slate-200/80 p-5 space-y-3.5 animate-pulse">
+        <div class="h-4 bg-slate-200 rounded w-48 mb-3"></div>
+        <div class="h-10 bg-slate-100 rounded w-full"></div>
+        <div class="h-10 bg-slate-100 rounded w-full"></div>
+        <div class="h-10 bg-slate-100 rounded w-full"></div>
+      </div>
+    `;
+  }
+
+  async function ejecutarFetchDrilldown_() {
+    const cacheKey = `${drilldownState_.tecnicoId || drilldownState_.tecnicoNombre}_${drilldownState_.modoHistorico ? 'hist' : (drilldownState_.desde + '_' + drilldownState_.hasta)}`;
+    const hit = drilldownCache_.get(cacheKey);
+    if (hit) {
+      drilldownState_.itemsCache = (hit && Array.isArray(hit.items)) ? hit.items : [];
+      renderizarDetalleDrilldown_(hit);
+    } else {
+      renderizarSkeletonDrilldown_();
+    }
+
+    try {
+      const filtros = {};
+      if (!drilldownState_.modoHistorico) {
+        if (drilldownState_.desde) filtros.desde = drilldownState_.desde;
+        if (drilldownState_.hasta) filtros.hasta = drilldownState_.hasta;
+      }
+      filtros.tecnicoNombre = drilldownState_.tecnicoNombre;
+
+      const data = await api('detalleLiquidacionTecnico', drilldownState_.tecnicoId, filtros);
+      drilldownCache_.set(cacheKey, data);
+      drilldownState_.itemsCache = (data && Array.isArray(data.items)) ? data.items : [];
+      renderizarDetalleDrilldown_(data || { items: [], totalTickets: 0, totalPuntos: 0, promedio: 0 });
+    } catch(err) {
+      if (!hit) {
+        const body = document.getElementById('drilldownBodyContenido');
+        if (body) {
+          body.innerHTML = `
+            <div class="p-6 text-center text-rose-600 bg-rose-50 border border-rose-200 rounded-xl">
+              <span class="material-symbols-outlined text-3xl mb-1">error</span>
+              <p class="font-bold text-sm">No se pudo cargar la auditoría del técnico</p>
+              <p class="text-xs text-rose-500 mt-1">${escapeHtml(err.message || String(err))}</p>
+            </div>
+          `;
+        }
+      }
+    }
+  }
+
+  // --- DESGLOSE Y DETALLE DE AUDITORÍA INDIVIDUAL (DRILLDOWN) ---
+
+  function renderizarDetalleDrilldown_(data) {
+    const body = document.getElementById('drilldownBodyContenido');
+    const footerRes = document.getElementById('drilldownFooterResumen');
+    if (!body) return;
+
+    const items = data.items || [];
+    const totalPuntos = Number(data.totalPuntos || 0);
+    const totalTickets = Number(data.totalTickets || items.length);
+    const promedio = totalTickets > 0 ? (totalPuntos / totalTickets).toFixed(1) : '0';
+
+    if (footerRes) {
+      footerRes.innerHTML = `Total auditado: <strong class="text-slate-800 font-semibold">${totalTickets} ${totalTickets === 1 ? 'orden' : 'órdenes'}</strong> &bull; <strong class="text-emerald-700 font-bold">+${totalPuntos.toFixed(1)} pts</strong> acumulados`;
+    }
+
+    let emptyHtml = '';
+    if (!items.length) {
+      emptyHtml = `
+        <div class="text-center py-12 px-4 bg-slate-50/70 border border-dashed border-slate-200 rounded-2xl flex flex-col items-center justify-center gap-2">
+          <div class="w-12 h-12 rounded-2xl bg-white border border-slate-200 shadow-2xs flex items-center justify-center text-slate-400">
+            <span class="material-symbols-outlined text-[24px]">assignment_late</span>
+          </div>
+          <h5 class="text-sm font-bold text-slate-800 mt-1">Sin órdenes cerradas en este período</h5>
+          <p class="text-xs text-slate-500 max-w-md leading-relaxed">No se encontraron tickets en estado cerrado con bonificación registrada para el rango de fechas seleccionado.</p>
+          <button type="button" onclick="aplicarPresetDrilldown_('historico')" class="mt-2 px-3.5 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-blue-600 shadow-2xs transition-colors cursor-pointer flex items-center gap-1.5">
+            <span>Ver Todo el Histórico del Técnico</span>
+            <span class="material-symbols-outlined text-[14px]">arrow_forward</span>
+          </button>
+        </div>
+      `;
+    }
+
+    body.innerHTML = `
+      <!-- 1. KPI RESUMEN CARDS (BENTO LUXURY) -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <!-- 1. Total Puntos -->
+        <div class="p-4 rounded-xl bg-white border border-slate-200/80 shadow-[0_1px_3px_rgba(0,0,0,0.02)] flex flex-col justify-between hover:border-emerald-300 transition-colors">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Puntos Acumulados</span>
+            <div class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+              <span class="material-symbols-outlined text-[16px]">stars</span>
+            </div>
+          </div>
+          <div class="mt-2.5">
+            <div class="text-2xl font-bold font-mono text-emerald-600 tracking-tight">+${totalPuntos.toFixed(1)} <span class="text-xs font-sans font-medium text-emerald-600/70">pts</span></div>
+            <p class="text-[11px] text-slate-400 mt-0.5">Liquidación para nómina</p>
+          </div>
+        </div>
+
+        <!-- 2. Tickets Cerrados -->
+        <div class="p-4 rounded-xl bg-white border border-slate-200/80 shadow-[0_1px_3px_rgba(0,0,0,0.02)] flex flex-col justify-between hover:border-blue-300 transition-colors">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Tickets Cerrados</span>
+            <div class="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+              <span class="material-symbols-outlined text-[16px]">task_alt</span>
+            </div>
+          </div>
+          <div class="mt-2.5">
+            <div class="text-2xl font-bold font-mono text-slate-900 tracking-tight">${totalTickets} <span class="text-xs font-sans font-medium text-slate-400">${totalTickets === 1 ? 'orden' : 'órdenes'}</span></div>
+            <p class="text-[11px] text-slate-400 mt-0.5">${totalTickets === 1 ? '1 orden validada' : totalTickets + ' órdenes validadas'}</p>
+          </div>
+        </div>
+
+        <!-- 3. Promedio -->
+        <div class="p-4 rounded-xl bg-white border border-slate-200/80 shadow-[0_1px_3px_rgba(0,0,0,0.02)] flex flex-col justify-between hover:border-indigo-300 transition-colors">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Promedio por Tarea</span>
+            <div class="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+              <span class="material-symbols-outlined text-[16px]">speed</span>
+            </div>
+          </div>
+          <div class="mt-2.5">
+            <div class="text-2xl font-bold font-mono text-slate-900 tracking-tight">${promedio} <span class="text-xs font-sans font-medium text-slate-400">pts/tk</span></div>
+            <p class="text-[11px] text-slate-400 mt-0.5">Rendimiento por orden</p>
+          </div>
+        </div>
+
+        <!-- 4. Ranking / Posición -->
+        <div class="p-4 rounded-xl bg-white border border-slate-200/80 shadow-[0_1px_3px_rgba(0,0,0,0.02)] flex flex-col justify-between hover:border-amber-300 transition-colors">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Posición Planilla</span>
+            <div class="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+              <span class="material-symbols-outlined text-[16px]">military_tech</span>
+            </div>
+          </div>
+          <div class="mt-2.5">
+            <div class="text-2xl font-bold font-mono text-amber-600 tracking-tight">#${drilldownState_.ranking} <span class="text-xs font-sans font-medium text-slate-400">Lugar</span></div>
+            <p class="text-[11px] text-slate-400 mt-0.5">Cuadrilla activa en nómina</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. DESGLOSE DETALLADO DE ACTIVIDADES -->
+      ${items.length ? `
+      <div class="bg-white rounded-xl border border-slate-200/80 shadow-2xs overflow-hidden">
+        <div class="px-4 sm:px-5 py-3 bg-slate-50/80 border-b border-slate-200/80 flex items-center justify-between gap-2">
+          <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
+            <span class="material-symbols-outlined text-[16px] text-blue-600">checklist</span>
+            <span>Desglose de Actividades Otorgadas</span>
+            <span class="px-2 py-0.5 rounded-full bg-slate-200/70 text-slate-700 font-mono text-[10px] font-bold">${items.length}</span>
+          </h4>
+          <span class="text-[11px] text-slate-400 flex items-center gap-1 shrink-0">
+            <span class="material-symbols-outlined text-[14px]">touch_app</span> <span class="hidden sm:inline">Clic en ID para SmartHub</span><span class="sm:hidden">SmartHub</span>
+          </span>
+        </div>
+
+        <!-- VISTA DE TABLA CONSOLIDADA (DESKTOP & PANTALLAS AMPLIAS) -->
+        <div class="hidden md:block overflow-x-auto max-h-[380px] overflow-y-auto custom-scrollbar">
+          <table class="w-full min-w-[720px] text-left text-xs border-collapse">
+            <thead class="bg-slate-50/90 text-slate-500 uppercase text-[10px] font-bold tracking-wider sticky top-0 z-10 border-b border-slate-200/80 backdrop-blur-xs">
+              <tr>
+                <th class="py-3 px-3 text-center w-10 whitespace-nowrap">#</th>
+                <th class="py-3 px-3.5 min-w-[130px] whitespace-nowrap">Ticket ID</th>
+                <th class="py-3 px-3.5 min-w-[160px] whitespace-nowrap">Fecha de Cierre</th>
+                <th class="py-3 px-3.5 min-w-[240px] whitespace-nowrap">Actividad &bull; Cliente / Zona</th>
+                <th class="py-3 px-3.5 min-w-[200px] whitespace-nowrap">Observación / Nota</th>
+                <th class="py-3 px-4 min-w-[110px] text-right whitespace-nowrap">Puntaje</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100" id="drilldown-tbody-actividades">
+              ${items.map((it, idx) => {
+                const fh = (typeof formatearFechaAuditoria_ === 'function') ? formatearFechaAuditoria_(it.fecha_cierre) : String(it.fecha_cierre || '—');
+                return `
+                  <tr class="hover:bg-slate-50/90 transition-colors">
+                    <td class="py-3 px-3 text-center text-slate-400 font-mono text-[11px] whitespace-nowrap">${idx + 1}</td>
+                    <td class="py-3 px-3.5 whitespace-nowrap">
+                      <button type="button" onclick="abrirSmartHub('${escapeHtml(it.ticket_id)}')" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50/70 hover:bg-blue-100 text-blue-700 font-mono font-bold text-xs transition-all border border-blue-200/60 cursor-pointer shadow-2xs group/tid" title="Ver ficha SmartHub de ${escapeHtml(it.ticket_id)}">
+                        <span>${escapeHtml(it.ticket_id)}</span>
+                        <span class="material-symbols-outlined text-[13px] text-blue-400 group-hover/tid:text-blue-600">open_in_new</span>
+                      </button>
+                    </td>
+                    <td class="py-3 px-3.5 text-slate-600 font-mono text-[11px] whitespace-nowrap">
+                      <div class="flex items-center gap-1">
+                        <span class="material-symbols-outlined text-[13px] text-slate-400">schedule</span>
+                        <span>${fh}</span>
+                      </div>
+                    </td>
+                    <td class="py-3 px-3.5 min-w-[240px]">
+                      <div class="font-semibold text-slate-900 text-xs leading-snug">${escapeHtml(it.actividad_nombre)}</div>
+                      <div class="flex items-center gap-1.5 mt-0.5 text-[11px] text-slate-500 flex-wrap">
+                        <span class="font-medium text-slate-700">${escapeHtml(typeof sanearNombreEntidad_ === 'function' ? sanearNombreEntidad_(it.entidad_nombre, it) : it.entidad_nombre)}</span>
+                        ${it.zona ? `<span class="text-slate-300">•</span><span class="inline-flex items-center gap-0.5 text-slate-500 font-mono text-[10px]"><span class="material-symbols-outlined text-[11px]">location_on</span>${escapeHtml(it.zona)}</span>` : ''}
+                      </div>
+                    </td>
+                    <td class="py-3 px-3.5 text-slate-600 text-[11px] min-w-[200px]">
+                      ${it.observacion ? `
+                        <div class="text-slate-600 text-[11px] line-clamp-2 bg-slate-50 p-1.5 rounded-lg border border-slate-100" title="${escapeHtml(it.observacion)}">
+                          "${escapeHtml(it.observacion)}"
+                        </div>
+                      ` : '<span class="text-slate-400 italic">Sin observaciones</span>'}
+                    </td>
+                    <td class="py-3 px-4 text-right whitespace-nowrap">
+                      <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold font-mono bg-emerald-50 text-emerald-700 border border-emerald-200/80 shadow-2xs">
+                        +${Number(it.puntos_otorgados || 0).toFixed(1)} pts
+                      </span>
+                    </td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+
+        <!-- VISTA MÓVIL: TARJETAS EJECUTIVAS RESPONSIVAS (MÓVILES Y PANTALLAS ESTRECHAS) -->
+        <div class="block md:hidden divide-y divide-slate-100 max-h-[380px] overflow-y-auto custom-scrollbar p-3 space-y-3 bg-slate-50/40">
+          ${items.map((it, idx) => {
+            const fh = (typeof formatearFechaAuditoria_ === 'function') ? formatearFechaAuditoria_(it.fecha_cierre) : String(it.fecha_cierre || '—');
+            return `
+              <div class="p-3.5 rounded-xl bg-white border border-slate-200/80 shadow-2xs space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-1.5">
+                    <span class="w-5 h-5 rounded-md bg-slate-100 text-slate-500 font-mono text-[10px] font-bold flex items-center justify-center">${idx + 1}</span>
+                    <button type="button" onclick="abrirSmartHub('${escapeHtml(it.ticket_id)}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-mono font-bold text-xs border border-blue-200/60 shadow-2xs cursor-pointer">
+                      <span>${escapeHtml(it.ticket_id)}</span>
+                      <span class="material-symbols-outlined text-[12px]">open_in_new</span>
+                    </button>
+                  </div>
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-lg text-xs font-bold font-mono bg-emerald-50 text-emerald-700 border border-emerald-200/80 shadow-2xs whitespace-nowrap">
+                    +${Number(it.puntos_otorgados || 0).toFixed(1)} pts
+                  </span>
+                </div>
+
+                <div>
+                  <div class="font-bold text-slate-900 text-xs leading-snug">${escapeHtml(it.actividad_nombre)}</div>
+                  <div class="flex items-center gap-1.5 mt-1 text-[11px] text-slate-600 flex-wrap">
+                    <span class="font-medium text-slate-800">${escapeHtml(typeof sanearNombreEntidad_ === 'function' ? sanearNombreEntidad_(it.entidad_nombre, it) : it.entidad_nombre)}</span>
+                    ${it.zona ? `<span class="text-slate-300">•</span><span class="inline-flex items-center gap-0.5 text-slate-500 font-mono text-[10px]"><span class="material-symbols-outlined text-[11px]">location_on</span>${escapeHtml(it.zona)}</span>` : ''}
+                  </div>
+                </div>
+
+                <div class="flex items-center justify-between gap-2 pt-1 border-t border-slate-100 text-[10.5px] text-slate-500 font-mono">
+                  <span class="flex items-center gap-1">
+                    <span class="material-symbols-outlined text-[12px] text-slate-400">schedule</span>
+                    <span>${fh}</span>
+                  </span>
+                </div>
+
+                ${it.observacion ? `
+                  <div class="text-slate-600 text-[11px] bg-slate-50 p-2 rounded-lg border border-slate-100 italic">
+                    "${escapeHtml(it.observacion)}"
+                  </div>
+                ` : ''}
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+      ` : emptyHtml}
+    `;
+  }
+
+  window.navegarMesDrilldown_ = function(offset) {
+    drilldownState_.modoHistorico = false;
+    const cur = drilldownState_.currentDateCursor;
+    cur.setMonth(cur.getMonth() + offset);
+    drilldownState_.currentDateCursor = cur;
+
+    const pad = n => String(n).padStart(2, '0');
+    const y = cur.getFullYear();
+    const m = cur.getMonth();
+    drilldownState_.desde = `${y}-${pad(m + 1)}-01`;
+    drilldownState_.hasta = `${y}-${pad(m + 1)}-${pad(new Date(y, m + 1, 0).getDate())}`;
+
+    actualizarLabelPeriodoDrilldown_();
+    ejecutarFetchDrilldown_();
+  };
+
+  window.aplicarPresetDrilldown_ = function(preset) {
+    const pad = n => String(n).padStart(2, '0');
+    const hoy = new Date();
+
+    if (preset === 'este_mes') {
+      drilldownState_.modoHistorico = false;
+      const y = hoy.getFullYear();
+      const m = hoy.getMonth();
+      drilldownState_.currentDateCursor = new Date(y, m, 1);
+      drilldownState_.desde = `${y}-${pad(m + 1)}-01`;
+      drilldownState_.hasta = `${y}-${pad(m + 1)}-${pad(new Date(y, m + 1, 0).getDate())}`;
+    } else if (preset === 'mes_anterior') {
+      drilldownState_.modoHistorico = false;
+      const y = hoy.getMonth() === 0 ? hoy.getFullYear() - 1 : hoy.getFullYear();
+      const m = hoy.getMonth() === 0 ? 11 : hoy.getMonth() - 1;
+      drilldownState_.currentDateCursor = new Date(y, m, 1);
+      drilldownState_.desde = `${y}-${pad(m + 1)}-01`;
+      drilldownState_.hasta = `${y}-${pad(m + 1)}-${pad(new Date(y, m + 1, 0).getDate())}`;
+    } else if (preset === 'historico') {
+      drilldownState_.modoHistorico = true;
+      drilldownState_.desde = '';
+      drilldownState_.hasta = '';
+    }
+
+    actualizarLabelPeriodoDrilldown_();
+    ejecutarFetchDrilldown_();
+  };
+
+  window.exportarDetalleDrilldownCSV_ = function() {
+    if (!drilldownState_.itemsCache || !drilldownState_.itemsCache.length) {
+      Swal.fire('Sin actividades', 'No hay registros en el período auditado para exportar.', 'info');
+      return;
+    }
+    const datos = drilldownState_.itemsCache.map((it, idx) => ({
+      '#': idx + 1,
+      'Técnico': drilldownState_.tecnicoNombre,
+      'Ticket ID': it.ticket_id,
+      'Fecha Cierre': it.fecha_cierre,
+      'Tipo Actividad': it.actividad_nombre,
+      'Entidad / Cliente': it.entidad_nombre,
+      'Zona': it.zona || '',
+      'Puntaje Otorgado': it.puntos_otorgados,
+      'Observación Cierre': it.observacion || '',
+      'Auditor / Operador': it.operador || ''
+    }));
+
+    const tecClean = drilldownState_.tecnicoNombre.replace(/\s+/g, '_');
+    const periClean = (drilldownState_.desde ? `${drilldownState_.desde}_${drilldownState_.hasta}` : 'Historico');
+    generarDescargaCSV_(datos, `Auditoria_Bonificaciones_${tecClean}_${periClean}.csv`);
+  };
+
+  window.cerrarModalDrilldown_ = function() {
+    if (typeof Swal !== 'undefined' && Swal.isVisible()) {
+      Swal.close();
+    }
+  };
+
+window.drilldownState_ = drilldownState_;
+window.abrirDrilldownTecnico_ = abrirDrilldownTecnico_;
+window.formatearNombreMesAno_ = formatearNombreMesAno_;
+window.actualizarLabelPeriodoDrilldown_ = actualizarLabelPeriodoDrilldown_;
+window.renderizarSkeletonDrilldown_ = renderizarSkeletonDrilldown_;
+window.ejecutarFetchDrilldown_ = ejecutarFetchDrilldown_;
+window.renderizarDetalleDrilldown_ = renderizarDetalleDrilldown_;
+window.exportarDrilldownCSV_ = exportarDetalleDrilldownCSV_;
+window.cerrarModalDrilldown_ = cerrarModalDrilldown_;
 </script>

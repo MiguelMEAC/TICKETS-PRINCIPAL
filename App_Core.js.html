@@ -1,0 +1,2480 @@
+<!-- ===== MÓDULO CONSOLIDADO: App_Utils.js.html ===== -->
+<script>
+/**
+ * App_Utils.js.html — Utilidades universales del frontend (portapapeles, fechas, SLAs, toasts).
+ * Módulo desacoplado de App.js (SRP).
+ */
+  // Escape HTML universal
+  function escapeHtml(str) {
+    if (str === null || str === undefined) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+  window.escapeHtml = escapeHtml;
+
+  /**
+   * Generador de función debounced para optimización de inputs y filtros (Zero-Jank UI).
+   */
+  function debounce(fn, waitMs = 200) {
+    let timeoutId = null;
+    return function (...args) {
+      if (timeoutId) clearTimeout(timeoutId);
+      timeoutId = setTimeout(() => {
+        timeoutId = null;
+        fn.apply(this, args);
+      }, waitMs);
+    };
+  }
+  window.debounce = debounce;
+
+  // =========================================================================
+  // MOTOR UNIVERSAL DE PORTAPAPELES (ROBUSTO ANTE IFRAMES Y MÓVIL)
+  // =========================================================================
+
+  /**
+   * Copia un número telefónico al portapapeles con tolerancia a orden de argumentos:
+   * Acepta copiarTelefono_(event, '123') o copiarTelefono_('123', event) o copiarTelefono_('123').
+   */
+  function copiarTelefono_(arg1, arg2) {
+    let ev = null;
+    let numero = '';
+
+    if (arg1 && typeof arg1 === 'object' && ('preventDefault' in arg1 || 'target' in arg1 || (typeof Event !== 'undefined' && arg1 instanceof Event))) {
+      ev = arg1;
+      numero = arg2;
+    } else if (arg2 && typeof arg2 === 'object' && ('preventDefault' in arg2 || 'target' in arg2 || (typeof Event !== 'undefined' && arg2 instanceof Event))) {
+      ev = arg2;
+      numero = arg1;
+    } else {
+      numero = arg1;
+    }
+
+    if (ev && typeof ev.preventDefault === 'function') {
+      try { ev.preventDefault(); ev.stopPropagation(); } catch (_) {}
+    }
+
+    const n = String(numero || '').trim();
+    if (!n) return;
+
+    // 1. CAPTURA Y FEEDBACK VISUAL INMEDIATO (0 ms)
+    let btn = null;
+    if (ev) {
+      const rawTarget = ev.currentTarget || ev.target;
+      if (rawTarget && typeof rawTarget.closest === 'function') {
+        btn = rawTarget.closest('button, [onclick*="copiarTelefono"], .admin-card-tel') || rawTarget;
+      } else {
+        btn = rawTarget;
+      }
+    }
+
+    if (btn && btn.innerHTML !== undefined && !btn.dataset.copiando) {
+      btn.dataset.copiando = '1';
+      const origHtml = btn.innerHTML;
+      btn.innerHTML = '<span class="material-symbols-outlined text-[13px] text-emerald-600 align-middle">check</span> <span class="text-emerald-700 font-bold">Copiado</span>';
+      btn.classList.add('bg-emerald-50', 'border-emerald-300');
+      setTimeout(() => {
+        try {
+          btn.innerHTML = origHtml;
+          btn.classList.remove('bg-emerald-50', 'border-emerald-300');
+          delete btn.dataset.copiando;
+        } catch (_) {}
+      }, 2500);
+    }
+    mostrarToast_('Copiado al portapapeles: ' + n);
+
+    // 2. EJECUCIÓN SÍNCRONA DE COPIADO EN EL GESTO DE USUARIO
+    ejecutarCopiaAlPortapapeles_(n);
+  }
+  window.copiarTelefono_ = copiarTelefono_;
+
+  /**
+   * Copia cualquier texto o enlace con soporte polimórfico de argumentos.
+   */
+  function copiarTexto_(arg1, arg2, mensaje = 'Copiado al portapapeles') {
+    let ev = null;
+    let texto = '';
+
+    if (arg1 && typeof arg1 === 'object' && ('preventDefault' in arg1 || 'target' in arg1 || (typeof Event !== 'undefined' && arg1 instanceof Event))) {
+      ev = arg1;
+      texto = arg2;
+    } else if (arg2 && typeof arg2 === 'object' && ('preventDefault' in arg2 || 'target' in arg2 || (typeof Event !== 'undefined' && arg2 instanceof Event))) {
+      ev = arg2;
+      texto = arg1;
+    } else {
+      texto = arg1;
+    }
+
+    if (ev && typeof ev.preventDefault === 'function') {
+      try { ev.preventDefault(); ev.stopPropagation(); } catch (_) {}
+    }
+
+    const txt = String(texto || '').trim();
+    if (!txt) return;
+
+    let btn = null;
+    if (ev) {
+      const rawTarget = ev.currentTarget || ev.target;
+      if (rawTarget && typeof rawTarget.closest === 'function') {
+        btn = rawTarget.closest('button, [onclick*="copiarTexto"], .admin-card-tel') || rawTarget;
+      } else {
+        btn = rawTarget;
+      }
+    }
+
+    if (btn && btn.innerHTML !== undefined && !btn.dataset.copiando) {
+      btn.dataset.copiando = '1';
+      const origHtml = btn.innerHTML;
+      btn.innerHTML = '<span class="material-symbols-outlined text-[13px] text-emerald-600 align-middle">check</span> <span class="text-emerald-700 font-bold">Copiado</span>';
+      btn.classList.add('bg-emerald-50', 'border-emerald-300');
+      setTimeout(() => {
+        try {
+          btn.innerHTML = origHtml;
+          btn.classList.remove('bg-emerald-50', 'border-emerald-300');
+          delete btn.dataset.copiando;
+        } catch (_) {}
+      }, 2500);
+    }
+    mostrarToast_(mensaje);
+
+    ejecutarCopiaAlPortapapeles_(txt);
+  }
+  window.copiarTexto_ = copiarTexto_;
+
+  /**
+   * Ejecutor universal de copiado con fallback síncrono y asíncrono
+   */
+  function ejecutarCopiaAlPortapapeles_(texto) {
+    const txt = String(texto || '').trim();
+    if (!txt) return;
+
+    // Foco de ventana para evitar bloqueos de portapapeles en iframes de Google Apps Script
+    try { window.focus(); } catch (_) {}
+
+    // 1. Ejecutar síncronamente execCommand('copy') aprovechando el User Gesture activo
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = txt;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      ta.style.top = '0';
+      ta.style.opacity = '0';
+      ta.style.fontSize = '16px';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      if (typeof ta.setSelectionRange === 'function') {
+        ta.setSelectionRange(0, 99999);
+      }
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    } catch (_) {}
+
+    // 2. Ejecutar navigator.clipboard de refuerzo moderno si está disponible
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      try {
+        navigator.clipboard.writeText(txt).catch(() => {});
+      } catch (_) {}
+    }
+  }
+
+  // Toast flotante animado de feedback
+  function mostrarToast_(mensaje) {
+    const t = document.getElementById('copy-toast');
+    const m = document.getElementById('toast-message');
+    if (t && m) {
+      m.textContent = mensaje;
+      t.classList.remove('opacity-0', 'pointer-events-none', 'translate-y-3');
+      t.classList.add('opacity-100', 'translate-y-0');
+      setTimeout(() => {
+        t.classList.remove('opacity-100', 'translate-y-0');
+        t.classList.add('opacity-0', 'pointer-events-none', 'translate-y-3');
+      }, 2200);
+    } else if (typeof Swal !== 'undefined') {
+      Swal.mixin({ toast: true, position: 'bottom-end', showConfirmButton: false, timer: 1800 }).fire({ icon: 'success', title: mensaje });
+    }
+  }
+
+  // Helper universal de parsing de fechas ISO / SQL / Date
+  function parsearFechaUniversal_(f) {
+    if (!f) return null;
+    if (f instanceof Date && !isNaN(f.getTime())) return f;
+    if (typeof f === 'string') {
+      const str = f.trim().replace(' ', 'T');
+      const d = new Date(str);
+      if (!isNaN(d.getTime())) return d;
+      const d2 = new Date(f);
+      if (!isNaN(d2.getTime())) return d2;
+      const m = f.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(?:\s+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?/);
+      if (m) {
+        return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), Number(m[4] || 0), Number(m[5] || 0), Number(m[6] || 0));
+      }
+    }
+    return null;
+  }
+
+  // Contador dinámico SLA de antigüedad desde creación del ticket
+  // 0 a 2 días: VERDE | 2 a 9 días: AMARILLO | > 9 días: ROJO
+  function calcularAntiguedadTicket_(fechaCreacion) {
+    const dCreacion = parsearFechaUniversal_(fechaCreacion);
+    if (!dCreacion) {
+      return {
+        dias: 0,
+        horasTotal: 0,
+        color: 'slate',
+        textoTiempo: 'Sin fecha',
+        alertaTexto: 'Fecha de creación no disponible',
+        badgeHtml: '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-mono font-medium bg-slate-100 text-slate-500 border border-slate-200"><span class="material-symbols-outlined text-[13px] text-slate-400">schedule</span> Sin fecha</span>',
+        badgeMiniHtml: '<span class="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-mono text-slate-500 bg-slate-100"><span class="material-symbols-outlined text-[12px] text-slate-400">schedule</span> —</span>',
+        badgeCompactoHtml: ''
+      };
+    }
+
+    const ahora = new Date();
+    const diffMs = ahora.getTime() - dCreacion.getTime();
+    const diffHorasTotal = Math.max(0, Math.floor(diffMs / (1000 * 60 * 60)));
+    const dias = Math.floor(diffHorasTotal / 24);
+    const horasRestantes = diffHorasTotal % 24;
+
+    let color = 'verde';
+    let textoTiempo = '';
+    let badgeCls = '';
+    let badgeMiniCls = '';
+    let alertaTexto = '';
+
+    if (dias <= 2) {
+      // 🟢 DENTRO DE LOS 2 PRIMEROS DÍAS: VERDE (ej: 0d, 1d, 2d)
+      color = 'verde';
+      textoTiempo = `${dias}d`;
+      alertaTexto = `SLA Normal: ${dias} día(s) de espera`;
+      badgeCls = 'bg-emerald-50 text-emerald-800 border-emerald-300';
+      badgeMiniCls = 'bg-emerald-50 text-emerald-700 border-emerald-300';
+    } else if (dias <= 9) {
+      // 🟡 DE 3 A 9 DÍAS: AMARILLO (ej: 6d, 8d)
+      color = 'amarillo';
+      textoTiempo = `${dias}d`;
+      alertaTexto = `SLA Alerta: ${dias} días de espera (Atención prioritaria)`;
+      badgeCls = 'bg-amber-50 text-amber-900 border-amber-300';
+      badgeMiniCls = 'bg-amber-50 text-amber-800 border-amber-300';
+    } else {
+      // 🔴 MÁS DE 9 DÍAS: ROJO (ej: 11d, 24d)
+      color = 'rojo';
+      textoTiempo = `${dias}d`;
+      alertaTexto = `SLA Crítico: ${dias} días de espera sin atención`;
+      badgeCls = 'bg-rose-50 text-rose-900 border-rose-300 shadow-2xs font-bold';
+      badgeMiniCls = 'bg-rose-50 text-rose-800 border-rose-300 font-bold';
+    }
+
+    const dotCls = color === 'verde' ? 'bg-emerald-500' : (color === 'amarillo' ? 'bg-amber-500' : 'bg-rose-600');
+
+    // Badge compacto para tablas: solo "2d", "7d", "14d" con micro punto y color
+    const badgeCompactoHtml = `
+      <span class="inline-flex items-center gap-0.5 px-1 py-0.2 rounded font-data-mono text-[10px] font-bold border ${badgeMiniCls} whitespace-nowrap" title="${alertaTexto} · Creado: ${dCreacion.toLocaleString()}">
+        <span class="w-1.5 h-1.5 rounded-full ${dotCls}"></span><span>${dias}d</span>
+      </span>
+    `;
+
+    const badgeMiniHtml = badgeCompactoHtml;
+
+    const badgeHtml = `
+      <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-xs font-mono font-semibold border ${badgeCls} shadow-2xs" title="${alertaTexto} · Creado: ${dCreacion.toLocaleString()}">
+        <span class="w-2 h-2 rounded-full ${dotCls}"></span>
+        <span>${textoTiempo}</span>
+      </span>
+    `;
+
+    return {
+      dias,
+      horasTotal: diffHorasTotal,
+      color,
+      textoTiempo,
+      alertaTexto,
+      badgeHtml,
+      badgeMiniHtml,
+      badgeCompactoHtml,
+      fechaFormateada: dCreacion.toLocaleString()
+    };
+  }
+
+  function obtenerNombreOperadorHistorial_(raw) {
+    if (!raw) return 'Sistema / Bot';
+    const str = String(raw).trim();
+    if (!str || str.toLowerCase() === 'sistema' || str.toLowerCase() === 'bot') return 'Sistema / Bot';
+
+    const strLower = str.toLowerCase();
+    const strUser = strLower.split('@')[0];
+
+    // Mapa canónico de operadores y usuarios conocidos
+    const MAPA_USUARIOS_ESTATICOS = {
+      'dayanacontreras2812@gmail.com': 'DAYANA CONTRERAS',
+      'dayanacontreras2812': 'DAYANA CONTRERAS',
+      'dayanacontreras': 'DAYANA CONTRERAS',
+      'miguelcossio': 'MIGUEL COSSIO',
+      'miguelcossio1005@gmail.com': 'MIGUEL COSSIO'
+    };
+    if (MAPA_USUARIOS_ESTATICOS[strLower] || MAPA_USUARIOS_ESTATICOS[strUser]) {
+      return MAPA_USUARIOS_ESTATICOS[strLower] || MAPA_USUARIOS_ESTATICOS[strUser];
+    }
+
+    if (typeof estado !== 'undefined' && estado && estado.sesion && estado.sesion.usuario) {
+      const su = estado.sesion.usuario;
+      const suEm = String(su.email || '').toLowerCase().trim();
+      if (suEm && (strLower === suEm || strUser === suEm.split('@')[0]) && su.nombre) {
+        return su.nombre;
+      }
+    }
+
+    if (typeof estado !== 'undefined' && estado && estado.catalogos) {
+      const matchU = (estado.catalogos.usuarios || []).find(u => {
+        const uEm = String(u.email || '').toLowerCase().trim();
+        return uEm === strLower || uEm.split('@')[0] === strUser;
+      });
+      if (matchU && matchU.nombre) return matchU.nombre;
+
+      const matchT = (estado.catalogos.tecnicos || []).find(t => {
+        const tEm = String(t.email || '').toLowerCase().trim();
+        return tEm === strLower || tEm.split('@')[0] === strUser;
+      });
+      if (matchT && matchT.nombre) return matchT.nombre;
+    }
+
+    if (typeof _perfilesActivosCache_ !== 'undefined' && Array.isArray(_perfilesActivosCache_)) {
+      const uMatch = _perfilesActivosCache_.find(u => String(u.email || '').toLowerCase() === strLower);
+      if (uMatch && uMatch.nombre) return uMatch.nombre;
+    }
+
+    if (str.includes('(') && str.includes(')')) {
+      const parteNombre = str.split('(')[0].trim();
+      if (parteNombre) return parteNombre;
+    }
+
+    if (str.includes('@')) {
+      const parteUser = str.split('@')[0].replace(/\d+$/, '');
+      const partes = parteUser.split(/[._-]+/).filter(Boolean);
+      if (partes.length > 0) {
+        return partes.map(p => p.charAt(0).toUpperCase() + p.slice(1).toLowerCase()).join(' ');
+      }
+    }
+
+    // Si es solo username con números al final (ej: dayanacontreras2812)
+    const sinNum = str.replace(/\d+$/, '');
+    if (sinNum && sinNum !== str) {
+      return sinNum.toUpperCase();
+    }
+
+    return str;
+  }
+  window.obtenerNombreOperadorHistorial_ = obtenerNombreOperadorHistorial_;
+  window.calcularAntiguedadTicket_ = calcularAntiguedadTicket_;
+  window.parsearFechaUniversal_ = parsearFechaUniversal_;
+
+  // Auto mayúsculas en inputs
+  document.addEventListener('input', e => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') {
+      if (e.target.classList && e.target.classList.contains('no-mayus')) return;
+      if (e.target.type === 'file') return;
+      if (e.target.type !== 'email' && e.target.type !== 'password' && e.target.type !== 'date' && e.target.type !== 'time') {
+         const start = e.target.selectionStart;
+         const end = e.target.selectionEnd;
+         e.target.value = e.target.value.toUpperCase();
+         if (e.target.type === 'text' || e.target.tagName === 'TEXTAREA') {
+           e.target.setSelectionRange(start, end);
+         }
+      }
+    }
+  });
+
+  function ocultarPopoversActivos_() {
+    const pop = document.getElementById('floatingTicketPopover');
+    if (pop) {
+      pop.classList.remove('visible');
+      pop.style.opacity = '0';
+    }
+  }
+  window.ocultarPopoversActivos_ = ocultarPopoversActivos_;
+
+  function generarUrlGoogleMaps_(lat, lng) {
+    if (!lat || !lng) return '';
+    const latC = String(lat).trim();
+    const lngC = String(lng).trim();
+    if (!latC || !lngC || latC === '0' || lngC === '0') return '';
+    const base = 'https' + '://www.google.com/maps/search/?api=1&query=';
+    return base + encodeURIComponent(latC) + ',' + encodeURIComponent(lngC);
+  }
+  window.generarUrlGoogleMaps_ = generarUrlGoogleMaps_;
+
+  if (typeof window.escapeHtml !== 'function') {
+    window.escapeHtml = function(valor) {
+      return String(valor ?? '').replace(/[&<>"']/g, x => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[x]));
+    };
+  }
+  if (typeof window.sanearTelefonoUnico_ !== 'function') {
+    window.sanearTelefonoUnico_ = function(v) {
+      if (v == null) return '';
+      return String(v).replace(/[^\d+]/g, '').trim();
+    };
+  }
+  if (typeof window.obtenerDriveThumbnail_ !== 'function') {
+    window.obtenerDriveThumbnail_ = function(url, width = 600) {
+      if (!url || typeof url !== 'string') return '';
+      let m = url.match(/[?&]id=([a-zA-Z0-9_-]+)/) || url.match(/\/d\/([a-zA-Z0-9_-]+)/);
+      return m ? ('https://drive.google.com/thumbnail?id=' + encodeURIComponent(m[1]) + '&sz=w' + width) : url;
+    };
+  }
+
+  // Atajo de teclado Ctrl+K para enfocar el buscador y Escape para cerrar drawers
+  document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
+      e.preventDefault();
+      const s = $('#filtroBuscarTicket') || $('#progSearchInput') || $('#audFiltroBuscar') || $('#adminBuscar') || $('#repBuscarTecnico');
+      if (s) { s.focus(); s.select(); }
+    }
+    if (e.key === 'Escape') {
+      const drawerAbierto = document.querySelector('.filter-drawer-panel.open');
+      if (drawerAbierto) {
+        drawerAbierto.classList.remove('open');
+        const b = document.querySelector('.filter-drawer-backdrop.active');
+        if (b) b.classList.remove('active');
+      }
+      if (typeof toggleDrawerFiltrosDashboard_ === 'function') toggleDrawerFiltrosDashboard_(false);
+      if (typeof toggleDrawerFiltrosProgramacion_ === 'function') toggleDrawerFiltrosProgramacion_(false);
+      if (typeof toggleDrawerFiltrosAuditoria_ === 'function') toggleDrawerFiltrosAuditoria_(false);
+      if (typeof toggleDrawerFiltrosAdmin_ === 'function') toggleDrawerFiltrosAdmin_(false);
+      ocultarPopoversActivos_();
+    }
+  });
+
+window.copiarTelefono_ = copiarTelefono_;
+window.copiarTexto_ = copiarTexto_;
+window.mostrarToast_ = mostrarToast_;
+window.parsearFechaUniversal_ = parsearFechaUniversal_;
+window.calcularAntiguedadTicket_ = calcularAntiguedadTicket_;
+window.generarUrlGoogleMaps_ = generarUrlGoogleMaps_;
+window.ocultarPopoversActivos_ = ocultarPopoversActivos_;
+
+  /**
+   * Abre exactamente el mismo Modal CRUD Bento 8:4 de Catálogos (FormKit + construirEsquemaEntidad('Clientes'))
+   * para crear un cliente en BD_CLIENTES desde Nueva Orden y vincularlo al instante.
+   */
+  async function abrirModalAltaCliente(onClienteCreado) {
+    if (typeof construirEsquemaEntidad !== 'function' || typeof FormKit === 'undefined') {
+      console.warn('FormKit o construirEsquemaEntidad no disponibles');
+      return null;
+    }
+
+    const esquema = construirEsquemaEntidad('Clientes');
+    esquema.titulo = 'Crear Cliente';
+    esquema.textoGuardar = 'Crear Registro';
+
+    let clienteVinculado = null;
+
+    esquema.onGuardar = async function (values) {
+      const payload = Object.assign({}, values);
+      if (typeof carga === 'function') carga(true, 'Registrando cliente en BD...');
+      try {
+        const res = await api('registrarNuevoCliente', payload);
+        const cSrv = (res && res.cliente) ? res.cliente : {};
+        const cliId = res.clienteId || cSrv.cliente_id || ('CLI-' + Date.now().toString().slice(-4));
+
+        clienteVinculado = {
+          id: cliId,
+          cliente_id: cliId,
+          nombre: cSrv.nombre_completo || payload.nombre_completo || '',
+          nombre_completo: cSrv.nombre_completo || payload.nombre_completo || '',
+          numero_abonado: cSrv.numero_abonado || payload.numero_abonado || '',
+          documento: cSrv.documento || payload.documento || '',
+          identificacion: cSrv.documento || payload.documento || '',
+          direccion: cSrv.direccion || payload.direccion || '',
+          municipio: cSrv.municipio || payload.municipio || 'Sin municipio',
+          zona: cSrv.zona || payload.zona || 'Sin zona',
+          telefono: cSrv.telefono || payload.telefono || '',
+          telefono_respaldo: cSrv.telefono_respaldo || payload.telefono_respaldo || '',
+          contacto_respaldo_nombre: cSrv.contacto_respaldo_nombre || payload.contacto_respaldo_nombre || '',
+          contacto_respaldo_cargo: cSrv.contacto_respaldo_cargo || payload.contacto_respaldo_cargo || '',
+          latitud: cSrv.latitud || payload.latitud || '',
+          longitud: cSrv.longitud || payload.longitud || '',
+          nodo: cSrv.nodo || payload.nodo || '',
+          tecnologia: cSrv.tecnologia || payload.tecnologia || '',
+          ancho_banda: cSrv.ancho_banda || payload.ancho_banda || '',
+          ip_wan: cSrv.ip_wan || payload.ip_wan || '',
+          tipo: 'CLIENTE'
+        };
+
+        if (typeof invalidarCatalogosFrontend_ === 'function') {
+          invalidarCatalogosFrontend_('Clientes');
+        }
+        return res;
+      } finally {
+        if (typeof carga === 'function') carga(false);
+      }
+    };
+
+    const r = await FormKit.abrir(esquema, {});
+    if (r.cancelado || !clienteVinculado) return null;
+
+    if (typeof onClienteCreado === 'function') {
+      onClienteCreado(clienteVinculado);
+    }
+
+    if (window.Swal) {
+      Swal.mixin({ toast: true, position: 'top-end', showConfirmButton: false, timer: 3000, timerProgressBar: true })
+        .fire({ icon: 'success', title: `Cliente ${clienteVinculado.nombre} (#${clienteVinculado.id}) vinculado.` });
+    }
+    return clienteVinculado;
+  }
+
+  /**
+   * Sincronización reactiva del catálogo de materiales en memoria y almacenamiento local.
+   * Si se recibe un nuevo material, lo inyecta a 0 ms y gatilla sincronización de fondo con el servidor.
+   */
+  function sincronizarCatalogoMaterialesFrontend_(nuevoMaterial, listaBase) {
+    if (!window.estado) window.estado = {};
+    if (!estado.catalogos) estado.catalogos = {};
+    if (!Array.isArray(estado.catalogos.materiales) && Array.isArray(listaBase)) {
+      estado.catalogos.materiales = listaBase.slice();
+    }
+    if (nuevoMaterial && (nuevoMaterial.material_id || nuevoMaterial.id)) {
+      const matId = String(nuevoMaterial.material_id || nuevoMaterial.id).trim();
+      if (!Array.isArray(estado.catalogos.materiales)) estado.catalogos.materiales = [];
+      const item = {
+        material_id: matId,
+        nombre: String(nuevoMaterial.nombre || '').trim(),
+        tipo: String(nuevoMaterial.tipo || 'Material').trim(),
+        referencia: String(nuevoMaterial.referencia || '').trim(),
+        marca: String(nuevoMaterial.marca || '').trim(),
+        unidad: String(nuevoMaterial.unidad || 'Unidad').trim(),
+        activo: String(nuevoMaterial.activo || 'SI').toUpperCase()
+      };
+      const idx = estado.catalogos.materiales.findIndex(m => String(m.material_id) === matId);
+      if (idx >= 0) {
+        estado.catalogos.materiales[idx] = Object.assign({}, estado.catalogos.materiales[idx], item);
+      } else {
+        estado.catalogos.materiales.unshift(item);
+      }
+      try {
+        const stored = JSON.parse(localStorage.getItem('teleops_catalogos_v1') || '{}');
+        stored.materiales = estado.catalogos.materiales;
+        localStorage.setItem('teleops_catalogos_v1', JSON.stringify(stored));
+      } catch (_) {}
+      if (typeof window.tfRefrescarSugerenciasMateriales === 'function') {
+        window.tfRefrescarSugerenciasMateriales();
+      }
+    }
+    if (typeof api === 'function') {
+      api('obtenerCatalogo', 'materiales', { forzar: true }).then(fresh => {
+        if (Array.isArray(fresh)) {
+          estado.catalogos.materiales = fresh;
+          try {
+            const stored = JSON.parse(localStorage.getItem('teleops_catalogos_v1') || '{}');
+            stored.materiales = fresh;
+            localStorage.setItem('teleops_catalogos_v1', JSON.stringify(stored));
+          } catch (_) {}
+          if (typeof window.tfRefrescarSugerenciasMateriales === 'function') {
+            window.tfRefrescarSugerenciasMateriales();
+          }
+        }
+      }).catch(() => {});
+    }
+  }
+
+  /**
+   * Sincroniza en caliente el catálogo de actividades (baremos y catálogo Admin)
+   * en estado.catalogos, localStorage y el creador de Tickets sin bloquear la UI.
+   */
+  function sincronizarCatalogoActividadesFrontend_(nuevaActividad, listaBase) {
+    if (!window.estado) window.estado = {};
+    if (!estado.catalogos) estado.catalogos = {};
+    if (!Array.isArray(estado.catalogos.actividades) && Array.isArray(listaBase)) {
+      estado.catalogos.actividades = listaBase.slice();
+    }
+    if (nuevaActividad && (nuevaActividad.actividad_id || nuevaActividad.id)) {
+      const actId = String(nuevaActividad.actividad_id || nuevaActividad.id).trim();
+      if (!Array.isArray(estado.catalogos.actividades)) estado.catalogos.actividades = [];
+      const valorRaw = nuevaActividad.valor !== undefined ? nuevaActividad.valor : nuevaActividad.puntos;
+      const valorNum = Number(valorRaw !== undefined ? valorRaw : 0);
+      const item = {
+        actividad_id: actId,
+        nombre_actividad: String(nuevaActividad.nombre_actividad || nuevaActividad.nombre || '').trim(),
+        descripcion: String(nuevaActividad.descripcion || nuevaActividad.nombre_actividad || nuevaActividad.nombre || '').trim(),
+        tipo_entidad: String(nuevaActividad.tipo_entidad || 'CLIENTE').trim().toUpperCase(),
+        valor: isNaN(valorNum) ? 0 : valorNum,
+        activo: String(nuevaActividad.activo || 'SI').toUpperCase()
+      };
+      const idx = estado.catalogos.actividades.findIndex(a => String(a.actividad_id || a.id) === actId);
+      if (idx >= 0) {
+        estado.catalogos.actividades[idx] = Object.assign({}, estado.catalogos.actividades[idx], item);
+      } else {
+        estado.catalogos.actividades.push(item);
+      }
+      try {
+        const stored = JSON.parse(localStorage.getItem('teleops_catalogos_v1') || '{}');
+        stored.actividades = estado.catalogos.actividades;
+        localStorage.setItem('teleops_catalogos_v1', JSON.stringify(stored));
+      } catch (_) {}
+      if (typeof window.tfRefrescarActividadesTicket === 'function') {
+        window.tfRefrescarActividadesTicket();
+      }
+    }
+    if (typeof api === 'function') {
+      api('obtenerCatalogo', 'actividades', { forzar: true }).then(fresh => {
+        if (Array.isArray(fresh)) {
+          estado.catalogos.actividades = fresh;
+          try {
+            const stored = JSON.parse(localStorage.getItem('teleops_catalogos_v1') || '{}');
+            stored.actividades = fresh;
+            localStorage.setItem('teleops_catalogos_v1', JSON.stringify(stored));
+          } catch (_) {}
+          if (typeof window.tfRefrescarActividadesTicket === 'function') {
+            window.tfRefrescarActividadesTicket();
+          }
+        }
+      }).catch(() => {});
+    }
+  }
+
+  /**
+   * Modal SweetAlert2 de Alta Rápida de Material para asignación inmediata en Tickets / Bodega.
+   */
+  async function abrirModalAltaMaterial(onMaterialCreado, nombreSugerido = '') {
+    const { value: formValues } = await Swal.fire({
+      width: Math.min(480, window.innerWidth * 0.95),
+      showConfirmButton: false,
+      showCloseButton: false,
+      padding: 0,
+      customClass: { popup: 'fk-modal-bento' },
+      html: `
+        <div class="flex flex-col text-left font-sans select-none overflow-hidden rounded-2xl">
+          <div class="fk-bento-topbar flex items-center justify-between p-3.5 px-4 sm:px-5 bg-white border-b border-slate-200 sticky top-0 z-10">
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-xl bg-orange-50 text-[#FF5E14] border border-orange-200 flex items-center justify-center shadow-2xs">
+                <span class="material-symbols-outlined text-[20px]">inventory_2</span>
+              </div>
+              <div>
+                <h3 class="text-sm font-bold text-slate-900 leading-tight">Alta Rápida de Material</h3>
+                <p class="text-[11px] font-mono text-slate-500 leading-tight">Inventario de Bodega (V8)</p>
+              </div>
+            </div>
+            <button type="button" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer" onclick="Swal.close()">
+              <span class="material-symbols-outlined text-[20px]">close</span>
+            </button>
+          </div>
+
+          <div class="p-4 sm:p-5 flex flex-col gap-3 bg-slate-50/50 max-h-[70vh] overflow-y-auto">
+            <div>
+              <label class="form-label text-[11px] font-bold text-slate-700 uppercase tracking-wider block mb-1">
+                Nombre del Material <span class="text-rose-500">*</span>
+              </label>
+              <input id="swal-mat-nombre" class="form-input w-full text-xs h-9" value="${escapeHtml(nombreSugerido)}" placeholder="Ej: Cable UTP Cat 6 Exterior">
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="form-label text-[11px] font-semibold text-slate-600 block mb-1">Referencia / Modelo</label>
+                <input id="swal-mat-ref" class="form-input w-full text-xs h-9" placeholder="Ej: CAT6-EXT">
+              </div>
+              <div>
+                <label class="form-label text-[11px] font-semibold text-slate-600 block mb-1">Marca</label>
+                <input id="swal-mat-marca" class="form-input w-full text-xs h-9" placeholder="Ej: Ubiquiti / Genérico">
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="form-label text-[11px] font-semibold text-slate-600 block mb-1">Tipo</label>
+                <input id="swal-mat-tipo" class="form-input w-full text-xs h-9" placeholder="Ej: Cable / Conector / Equipo">
+              </div>
+              <div>
+                <label class="form-label text-[11px] font-semibold text-slate-600 block mb-1">Unidad</label>
+                <input id="swal-mat-unidad" class="form-input w-full text-xs h-9" placeholder="Ej: Metro / Unidad">
+              </div>
+            </div>
+
+            <div id="swal-mat-error" class="hidden p-2 rounded-lg bg-rose-50 text-rose-800 border border-rose-200 text-xs flex items-center gap-1.5 font-medium"></div>
+          </div>
+
+          <div class="p-3 px-4 sm:px-5 bg-white border-t border-slate-200 flex items-center justify-end gap-2">
+            <button type="button" class="px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 cursor-pointer" onclick="Swal.close()">Cancelar</button>
+            <button type="button" id="btnConfirmAltaMat" class="bg-[#FF5E14] hover:bg-orange-600 text-white text-xs font-bold px-4 py-2 rounded-xl inline-flex items-center gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer" onclick="
+              const nom = (document.getElementById('swal-mat-nombre').value || '').trim();
+              const errBox = document.getElementById('swal-mat-error');
+              if (!nom) {
+                if (errBox) { errBox.textContent = 'El nombre del material es obligatorio.'; errBox.classList.remove('hidden'); }
+                return;
+              }
+              Swal.clickConfirm();
+            ">
+              <span class="material-symbols-outlined text-[15px]">check</span>
+              <span>Guardar Material</span>
+            </button>
+          </div>
+        </div>
+      `,
+      preConfirm: () => {
+        const nom = (document.getElementById('swal-mat-nombre')?.value || '').trim();
+        if (!nom) return false;
+        return {
+          nombre: nom,
+          referencia: (document.getElementById('swal-mat-ref')?.value || '').trim(),
+          marca: (document.getElementById('swal-mat-marca')?.value || '').trim(),
+          tipo: (document.getElementById('swal-mat-tipo')?.value || 'Material').trim(),
+          unidad: (document.getElementById('swal-mat-unidad')?.value || 'Unidad').trim(),
+          activo: 'SI'
+        };
+      }
+    });
+
+    if (!formValues) return null;
+
+    try {
+      if (typeof carga === 'function') carga(true, 'Registrando material en bodega...');
+      const res = await api('guardarEntidadAdmin', 'Materiales', formValues);
+      const nuevoMat = {
+        material_id: res.id,
+        nombre: formValues.nombre,
+        referencia: formValues.referencia,
+        marca: formValues.marca,
+        tipo: formValues.tipo,
+        unidad: formValues.unidad,
+        activo: 'SI'
+      };
+      sincronizarCatalogoMaterialesFrontend_(nuevoMat);
+      if (typeof onMaterialCreado === 'function') onMaterialCreado(nuevoMat);
+      Swal.fire({
+        icon: 'success',
+        title: 'Material Creado',
+        html: `<b>${escapeHtml(nuevoMat.nombre)}</b> (#${escapeHtml(nuevoMat.material_id)}) listo para asignar.`,
+        timer: 1800,
+        showConfirmButton: false
+      });
+      return nuevoMat;
+    } catch (err) {
+      Swal.fire('Error al crear material', err.message || String(err), 'error');
+      return null;
+    } finally {
+      if (typeof carga === 'function') carga(false);
+    }
+  }
+
+window.sincronizarCatalogoMaterialesFrontend_ = sincronizarCatalogoMaterialesFrontend_;
+window.sincronizarCatalogoActividadesFrontend_ = sincronizarCatalogoActividadesFrontend_;
+window.abrirModalAltaMaterial = abrirModalAltaMaterial;
+window.abrirModalAltaCliente = abrirModalAltaCliente;
+</script>
+
+<!-- ===== MÓDULO CONSOLIDADO: UI_Formatters.js.html ===== -->
+<script>
+  /**
+   * ============================================================
+   * UI_Formatters.js — Módulo Canónico de Formateo, Sanitización y Media
+   * Sistema de Gestión de Tickets · OCA TICS
+   * Elimina duplicidades y estandariza fecha, hora, teléfono, fotos y CSV.
+   * ============================================================
+   */
+
+  /**
+   * Sanitizador canónico de horas para interfaz de usuario.
+   * Elimina definitivamente el artefacto epoch '1899-12-30' de Google Sheets.
+   * Extrae rangos del tipo '08:00 - 12:00' o valores simples '14:30'.
+   */
+  function sanearHoraUI_(h) {
+    if (!h) return '';
+    let str = String(h).trim();
+    str = str.replace(/1899-12-30[ T]?/g, '').trim();
+    if (str.includes('T')) {
+      str = str.split('T')[1] || str;
+    }
+    const mRange = str.match(/(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})/);
+    if (mRange) return `${mRange[1]} - ${mRange[2]}`;
+    const m = str.match(/(\d{1,2}:\d{2})/);
+    return m ? m[1] : str;
+  }
+  function sanearHoraProgUI_(h) { return sanearHoraUI_(h); }
+  window.sanearHoraUI_ = sanearHoraUI_;
+  window.sanearHoraProgUI_ = sanearHoraProgUI_;
+
+  /**
+   * Sanitizador canónico de fechas (YYYY-MM-DD).
+   * Filtra cadenas vacías o con error epoch 1899-12-30.
+   */
+  function sanearFechaUI_(f) {
+    if (!f) return '';
+    let str = String(f).trim();
+    if (str.indexOf('1899-12-30') >= 0) return '';
+    const m = str.match(/\d{4}-\d{2}-\d{2}/);
+    if (m) return m[0];
+    if (str.includes('T')) return str.split('T')[0];
+    if (str.includes(' ')) return str.split(' ')[0];
+    return str;
+  }
+  function sanearFechaProgUI_(f) { return sanearFechaUI_(f); }
+  window.sanearFechaUI_ = sanearFechaUI_;
+  window.sanearFechaProgUI_ = sanearFechaProgUI_;
+
+  /**
+   * Formateador unificado de Fecha y Hora combinadas para vistas históricas y tablas.
+   */
+  function formatearFechaHoraHist_(f, h) {
+    const fStr = sanearFechaUI_(f);
+    const hStr = sanearHoraUI_(h);
+    if (fStr && hStr) return `${fStr} · ${hStr}`;
+    return fStr || hStr || '-';
+  }
+  window.formatearFechaHoraHist_ = formatearFechaHoraHist_;
+
+  /**
+   * Extrae y normaliza un único número telefónico válido (fijo o celular de Colombia).
+   * Previene la concatenación errónea de múltiples números en un solo botón/enlace.
+   */
+  function sanearTelefonoUnico_(v) {
+    if (v == null) return '';
+    const str = String(v).trim();
+    if (!str) return '';
+    const partes = str.split(/\s*(?:[\/,;|\n\r]+|\s+[-–—]\s+)\s*/);
+    for (let p of partes) {
+      const soloDigitos = p.replace(/\D/g, '');
+      if (soloDigitos.length >= 7 && soloDigitos.length <= 12) {
+        return p.replace(/[^0-9+]/g, '').trim();
+      }
+    }
+    const match = str.match(/(?:\+?57)?\s*3\d{9}|\b\d{7,10}\b/);
+    if (match) return match[0].replace(/[^0-9+]/g, '').trim();
+    return str.replace(/[^0-9+]/g, '').trim();
+  }
+  window.sanearTelefonoUnico_ = sanearTelefonoUnico_;
+
+  /**
+   * Componente UI unificado para chips de contacto telefónico (Principal y Respaldo)
+   * con soporte Click-to-Copy y retroalimentación inmediata.
+   */
+  function renderizarGlobitosContacto_(t) {
+    if (!t) return '';
+    const tel = sanearTelefonoUnico_(t.telefono_entidad || t.telefono || t.telefono_contacto);
+    const telResp = sanearTelefonoUnico_(t.telefono_respaldo);
+    const respNombre = String(t.contacto_respaldo_nombre || '').trim();
+    const respCargo = String(t.contacto_respaldo_cargo || '').trim();
+
+    if (!tel && !telResp) return '';
+
+    const escFn = typeof escapeHtml === 'function' ? escapeHtml : (v => String(v ?? ''));
+
+    let html = '<div class="flex flex-wrap gap-1.5 mt-2">';
+    if (tel) {
+      html += '<button type="button" class="admin-card-tel inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 hover:bg-blue-100 text-blue-700 font-mono text-[11px] font-medium border border-blue-200 transition-all cursor-pointer active:scale-95 shadow-2xs" onclick="copiarTelefono_(event, \'' + tel.replace(/'/g, "\\'") + '\')" title="Click para copiar número principal"><span class="material-symbols-outlined text-[13px]">call</span>' + escFn(tel) + '</button>';
+    }
+    if (telResp && telResp !== tel) {
+      const partes = [respNombre, respCargo].filter(Boolean);
+      const titleInfo = partes.length ? (partes.join(' · ') + ' · Click para copiar respaldo') : 'Click para copiar número de respaldo';
+      html += '<button type="button" class="admin-card-tel-respaldo inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 hover:bg-amber-100 text-amber-800 font-mono text-[11px] font-medium border border-amber-200 transition-all cursor-pointer active:scale-95 shadow-2xs" onclick="copiarTelefono_(event, \'' + telResp.replace(/'/g, "\\'") + '\')" title="' + escFn(titleInfo) + '"><span class="material-symbols-outlined text-[13px]">call</span>' + escFn(telResp) + '</button>';
+    }
+    html += '</div>';
+    return html;
+  }
+  window.renderizarGlobitosContacto_ = renderizarGlobitosContacto_;
+  // Aliases transversales para evitar rupturas en vistas especializadas
+  window.renderizarGlobitosContactoSmartHub_ = renderizarGlobitosContacto_;
+  window.renderizarGlobitosContactoDetalle_ = renderizarGlobitosContacto_;
+  window.renderizarContactoAuditoria_ = renderizarGlobitosContacto_;
+
+  /**
+   * Normalizador universal de materiales consumidos. Admite arrays, strings JSON o texto delimitado por comas.
+   */
+  function normalizarMaterialesArray_(materialesJson) {
+    if (!materialesJson) return [];
+    if (Array.isArray(materialesJson)) {
+      return materialesJson.map(item => {
+        if (!item) return null;
+        if (typeof item === 'string') {
+          const m = item.match(/^(.*?)(?:\s*[x×]\s*(\d+))?$/i);
+          return m ? { nombre: m[1].trim(), cantidad: m[2] ? Number(m[2]) : 1 } : { nombre: item, cantidad: 1 };
+        }
+        return {
+          nombre: String(item.nombre || item.material || item.item || item.descripcion || '').trim(),
+          cantidad: Number(item.cantidad || item.cant || item.qty || 1),
+          unidad: item.unidad ? String(item.unidad).trim() : '',
+          tipo: item.tipo ? String(item.tipo).trim().toUpperCase() : ''
+        };
+      }).filter(x => x && x.nombre);
+    }
+    if (typeof materialesJson === 'string' && materialesJson.trim()) {
+      const str = materialesJson.trim();
+      if (str.startsWith('[') || str.startsWith('{')) {
+        try {
+          const parsed = JSON.parse(str);
+          return normalizarMaterialesArray_(Array.isArray(parsed) ? parsed : [parsed]);
+        } catch (_) {
+          try {
+            const sanitized = str.replace(/&quot;/g, '"').replace(/[“”]/g, '"').replace(/'/g, '"');
+            const parsed = JSON.parse(sanitized);
+            return normalizarMaterialesArray_(Array.isArray(parsed) ? parsed : [parsed]);
+          } catch (_) {}
+        }
+      }
+      return str.split(',').map(s => {
+        const item = s.trim();
+        const m = item.match(/^(.*?)(?:\s*[x×]\s*(\d+))?$/i);
+        return m ? { nombre: m[1].trim(), cantidad: m[2] ? Number(m[2]) : 1 } : { nombre: item, cantidad: 1 };
+      }).filter(x => x && x.nombre);
+    }
+    return [];
+  }
+  window.normalizarMaterialesArray_ = normalizarMaterialesArray_;
+
+  /**
+   * Renderizador visual de materiales consumidos en tickets y visitas.
+   * Admite arreglos JSON, cadenas serializadas y texto delimitado por comas.
+   * Estilo autoajustable multi-línea con flex-wrap.
+   */
+  function renderizarMaterialesHtml_(materialesJson) {
+    const arr = normalizarMaterialesArray_(materialesJson);
+    if (!arr.length) {
+      return '<span class="text-slate-400 text-xs italic">Sin materiales registrados</span>';
+    }
+    const escFn = window.escapeHtml || (v => String(v ?? ''));
+    return '<div class="cart flex flex-wrap gap-1.5">' + arr.map(m => `
+    <div class="cart-item inline-flex items-center gap-1.5 bg-slate-50 border border-slate-300 px-2.5 py-1 rounded-lg text-xs font-mono normal-case break-words shadow-2xs">
+      <span class="cart-nombre font-semibold text-slate-800 inline-flex items-center gap-1"><span class="material-symbols-outlined text-[13px] text-amber-700">inventory_2</span><span>${escFn(m.nombre || '')}</span></span>
+      <span class="cart-cantidad font-bold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200">× ${escFn(m.cantidad || 0)}</span>
+      ${m.unidad ? `<span class="text-[10px] text-slate-400 font-normal">${escFn(m.unidad)}</span>` : ''}
+    </div>`).join('') + '</div>';
+  }
+  window.renderizarMaterialesHtml_ = renderizarMaterialesHtml_;
+  window.materialesHtml = renderizarMaterialesHtml_;
+
+  /**
+   * Extractor canónico de URLs de evidencias fotográficas.
+   * Normaliza arrays u objetos de tickets con múltiples variantes históricas de columna.
+   */
+  function extraerUrlsEvidencias_(ticketOEvidencias) {
+    if (!ticketOEvidencias) return [];
+    let raw = '';
+    if (typeof ticketOEvidencias === 'string') {
+      raw = ticketOEvidencias;
+    } else if (Array.isArray(ticketOEvidencias)) {
+      return ticketOEvidencias
+        .map(x => (typeof x === 'string' ? x : (x.url || x.drive_url || '')))
+        .filter(u => u.startsWith('http://') || u.startsWith('https://'));
+    } else if (typeof ticketOEvidencias === 'object') {
+      raw = ticketOEvidencias.evidencias_url || ticketOEvidencias.Evidencias_URL ||
+            ticketOEvidencias.evidencias || ticketOEvidencias.evidencias_fotograficas ||
+            ticketOEvidencias.evidencia_url || ticketOEvidencias.foto_url || ticketOEvidencias.fotos || '';
+    }
+    return String(raw)
+      .split(/[\n,]+/)
+      .map(u => u.trim())
+      .filter(u => u.startsWith('http://') || u.startsWith('https://'));
+  }
+  window.extraerUrlsEvidencias_ = extraerUrlsEvidencias_;
+
+  /**
+   * Formateador de fecha y hora para auditoría y drilldowns.
+   */
+  function formatearFechaAuditoria_(fechaRaw) {
+    if (!fechaRaw) return '—';
+    try {
+      const d = new Date(fechaRaw);
+      if (!isNaN(d.getTime())) {
+        const meses = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+        const dia = String(d.getDate()).padStart(2, '0');
+        const mes = meses[d.getMonth()];
+        const ano = d.getFullYear();
+        let h = d.getHours();
+        const m = String(d.getMinutes()).padStart(2, '0');
+        const ampm = h >= 12 ? 'pm' : 'am';
+        h = h % 12 || 12;
+        return `${dia} ${mes} ${ano}, ${h}:${m} ${ampm}`;
+      }
+    } catch (_) {}
+    return String(fechaRaw).slice(0, 16).replace('T', ' ');
+  }
+  window.formatearFechaAuditoria_ = formatearFechaAuditoria_;
+
+  /**
+   * Extrae el ID de un archivo o imagen alojado en Google Drive.
+   */
+  function obtenerDriveId_(url) {
+    if (!url || typeof url !== 'string') return null;
+    let m = url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+    if (m) return m[1];
+    m = url.match(/\/d\/([a-zA-Z0-9_-]+)/);
+    if (m) return m[1];
+    return null;
+  }
+  window.obtenerDriveId_ = obtenerDriveId_;
+
+  /**
+   * Genera una URL de miniatura optimizada de Google Drive con tamaño especificado.
+   */
+  function obtenerDriveThumbnail_(url, width = 600) {
+    if (!url || typeof url !== 'string') return '';
+    const id = obtenerDriveId_(url);
+    if (id) {
+      return 'https://drive.google.com/thumbnail?id=' + id + '&sz=w' + width;
+    }
+    return url;
+  }
+  window.obtenerDriveThumbnail_ = obtenerDriveThumbnail_;
+  window.obtenerDriveThumbnailLocal_ = obtenerDriveThumbnail_; // Alias de retrocompatibilidad
+
+  /**
+   * Exportador universal cliente a formato CSV con cabeceras y delimitador ';'.
+   */
+  function generarDescargaCSV_(items, nombreArchivo = 'exportacion_tickets.csv') {
+    if (!Array.isArray(items) || !items.length) {
+      if (typeof mostrarToast_ === 'function') mostrarToast_('No hay datos para exportar a CSV');
+      return;
+    }
+    const headers = Object.keys(items[0]).filter(k => !k.startsWith('_'));
+    const rows = items.map(it => {
+      return headers.map(h => {
+        let val = it[h];
+        if (val === null || val === undefined) val = '';
+        if (typeof val === 'object') {
+          try { val = JSON.stringify(val); } catch (e) { val = ''; }
+        }
+        val = String(val).replace(/"/g, '""');
+        return `"${val}"`;
+      }).join(';');
+    });
+    const csvContent = '\uFEFF' + headers.join(';') + '\r\n' + rows.join('\r\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.setAttribute('download', nombreArchivo);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    if (typeof mostrarToast_ === 'function') mostrarToast_(`Archivo ${nombreArchivo} descargado con éxito`);
+  }
+  window.generarDescargaCSV_ = generarDescargaCSV_;
+
+  /**
+   * Extrae de forma robusta las coordenadas numéricas de un ticket, cruzando con catálogos si es necesario.
+   */
+  function extraerCoordenadasTicket_(t) {
+    if (!t) return null;
+    let lat = null;
+    let lng = null;
+
+    const parseCoord_ = v => {
+      if (v === null || v === undefined) return NaN;
+      const s = String(v).trim().replace(',', '.');
+      return Number(s);
+    };
+
+    // 1. Coordenadas directas en el ticket
+    if (t.latitud !== undefined && t.latitud !== null && String(t.latitud).trim() !== '' &&
+        t.longitud !== undefined && t.longitud !== null && String(t.longitud).trim() !== '') {
+      lat = parseCoord_(t.latitud);
+      lng = parseCoord_(t.longitud);
+    } else if (t.lat !== undefined && t.lng !== undefined && t.lat !== null && t.lng !== null) {
+      lat = parseCoord_(t.lat);
+      lng = parseCoord_(t.lng);
+    } else if (t.coordenadas && typeof t.coordenadas === 'string') {
+      const partes = t.coordenadas.split(',').map(s => parseCoord_(s));
+      if (partes.length >= 2 && !isNaN(partes[0]) && !isNaN(partes[1])) {
+        lat = partes[0];
+        lng = partes[1];
+      }
+    }
+
+    // 2. Si no están en el ticket, buscar en catálogos de Clientes, Escuelas o Infraestructura
+    if ((lat === null || isNaN(lat) || (lat === 0 && lng === 0)) && window.estado && estado.catalogos) {
+      const pool = [].concat(estado.catalogos.clientes || [], estado.catalogos.escuelas || [], estado.catalogos.infraestructura || [], estado.catalogos.nodos || []);
+      const match = pool.find(c =>
+        (t.entidad_id && String(c.cliente_id || c.escuela_id || c.infra_id || c.nodo_id || c.id || '') === String(t.entidad_id)) ||
+        (t.cliente_id && String(c.cliente_id || c.id || '') === String(t.cliente_id)) ||
+        (t.cliente && String(c.nombre || c.cliente || c.nombre_nodo || '').toLowerCase() === String(t.cliente).toLowerCase()) ||
+        (t.entidad_nombre && String(c.nombre || c.cliente || c.nombre_nodo || '').toLowerCase() === String(t.entidad_nombre).toLowerCase()) ||
+        (t.nodo && String(c.nombre_nodo || c.nodo || c.nombre || '').toLowerCase() === String(t.nodo).toLowerCase())
+      );
+      if (match && match.latitud && match.longitud) {
+        lat = parseCoord_(match.latitud);
+        lng = parseCoord_(match.longitud);
+      }
+    }
+
+    if (lat !== null && lng !== null && !isNaN(lat) && !isNaN(lng) && !(lat === 0 && lng === 0)) {
+      return { lat, lng, zona: t.zona || t.municipio || '' };
+    }
+    return null;
+  }
+  window.extraerCoordenadasTicket_ = extraerCoordenadasTicket_;
+
+  /**
+   * Dispara el Mini Mapa In-App interactivo para cualquier ticket por su ID.
+   */
+  async function mostrarMiniMapaModalParaTicket_(ticketId) {
+    let t = null;
+    const idStr = String(ticketId || '').trim();
+
+    // 1. Preferir el ticket abierto en SmartHub (trae datos enriquecidos)
+    if (window._smartHubTicketActual && String(window._smartHubTicketActual.ticket_id) === idStr) {
+      t = Object.assign({}, window._smartHubTicketActual);
+    }
+    // 2. Buscar en los caches locales de las vistas
+    if (!t && window.dashboardTicketsState && Array.isArray(dashboardTicketsState.ticketsActuales)) {
+      t = dashboardTicketsState.ticketsActuales.find(x => String(x.ticket_id) === idStr);
+    }
+    if (!t && window.progTicketsState && Array.isArray(progTicketsState.tickets)) {
+      t = progTicketsState.tickets.find(x => String(x.ticket_id) === idStr);
+    }
+    if (!t && window.auditoriaState && Array.isArray(auditoriaState.tickets)) {
+      t = auditoriaState.tickets.find(x => String(x.ticket_id) === idStr);
+    }
+    if (!t && window.smarthubState) {
+      if (smarthubState.ticketActual && String(smarthubState.ticketActual.ticket_id) === idStr) {
+        t = smarthubState.ticketActual;
+      } else if (Array.isArray(smarthubState.tickets)) {
+        t = smarthubState.tickets.find(x => String(x.ticket_id) === idStr);
+      }
+    }
+    if (!t && window.programacionState_ && programacionState_.dataCache && Array.isArray(programacionState_.dataCache.tickets)) {
+      t = programacionState_.dataCache.tickets.find(x => String(x.ticket_id) === idStr);
+    }
+    if (!t && Array.isArray(window.auditoriaTicketsCache_)) {
+      t = window.auditoriaTicketsCache_.find(x => String(x.ticket_id) === idStr);
+    }
+
+    let coords = t ? extraerCoordenadasTicket_(t) : null;
+
+    // 3. Si aún no hay coordenadas y la API está disponible, consultar detalle en tiempo real
+    if (!coords && typeof api === 'function') {
+      try {
+        const res = await api('detalleTicket', idStr);
+        if (res && res.ticket) {
+          t = Object.assign({}, t || {}, res.ticket);
+          coords = extraerCoordenadasTicket_(t);
+        }
+      } catch (e) {
+        console.warn('No se pudo consultar detalle de ticket para mapa:', e);
+      }
+    }
+
+    if (!coords) {
+      if (typeof mostrarToast_ === 'function') mostrarToast_('Esta orden no posee coordenadas GPS registradas');
+      return;
+    }
+
+    mostrarMiniMapaModal({
+      ticketId: t ? t.ticket_id : ticketId,
+      lat: coords.lat,
+      lng: coords.lng,
+      titulo: t ? (t.cliente || t.nombre_cliente || t.entidad_nombre || 'Abonado') : 'Abonado',
+      subtitulo: t ? (t.actividad || t.tipo_servicio || t.actividad_nombre || 'Servicio Técnico') : '',
+      zona: coords.zona || (t ? t.zona : ''),
+      direccion: t ? (t.direccion || t.ubicacion || t.direccion_servicio || '') : '',
+      telefono: t ? (t.telefono || t.telefono_contacto || t.telefono_entidad || '') : ''
+    });
+  }
+  window.mostrarMiniMapaModalParaTicket_ = mostrarMiniMapaModalParaTicket_;
+
+  /**
+   * Renderiza la píldora geográfica compacta (GeoPill) basada en Stitch.
+   * Si existen coordenadas, despliega el botón interactivo que abre el Mini Mapa In-App.
+   */
+  function renderizarGeoPill_(t, opts = {}) {
+    if (!t) return '';
+    const escFn = typeof escapeHtml === 'function' ? escapeHtml : (s => String(s || ''));
+    const zona = String(t.zona || t.municipio || '').trim().toUpperCase();
+    const coords = extraerCoordenadasTicket_(t);
+    const ticketId = String(t.ticket_id || '').trim();
+
+    let html = '<div class="inline-flex items-center gap-1.5 flex-wrap">';
+    if (zona) {
+      html += `<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700 bg-slate-100 border border-slate-200/80 px-2 py-0.5 rounded-md"><svg class="w-3 h-3 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg><span>${escFn(zona)}</span></span>`;
+    }
+
+    if (coords) {
+      const latFmt = coords.lat.toFixed(4);
+      const lngFmt = coords.lng.toFixed(4);
+      html += `<button type="button" class="inline-flex items-center gap-1 font-mono text-[10.5px] text-cyan-800 bg-cyan-50/90 hover:bg-cyan-100 transition-colors border border-cyan-200/90 px-2 py-0.5 rounded-full group cursor-pointer shadow-xs active:scale-95" onclick="mostrarMiniMapaModalParaTicket_('${escFn(ticketId)}')" title="Ver en Mini-Mapa interactivo in-app"><span class="material-symbols-outlined text-[13px] text-cyan-700">location_on</span><span class="tracking-tight font-medium">${latFmt}, ${lngFmt}</span><span class="text-[9.5px] font-bold text-[#00A8E8] group-hover:underline">(Maps)</span></button>`;
+    }
+    html += '</div>';
+    return html;
+  }
+  window.renderizarGeoPill_ = renderizarGeoPill_;
+
+  /**
+   * Limpia y normaliza el nombre de la entidad para visualización operativa:
+   * Para escuelas con formato "Institución - Sede", extrae únicamente la "Sede Educativa"
+   * evitando textos sobredimensionados que saturan la interfaz.
+   * Para Clientes e Infraestructura conserva el nombre limpio sin redundancias.
+   */
+  function sanearNombreEntidad_(nombre, t) {
+    if (t) {
+      const directSede = String(t.sede || t.nombre_sede || '').trim();
+      if (directSede) return directSede;
+    }
+    if (!nombre) return '—';
+    const str = String(nombre).trim();
+    if (str.includes(' - ')) {
+      const partes = str.split(' - ');
+      if (partes.length >= 2 && partes[1].trim()) {
+        return partes.slice(1).join(' - ').trim();
+      }
+    }
+    return str;
+  }
+  window.sanearNombreEntidad_ = sanearNombreEntidad_;
+
+  /**
+   * Helper unificado para obtener badges semánticos con micro-punto pulsante según estado del ticket.
+   */
+  function obtenerBadgeEstadoTicket_(estadoRaw) {
+    const est = String(estadoRaw || 'Creado').trim();
+    const estNorm = est.toUpperCase();
+    let badgeClase = 'bg-slate-50 text-slate-700 border-slate-200';
+    let dotClase = 'bg-slate-400';
+    let pulse = false;
+    let label = est;
+
+    if (estNorm === 'PROGRAMADO') {
+      badgeClase = 'bg-indigo-50 text-indigo-700 border-indigo-200';
+      dotClase = 'bg-indigo-500';
+      pulse = true;
+      label = 'Programado';
+    } else if (estNorm === 'PENDIENTE') {
+      badgeClase = 'bg-amber-50 text-amber-700 border-amber-200';
+      dotClase = 'bg-amber-500';
+      pulse = true;
+      label = 'Pendiente';
+    } else if (estNorm === 'AUDITAR') {
+      badgeClase = 'bg-purple-50 text-purple-700 border-purple-200';
+      dotClase = 'bg-purple-500';
+      pulse = true;
+      label = 'Auditar';
+    } else if (estNorm === 'CERRADO') {
+      badgeClase = 'bg-emerald-50 text-emerald-700 border-emerald-200';
+      dotClase = 'bg-emerald-500';
+      label = 'Cerrado';
+    } else if (estNorm === 'CANCELADO') {
+      badgeClase = 'bg-rose-50 text-rose-700 border-rose-200';
+      dotClase = 'bg-rose-500';
+      label = 'Cancelado';
+    } else if (estNorm.includes('REPROGRAMA')) {
+      badgeClase = 'bg-rose-50 text-rose-700 border-rose-200';
+      dotClase = 'bg-rose-500';
+      pulse = true;
+      label = 'Pendiente Reprogramación';
+    } else if (estNorm.includes('REVISOR') || estNorm.includes('DEBUILT')) {
+      badgeClase = 'bg-blue-50 text-blue-700 border-blue-200';
+      dotClase = 'bg-blue-500';
+      pulse = true;
+      label = 'Revisor Soporte';
+    } else if (estNorm.includes('ESPERA') || estNorm.includes('POSPONER')) {
+      badgeClase = 'bg-amber-50 text-amber-700 border-amber-200';
+      dotClase = 'bg-amber-500';
+      pulse = true;
+      label = 'En Espera';
+    }
+
+    const escFn = typeof escapeHtml === 'function' ? escapeHtml : (s => String(s || ''));
+    return '<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border ' + badgeClase + ' whitespace-nowrap"><span class="w-1.5 h-1.5 rounded-full ' + dotClase + (pulse ? ' animate-pulse' : '') + '"></span>' + escFn(label) + '</span>';
+  }
+  window.obtenerBadgeEstadoTicket_ = obtenerBadgeEstadoTicket_;
+
+  /**
+   * Helper unificado para obtener badges de prioridad del ticket.
+   */
+  function obtenerBadgePrioridadTicket_(prioRaw) {
+    const prio = String(prioRaw || 'Media').trim();
+    const pNorm = prio.toUpperCase();
+    let prioClass = 'bg-surface-container text-on-surface-variant border-outline-variant/30';
+    if (pNorm === 'ALTA' || pNorm === 'CRITICA' || pNorm === 'CRÍTICA') {
+      prioClass = 'bg-rose-50 text-rose-800 border-rose-200 font-bold';
+    } else if (pNorm === 'MEDIA') {
+      prioClass = 'bg-amber-50 text-amber-800 border-amber-200 font-semibold';
+    } else if (pNorm === 'BAJA') {
+      prioClass = 'bg-slate-100 text-slate-700 border-slate-200 font-normal';
+    }
+    const escFn = typeof escapeHtml === 'function' ? escapeHtml : (s => String(s || ''));
+    return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] border ${prioClass}">${escFn(prio)}</span>`;
+  }
+  window.obtenerBadgePrioridadTicket_ = obtenerBadgePrioridadTicket_;
+
+  /**
+   * Generador universal de cabeceras de modales Bento para estandarización y reducción de código redundante.
+   */
+  function renderizarModalHeader_(opts = {}) {
+    const titulo = opts.titulo || 'Detalle';
+    const subtitulo = opts.subtitulo || '';
+    const icono = opts.icono || 'info';
+    const badges = opts.badgesHtml || '';
+    const closeFn = opts.onClose || 'Swal.close()';
+    const escFn = typeof escapeHtml === 'function' ? escapeHtml : (s => String(s || ''));
+
+    return `
+      <div class="p-3.5 px-4 sm:px-5 bg-slate-50 border-b border-slate-200 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-slate-700 shadow-2xs shrink-0">
+            <span class="material-symbols-outlined text-[18px] text-[#FF5E14]">${escFn(icono)}</span>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <h3 class="text-sm font-bold text-slate-900 truncate leading-tight">${escFn(titulo)}</h3>
+              ${badges}
+            </div>
+            ${subtitulo ? `<div class="text-[11px] text-slate-500 truncate mt-0.5">${escFn(subtitulo)}</div>` : ''}
+          </div>
+        </div>
+        <button type="button" class="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 flex items-center justify-center transition-colors cursor-pointer shrink-0 ml-2" onclick="${closeFn}" title="Cerrar modal">
+          <span class="material-symbols-outlined text-[18px]">close</span>
+        </button>
+      </div>
+    `;
+  }
+  window.renderizarModalHeader_ = renderizarModalHeader_;
+</script>
+
+<!-- ===== MÓDULO CONSOLIDADO: App_OfflineManager.html ===== -->
+<script>
+/**
+ * App_OfflineManager.html — Módulo de Persistencia y Modo Offline-First para Técnicos en Campo (PWA SmartHub).
+ * Permite a los técnicos consultar su agenda descargada, datos de abonados, teléfonos y ubicación sin cobertura celular.
+ * Encola reportes de atención y cierre en almacenamiento local para sincronización automática con Google Sheets al recuperar señal.
+ * Arquitectura: SRP, cero dependencias externas, almacenamiento resiliente con localStorage.
+ */
+(function() {
+  'use strict';
+
+  var KEY_TICKETS = 'teleops_sh_offline_tickets';
+  var KEY_ASIGNACIONES = 'teleops_sh_offline_asig';
+  var KEY_TIMESTAMP = 'teleops_sh_offline_ts';
+  var KEY_USER = 'teleops_sh_offline_user';
+  var KEY_OUTBOX = 'teleops_sh_offline_outbox';
+
+  /**
+   * Determina si el entorno se encuentra actualmente sin conexión a internet.
+   */
+  function estaOffline_() {
+    if (window._simularModoOffline === true) return true;
+    return typeof navigator !== 'undefined' && navigator.onLine === false;
+  }
+
+  /**
+   * Guarda de forma automática el snapshot actual de SmartHub en el almacenamiento local.
+   */
+  function guardarSmartHubOfflineCache_(tickets, asignaciones) {
+    try {
+      if (!Array.isArray(tickets)) return;
+      var usuarioEmail = (typeof estado !== 'undefined' && estado.sesion && estado.sesion.usuario && estado.sesion.usuario.email) || '';
+      var ts = new Date().toISOString();
+
+      localStorage.setItem(KEY_TICKETS, JSON.stringify(tickets));
+      localStorage.setItem(KEY_ASIGNACIONES, JSON.stringify(asignaciones || {}));
+      localStorage.setItem(KEY_TIMESTAMP, ts);
+      if (usuarioEmail) localStorage.setItem(KEY_USER, usuarioEmail);
+
+      console.log('[OfflineManager] SmartHub cache actualizado:', tickets.length, 'órdenes en', ts);
+    } catch (err) {
+      console.warn('[OfflineManager] Error al guardar caché local:', err);
+    }
+  }
+
+  /**
+   * Recupera el snapshot de tickets y asignaciones guardado en caché local.
+   */
+  function recuperarSmartHubOfflineCache_() {
+    try {
+      var rawTk = localStorage.getItem(KEY_TICKETS);
+      var rawAs = localStorage.getItem(KEY_ASIGNACIONES);
+      var ts = localStorage.getItem(KEY_TIMESTAMP) || '';
+      var user = localStorage.getItem(KEY_USER) || '';
+      var currentUser = (typeof estado !== 'undefined' && estado.sesion && estado.sesion.usuario && estado.sesion.usuario.email) || '';
+      if (currentUser && user && currentUser.toLowerCase() !== user.toLowerCase()) {
+        console.warn('[OfflineManager] Descartando caché offline de usuario distinto:', user, 'vs actual:', currentUser);
+        return null;
+      }
+
+      if (!rawTk) return null;
+      var tickets = JSON.parse(rawTk);
+      var asignaciones = rawAs ? JSON.parse(rawAs) : {};
+
+      var fechaHoraFmt = 'Reciente';
+      if (ts) {
+        try {
+          var d = new Date(ts);
+          fechaHoraFmt = d.toLocaleDateString('es-CO', { day: '2-digit', month: 'short' }) + ' ' + d.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
+        } catch (_) {}
+      }
+
+      return {
+        tickets: tickets,
+        asignaciones: asignaciones,
+        timestamp: ts,
+        fechaHoraFmt: fechaHoraFmt,
+        usuarioEmail: user,
+        count: tickets.length
+      };
+    } catch (err) {
+      console.warn('[OfflineManager] Error al leer caché local:', err);
+      return null;
+    }
+  }
+
+  /**
+   * Obtiene la lista de acciones pendientes de sincronización (Outbox).
+   */
+  function obtenerOutboxOffline_() {
+    try {
+      var raw = localStorage.getItem(KEY_OUTBOX);
+      return raw ? JSON.parse(raw) : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  /**
+   * Encola una acción operativa realizada en campo sin conexión a internet.
+   */
+  function encolarAccionOffline_(tipo, payload) {
+    try {
+      var cola = obtenerOutboxOffline_();
+      var item = {
+        id: 'out_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5),
+        tipo: tipo,
+        payload: payload,
+        fecha: new Date().toISOString(),
+        ticketId: (payload && (payload.ticketId || payload.ticket_id)) || ''
+      };
+      cola.push(item);
+      localStorage.setItem(KEY_OUTBOX, JSON.stringify(cola));
+      console.log('[OfflineManager] Acción encolada en Outbox:', item);
+      return item;
+    } catch (err) {
+      console.error('[OfflineManager] Error encolando acción offline:', err);
+      return null;
+    }
+  }
+
+  /**
+   * Remueve un ítem de la cola Outbox una vez ha sido sincronizado exitosamente con el servidor.
+   */
+  function removerItemOutboxOffline_(id) {
+    try {
+      var cola = obtenerOutboxOffline_();
+      cola = cola.filter(function(x) { return x.id !== id; });
+      localStorage.setItem(KEY_OUTBOX, JSON.stringify(cola));
+    } catch (_) {}
+  }
+
+  /**
+   * Actualiza el estado local en memoria y en caché de un ticket que fue atendido sin conexión.
+   */
+  function marcarTicketLocalAtendido_(ticketId, nuevoEstado) {
+    try {
+      nuevoEstado = nuevoEstado || 'Auditar';
+      if (typeof _shCacheTickets_ !== 'undefined' && Array.isArray(_shCacheTickets_)) {
+        var t = _shCacheTickets_.find(function(x) { return String(x.ticket_id) === String(ticketId); });
+        if (t) {
+          t.estado = nuevoEstado;
+          t._pendienteSincronizacion = true;
+        }
+        guardarSmartHubOfflineCache_(_shCacheTickets_, typeof _shCacheAsignaciones_ !== 'undefined' ? _shCacheAsignaciones_ : {});
+      }
+    } catch (e) {
+      console.warn('[OfflineManager] Error al marcar ticket local atendido:', e);
+    }
+  }
+
+  /**
+   * Sincroniza todas las acciones pendientes del Outbox con la base de datos de Google Sheets.
+   */
+  async function sincronizarOutboxOffline_(mostrarFeedback) {
+    if (estaOffline_()) {
+      if (mostrarFeedback && typeof mostrarToast_ === 'function') {
+        mostrarToast_('Aún estás sin conexión. Se sincronizará automáticamente cuando vuelva la señal.');
+      }
+      return;
+    }
+
+    var cola = obtenerOutboxOffline_();
+    if (!cola || cola.length === 0) {
+      if (mostrarFeedback && typeof mostrarToast_ === 'function') {
+        mostrarToast_('Todas tus órdenes locales ya están sincronizadas con la central.');
+      }
+      return;
+    }
+
+    if (mostrarFeedback && typeof carga === 'function') {
+      carga(true, 'Sincronizando ' + cola.length + ' órdenes con la central...');
+    }
+
+    var exitosos = 0;
+    var errores = 0;
+
+    for (var i = 0; i < cola.length; i++) {
+      var item = cola[i];
+      try {
+        if (item.tipo === 'marcarComoAuditar') {
+          await api('marcarComoAuditar', item.payload.ticketId, item.payload.values);
+          removerItemOutboxOffline_(item.id);
+          exitosos++;
+        } else if (item.tipo === 'cerrarTicket') {
+          await api('cerrarTicket', item.payload);
+          removerItemOutboxOffline_(item.id);
+          exitosos++;
+        }
+      } catch (err) {
+        console.error('[OfflineManager] Error sincronizando orden ' + item.ticketId + ':', err);
+        errores++;
+      }
+    }
+
+    if (mostrarFeedback && typeof carga === 'function') {
+      carga(false);
+    }
+
+    if (exitosos > 0) {
+      if (typeof Swal !== 'undefined') {
+        Swal.fire({
+          icon: 'success',
+          title: 'Sincronización Exitosa',
+          text: 'Se enviaron ' + exitosos + ' órdenes de trabajo a la central de Google Sheets.',
+          timer: 3000,
+          showConfirmButton: false
+        });
+      } else if (typeof mostrarToast_ === 'function') {
+        mostrarToast_('🎉 Sincronizadas ' + exitosos + ' órdenes con la central.');
+      }
+      // Actualizar SmartHub si está visible
+      if (typeof estado !== 'undefined' && estado.vista === 'smarthub' && typeof vistaSmartHub === 'function') {
+        vistaSmartHub();
+      }
+    }
+  }
+
+  /**
+   * Genera el HTML del Banner de Modo Offline para la vista SmartHub.
+   */
+  function renderizarBannerOfflineSmartHub_(totalTickets, fechaHoraFmt) {
+    var outbox = obtenerOutboxOffline_();
+    var cantPendientes = outbox.length;
+
+    var btnSincronizarHtml = cantPendientes > 0 ? `
+      <button type="button" onclick="sincronizarOutboxOffline_(true)" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-600 hover:bg-amber-700 active:scale-95 text-white shadow-xs transition-all cursor-pointer">
+        <span class="material-symbols-outlined text-[15px] animate-spin">sync</span>
+        <span>Sincronizar pendientes (${cantPendientes})</span>
+      </button>
+    ` : '';
+
+    return `
+      <div id="shOfflineBanner" class="mb-4 p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 shadow-xs flex items-center justify-between flex-wrap gap-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-amber-200/80 flex items-center justify-center shrink-0 text-amber-800">
+            <span class="material-symbols-outlined text-[20px]">cloud_off</span>
+          </div>
+          <div>
+            <div class="text-xs font-bold flex items-center gap-1.5 flex-wrap">
+              <span>Modo Sin Conexión (Offline-First)</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-200 text-amber-900">Agenda Local Guardada</span>
+              ${cantPendientes > 0 ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-200 text-rose-900 animate-pulse">${cantPendientes} por enviar</span>` : ''}
+            </div>
+            <div class="text-[11px] text-amber-800/90 mt-0.5">
+              Mostrando ${totalTickets} órdenes descargadas (${fechaHoraFmt || 'Reciente'}). Puedes consultar datos del abonado, teléfonos, ubicación y registrar tus cierres.
+            </div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          ${btnSincronizarHtml}
+          <button type="button" onclick="vistaSmartHub()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-amber-300 hover:bg-amber-100/60 active:scale-95 text-amber-900 transition-all cursor-pointer shadow-2xs">
+            <span class="material-symbols-outlined text-[14px]">refresh</span>
+            <span>Reintentar conexión</span>
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  // Escuchadores de eventos de conectividad global
+  window.addEventListener('online', function() {
+    console.log('[OfflineManager] Conexión a internet restablecida.');
+    if (typeof mostrarToast_ === 'function') {
+      mostrarToast_('📶 Conexión restablecida. Sincronizando órdenes...');
+    }
+    sincronizarOutboxOffline_(false);
+  });
+
+  window.addEventListener('offline', function() {
+    console.log('[OfflineManager] Se perdió la conexión a internet. Activando persistencia local.');
+    if (typeof mostrarToast_ === 'function') {
+      mostrarToast_('📶 Modo Sin Conexión: Tus órdenes y agenda están seguras localmente.');
+    }
+  });
+
+  var KEY_MESA_CACHE = 'teleops_mesa_offline_cache';
+
+  /**
+   * Guarda de forma automática el snapshot de Mesa de Tickets para consulta sin internet.
+   */
+  function guardarMesaOfflineCache_(tickets) {
+    try {
+      if (Array.isArray(tickets) && tickets.length > 0) {
+        localStorage.setItem(KEY_MESA_CACHE, JSON.stringify(tickets));
+      }
+    } catch (_) {}
+  }
+
+  /**
+   * Recupera el snapshot de Mesa de Tickets o SmartHub para consulta offline.
+   */
+  function recuperarMesaOfflineCache_() {
+    try {
+      var raw = localStorage.getItem(KEY_MESA_CACHE) || localStorage.getItem(KEY_TICKETS);
+      return raw ? JSON.parse(raw) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /**
+   * Gestiona el arranque resiliente de la aplicación cuando no hay señal de internet.
+   * Evita el cierre forzado de sesión y da paso directo a SmartHub con los tickets guardados.
+   */
+  async function manejarArranqueOffline_(errArranque) {
+    if (errArranque && errArranque.message && (errArranque.message.includes('inactivo') || errArranque.message.includes('no autorizado'))) {
+      return false; // Jamás permitir acceso offline si el usuario fue desactivado o revocado por el backend
+    }
+    var esFalloRed = estaOffline_() || (errArranque && (
+      (errArranque.message && (errArranque.message.includes('fetch') || errArranque.message.includes('Network') || errArranque.message.includes('offline') || errArranque.message.includes('Failed'))) ||
+      errArranque.name === 'TypeError'
+    ));
+
+    var sesionCache = (typeof estado !== 'undefined' && estado.sesion && estado.sesion.usuario) ? estado.sesion : null;
+    if (!sesionCache) {
+      try {
+        var raw = sessionStorage.getItem('teleops_user_session') || localStorage.getItem('teleops_user_session');
+        if (raw) sesionCache = JSON.parse(raw);
+      } catch (_) {}
+    }
+
+    if (esFalloRed && sesionCache && sesionCache.usuario) {
+      console.warn('[OfflineManager] Activando modo offline en arranque con sesión local.');
+      if (typeof carga === 'function') carga(false);
+      if (typeof estado !== 'undefined') estado.sesion = sesionCache;
+
+      var sb = document.getElementById('mainSidebar');
+      var hd = document.querySelector('header');
+      var bn = document.getElementById('mobileBottomNav');
+      var wrapper = document.getElementById('mainLayoutWrapper');
+      if (sb) sb.classList.remove('hidden');
+      if (hd) hd.classList.remove('hidden');
+      if (bn) bn.classList.remove('hidden');
+      if (wrapper) wrapper.classList.add('lg:pl-64');
+
+      var un = document.getElementById('userNombre');
+      var ur = document.getElementById('userRol');
+      var ui = document.getElementById('userInfo');
+      if (un) un.textContent = sesionCache.usuario.nombre || 'Usuario';
+      if (ur) ur.textContent = (sesionCache.usuario.rol || 'Operativo').replace('_', ' ');
+      if (ui) ui.textContent = (sesionCache.usuario.nombre || 'Usuario') + ' · ' + (sesionCache.usuario.rol || '');
+
+      if (typeof construirNavegacion === 'function') construirNavegacion();
+
+      var rol = (sesionCache.usuario.rol) || '';
+      if (rol === 'TECNICO') {
+        if (typeof navegar === 'function') await navegar('smarthub');
+      } else if (rol === 'BODEGA') {
+        if (typeof navegar === 'function') await navegar('bodega');
+      } else {
+        if (typeof navegar === 'function') await navegar('consultar');
+      }
+
+      if (typeof mostrarToast_ === 'function') {
+        mostrarToast_('📶 Modo Sin Conexión: Accediendo con datos y agenda guardados localmente.');
+      }
+      return true;
+    }
+    return false;
+  }
+
+  // Exportar al ámbito global de la aplicación
+  window.guardarSmartHubOfflineCache_ = guardarSmartHubOfflineCache_;
+  window.recuperarSmartHubOfflineCache_ = recuperarSmartHubOfflineCache_;
+  window.guardarMesaOfflineCache_ = guardarMesaOfflineCache_;
+  window.recuperarMesaOfflineCache_ = recuperarMesaOfflineCache_;
+  window.obtenerOutboxOffline_ = obtenerOutboxOffline_;
+  window.encolarAccionOffline_ = encolarAccionOffline_;
+  window.sincronizarOutboxOffline_ = sincronizarOutboxOffline_;
+  window.marcarTicketLocalAtendido_ = marcarTicketLocalAtendido_;
+  window.renderizarBannerOfflineSmartHub_ = renderizarBannerOfflineSmartHub_;
+  window.manejarArranqueOffline_ = manejarArranqueOffline_;
+  window.estaOffline_ = estaOffline_;
+})();
+</script>
+
+<!-- ===== MÓDULO CONSOLIDADO: App.js.html ===== -->
+<script>
+  const estado = { sesion: null, catalogos: null, resumen: null, vista: 'consultar' };
+  window.estado = estado;
+  
+  // Caché de alto rendimiento en RAM cliente (SWR) para navegación a 0 ms
+  const apiCache = {
+    data: new Map(),
+    get(key) {
+      const entry = this.data.get(key);
+      if (!entry) return null;
+      if (Date.now() > entry.exp) {
+        this.data.delete(key);
+        return null;
+      }
+      return entry.val;
+    },
+    set(key, val, ttlSeconds = 30) {
+      try {
+        this.data.set(key, { val: JSON.parse(JSON.stringify(val)), exp: Date.now() + (ttlSeconds * 1000) });
+      } catch (e) {
+        this.data.set(key, { val: val, exp: Date.now() + (ttlSeconds * 1000) });
+      }
+    },
+    clear() {
+      this.data.clear();
+    },
+    invalidate(prefix) {
+      if (!prefix) { this.clear(); return; }
+      for (const k of this.data.keys()) {
+        if (k.startsWith(prefix) || k.includes(prefix)) this.data.delete(k);
+      }
+    }
+  };
+  window.apiCache = apiCache;
+
+  const FUNCIONES_CACHEABLES = {
+    obtenerVersionEstado: 5, listarTicketsPaginado: 60, listarProgramacion: 60,
+    listarEntidadAdminPaginado: 120, obtenerCatalogo: 300, obtenerNodosInfraestructura: 120,
+    obtenerResumenNodosFrecuencias: 60, obtenerFrecuenciasPorNodo: 30,
+    obtenerOpcionesSelect: 300, obtenerIndiceEntidadAdmin: 300, obtenerNotificacionesInApp: 45,
+    reportePuntosTecnicos: 60, detalleLiquidacionTecnico: 60,
+    obtenerDatosInicialesFlota: 20, obtenerJornadaPorFechaFlota: 30,
+    obtenerHistorialVehiculoFlota: 30, obtenerResumenFlotaCombustible: 30
+  };
+
+  const MUTATING_FUNCTIONS = {
+    crearTicket: ['listarTicketsPaginado', 'listarProgramacion', 'obtenerVersionEstado'],
+    editarTicket: ['listarTicketsPaginado', 'listarProgramacion', 'detalleTicket', 'obtenerVersionEstado'],
+    editarTicketAdmin: ['listarTicketsPaginado', 'listarProgramacion', 'detalleTicket', 'obtenerVersionEstado'],
+    programarTicket: ['listarTicketsPaginado', 'listarProgramacion', 'obtenerVersionEstado'],
+    reasignarTicket: ['listarTicketsPaginado', 'listarProgramacion', 'obtenerVersionEstado'],
+    confirmarVisita: ['listarTicketsPaginado', 'listarProgramacion'], confirmarVisitaTicket: ['listarTicketsPaginado', 'listarProgramacion'],
+    registrarNovedadVisita: ['listarTicketsPaginado', 'listarProgramacion'], marcarNovedadVisitaTicket: ['listarTicketsPaginado', 'listarProgramacion'],
+    posponerTicket: ['listarTicketsPaginado', 'listarProgramacion'],
+    aprobarYCerrar: ['listarTicketsPaginado', 'listarProgramacion', 'reportePuntosTecnicos', 'detalleLiquidacionTecnico', 'obtenerVersionEstado'],
+    aprobarTicketJefe: ['listarTicketsPaginado', 'listarProgramacion', 'detalleTicket', 'reportePuntosTecnicos', 'detalleLiquidacionTecnico', 'obtenerVersionEstado'],
+    cerrarTicket: ['listarTicketsPaginado', 'listarProgramacion', 'detalleTicket', 'reportePuntosTecnicos', 'detalleLiquidacionTecnico', 'obtenerVersionEstado'],
+    rechazarTicket: ['listarTicketsPaginado', 'listarProgramacion', 'detalleTicket', 'obtenerVersionEstado'],
+    rechazarTicketJefe: ['listarTicketsPaginado', 'listarProgramacion', 'detalleTicket', 'obtenerVersionEstado'],
+    marcarComoAuditar: ['listarTicketsPaginado', 'listarProgramacion', 'detalleTicket', 'obtenerVersionEstado'],
+    marcarComoAtendido: ['listarTicketsPaginado', 'listarProgramacion', 'detalleTicket', 'obtenerVersionEstado'],
+    cancelarTicket: ['listarTicketsPaginado', 'listarProgramacion', 'detalleTicket', 'reportePuntosTecnicos', 'detalleLiquidacionTecnico', 'obtenerVersionEstado'],
+    cancelarTicketAdmin: ['listarTicketsPaginado', 'listarProgramacion', 'detalleTicket', 'reportePuntosTecnicos', 'detalleLiquidacionTecnico', 'obtenerVersionEstado'],
+    cambiarEstadoTicketAdmin: ['listarTicketsPaginado', 'listarProgramacion', 'detalleTicket', 'reportePuntosTecnicos', 'detalleLiquidacionTecnico', 'obtenerVersionEstado'],
+    actualizarPrioridadTicketsLote: ['listarTicketsPaginado', 'listarProgramacion', 'obtenerVersionEstado'],
+    subsanarEvidenciasTicket: ['listarTicketsPaginado', 'listarProgramacion', 'detalleTicket'],
+    guardarEntidadAdmin: ['listarEntidadAdminPaginado', 'obtenerIndiceEntidadAdmin', 'obtenerOpcionesSelect', 'obtenerCatalogo', 'obtenerNodosInfraestructura'],
+    desactivarEntidadAdmin: ['listarEntidadAdminPaginado', 'obtenerIndiceEntidadAdmin', 'obtenerOpcionesSelect', 'obtenerCatalogo'],
+    guardarFrecuenciaNodo: ['obtenerFrecuenciasPorNodo', 'obtenerResumenNodosFrecuencias', 'listarEntidadAdminPaginado'],
+    reportarFaltaMaterial: ['listarDespachosBodega', 'listarTicketsPaginado', 'listarProgramacion', 'detalleTicket'],
+    simularRolAdmin: ['listarTicketsPaginado', 'listarProgramacion', 'listarDespachosBodega', 'detalleTicket'],
+    guardarPreferenciaBodega: ['obtenerConfigNotificacionesBodega'], guardarConfigNotificacionesBodega: ['obtenerConfigNotificacionesBodega'],
+    guardarVehiculoFlota: ['obtenerDatosInicialesFlota', 'obtenerHistorialVehiculoFlota', 'obtenerResumenFlotaCombustible'],
+    desactivarVehiculoFlota: ['obtenerDatosInicialesFlota', 'obtenerResumenFlotaCombustible'],
+    reasignarTecnicoVehiculoFlota: ['obtenerDatosInicialesFlota'],
+    registrarKmInicialFlota: ['obtenerDatosInicialesFlota', 'obtenerJornadaPorFechaFlota', 'obtenerResumenFlotaCombustible'],
+    registrarKmFinalFlota: ['obtenerDatosInicialesFlota', 'obtenerJornadaPorFechaFlota', 'obtenerResumenFlotaCombustible'],
+    registrarTanqueadaFlota: ['obtenerDatosInicialesFlota', 'obtenerHistorialVehiculoFlota', 'obtenerResumenFlotaCombustible'],
+    editarJornadaKmFlota: ['obtenerDatosInicialesFlota', 'obtenerJornadaPorFechaFlota', 'obtenerResumenFlotaCombustible'],
+    eliminarJornadaKmFlota: ['obtenerDatosInicialesFlota', 'obtenerJornadaPorFechaFlota', 'obtenerResumenFlotaCombustible'],
+    editarTanqueadaFlota: ['obtenerDatosInicialesFlota', 'obtenerHistorialVehiculoFlota', 'obtenerResumenFlotaCombustible'],
+    eliminarTanqueadaFlota: ['obtenerDatosInicialesFlota', 'obtenerHistorialVehiculoFlota', 'obtenerResumenFlotaCombustible'],
+    reiniciarHistorialTicketsCeroApi: ['listarTicketsPaginado', 'listarProgramacion', 'listarDespachosBodega', 'detalleTicket', 'reportePuntosTecnicos', 'detalleLiquidacionTecnico', 'auditoria', 'obtenerNotificacionesInApp', 'obtenerVersionEstado']
+  };
+
+  const api = (funcion, ...args) => {
+    const ttl = FUNCIONES_CACHEABLES[funcion];
+    let cacheKey = null;
+    if (ttl) {
+      try {
+        cacheKey = funcion + ':' + JSON.stringify(args);
+        const hit = apiCache.get(cacheKey);
+        if (hit !== null) {
+          return Promise.resolve(typeof structuredClone === 'function' ? structuredClone(hit) : JSON.parse(JSON.stringify(hit)));
+        }
+      } catch (e) {}
+    }
+
+    const ejecutarConReintento = (intento = 1, maxIntentos = 3) => {
+      return new Promise((resolve, reject) => {
+        const authToken = sessionStorage.getItem('teleops_auth_token') || localStorage.getItem('teleops_auth_token') || '';
+        const runner = google.script.run
+          .withSuccessHandler(res => {
+            const invalidarLista = MUTATING_FUNCTIONS[funcion];
+            if (Array.isArray(invalidarLista)) {
+              invalidarLista.forEach(prefix => apiCache.invalidate(prefix));
+              if (invalidarLista.includes('listarProgramacion') || invalidarLista.includes('listarTicketsPaginado')) {
+                if (typeof programacionState_ !== 'undefined' && programacionState_) programacionState_.dataCache = null;
+                if (typeof _shCacheTickets_ !== 'undefined') _shCacheTickets_ = [];
+                if (typeof _shCacheAsignaciones_ !== 'undefined') _shCacheAsignaciones_ = {};
+              }
+              if (invalidarLista.includes('listarTicketsPaginado') && typeof dashboardTicketsState !== 'undefined' && dashboardTicketsState) {
+                dashboardTicketsState.ticketsBaseSinBusqueda = null;
+              }
+            } else if (MUTATING_FUNCTIONS[funcion] !== undefined) {
+              apiCache.clear();
+            } else if (ttl && cacheKey) {
+              apiCache.set(cacheKey, res, ttl);
+            }
+            resolve(res);
+          })
+          .withFailureHandler(e => {
+            const msg = String(e?.message || e || '');
+            const esErrorRed = msg.includes('HTTP -1') || msg.includes('NetworkError') || msg.includes('Failed to fetch') || msg.includes('ScriptError');
+            if (esErrorRed && intento < maxIntentos) {
+              console.warn(`[API] Reintentando ${funcion} (intento ${intento + 1}/${maxIntentos}) tras error:`, msg);
+              setTimeout(() => {
+                ejecutarConReintento(intento + 1, maxIntentos).then(resolve).catch(reject);
+              }, 800 * intento);
+            } else {
+              if (msg.includes('inactivo') || msg.includes('no autorizado')) {
+                if (typeof window.cerrarSesionPorInactividad_ === 'function') window.cerrarSesionPorInactividad_(msg);
+              }
+              reject(new Error(e.message || e));
+            }
+          });
+
+        const funcionesNativas = ['ejecutarApi', 'iniciarSesionUsuario', 'solicitarCodigoAcceso', 'verificarSesionToken', 'simularRolAdmin'];
+        if (funcionesNativas.includes(funcion)) {
+          runner[funcion](...args);
+        } else {
+          runner.ejecutarApi(funcion, args, authToken);
+        }
+      });
+    };
+
+    return ejecutarConReintento(1, 3);
+  };
+  window.api = api;
+  const $ = selector => document.querySelector(selector);
+  window.$ = $;
+  const carga = (mostrar, texto = 'Procesando...', forzarModal = false) => {
+    window.carga = carga;
+    // 1. Barra de progreso superior boutique reactiva (siempre activa para feedback sutil inmediato)
+    const bar = $('#topProgressBar');
+    if (bar) {
+      if (mostrar) {
+        bar.style.opacity = '1';
+        bar.style.width = '65%';
+      } else {
+        bar.style.width = '100%';
+        setTimeout(() => {
+          bar.style.opacity = '0';
+          setTimeout(() => { bar.style.width = '0%'; }, 250);
+        }, 200);
+      }
+    }
+
+    // 2. Modal bloqueante flotante (#loadingScreen) para mutaciones críticas
+    const esTransaccionMutante = typeof texto === 'string' && /Guardando|Cancelando|Aprobando|Emitiendo|Subsanando|Iniciando|Confirmando|Registrando|Cerrando/.test(texto);
+
+    const sc = $('#loadingScreen');
+    if (sc) {
+      if (mostrar && (forzarModal || esTransaccionMutante)) {
+        const el = $('#loadingText');
+        if (el) el.textContent = texto;
+        sc.classList.remove('hidden');
+      } else if (!mostrar) {
+        sc.classList.add('hidden');
+      }
+    }
+  };
+  const confirmar = async (titulo, texto, opts = {}) => {
+    const iconName = opts.icono || (opts.peligro ? 'warning' : 'help');
+    const confirmTxt = opts.confirmButtonText || (opts.peligro ? 'Sí, continuar' : 'Confirmar');
+    const cancelTxt = opts.cancelButtonText || 'Cancelar';
+    const btnColorCls = opts.peligro 
+      ? 'bg-rose-600 hover:bg-rose-700 text-white shadow-xs' 
+      : 'bg-primary hover:bg-primary-hover text-white shadow-xs';
+
+    const res = await (window._originalSwalFire || Swal.fire)({
+      showConfirmButton: false,
+      showCancelButton: false,
+      showCloseButton: false,
+      padding: 0,
+      customClass: { popup: 'fk-modal-bento' },
+      width: Math.min(460, window.innerWidth * 0.94),
+      html: `
+        <div class="flex flex-col text-left font-sans select-none overflow-hidden rounded-2xl">
+          <!-- Topbar Boutique -->
+          <div class="fk-bento-topbar flex items-center justify-between p-3.5 px-4 sm:px-5 bg-white border-b border-slate-200 sticky top-0 z-10">
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-xl ${opts.peligro ? 'bg-rose-50 text-rose-600 border border-rose-200' : 'bg-blue-50 text-blue-600 border border-blue-200'} flex items-center justify-center shadow-2xs shrink-0">
+                <span class="material-symbols-outlined text-[20px]">${iconName}</span>
+              </div>
+              <div class="min-w-0">
+                <h3 class="text-sm font-bold text-slate-900 leading-tight truncate">${escapeHtml(titulo || 'Confirmación')}</h3>
+                <p class="text-[11px] font-mono text-slate-500 leading-tight">OCA TICS Suite · Verificación Operativa</p>
+              </div>
+            </div>
+            <button type="button" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer" onclick="Swal.close()" title="Cerrar">
+              <span class="material-symbols-outlined text-[20px]">close</span>
+            </button>
+          </div>
+
+          <!-- Body -->
+          <div class="p-4 sm:p-5 bg-slate-50/50 text-xs sm:text-sm text-slate-700 leading-relaxed font-sans">
+            ${escapeHtml(texto || '¿Desea continuar con esta acción?')}
+          </div>
+
+          <!-- Footer -->
+          <div class="fk-bento-footer flex items-center justify-end gap-2 p-3 px-4 sm:px-5 bg-white border-t border-slate-200">
+            <button type="button" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 bg-white hover:bg-slate-100 border border-slate-200 transition-all cursor-pointer" onclick="Swal.close()">
+              ${escapeHtml(cancelTxt)}
+            </button>
+            <button type="button" id="btnModalConfirmarBoutique" class="px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${btnColorCls}" onclick="Swal.clickConfirm()">
+              ${escapeHtml(confirmTxt)}
+            </button>
+          </div>
+        </div>
+      `
+    });
+    return !!res.isConfirmed;
+  };
+  window.confirmar = confirmar;
+
+  const alertaBoutique = async (titulo, mensaje, tipo = 'info') => {
+    const tiposCfg = {
+      success: { icono: 'check_circle', colorBg: 'bg-emerald-50', colorTxt: 'text-emerald-700', colorBorder: 'border-emerald-200', btnCls: 'bg-emerald-600 hover:bg-emerald-700 text-white' },
+      error: { icono: 'error', colorBg: 'bg-rose-50', colorTxt: 'text-rose-700', colorBorder: 'border-rose-200', btnCls: 'bg-rose-600 hover:bg-rose-700 text-white' },
+      warning: { icono: 'warning', colorBg: 'bg-amber-50', colorTxt: 'text-amber-800', colorBorder: 'border-amber-200', btnCls: 'bg-amber-600 hover:bg-amber-700 text-white' },
+      info: { icono: 'info', colorBg: 'bg-blue-50', colorTxt: 'text-blue-700', colorBorder: 'border-blue-200', btnCls: 'bg-primary hover:bg-primary-hover text-white' }
+    };
+    const cfg = tiposCfg[tipo] || tiposCfg.info;
+
+    return await (window._originalSwalFire || Swal.fire)({
+      showConfirmButton: false,
+      showCancelButton: false,
+      showCloseButton: false,
+      padding: 0,
+      customClass: { popup: 'fk-modal-bento' },
+      width: Math.min(460, window.innerWidth * 0.94),
+      html: `
+        <div class="flex flex-col text-left font-sans select-none overflow-hidden rounded-2xl">
+          <!-- Topbar Boutique -->
+          <div class="fk-bento-topbar flex items-center justify-between p-3.5 px-4 sm:px-5 bg-white border-b border-slate-200 sticky top-0 z-10">
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-xl ${cfg.colorBg} ${cfg.colorTxt} border ${cfg.colorBorder} flex items-center justify-center shadow-2xs shrink-0">
+                <span class="material-symbols-outlined text-[20px]">${cfg.icono}</span>
+              </div>
+              <div class="min-w-0">
+                <h3 class="text-sm font-bold text-slate-900 leading-tight truncate">${escapeHtml(titulo || 'Notificación')}</h3>
+                <p class="text-[11px] font-mono text-slate-500 leading-tight">OCA TICS Suite</p>
+              </div>
+            </div>
+            <button type="button" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer" onclick="Swal.close()" title="Cerrar">
+              <span class="material-symbols-outlined text-[20px]">close</span>
+            </button>
+          </div>
+
+          <!-- Body -->
+          <div class="p-4 sm:p-5 bg-slate-50/50 text-xs sm:text-sm text-slate-700 leading-relaxed font-sans">
+            ${typeof mensaje === 'string' && (mensaje.includes('<') && mensaje.includes('>')) ? mensaje : escapeHtml(mensaje || '')}
+          </div>
+
+          <!-- Footer -->
+          <div class="fk-bento-footer flex items-center justify-end p-3 px-4 sm:px-5 bg-white border-t border-slate-200">
+            <button type="button" class="px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${cfg.btnCls}" onclick="Swal.close()">
+              Entendido
+            </button>
+          </div>
+        </div>
+      `
+    });
+  };
+  window.alertaBoutique = alertaBoutique;
+
+  // Interceptor de llamadas directas estilo Swal.fire(title, text, type) para garantizar diseño Boutique
+  if (typeof Swal !== 'undefined' && !window._originalSwalFire) {
+    window._originalSwalFire = Swal.fire.bind(Swal);
+    Swal.fire = function(...args) {
+      if (args.length >= 2 && typeof args[0] === 'string' && typeof args[1] === 'string') {
+        const tipo = args[2] || 'info';
+        return alertaBoutique(args[0], args[1], tipo);
+      }
+      return window._originalSwalFire(...args);
+    };
+  }
+
+  // Toggle para sidebar móvil y tablet (en escritorio/laptop >= 1024px el CSS lg:translate-x-0 lo mantiene visible permanentemente)
+  function toggleSidebar(abrir) {
+    const sb = document.getElementById('mainSidebar');
+    const bd = document.getElementById('sidebarBackdrop');
+    if (!sb) return;
+    if (window.innerWidth >= 1024) {
+      if (bd) bd.classList.add('hidden');
+      sb.classList.remove('sidebar-abierto');
+      return;
+    }
+    const estaCerrado = sb.classList.contains('-translate-x-full') || !sb.classList.contains('sidebar-abierto');
+    const mostrar = abrir !== undefined ? abrir : estaCerrado;
+    if (mostrar) {
+      sb.classList.remove('-translate-x-full');
+      sb.classList.add('sidebar-abierto', 'translate-x-0');
+      if (bd) bd.classList.remove('hidden');
+    } else {
+      sb.classList.remove('sidebar-abierto', 'translate-x-0');
+      sb.classList.add('-translate-x-full');
+      if (bd) bd.classList.add('hidden');
+    }
+  }
+
+  // Listener responsivo para reajuste dinámico de sidebar entre tablet/móvil y escritorio
+  window.addEventListener('resize', () => {
+    const bd = document.getElementById('sidebarBackdrop');
+    const sb = document.getElementById('mainSidebar');
+    if (window.innerWidth >= 1024) {
+      if (bd) bd.classList.add('hidden');
+      if (sb) sb.classList.remove('sidebar-abierto');
+    } else if (sb && sb.classList.contains('sidebar-abierto')) {
+      if (bd && bd.classList.contains('hidden')) {
+        sb.classList.remove('sidebar-abierto');
+        sb.classList.add('-translate-x-full');
+      }
+    }
+  });
+
+  // Copiar número de teléfono al portapapeles con toast flotante
+  async function iniciar(arranquePrecargado = null) {
+    try {
+      // Hidratación instantánea de catálogos desde almacenamiento local (0 ms)
+      try {
+        const catCache = localStorage.getItem('teleops_catalogos_v1');
+        if (catCache) {
+          estado.catalogos = JSON.parse(catCache);
+        }
+      } catch (_) {}
+
+      const authToken = sessionStorage.getItem('teleops_auth_token') || localStorage.getItem('teleops_auth_token') || '';
+      estado.authEmail = estado.authEmail || sessionStorage.getItem('teleops_auth_email') || localStorage.getItem('teleops_auth_email') || '';
+
+      // Hidratar sesión de caché previa a 0ms para evitar parpadeos en F5
+      try {
+        const sCache = sessionStorage.getItem('teleops_user_session') || localStorage.getItem('teleops_user_session');
+        if (sCache && authToken) {
+          estado.sesion = JSON.parse(sCache);
+          const un = $('#userNombre');
+          const ur = $('#userRol');
+          const ui = $('#userInfo');
+          if (un && estado.sesion?.usuario?.nombre) un.textContent = estado.sesion.usuario.nombre;
+          if (ur && estado.sesion?.usuario?.rol) ur.textContent = (estado.sesion.usuario.rol || 'Operativo').replace('_', ' ');
+          if (ui && estado.sesion?.usuario?.nombre) ui.textContent = `${estado.sesion.usuario.nombre} · ${estado.sesion.usuario.rol}`;
+          construirNavegacion();
+    actualizarContadoresSidebar_();
+        }
+      } catch (_) {}
+
+      if (!authToken) {
+        if (typeof window.mostrarSelectorPerfiles_ === 'function') {
+          return await window.mostrarSelectorPerfiles_();
+        }
+      }
+
+      const tieneCatLocal = !!(
+        estado.catalogos &&
+        Array.isArray(estado.catalogos.actividades) &&
+        estado.catalogos.actividades.length > 0 &&
+        Array.isArray(estado.catalogos.tecnicos)
+      );
+
+      let arranque;
+      if (arranquePrecargado && arranquePrecargado.sesion) {
+        arranque = arranquePrecargado;
+      } else {
+        carga(true, estado.sesion ? 'Sincronizando sesión...' : 'Iniciando OCA TICS Engine (GAS V8)...');
+        try {
+          arranque = await api('obtenerArranque', tieneCatLocal);
+        } catch (errArranque) {
+          if (typeof manejarArranqueOffline_ === 'function' && await manejarArranqueOffline_(errArranque)) {
+            return;
+          }
+          carga(false);
+          if (typeof window.cerrarSesionPorInactividad_ === 'function') {
+            return window.cerrarSesionPorInactividad_(errArranque?.message || 'Sesión expirada o no autorizada.');
+          }
+          $('#viewContainer').innerHTML = `<div class="card p-6 bg-surface-container-lowest rounded-xl shadow-sm max-w-lg mx-auto text-center mt-12"><h2 class="font-headline-sm text-error font-bold">Acceso no disponible</h2><p class="text-body-md text-on-surface-variant mt-2">${escapeHtml(errArranque?.message)}</p></div>`;
+          return;
+        }
+      }
+
+      const sb = $('#mainSidebar');
+      const hd = $('header');
+      const bn = $('#mobileBottomNav');
+      const wrapper = $('#mainLayoutWrapper');
+      if (sb) sb.classList.remove('hidden');
+      if (hd) hd.classList.remove('hidden');
+      if (bn) bn.classList.remove('hidden');
+      if (wrapper) wrapper.classList.add('lg:pl-64');
+
+      estado.sesion = arranque.sesion;
+      estado.authEmail = estado.sesion?.usuario?.email || estado.authEmail;
+      if (estado.authEmail) {
+        localStorage.setItem('teleops_auth_email', estado.authEmail);
+      }
+      try {
+        localStorage.setItem('teleops_user_session', JSON.stringify(estado.sesion));
+      } catch (_) {}
+      const catsNuevos = (arranque.catalogos && Object.keys(arranque.catalogos).length > 0) ? arranque.catalogos : null;
+      estado.catalogos = catsNuevos || estado.catalogos || { actividades: [], tecnicos: [] };
+      estado.resumen = arranque.resumen;
+      estado.ticketsIniciales = arranque.ticketsIniciales || null;
+      estado.version = arranque.version || null;
+
+      // Persistir catálogos frescos en localStorage para futuros arranques a 0 ms
+      if (catsNuevos) {
+        try { localStorage.setItem('teleops_catalogos_v1', JSON.stringify(catsNuevos)); } catch (_) {}
+      }
+      if (window.dashboardTicketsState && estado.version) {
+        window.dashboardTicketsState.ultimaVersion = estado.version;
+      }
+      const un = $('#userNombre');
+      const ur = $('#userRol');
+      const ui = $('#userInfo');
+      if (un) un.textContent = estado.sesion.usuario.nombre || 'Usuario';
+      if (ur) ur.textContent = (estado.sesion.usuario.rol || 'Operativo').replace('_', ' ');
+      if (ui) ui.textContent = `${estado.sesion.usuario.nombre} · ${estado.sesion.usuario.rol}`;
+
+      construirNavegacion();
+      actualizarContadoresSidebar_();
+      const rolInicial = (estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol) || '';
+      if (rolInicial === 'TECNICO') {
+        await navegar('smarthub');
+      } else if (rolInicial === 'BODEGA') {
+        await navegar('bodega');
+      } else {
+        await navegar('consultar');
+      }
+      if (typeof window.refrescarNotificacionesInApp_ === 'function') {
+        setTimeout(() => { window.refrescarNotificacionesInApp_(false); }, 1200);
+      }
+    } catch (error) {
+      $('#viewContainer').innerHTML = `<div class="card p-6 bg-surface-container-lowest rounded-xl shadow-sm"><h2 class="font-headline-sm text-error">Acceso no disponible</h2><p class="text-body-md text-on-surface-variant mt-2">${escapeHtml(error.message)}</p></div>`;
+    } finally { carga(false); }
+  }
+
+  function actualizarContadoresSidebar_(r) {
+    if (r && typeof r === 'object') {
+      if (!estado.resumen) estado.resumen = {};
+      Object.assign(estado.resumen, r);
+    }
+    const res = (typeof estado !== 'undefined' && estado && estado.resumen) || r || null;
+    if (!res) return;
+    const bt = $('#badgeNavTickets');
+    const bp = $('#badgeNavProg');
+    const bs = $('#badgeNavSmart');
+    const ba = $('#badgeNavAudit');
+    const bb = $('#badgeNavBodega');
+
+    // 1. Mesa de Tickets: Total de tickets activos en operación
+    if (bt) bt.textContent = res.activas !== undefined ? res.activas : (res.total || 0);
+
+    // 2. Programación & Agenda: Tickets pendientes de agendar (Creados) + Programados
+    const cantProg = (res.creados || 0) + (res.programados || 0);
+    if (bp) bp.textContent = cantProg > 0 ? cantProg : (res.programados || 0);
+
+    // 3. SmartHub Cuadrillas: Tickets con cuadrillas en terreno (Pendientes)
+    if (bs) bs.textContent = res.pendientes || 0;
+
+    // 4. Auditoría & Cierres: Tickets en estado 'Auditar' pendientes de validación
+    if (ba) ba.textContent = res.auditar !== undefined ? res.auditar : 0;
+
+    // 5. Despachos Bodega: Pedidos activos con materiales por despachar
+    if (bb) bb.textContent = res.bodega !== undefined ? res.bodega : 0;
+  }
+  window.actualizarContadoresSidebar_ = actualizarContadoresSidebar_;
+
+
+  function abrirDrawerFacultades_() {
+    const s = estado.sesion || {};
+    const u = s.usuario || {};
+    const p = s.permisos || {};
+    const rol = u.rol || 'OPERATIVO';
+
+    const itemsPermisos = [
+      { key: 'crear', icon: 'add_circle', label: 'Creación de Tickets', desc: 'Apertura reactiva vía FormKit Bento 7:5' },
+      { key: 'editar', icon: 'edit_square', label: 'Modificación de Registros', desc: 'Edición de metadatos del ticket' },
+      { key: 'programar', icon: 'calendar_month', label: 'Despacho y Agenda', desc: 'Asignación de cuadrillas y franjas' },
+      { key: 'reasignar', icon: 'group_add', label: 'Reasignación de Cuadrillas', desc: 'Cambio dinámico de técnicos' },
+      { key: 'cancelar', icon: 'cancel', label: 'Cancelación Operativa', desc: 'Anulación justificada de órdenes' },
+      { key: 'auditar', icon: 'verified', label: 'Auditoría & Certificación', desc: 'Aprobación de evidencias y liquidación' },
+      { key: 'cerrar', icon: 'task_alt', label: 'Cierre Definitivo de Orden', desc: 'Certificación y liquidación contable' },
+      { key: 'bodega', icon: 'inventory_2', label: 'Gestión de Despachos (Bodega)', desc: 'Alistamiento de kits y reporte de faltas' },
+      { key: 'campo', icon: 'engineering', label: 'Operación de Campo (SmartHub)', desc: 'Itinerario técnico y órdenes asignadas' },
+      { key: 'flota', icon: 'local_gas_station', label: 'Control de Flota & Combustible', desc: 'Gestión de odómetros, tanqueadas y rendimiento' },
+      { key: 'admin', icon: 'admin_panel_settings', label: 'Catálogos Maestros (CRUDs)', desc: 'Acceso a infraestructura y usuarios' }
+    ];
+
+    const badgesHtml = itemsPermisos.map(item => {
+      const tiene = !!p[item.key];
+      return `<div class="flex items-center justify-between p-2 px-3 rounded-xl border transition-all ${tiene ? 'bg-white border-slate-200/90 hover:border-blue-300 shadow-2xs' : 'bg-slate-50/70 border-slate-200/60 opacity-60'}">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${tiene ? 'bg-blue-50 text-blue-600 border border-blue-200/70' : 'bg-slate-100 text-slate-400'}"><span class="material-symbols-outlined text-[16px]">${item.icon}</span></div>
+          <div class="min-w-0"><div class="font-semibold text-xs text-slate-900 leading-snug">${escapeHtml(item.label)}</div><div class="text-[10.5px] text-slate-500 leading-none truncate">${escapeHtml(item.desc)}</div></div>
+        </div>
+        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-mono text-[10px] font-bold shrink-0 ${tiene ? 'bg-emerald-50 text-emerald-800 border border-emerald-300' : 'bg-slate-100 text-slate-400 border border-slate-200'}">
+          <span class="w-1.5 h-1.5 rounded-full ${tiene ? 'bg-emerald-500' : 'bg-slate-400'}"></span>${tiene ? 'ACTIVO' : 'INACTIVO'}
+        </span></div>`;
+    }).join('');
+
+    const esAdmin_ = (u.esAdminReal || u.rolReal === 'ADMIN' || rol === 'ADMIN');
+    Swal.fire({
+      showConfirmButton: false, showCloseButton: false, padding: 0, customClass: { popup: 'fk-modal-bento' }, width: 520,
+      html: `<div class="flex flex-col text-left font-sans select-none overflow-hidden rounded-2xl">
+        <div class="fk-bento-topbar flex items-center justify-between p-3.5 px-4 sm:px-5 bg-white border-b border-slate-200 sticky top-0 z-10">
+          <div class="flex items-center gap-2.5"><div class="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 border border-blue-200 flex items-center justify-center shadow-2xs"><span class="material-symbols-outlined text-[20px]">manage_accounts</span></div><div><h3 class="text-sm font-bold text-slate-900 leading-tight">Mis Facultades y Permisos</h3><p class="text-[11px] font-mono text-slate-500 leading-tight">OCA TICS Suite · Sesión Activa GAS V8</p></div></div>
+          <button type="button" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer" onclick="Swal.close()" title="Cerrar"><span class="material-symbols-outlined text-[20px]">close</span></button>
+        </div>
+        <div class="p-4 sm:p-5 flex flex-col gap-3 bg-slate-50/50 max-h-[70vh] overflow-y-auto">
+          <div class="bg-white border border-slate-200 rounded-xl p-3 shadow-2xs flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center text-base font-bold font-mono shadow-xs shrink-0">${escapeHtml((u.nombre || 'U').charAt(0))}</div>
+              <div class="min-w-0"><div class="font-bold text-xs text-slate-900 leading-snug truncate">${escapeHtml(u.nombre || 'Usuario')}</div><div class="text-[11px] font-mono text-slate-500 leading-snug truncate">${escapeHtml(u.email || 'sesion@teleops.gas')}</div></div>
+            </div>
+            <div class="flex flex-col items-end gap-1 shrink-0">
+              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-mono text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200 shadow-2xs"><span class="material-symbols-outlined text-[12px] text-blue-600">verified_user</span>${escapeHtml(rol)}</span>
+              <span class="text-[9.5px] font-mono text-slate-400">Token HMAC V8</span>
+            </div>
+          </div>
+          <div><div class="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5 flex items-center justify-between"><span>Matriz de Permisos Operativos</span><span class="font-mono text-[9.5px] text-slate-400">RBAC Seguro</span></div><div class="flex flex-col gap-1.5 max-h-[250px] overflow-y-auto pr-1">${badgesHtml}</div></div>
+          <div class="flex items-center justify-between gap-2 p-2 px-3 rounded-lg bg-white border border-slate-200/80 text-[10.5px] font-mono text-slate-500"><span class="inline-flex items-center gap-1"><span class="material-symbols-outlined text-[13px] text-slate-400">lock_clock</span> LockService: <strong>30s</strong></span><span class="inline-flex items-center gap-1"><span class="material-symbols-outlined text-[13px] text-emerald-600">security</span> Firma: <strong>HMAC SHA-256</strong></span></div>
+        </div>
+        <div class="p-3 px-4 sm:px-5 bg-white border-t border-slate-200 flex items-center justify-between gap-2 flex-wrap">
+          <button type="button" class="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold px-3 py-2 rounded-xl inline-flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer" onclick="Swal.close(); cerrarSesion_();"><span class="material-symbols-outlined text-[15px]">logout</span><span>Cerrar Sesión</span></button>
+          <div class="flex items-center gap-2">
+            ${esAdmin_ ? `<button type="button" class="bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-xs font-semibold px-3 py-2 rounded-xl inline-flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer" onclick="Swal.close(); if (typeof window.abrirModalSimuladorAdmin_ === 'function') window.abrirModalSimuladorAdmin_();"><span class="material-symbols-outlined text-[15px]">switch_account</span><span>Simular Rol</span></button>` : ''}
+            <button type="button" class="bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-4 py-2 rounded-xl inline-flex items-center gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer" onclick="Swal.close()"><span class="material-symbols-outlined text-[15px]">check</span><span>Entendido</span></button>
+          </div>
+        </div>
+      </div>`
+    });
+  }
+
+  function cambiarPerfil_() {
+    const u = (estado.sesion && estado.sesion.usuario) || {};
+    if (u.esAdminReal || u.rolReal === 'ADMIN') {
+      if (typeof window.abrirModalSimuladorAdmin_ === 'function') {
+        window.abrirModalSimuladorAdmin_();
+        return;
+      }
+    }
+    cerrarSesion_();
+  }
+
+  async function cerrarSesion_() {
+    const seguro = await confirmar('¿Cerrar Sesión?', 'Saldrás de tu cuenta en este dispositivo.');
+    if (!seguro) return;
+    sessionStorage.removeItem('teleops_auth_token');
+    sessionStorage.removeItem('teleops_auth_email');
+    sessionStorage.removeItem('teleops_user_session');
+    localStorage.removeItem('teleops_auth_token');
+    localStorage.removeItem('teleops_auth_email');
+    localStorage.removeItem('teleops_user_session');
+    if (window.apiCache) window.apiCache.clear();
+    estado.sesion = null;
+    estado.authEmail = '';
+    const sb = $('#mainSidebar');
+    const hd = $('header');
+    const bn = $('#mobileBottomNav');
+    if (sb) sb.classList.add('hidden');
+    if (hd) hd.classList.add('hidden');
+    if (bn) bn.classList.add('hidden');
+    if (typeof window.mostrarSelectorPerfiles_ === 'function') {
+      window.mostrarSelectorPerfiles_();
+    } else {
+      window.location.reload();
+    }
+  }
+  window.cambiarPerfil_ = cambiarPerfil_;
+  window.cerrarSesion_ = cerrarSesion_;
+
+  function construirNavegacion() {
+    const p = (estado.sesion && estado.sesion.permisos) || {};
+    const rol = (estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol) || '';
+    const u = (estado.sesion && estado.sesion.usuario) || {};
+    const ok = (sel, cond) => { document.querySelectorAll(sel).forEach(e => e.classList.toggle('hidden', !cond)); };
+
+    // Botón de Simulación de Rol en Header: estrictamente visible SOLO para ADMIN REAL
+    const esAdminReal = !!(u.esAdminReal || u.rolReal === 'ADMIN');
+    ok('#btnCambiarRolHeader', esAdminReal);
+
+    // Acceso a Catálogos & CRUDs y Reportes
+    const puedeCatalogos = !!p.admin || ['JEFE_SOPORTE', 'JEFE_NOC', 'PROGRAMACION', 'SOPORTE', 'NOC'].includes(rol);
+    const puedeReportes = !!p.admin || ['JEFE_SOPORTE', 'JEFE_NOC', 'PROGRAMACION'].includes(rol);
+    ok('#seccionAdminHeader, #navAdmin', puedeCatalogos || puedeReportes);
+    ok('a[data-view="admin"], .bottom-nav-item[data-view="admin"]', puedeCatalogos);
+    ok('a[data-view="reportes"], .bottom-nav-item[data-view="reportes"]', puedeReportes);
+
+    // Auditoría, Programación, Mesa de Tickets y SmartHub
+    const puedeAudit = rol === 'JEFE_SOPORTE' || rol === 'JEFE_NOC' || !!p.admin || rol === 'PROGRAMACION';
+    ok('a[data-view="auditoria"], .bottom-nav-item[data-view="auditoria"]', puedeAudit);
+    ok('a[data-view="programar"], .bottom-nav-item[data-view="programar"]', !!p.programar);
+    ok('a[data-view="consultar"], .bottom-nav-item[data-view="consultar"]', rol !== 'TECNICO' && rol !== 'BODEGA');
+    ok('a[data-view="smarthub"], .bottom-nav-item[data-view="smarthub"]', rol !== 'BODEGA');
+
+    // Bodega, Frecuencias RF y Flota & Combustible
+    const puedeBodega = rol === 'BODEGA' || !!p.admin;
+    ok('a[data-view="bodega"], .bottom-nav-item[data-view="bodega"]', puedeBodega);
+    const puedeFrecuencias = ['ADMIN', 'NOC', 'JEFE_NOC', 'SOPORTE', 'JEFE_SOPORTE'].includes(rol);
+    ok('#navItemFrecuencias, .bottom-nav-item[data-view="frecuencias"]', puedeFrecuencias);
+    const puedeCombustible = !!p.flota || ['ADMIN', 'SOPORTE', 'JEFE_SOPORTE', 'PROGRAMACION'].includes(rol);
+    ok('#navItemCombustible, .bottom-nav-item[data-view="combustible"]', puedeCombustible);
+
+    if (rol === 'TECNICO') {
+      document.querySelectorAll('#navOperaciones .nav-item:not([data-view="smarthub"])').forEach(e => e.classList.add('hidden'));
+      document.querySelectorAll('#mobileBottomNav .bottom-nav-item[data-view]:not([data-view="smarthub"])').forEach(e => e.classList.add('hidden'));
+    }
+    if (rol === 'BODEGA') {
+      document.querySelectorAll('#navOperaciones .nav-item:not([data-view="bodega"])').forEach(e => e.classList.add('hidden'));
+      document.querySelectorAll('#mobileBottomNav .bottom-nav-item[data-view]:not([data-view="bodega"])').forEach(e => e.classList.add('hidden'));
+    }
+  }
+
+  function navegarClick(ev, vista) {
+    if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+    toggleSidebar(false);
+    navegar(vista);
+  }
+  window.navegarClick = navegarClick;
+
+  async function navegar(vista) {
+    const rolNav = (estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol) || '';
+    if (rolNav === 'TECNICO' && vista !== 'smarthub') {
+      vista = 'smarthub';
+    } else if (rolNav === 'BODEGA' && vista !== 'bodega') {
+      vista = 'bodega';
+    } else if (vista === 'combustible' && !['ADMIN', 'SOPORTE', 'JEFE_SOPORTE', 'PROGRAMACION'].includes(rolNav)) {
+      if (typeof mostrarToast_ === 'function') mostrarToast_('Acceso restringido: Flota & Combustible habilitado solo para Soporte y Programación.');
+      vista = 'consultar';
+    }
+    estado.vista = vista;
+    try { window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); } catch (e) {}
+    
+    // Actualizar clases de elementos activos en el sidebar preservando visibilidad por rol
+    document.querySelectorAll('.nav-item').forEach(link => {
+      const v = link.dataset.view;
+      const esActivo = (v === vista) || (vista === 'inicio' && v === 'consultar');
+      if (esActivo) {
+        link.className = "nav-item flex items-center justify-between px-space-md py-space-sm rounded-lg bg-primary-container text-on-primary font-semibold shadow-sm transition-all";
+      } else {
+        link.className = "nav-item flex items-center justify-between px-space-md py-space-sm rounded-lg text-on-surface-variant font-label-md text-[13px] hover:bg-surface-container-low hover:text-on-surface transition-all";
+      }
+    });
+    construirNavegacion();
+    actualizarContadoresSidebar_();
+
+    // Actualizar navegación inferior móvil
+    document.querySelectorAll('.bottom-nav-item').forEach(b => {
+      const v = b.dataset.view;
+      if (v) {
+        b.classList.toggle('active', (v === vista) || (vista === 'inicio' && v === 'consultar'));
+      }
+    });
+
+    carga(true);
+    try {
+      const rutas = {
+        inicio: () => (typeof vistaConsultar === 'function' ? vistaConsultar() : (typeof vistaInicio === 'function' ? vistaInicio() : Promise.reject(new Error('La vista de Inicio no está disponible.')))),
+        consultar: () => (typeof vistaConsultar === 'function' ? vistaConsultar() : Promise.reject(new Error('La vista de Tickets no está disponible.'))),
+        programar: () => (typeof vistaProgramar === 'function' ? vistaProgramar() : Promise.reject(new Error('La vista de Programación no está disponible.'))),
+        cerrados: () => (typeof vistaConsultar === 'function' ? vistaConsultar() : Promise.reject(new Error('La vista de Tickets no está disponible.'))),
+        auditoria: () => (typeof vistaAuditoria === 'function' ? vistaAuditoria() : Promise.reject(new Error('La vista de Auditoría no está disponible.'))),
+        admin: () => {
+          const rol = (estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol) || '';
+          const entDef = ['NOC', 'JEFE_NOC'].includes(rol) ? 'Infraestructura' : 'Clientes';
+          return (typeof vistaAdminDirecta === 'function' ? vistaAdminDirecta(entDef) : (typeof vistaAdminSeccion === 'function' ? vistaAdminSeccion(entDef) : Promise.reject(new Error('La vista de Catálogos no está disponible.'))));
+        },
+        reportes: () => (typeof vistaReportePuntos === 'function' ? vistaReportePuntos() : Promise.reject(new Error('La vista de Reportes no está disponible.'))),
+        smarthub: () => (typeof vistaSmartHub === 'function' ? vistaSmartHub() : Promise.reject(new Error('La vista SmartHub no está disponible.'))),
+        bodega: () => (typeof vistaBodega === 'function' ? vistaBodega() : Promise.reject(new Error('La vista Bodega no está disponible.'))),
+        combustible: () => (typeof vistaCombustible === 'function' ? vistaCombustible() : Promise.reject(new Error('La vista de Flota y Combustible no está disponible.'))),
+        usuarios: () => vistaAdminDirecta('Usuarios'),
+        clientes: () => vistaAdminDirecta('Clientes'),
+        escuelas: () => vistaAdminDirecta('Escuelas'),
+        actividades: () => vistaAdminDirecta('Actividades'),
+        materiales: () => vistaAdminDirecta('Materiales'),
+        infraestructura: () => vistaAdminDirecta('Infraestructura'),
+        tecnicos: () => (typeof vistaAdminDirecta === 'function' ? vistaAdminDirecta('Tecnicos') : vistaTecnicosGlobal('CRUD'))
+      };
+      const fn = rutas[vista] || rutas.consultar;
+      await fn();
+    }
+    catch (error) { console.error('navegar fallo:', error); Swal.fire('Error', error.message, 'error'); } finally { carga(false); }
+  }
+  window.navegar = navegar;
+
+  // Recarga manual de la vista actual
+  async function recargarVistaActual() {
+    if (window.apiCache) window.apiCache.clear();
+    if (window.dashboardTicketsState) {
+      window.dashboardTicketsState.ultimaVersion = null;
+      window.dashboardTicketsState.ticketsActuales = null;
+    }
+    if (typeof repFilasCache_ !== 'undefined') repFilasCache_ = [];
+    if (typeof drilldownCache_ !== 'undefined' && drilldownCache_.clear) drilldownCache_.clear();
+    const btn = $('#btnHeaderSync');
+    if (btn) {
+      const icon = btn.querySelector('.material-symbols-outlined');
+      if (icon) icon.classList.add('animate-spin');
+    }
+    try {
+      await navegar(estado.vista || 'consultar');
+      if (typeof window.refrescarNotificacionesInApp_ === 'function') {
+        window.refrescarNotificacionesInApp_(false);
+      }
+      mostrarToast_('Datos sincronizados con Sheets (GAS V8)');
+    } finally {
+      if (btn) {
+        const icon = btn.querySelector('.material-symbols-outlined');
+        if (icon) icon.classList.remove('animate-spin');
+      }
+    }
+  }
+
+  // Búsqueda en tiempo real desde el input global superior (M-06)
+  function filtrarVistaActiva_(valor) {
+    const q = String(valor || '').trim().toLowerCase();
+    if (estado.vista === 'consultar' || estado.vista === 'inicio') {
+      const s = $('#filtroBuscarTicket') || $('#dtBuscar');
+      if (s) { s.value = q; s.dispatchEvent(new Event('input')); }
+    } else if (estado.vista === 'admin') {
+      const s = $('#adminBuscar') || $('#auditBuscar') || $('#adminInputBusqueda');
+      if (s) { s.value = q; s.dispatchEvent(new Event('input')); }
+    } else if (estado.vista === 'programar') {
+      const s = $('#progSearchInput') || $('#progSearchTec');
+      if (s) { s.value = q; s.dispatchEvent(new Event('input')); }
+      document.querySelectorAll('#progTbody > div').forEach(c => c.style.display = (!q || c.textContent.toLowerCase().includes(q)) ? '' : 'none');
+    } else if (estado.vista === 'reportes') {
+      const s = $('#repBuscarTecnico');
+      if (s) { s.value = q; s.dispatchEvent(new Event('input')); }
+    } else if (estado.vista === 'smarthub') {
+      document.querySelectorAll('#smarthubLista .card-ticket, #smarthubLista > div, #shContenedor .card-ticket, #shContenedor > div').forEach(c => c.style.display = (!q || c.textContent.toLowerCase().includes(q)) ? '' : 'none');
+    } else if (estado.vista === 'auditoria') {
+      const s = $('#audFiltroBuscar');
+      if (s) { s.value = q; s.dispatchEvent(new Event('input')); }
+      document.querySelectorAll('#audGrid > div, .aud-card').forEach(c => c.style.display = (!q || c.textContent.toLowerCase().includes(q)) ? '' : 'none');
+    } else if (estado.vista === 'bodega') {
+      const s = $('#bodegaBuscador');
+      if (s) { s.value = q; s.dispatchEvent(new Event('input')); }
+    } else if (estado.vista === 'combustible') {
+      const s = $('#filtroBuscarVehiculo');
+      if (s) { s.value = q; s.dispatchEvent(new Event('input')); }
+    }
+  }
+  window.api = api;
+  window.confirmar = confirmar;
+  window.carga = carga;
+  window.iniciar = iniciar;
+  window.navegar = navegar;
+  window.recargarVistaActual = recargarVistaActual;
+  window.toggleSidebar = toggleSidebar;
+</script>

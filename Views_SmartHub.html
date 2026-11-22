@@ -1,0 +1,1641 @@
+<!-- ===== MÓDULO CONSOLIDADO: Views_SmartHub_Detalles.html ===== -->
+<script>
+  /* ============================================================
+     MÓDULO SMARTHUB Y DETALLE DE TICKETS (FASE 5 - ENTERPRISE V2)
+     Google Stitch: Mobile Drawer Operativo, Life Cycle Stepper,
+     Timeline Vertical SVG & Acciones Táctiles para Cuadrillas.
+     ============================================================ */
+
+  /**
+   * Globitos de contacto adaptados para el modal y panel lateral de SmartHub
+   * Delega directamente en el formateador canónico UI_Formatters.
+   */
+  function renderizarGlobitosContactoDetalle_(t) {
+    if (typeof window.renderizarGlobitosContacto_ === 'function') {
+      return window.renderizarGlobitosContacto_(t);
+    }
+    return '';
+  }
+  function renderizarGlobitosContactoSmartHub_(t) {
+    if (typeof window.renderizarGlobitosContacto_ === 'function') {
+      return window.renderizarGlobitosContacto_(t);
+    }
+    return '';
+  }
+
+  /**
+   * Desglosa de forma inteligente el texto de descripción de un ticket
+   * extrayendo causas, observaciones/síntoma limpio (sin duplicar materiales) y solución técnica.
+   */
+  function desglosarDescripcionTicket_(texto) {
+    const raw = String(texto || '').trim();
+    if (!raw) {
+      return { causas: [], observaciones: '', solucion: '', esTextoPlano: true };
+    }
+
+    const cMatch = raw.match(/CAUSA:\s*([\s\S]*?)(?=\r?\n(?:PROCEDIMIENTO|REPORTE|OBSERVACIONES|OBS|SOLUCION):|$)/i);
+    const rMatch = raw.match(/(?:REPORTE|OBSERVACIONES|OBS|SINTOMA):\s*([\s\S]*?)(?=\r?\n(?:PROCEDIMIENTO|SOLUCION):|$)/i);
+    const pMatch = raw.match(/PROCEDIMIENTO:\s*([\s\S]*?)(?=\r?\nSOLUCION:|$)/i);
+    const sMatch = raw.match(/SOLUCION:\s*([\s\S]*?)$/i);
+
+    if (!cMatch && !pMatch && !rMatch && !sMatch) {
+      return { causas: [], observaciones: raw, solucion: '', esTextoPlano: true };
+    }
+
+    // 1. Causas como arreglo de cadenas limpias
+    let causas = [];
+    if (cMatch && cMatch[1].trim()) {
+      causas = cMatch[1].split(/[,;]+/).map(c => c.trim()).filter(Boolean);
+    }
+
+    // 2. Observaciones limpias (eliminando posibles textos legados de Materiales)
+    let obs = rMatch ? rMatch[1].trim() : '';
+    if (!obs && pMatch) {
+      const pTxt = pMatch[1].trim();
+      const oMatch = pTxt.match(/Obs:\s*([\s\S]*)$/i);
+      if (oMatch) {
+        obs = oMatch[1].trim();
+      } else {
+        obs = pTxt
+          .replace(/^RETIRO BODEGA:\s*Se retirarán materiales[^|]*\|?\s*/i, '')
+          .replace(/^Sin materiales requeridos\s*\|?\s*/i, '')
+          .replace(/^Materiales:\s*[^|]*\|?\s*/i, '')
+          .replace(/^Intervención técnica en sitio\s*\|?\s*/i, '')
+          .replace(/^Orden de retiro de materiales en sitio\s*\|?\s*/i, '')
+          .trim();
+        if (/^RETIRO BODEGA:\s*/i.test(obs)) {
+          obs = obs.replace(/^RETIRO BODEGA:\s*/i, '').trim();
+        }
+      }
+    }
+
+    // 3. Solución
+    const solucion = sMatch ? sMatch[1].trim() : '';
+
+    return { causas, observaciones: obs, solucion, esTextoPlano: false };
+  }
+
+  /**
+   * Formateador boutique de fallas y diagnósticos técnicos en bloques visuales estructurados:
+   * 1. Diagnóstico & Causas Detectadas (badges interactivos y limpios)
+   * 2. Observaciones & Síntoma Reportado por Mesa (tarjeta descriptiva de alta legibilidad)
+   * 3. Intervención Técnica & Solución (estado visual ámbar o verde)
+   */
+  function formatearDescripcionFallaHtml_(texto) {
+    if (!texto || !String(texto).trim()) {
+      return '<p class="text-slate-400 italic">Sin reporte detallado de falla.</p>';
+    }
+
+    const info = desglosarDescripcionTicket_(texto);
+
+    if (info.esTextoPlano) {
+      return [
+        '<div class="p-3 rounded-xl bg-slate-50/90 border border-slate-200/80 space-y-1">',
+        '  <div class="flex items-center gap-1.5 text-slate-500 font-bold text-[10.5px] uppercase tracking-wider">',
+        '    <span class="material-symbols-outlined text-[15px] text-[#FF5E14]">description</span>',
+        '    <span>Descripción de la Labor / Falla</span>',
+        '  </div>',
+        '  <p class="text-xs text-slate-800 font-medium leading-relaxed whitespace-pre-line pl-0.5">' + escapeHtml(info.observaciones) + '</p>',
+        '</div>'
+      ].join('');
+    }
+
+    const htmlPartes = [];
+
+    // A. Bloque de Causas / Diagnóstico Detectado
+    if (info.causas.length) {
+      const chipsHtml = info.causas.map(c => [
+        '<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-50 text-amber-900 border border-amber-200/90 shadow-2xs">',
+        '  <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>',
+        '  <span>' + escapeHtml(c) + '</span>',
+        '</span>'
+      ].join('')).join('');
+
+      htmlPartes.push([
+        '<div class="space-y-1.5">',
+        '  <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">',
+        '    <span class="material-symbols-outlined text-[14px] text-amber-500">troubleshoot</span>',
+        '    <span>Diagnóstico & Causas Detectadas</span>',
+        '  </span>',
+        '  <div class="flex flex-wrap gap-1.5 pt-0.5">' + chipsHtml + '</div>',
+        '</div>'
+      ].join(''));
+    }
+
+    // B. Bloque de Observaciones / Síntoma Reportado
+    if (info.observaciones) {
+      htmlPartes.push([
+        '<div class="p-3 rounded-xl bg-slate-50 border border-slate-200/90 space-y-1">',
+        '  <div class="flex items-center gap-1.5 text-slate-500 font-bold text-[10.5px] uppercase tracking-wider">',
+        '    <span class="material-symbols-outlined text-[15px] text-blue-600">rate_review</span>',
+        '    <span>Observaciones & Síntoma Reportado</span>',
+        '  </div>',
+        '  <p class="text-xs text-slate-800 font-medium leading-relaxed whitespace-pre-line pl-0.5">' + escapeHtml(info.observaciones) + '</p>',
+        '</div>'
+      ].join(''));
+    }
+
+    // C. Bloque de Solución / Estado Técnico
+    const esSolPendiente = !info.solucion || /pendiente/i.test(info.solucion);
+    const estUpperTk = String(ticket.estado || '').trim().toUpperCase();
+    if (esSolPendiente) {
+      if (estUpperTk === 'AUDITAR') {
+        htmlPartes.push([
+          '<div class="flex items-center gap-2 p-2.5 rounded-xl bg-purple-50 border border-purple-200 text-purple-900 text-xs font-medium">',
+          '  <span class="material-symbols-outlined text-[17px] text-purple-600 shrink-0">verified</span>',
+          '  <span>Intervención en terreno finalizada — En proceso de auditoría y certificación</span>',
+          '</div>'
+        ].join(''));
+      } else if (estUpperTk === 'CERRADO') {
+        htmlPartes.push([
+          '<div class="flex items-center gap-2 p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-medium">',
+          '  <span class="material-symbols-outlined text-[17px] text-emerald-600 shrink-0">task_alt</span>',
+          '  <span>Servicio completado y certificado</span>',
+          '</div>'
+        ].join(''));
+      } else {
+        htmlPartes.push([
+          '<div class="flex items-center gap-2 p-2.5 rounded-xl bg-amber-50/70 border border-amber-200/80 text-amber-900 text-xs font-medium">',
+          '  <span class="material-symbols-outlined text-[17px] text-amber-600 shrink-0">pending_actions</span>',
+          '  <span>Pendiente de intervención técnica en campo</span>',
+          '</div>'
+        ].join(''));
+      }
+    } else {
+      htmlPartes.push([
+        '<div class="p-3 rounded-xl bg-emerald-50/80 border border-emerald-200 text-emerald-950 text-xs space-y-1">',
+        '  <div class="flex items-center gap-1.5 text-emerald-700 font-bold text-[10.5px] uppercase tracking-wider">',
+        '    <span class="material-symbols-outlined text-[16px] text-emerald-600">verified</span>',
+        '    <span>Solución Aplicada en Campo</span>',
+        '  </div>',
+        '  <p class="text-xs text-emerald-900 font-semibold leading-relaxed whitespace-pre-line pl-0.5">' + escapeHtml(info.solucion) + '</p>',
+        '</div>'
+      ].join(''));
+    }
+
+    return htmlPartes.join('');
+  }
+
+  window.desglosarDescripcionTicket_ = desglosarDescripcionTicket_;
+  window.formatearDescripcionFallaHtml_ = formatearDescripcionFallaHtml_;
+
+  /**
+   * Renderizador del Stepper Horizontal del Ciclo de Vida del Ticket
+   */
+  function renderizarStepperCicloVida_(estadoActual, estadoVisita) {
+    const estados = ['Creado', 'Programado', 'Pendiente', 'Auditar', 'Cerrado'];
+    const estNorm = String(estadoActual || 'Creado').trim();
+
+    if (estNorm.toUpperCase() === 'CANCELADO') {
+      return [
+        '<nav aria-label="Ciclo de vida del ticket" class="px-4 sm:px-5 py-2.5 bg-rose-50/75 border-b border-rose-100">',
+        '  <div class="flex items-center justify-center gap-2 text-xs font-bold text-rose-600">',
+        '    <span class="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span>',
+        '    <span class="inline-flex items-center gap-1"><span class="material-symbols-outlined text-[15px] text-rose-600">cancel</span><span>TICKET CANCELADO</span></span>',
+        '  </div>',
+        '</nav>'
+      ].join('');
+    }
+
+    const idxActual = estados.findIndex(e => e.toUpperCase() === estNorm.toUpperCase());
+    const idxValido = idxActual >= 0 ? idxActual : 0;
+
+    let extraTag = '';
+    let extraTagMobile = '';
+    if (estados[idxValido] === 'Programado') {
+      if (estadoVisita === 'Confirmada') {
+        extraTag = ' <span class="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300"><span class="material-symbols-outlined text-[12px]">check</span><span>Confirmada</span></span>';
+        extraTagMobile = ' <span class="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800"><span class="material-symbols-outlined text-[12px]">check</span><span>Confirmada</span></span>';
+      } else {
+        extraTag = ' <span class="inline-flex px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 animate-pulse">Por Confirmar</span>';
+        extraTagMobile = ' <span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-100 text-amber-800">Por Confirmar</span>';
+      }
+    }
+
+    // Nodos para Mobile (100% de ancho sin recorte)
+    const mobileDotsHtml = estados.map((e, i) => {
+      let dot = '';
+      if (i < idxValido) {
+        dot = '<span class="w-2.5 h-2.5 rounded-full bg-emerald-500 flex-shrink-0" title="' + e + ' (Completado)"></span>';
+      } else if (i === idxValido) {
+        const isAud = (e === 'Auditar');
+        const ringCol = isAud ? 'bg-purple-600 ring-purple-100' : 'bg-brand-600 ring-blue-100';
+        dot = '<span class="w-3.5 h-3.5 rounded-full ' + ringCol + ' ring-4 flex-shrink-0 animate-pulse" title="' + e + ' (Actual)"></span>';
+      } else {
+        dot = '<span class="w-2.5 h-2.5 rounded-full bg-slate-300 flex-shrink-0" title="' + e + ' (Pendiente)"></span>';
+      }
+      const line = (i < estados.length - 1)
+        ? '<div class="flex-1 h-0.5 ' + (i < idxValido ? 'bg-emerald-300' : 'bg-slate-200') + ' mx-1"></div>'
+        : '';
+      return dot + line;
+    }).join('');
+
+    // Nodos para Desktop / Tablet
+    const desktopStepsHtml = estados.map((e, i) => {
+      let stepContent = '';
+      if (i === idxValido) {
+        const isAud = (e === 'Auditar');
+        const txtCol = isAud ? 'text-purple-700' : 'text-brand-600';
+        const ringCol = isAud ? 'bg-purple-600 ring-purple-100' : 'bg-brand-500 ring-blue-100';
+        stepContent = [
+          '<div class="flex items-center gap-1.5 font-semibold ' + txtCol + ' shrink-0">',
+          '  <span class="w-2.5 h-2.5 rounded-full ' + ringCol + ' ring-4 flex-shrink-0 animate-pulse"></span>',
+          '  <span>' + e + '</span>' + extraTag,
+          '</div>'
+        ].join('');
+      } else if (i < idxValido) {
+        stepContent = [
+          '<div class="flex items-center gap-1.5 font-medium text-emerald-600 shrink-0">',
+          '  <span class="w-2 h-2 rounded-full bg-emerald-500 flex-shrink-0"></span>',
+          '  <span>' + e + '</span>',
+          '</div>'
+        ].join('');
+      } else {
+        stepContent = [
+          '<div class="flex items-center gap-1.5 text-slate-400 font-medium shrink-0">',
+          '  <span class="w-2 h-2 rounded-full bg-slate-300 flex-shrink-0"></span>',
+          '  <span>' + e + '</span>',
+          '</div>'
+        ].join('');
+      }
+
+      const divider = (i < estados.length - 1)
+        ? '<div class="flex-1 mx-2 h-0.5 ' + (i < idxValido ? 'bg-emerald-200' : 'bg-slate-200') + '"></div>'
+        : '';
+      return stepContent + divider;
+    }).join('');
+
+    return [
+      '<nav aria-label="Ciclo de vida del ticket" class="px-4 sm:px-5 py-2.5 bg-slate-50/75 border-b border-slate-100">',
+      '  <!-- Vista Móvil (100% contenida sin truncamiento) -->',
+      '  <div class="sm:hidden flex flex-col gap-1.5">',
+      '    <div class="flex items-center justify-between w-full px-1">',
+      '      ' + mobileDotsHtml,
+      '    </div>',
+      '    <div class="flex items-center justify-between text-[11px] pt-1 border-t border-slate-100">',
+      '      <span class="text-slate-400 font-medium">Etapa ' + (idxValido + 1) + ' de 5:</span>',
+      '      <span class="font-bold text-slate-800 flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full ' + (estados[idxValido] === 'Auditar' ? 'bg-purple-600' : 'bg-brand-500') + '"></span>' + estados[idxValido] + extraTagMobile + '</span>',
+      '    </div>',
+      '  </div>',
+      '  <!-- Vista Tablet/Desktop Expandida -->',
+      '  <div class="hidden sm:flex items-center justify-between text-xs overflow-x-auto custom-scrollbar">',
+      '    ' + desktopStepsHtml,
+      '  </div>',
+      '</nav>'
+    ].join('');
+  }
+
+  /**
+   * Alias de Trazabilidad Unificado: Redirige verDetalle a abrirSmartHub
+   */
+  async function verDetalle(id) {
+    return abrirSmartHub(id);
+  }
+
+  /**
+   * Renderizador de Línea de Tiempo / Bitácora Inmutable de Operaciones (Enterprise Pro)
+   * Formatea el historial de eventos en un timeline visual sin redundancias ni modales superpuestos.
+   */
+  function renderizarTimelineHistorialHtml_(hist, t) {
+    if (!Array.isArray(hist) || !hist.length) {
+      return [
+        '<div class="text-center py-10 px-4 bg-slate-50/70 border border-dashed border-slate-200 rounded-2xl flex flex-col items-center justify-center gap-2">',
+        '  <span class="w-10 h-10 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center text-lg"><span class="material-symbols-outlined text-[20px]">history</span></span>',
+        '  <h5 class="text-xs font-bold text-slate-700">Sin historial registrado aún</h5>',
+        '  <p class="text-[11px] text-slate-500 max-w-sm">No se han registrado visitas, cambios de estado ni eventos de trazabilidad para esta orden.</p>',
+        '</div>'
+      ].join('');
+    }
+
+    return [
+      '<div class="relative pl-5 sm:pl-7 pb-2 space-y-4">',
+      hist.map((x, idx) => {
+        const evStr = String(x.evento || '').trim().toUpperCase();
+        let bColor = '#2563eb';
+        let bBg = 'bg-blue-50';
+        let bBorder = 'border-blue-200';
+        let bText = 'text-blue-700';
+        let evIcon = 'calendar_month';
+        let labelEvento = escapeHtml(x.evento || 'Evento');
+
+        if (evStr === 'RECHAZO_REPROGRAMAR' || evStr === 'RECHAZO_AUDITORIA' || evStr.includes('RECHAZO_ACTIVIDAD')) {
+          bColor = '#ef4444'; bBg = 'bg-rose-50'; bBorder = 'border-rose-200'; bText = 'text-rose-700'; evIcon = 'warning';
+          labelEvento = 'RECHAZO AUDITORÍA — REPROGRAMACIÓN';
+        } else if (evStr === 'RECHAZO_EVIDENCIAS' || evStr === 'RECHAZO_DOCUMENTAL') {
+          bColor = '#f59e0b'; bBg = 'bg-amber-50'; bBorder = 'border-amber-200'; bText = 'text-amber-800'; evIcon = 'photo_camera';
+          labelEvento = 'RECHAZO AUDITORÍA — SUBSANAR SOPORTE';
+        } else if (evStr === 'VISITA_PARCIAL_PENDIENTE' || evStr === 'POSPUESTO' || evStr === 'POSPONER') {
+          bColor = '#0284c7'; bBg = 'bg-sky-50'; bBorder = 'border-sky-200'; bText = 'text-sky-800'; evIcon = 'pause_circle';
+          labelEvento = 'VISITA PARCIAL / POSPUESTO';
+        } else if (evStr === 'SUBSANACION_EVIDENCIAS') {
+          bColor = '#6366f1'; bBg = 'bg-indigo-50'; bBorder = 'border-indigo-200'; bText = 'text-indigo-700'; evIcon = 'edit_note';
+          labelEvento = 'SUBSANACIÓN SOPORTE';
+        } else if (evStr === 'AUDITORIA_SOLICITADA' || evStr === 'ATENCION_EN_SITIO' || evStr === 'EN_SITIO') {
+          bColor = '#8b5cf6'; bBg = 'bg-purple-50'; bBorder = 'border-purple-200'; bText = 'text-purple-700'; evIcon = 'construction';
+          labelEvento = 'ATENDIDO EN CAMPO';
+        } else if (evStr === 'CIERRE_AUDITADO' || evStr === 'CIERRE') {
+          bColor = '#10b981'; bBg = 'bg-emerald-50'; bBorder = 'border-emerald-200'; bText = 'text-emerald-800'; evIcon = 'task_alt';
+          labelEvento = 'CIERRE AUDITADO & CERTIFICADO';
+        } else if (evStr === 'VISITA_CONFIRMADA') {
+          bColor = '#10b981'; bBg = 'bg-emerald-50'; bBorder = 'border-emerald-200'; bText = 'text-emerald-800'; evIcon = 'check_circle';
+          labelEvento = 'VISITA CONFIRMADA';
+        } else if (evStr === 'VISITA_NOVEDAD') {
+          bColor = '#f59e0b'; bBg = 'bg-amber-50'; bBorder = 'border-amber-200'; bText = 'text-amber-800'; evIcon = 'report_problem';
+          labelEvento = 'NOVEDAD REGISTRADA';
+        } else if (evStr === 'REPROGRAMADO') {
+          bColor = '#8b5cf6'; bBg = 'bg-purple-50'; bBorder = 'border-purple-200'; bText = 'text-purple-700'; evIcon = 'sync';
+          labelEvento = 'REPROGRAMADO';
+        } else if (evStr === 'PROGRAMADO') {
+          bColor = '#3b82f6'; bBg = 'bg-blue-50'; bBorder = 'border-blue-200'; bText = 'text-blue-700'; evIcon = 'calendar_month';
+          labelEvento = 'PROGRAMACIÓN INICIAL';
+        } else if (evStr === 'CREADO' || evStr === 'CREACION') {
+          bColor = '#64748b'; bBg = 'bg-slate-100'; bBorder = 'border-slate-200'; bText = 'text-slate-700'; evIcon = 'stars';
+          labelEvento = 'TICKET CREADO';
+        }
+        const fnEvSh = window.extraerUrlsEvidencias_ || (typeof extraerUrlsEvidencias_ === 'function' ? extraerUrlsEvidencias_ : null);
+        const evFotos = fnEvSh ? fnEvSh(x) : String(x.evidencias_url || '').split(/[\n,]+/).map(u => u.trim()).filter(u => u.startsWith('http:') || u.startsWith('https:'));
+        let fotosItemHtml = '';
+        if (evFotos.length) {
+          fotosItemHtml = [
+            '<div class="pt-1">',
+            '  <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">Evidencias Adjuntas (' + evFotos.length + '):</span>',
+            '  <div class="flex flex-wrap gap-1.5">',
+            evFotos.map((u, i) => '<a href="' + escapeHtml(u) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-lg text-xs font-semibold hover:bg-emerald-100 transition-colors shadow-2xs"><span class="material-symbols-outlined text-[13px]">photo_camera</span>Foto ' + (i + 1) + ' ↗</a>').join(''),
+            '  </div>',
+            '</div>'
+          ].join('');
+        }
+
+        const fhProg = typeof formatearFechaHoraHist_ === 'function' ? formatearFechaHoraHist_(x.fecha_programada, x.hora_programada) : (x.fecha_programada || '');
+        const fhRegistro = x.fecha_registro || x.timestamp || x.fecha || '';
+        const fhDisplay = fhRegistro ? escapeHtml(String(fhRegistro).slice(0, 19).replace('T', ' ')) : (fhProg ? escapeHtml(fhProg) : '—');
+
+        let badgeVisitaColor = 'bg-slate-100 text-slate-700 border-slate-200';
+        const evNorm = String(x.estado_visita || '').toUpperCase();
+        if (evNorm.includes('CONFIRMAD')) badgeVisitaColor = 'bg-emerald-50 text-emerald-700 border-emerald-200';
+        else if (evNorm.includes('PENDIENTE') || evNorm.includes('POR_CONFIRMAR')) badgeVisitaColor = 'bg-amber-50 text-amber-700 border-amber-200';
+        else if (evNorm.includes('PROGRAMAD')) badgeVisitaColor = 'bg-indigo-50 text-indigo-700 border-indigo-200';
+        else if (evNorm.includes('AUDITAR')) badgeVisitaColor = 'bg-purple-50 text-purple-700 border-purple-200';
+        else if (evNorm.includes('CANCELAD')) badgeVisitaColor = 'bg-rose-50 text-rose-700 border-rose-200';
+
+        const badgeVisita = x.estado_visita ? (
+          '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border ' + badgeVisitaColor + '">' + escapeHtml(x.estado_visita) + '</span>'
+        ) : '';
+
+        const nomOp = (typeof obtenerNombreOperadorHistorial_ === 'function')
+          ? obtenerNombreOperadorHistorial_(x.operador_nombre || x.operador || x.creado_por || x.usuario || x.usuario_email)
+          : (x.operador_nombre || x.operador || x.creado_por || 'Sistema / Bot');
+        const esNovedadEv = (x.evento === 'VISITA_NOVEDAD' || String(x.evento).includes('NOVEDAD') || String(x.observacion || '').toLowerCase().includes('novedad'));
+        const badgeAutor = esNovedadEv
+          ? '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-300 shadow-2xs"><span class="material-symbols-outlined text-[13px] text-amber-700">warning</span> Novedad por: ' + escapeHtml(nomOp) + '</span>'
+          : '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200"><span class="material-symbols-outlined text-[13px] text-slate-500">person</span> ' + escapeHtml(nomOp) + '</span>';
+
+        return [
+          '<div class="relative group pb-4 last:pb-1">',
+          '  <!-- Línea vertical del timeline -->',
+          '  <div class="absolute -left-[17px] sm:-left-[23px] top-4 -bottom-4 w-0.5 bg-slate-200 group-last:hidden"></div>',
+          '  <!-- Nodo circular con color temático -->',
+          '  <div class="absolute -left-[24px] sm:-left-[30px] top-2.5 w-4 h-4 rounded-full border-2 border-white shadow-xs" style="background-color: ' + bColor + ';"></div>',
+          '  <!-- Tarjeta de evento estilo Bitácora -->',
+          '  <div class="bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl p-3.5 sm:p-4 shadow-2xs transition-all space-y-2.5" style="border-left: 4px solid ' + bColor + ';">',
+          '    <!-- Encabezado de la tarjeta -->',
+          '    <div class="flex items-center justify-between gap-2 flex-wrap pb-2 border-b border-slate-100">',
+          '      <div class="flex items-center gap-2 flex-wrap">',
+          '        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-bold font-mono ' + bBg + ' ' + bText + ' border ' + bBorder + '">',
+          '          <span class="material-symbols-outlined text-[13px] leading-none">' + evIcon + '</span>',
+          '          <span>' + labelEvento + '</span>',
+          '        </span>',
+          '        ' + badgeVisita,
+          '        <span class="text-[10px] text-slate-400 font-mono">#' + (idx + 1) + '</span>',
+          '        ' + badgeAutor,
+          '      </div>',
+          '      <div class="text-[11px] font-mono text-slate-500 font-medium flex items-center gap-1">',
+          '        <span class="material-symbols-outlined text-[13px] text-slate-400">schedule</span>',
+          '        <span>' + fhDisplay + '</span>',
+          '      </div>',
+          '    </div>',
+          '    <!-- Detalles de cuadrilla y agenda -->',
+          '    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">',
+          (x.tecnico_nombre ? (
+            '      <div class="flex items-center gap-1.5 text-slate-700 bg-slate-50 p-2 rounded-lg border border-slate-100">' +
+            '        <span class="material-symbols-outlined text-[16px] text-slate-400">groups</span>' +
+            '        <div><span class="text-[10px] uppercase font-bold text-slate-400 block">Cuadrilla:</span><strong class="text-slate-900">' + escapeHtml(x.tecnico_nombre) + '</strong></div>' +
+            '      </div>'
+          ) : (
+            '      <div class="flex items-center gap-1.5 text-slate-400 bg-slate-50/60 p-2 rounded-lg border border-slate-100">' +
+            '        <span class="material-symbols-outlined text-[16px]">groups</span>' +
+            '        <div><span class="text-[10px] uppercase font-bold text-slate-400 block">Cuadrilla:</span><span class="italic">Sin cuadrilla asignada</span></div>' +
+            '      </div>'
+          )),
+          (fhProg ? (
+            '      <div class="flex items-center gap-1.5 text-slate-700 bg-slate-50 p-2 rounded-lg border border-slate-100">' +
+            '        <span class="material-symbols-outlined text-[16px] text-slate-400">calendar_month</span>' +
+            '        <div><span class="text-[10px] uppercase font-bold text-slate-400 block">Agenda Operativa:</span><span class="font-mono font-bold text-slate-800">' + escapeHtml(fhProg) + '</span></div>' +
+            '      </div>'
+          ) : ''),
+          '    </div>',
+          '    <!-- Observación o Motivo -->',
+          (x.observacion ? (
+            '    <div class="p-2.5 rounded-lg bg-amber-50/70 border-l-3 border-amber-400 text-xs text-slate-800 shadow-2xs font-medium">' +
+            (esNovedadEv ? '<div class="text-[10.5px] font-bold uppercase tracking-wider text-amber-900 mb-1 flex items-center gap-1"><span class="material-symbols-outlined text-[13px] text-amber-700">warning</span> Novedad registrada por: ' + escapeHtml(nomOp) + '</div>' : '') +
+            '      <span class="italic text-slate-800">"' + escapeHtml(x.observacion) + '"</span>' +
+            '    </div>'
+          ) : ''),
+          '    <!-- Fotos -->',
+          fotosItemHtml,
+          '    <!-- Footer con Operador -->',
+          '    <div class="pt-1 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">',
+          '      <span>Registrado por: <strong class="font-semibold text-slate-700">' + escapeHtml(nomOp) + '</strong></span>',
+          '      <span class="text-[10px] text-slate-400 font-mono">' + escapeHtml(x.ticket_id || (t && t.ticket_id) || '') + '</span>',
+          '    </div>',
+          '  </div>',
+          '</div>'
+        ].filter(Boolean).join('');
+      }).join(''),
+      '</div>'
+    ].join('');
+  }
+
+  /**
+   * Conmutador de Pestañas Integrado de SmartHub (Ficha Técnica vs Bitácora de Trazabilidad)
+   * Elimina modales redundantes permitiendo una transición fluida en la misma ventana modal.
+   */
+  window.conmutarTabSmartHub_ = function(tab) {
+    const tabDet = document.getElementById('tabContentSmartHubDetalles');
+    const tabTra = document.getElementById('tabContentSmartHubTrazabilidad');
+    const btnDet = document.getElementById('btnTabSmartHubDetalles');
+    const btnTra = document.getElementById('btnTabSmartHubTrazabilidad');
+    if (!tabDet || !tabTra) return;
+
+    if (tab === 'trazabilidad') {
+      tabDet.classList.add('hidden');
+      tabTra.classList.remove('hidden');
+      if (btnDet) {
+        btnDet.className = 'tab-smarthub-btn text-slate-500 hover:text-slate-800 border-b-2 border-transparent pb-2 px-2.5 sm:px-3 font-medium text-xs flex items-center gap-1.5 transition-all cursor-pointer';
+      }
+      if (btnTra) {
+        btnTra.className = 'tab-smarthub-btn text-brand-600 border-b-2 border-brand-500 pb-2 px-2.5 sm:px-3 font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer';
+      }
+    } else {
+      tabTra.classList.add('hidden');
+      tabDet.classList.remove('hidden');
+      if (btnDet) {
+        btnDet.className = 'tab-smarthub-btn text-brand-600 border-b-2 border-brand-500 pb-2 px-2.5 sm:px-3 font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer';
+      }
+      if (btnTra) {
+        btnTra.className = 'tab-smarthub-btn text-slate-500 hover:text-slate-800 border-b-2 border-transparent pb-2 px-2.5 sm:px-3 font-medium text-xs flex items-center gap-1.5 transition-all cursor-pointer';
+      }
+    }
+  };
+
+  /**
+   * Alias de Trazabilidad Directo (Compatibilidad hacia atrás):
+   * Abre directamente el SmartHub unificado enfocado en la pestaña de Trazabilidad sin modal anidado.
+   */
+  async function verDetalleTimelineModal_(id) {
+    await abrirSmartHub(id);
+    if (typeof conmutarTabSmartHub_ === 'function') {
+      conmutarTabSmartHub_('trazabilidad');
+    }
+  }
+
+
+  /**
+   * SUBSANAR EVIDENCIAS Y REENVIAR A AUDITORÍA (SOPORTE)
+   */
+  async function subsanarEvidenciasTicketUI(ticketId, evidenciasPrevias) {
+    if (typeof FormKit === 'undefined' || typeof construirEsquemaSubsanarEvidencias !== 'function') {
+      Swal.fire('Error', 'El formulario de subsanación no está disponible.', 'error');
+      return;
+    }
+    const esquema = construirEsquemaSubsanarEvidencias(evidenciasPrevias);
+    esquema.onGuardar = async function (values) {
+      carga(true, 'Subsanando evidencias y reenviando a auditoría...');
+      try {
+        return await api('subsanarEvidenciasTicket', ticketId, {
+          evidencias: values.evidencias || [],
+          evidenciasUrl: values.evidenciasUrl || '',
+          notas: values.notas || ''
+        });
+      } finally {
+        carga(false);
+      }
+    };
+
+    const r = await FormKit.abrir(esquema, {});
+    if (r.cancelado) return;
+
+    await Swal.fire('Evidencias Subsanadas', 'El ticket fue actualizado y retornado a Auditoría exitosamente.', 'success');
+    if (typeof cargarTicketsPaginados === 'function' && typeof estado !== 'undefined' && estado && estado.vista === 'consultar') {
+      cargarTicketsPaginados();
+    } else if (typeof vistaProgramar === 'function' && typeof estado !== 'undefined' && estado && estado.vista === 'programar') {
+      vistaProgramar();
+    } else if (typeof vistaAuditoria === 'function' && typeof estado !== 'undefined' && estado && estado.vista === 'auditoria') {
+      vistaAuditoria();
+    } else if (typeof navegar === 'function') {
+      navegar((estado && estado.vista) || 'consultar');
+    }
+  }
+  window.subsanarEvidenciasTicketUI = subsanarEvidenciasTicketUI;
+</script>
+
+<!-- ===== MÓDULO CONSOLIDADO: Views_SmartHub_ModalMarkup.html ===== -->
+<script>
+/**
+ * Views_SmartHub_ModalMarkup.html — Plantilla HTML y generador de pestañas del modal SmartHub.
+ * Módulo desacoplado de Views_SmartHub (SRP).
+ */
+function renderizarSmartHubModalHtml_(p) {
+  const { t, rol, tId, entNom, tipoTicket, fCreacion, puntos, prio } = p;
+    // Badge Prioridad
+    const prioNormHub = String(prio || 'Media').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+    let prioBadgeHtml = '<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200/70"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>Media</span>';
+    if (prioNormHub === 'critica') {
+      prioBadgeHtml = '<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800 border border-rose-300"><span class="w-1.5 h-1.5 rounded-full bg-rose-600 animate-pulse"></span>Crítica</span>';
+    } else if (prioNormHub === 'alta') {
+      prioBadgeHtml = '<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200/70"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>Alta</span>';
+    } else if (prioNormHub === 'baja') {
+      prioBadgeHtml = '<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200"><span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>Baja</span>';
+    }
+
+    // Stepper Ciclo de Vida
+    const stepperHtml = renderizarStepperCicloVida_(t.estado, t.estado_visita);
+
+    // Badge Estado de Visita para Cabecera
+    let badgeVisitaHeaderHtml = '';
+    if (t.estado === 'Programado') {
+      if (t.estado_visita === 'Confirmada') {
+        badgeVisitaHeaderHtml = '<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/70 shadow-2xs"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Visita Confirmada</span>';
+      } else {
+        badgeVisitaHeaderHtml = '<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200/70 shadow-2xs"><span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>Por Confirmar</span>';
+      }
+    }
+
+    // Banner Operativo de Despacho y Visitas
+    let bannerDespachoHtml = '';
+    const estadoNormModal = String(t.estado || '').trim().toUpperCase().replace(/\s+/g, '_');
+    const esAuditar = (estadoNormModal === 'AUDITAR');
+    const esRechazoEvidencias = !esAuditar && (t.ultimo_evento === 'RECHAZO_EVIDENCIAS' || t.ultimo_evento === 'RECHAZO_DOCUMENTAL' || estadoNormModal === 'REVISOR_SOPORTE' || estadoNormModal === 'DEBUILT_PENDIENTE');
+    const esRechazoCampo = !esAuditar && (t.ultimo_evento === 'RECHAZO_REPROGRAMAR' || t.ultimo_evento === 'RECHAZO_AUDITORIA' || t.ultimo_evento === 'RECHAZO_ACTIVIDAD_INCOMPLETA' || estadoNormModal === 'PENDIENTE_REPROGRAMACION');
+    const esVisitaParcial = !esAuditar && (t.ultimo_evento === 'VISITA_PARCIAL_PENDIENTE' || t.ultimo_evento === 'POSPOSICION_PREVENTIVA' || estadoNormModal === 'EN_ESPERA' || estadoNormModal === 'POSPONER');
+
+    const puedeSubsanarBanner = ['ADMIN', 'SOPORTE', 'NOC', 'JEFE_SOPORTE', 'JEFE_NOC'].includes(rol);
+    const puedeProgramarBanner = ['ADMIN', 'PROGRAMACION', 'JEFE_SOPORTE', 'JEFE_NOC'].includes(rol);
+    const puedeOperarVisitaBanner = !['TECNICO', 'BODEGA'].includes(rol);
+
+    if (esRechazoEvidencias) {
+      bannerDespachoHtml = [
+        '<div class="mx-5 mt-3 p-3 rounded-xl bg-amber-50 border border-amber-300 flex items-center justify-between gap-3 text-xs text-amber-950 shadow-2xs">',
+        '  <div class="flex items-center gap-2.5 min-w-0">',
+        '    <span class="w-8 h-8 rounded-lg bg-amber-500 text-white flex items-center justify-center font-bold text-sm shrink-0 shadow-xs animate-pulse"><span class="material-symbols-outlined text-[18px]">photo_camera</span></span>',
+        '    <div class="min-w-0">',
+        '      <div class="font-bold text-amber-950 flex items-center gap-1.5 flex-wrap">',
+        '        <span>RECHAZO DOCUMENTAL — FALTA DE EVIDENCIAS EN PLATAFORMA</span>',
+        '        <span class="inline-flex px-1.5 py-0.2 rounded text-[10px] font-mono font-bold bg-amber-200 text-amber-900">SUBSANACIÓN SOPORTE</span>',
+        '      </div>',
+        '      <div class="text-[11.5px] text-amber-800 mt-0.5 truncate">',
+        '        ' + (t.ultima_observacion_visita ? ('Motivo: <em>"' + escapeHtml(t.ultima_observacion_visita) + '"</em>') : 'La actividad se realizó en campo. Soporte debe completar fotos y datos.'),
+        '      </div>',
+        '    </div>',
+        '  </div>',
+        (puedeSubsanarBanner ? '  <button class="px-3 py-1.5 rounded-lg text-[11px] font-bold text-white bg-amber-600 hover:bg-amber-700 shadow-xs transition-colors shrink-0 flex items-center gap-1" onclick=\'Swal.close(); subsanarEvidenciasTicketUI("' + tId + '", "' + escapeHtml(t.evidencias_url || '') + '")\' type="button"><span class="material-symbols-outlined text-[14px]">edit_note</span><span>Subsanar y Enviar a Auditar</span></button>' : ''),
+        '</div>'
+      ].join('');
+    } else if (esRechazoCampo) {
+      bannerDespachoHtml = [
+        '<div class="mx-5 mt-3 p-3 rounded-xl bg-rose-50 border border-rose-300 flex items-center justify-between gap-3 text-xs text-rose-950 shadow-2xs">',
+        '  <div class="flex items-center gap-2.5 min-w-0">',
+        '    <span class="w-8 h-8 rounded-lg bg-rose-600 text-white flex items-center justify-center font-bold text-sm shrink-0 shadow-xs animate-pulse"><span class="material-symbols-outlined text-[18px]">close</span></span>',
+        '    <div class="min-w-0">',
+        '      <div class="font-bold text-rose-950 flex items-center gap-1.5 flex-wrap">',
+        '        <span>ACTIVIDAD INCOMPLETA EN TERRENO — REQUIERE REPROGRAMACIÓN</span>',
+        '        <span class="inline-flex px-1.5 py-0.2 rounded text-[10px] font-mono font-bold bg-rose-200 text-rose-900">NUEVA VISITA</span>',
+        '      </div>',
+        '      <div class="text-[11.5px] text-rose-800 mt-0.5 truncate">',
+        '        ' + (t.ultima_observacion_visita ? ('Motivo: <em>"' + escapeHtml(t.ultima_observacion_visita) + '"</em>') : 'No se culminó la actividad en campo. Reagendar visita técnica sin borrar la traza anterior.'),
+        '      </div>',
+        '    </div>',
+        '  </div>',
+        (puedeProgramarBanner ? '  <button class="px-3 py-1.5 rounded-lg text-[11px] font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-xs transition-colors shrink-0 flex items-center gap-1" onclick=\'Swal.close(); abrirModalProgramar("' + tId + '")\' type="button"><span class="material-symbols-outlined text-[14px]">calendar_month</span><span>Reprogramar Visita</span></button>' : ''),
+        '</div>'
+      ].join('');
+    } else if (esVisitaParcial) {
+      bannerDespachoHtml = [
+        '<div class="mx-5 mt-3 p-3 rounded-xl bg-sky-50 border border-sky-300 flex items-center justify-between gap-3 text-xs text-sky-950 shadow-2xs">',
+        '  <div class="flex items-center gap-2.5 min-w-0">',
+        '    <span class="w-8 h-8 rounded-lg bg-sky-600 text-white flex items-center justify-center font-bold text-sm shrink-0 shadow-xs"><span class="material-symbols-outlined text-[18px]">pause_circle</span></span>',
+        '    <div class="min-w-0">',
+        '      <div class="font-bold text-sky-950 flex items-center gap-1.5 flex-wrap">',
+        '        <span>VISITA PARCIAL EN TERRENO — PENDIENTE DE REPROGRAMACIÓN</span>',
+        '        <span class="inline-flex px-1.5 py-0.2 rounded text-[10px] font-mono font-bold bg-sky-200 text-sky-900">AVANCE REGISTRADO</span>',
+        '      </div>',
+        '      <div class="text-[11.5px] text-sky-800 mt-0.5 truncate">',
+        '        ' + (t.ultima_observacion_visita ? ('Detalle: <em>"' + escapeHtml(t.ultima_observacion_visita) + '"</em>') : 'Labores ejecutadas ese día guardadas. Pendiente reagendar para culminar.'),
+        '      </div>',
+        '    </div>',
+        '  </div>',
+        (puedeProgramarBanner ? '  <button class="px-3 py-1.5 rounded-lg text-[11px] font-bold text-white bg-sky-700 hover:bg-sky-800 shadow-xs transition-colors shrink-0 flex items-center gap-1" onclick=\'Swal.close(); abrirModalProgramar("' + tId + '")\' type="button"><span class="material-symbols-outlined text-[14px]">calendar_month</span><span>Reagendar Visita</span></button>' : ''),
+        '</div>'
+      ].join('');
+    } else if (t.estado === 'Programado') {
+      const esConf = (t.estado_visita === 'Confirmada');
+      if (esConf) {
+        const nomOpVisita = escapeHtml((typeof obtenerNombreOperadorHistorial_ === 'function') ? obtenerNombreOperadorHistorial_(t.actualizado_por || t.creado_por) : (t.actualizado_por || ''));
+        bannerDespachoHtml = [
+          '<div class="mx-4 sm:mx-5 mt-2.5 p-2.5 sm:p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-3 text-xs text-emerald-950 shadow-2xs">',
+          '  <div class="flex items-center gap-2.5 min-w-0">',
+          '    <span class="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs"><span class="material-symbols-outlined text-[16px]">check</span></span>',
+          '    <div class="min-w-0">',
+          '      <div class="font-bold text-emerald-950 flex items-center gap-1.5 flex-wrap">',
+          '        <span>VISITA CONFIRMADA</span>',
+          (nomOpVisita ? '        <span class="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-mono bg-emerald-100 text-emerald-900 border border-emerald-200"><span class="material-symbols-outlined text-[12px]">person</span> ' + nomOpVisita + '</span>' : ''),
+          (t.fecha_programada ? '        <span class="font-mono text-[11px] text-emerald-900 font-medium inline-flex items-center gap-1"><span class="material-symbols-outlined text-[13px]">calendar_month</span> ' + escapeHtml(typeof formatearFechaHoraHist_ === 'function' ? formatearFechaHoraHist_(t.fecha_programada, t.hora_programada) : (t.fecha_programada + ' ' + (t.hora_programada || ''))) + '</span>' : ''),
+          '      </div>',
+          (t.ultima_observacion_visita ? '      <div class="text-[11.5px] text-emerald-800 mt-0.5 truncate"><span class="italic">"' + escapeHtml(t.ultima_observacion_visita) + '"</span></div>' : ''),
+          '    </div>',
+          '  </div>',
+          (puedeOperarVisitaBanner ? '  <div class="flex items-center gap-1.5 shrink-0"><button class="px-3 py-1.5 rounded-lg text-[11px] font-semibold text-amber-900 bg-amber-100 hover:bg-amber-200 border border-amber-300 transition-colors cursor-pointer active:scale-95 shadow-2xs inline-flex items-center gap-1" onclick=\'Swal.close(); registrarNovedadVisitaUI("' + tId + '")\' type="button" title="Registrar novedad si surge algún inconveniente o cambio"><span class="material-symbols-outlined text-[13px] text-amber-700">warning</span><span>Novedad</span></button></div>' : ''),
+          '</div>'
+        ].join('');
+      } else {
+        const nomOpVisita = escapeHtml((typeof obtenerNombreOperadorHistorial_ === 'function') ? obtenerNombreOperadorHistorial_(t.actualizado_por || t.creado_por) : (t.actualizado_por || ''));
+        bannerDespachoHtml = [
+          '<div class="mx-4 sm:mx-5 mt-2.5 p-2.5 sm:p-3 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-3 text-xs text-amber-950 shadow-2xs">',
+          '  <div class="flex items-center gap-2.5 min-w-0">',
+          '    <span class="w-7 h-7 rounded-lg bg-amber-500 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs animate-pulse"><span class="material-symbols-outlined text-[16px]">priority_high</span></span>',
+          '    <div class="min-w-0">',
+          '      <div class="font-bold text-amber-950 flex items-center gap-1.5 flex-wrap">',
+          '        <span>VISITA POR CONFIRMAR</span>',
+          (nomOpVisita ? '        <span class="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-mono bg-amber-100 text-amber-900 border border-amber-200"><span class="material-symbols-outlined text-[12px]">person</span> ' + nomOpVisita + '</span>' : ''),
+          '      </div>',
+          '      <div class="text-[11.5px] text-amber-800 mt-0.5">',
+          (t.ultima_observacion_visita ? '<strong class="text-amber-950 italic">"' + escapeHtml(t.ultima_observacion_visita) + '"</strong><br>' : ''),
+          '        Confirmar disponibilidad antes de que la cuadrilla se desplace.',
+          '      </div>',
+          '    </div>',
+          '  </div>',
+          (puedeOperarVisitaBanner ? '  <button class="px-3.5 py-1.5 rounded-lg text-[11px] font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow-xs transition-colors shrink-0 flex items-center gap-1 cursor-pointer active:scale-95" onclick=\'Swal.close(); confirmarVisitaUI("' + tId + '")\' type="button"><span class="material-symbols-outlined text-[14px]">check</span><span>Confirmar Visita</span></button>' : ''),
+          '</div>'
+        ].join('');
+      }
+    }
+
+    // Ubicación y Enlace a Mini-Mapa Interactivo / Google Maps (Botón Unificado)
+    const latSh = String(t.latitud || '').trim();
+    const lngSh = String(t.longitud || '').trim();
+    let linkMapsHtml = '';
+    const tieneCoords = (latSh && lngSh && latSh !== '0' && lngSh !== '0');
+    if (tieneCoords) {
+      linkMapsHtml = [
+        '<button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-blue-700 bg-blue-50/90 hover:bg-blue-100 border border-blue-200/80 transition-all cursor-pointer active:scale-95 shadow-2xs shrink-0" onclick="mostrarMiniMapaModalParaTicket_(\'' + tId + '\')" title="Ver en Mini-Mapa interactivo in-app y navegación GPS">',
+        '  <span class="material-symbols-outlined text-[16px]">map</span><span>Ver Mapa / Navegar GPS</span>',
+        '</button>'
+      ].join('');
+    }
+
+    // Descripción / Falla Reportada (Sin scrollbars internos)
+    const descRaw = t.falla_reportada || t.descripcion_falla || t.descripcion || '';
+    const descHtml = formatearDescripcionFallaHtml_(descRaw);
+
+    // Materiales (Pills enriquecidos con altura natural + aviso especial de Retiro)
+    const fnNormMats = window.normalizarMaterialesArray_ || (typeof normalizarMaterialesArray_ === 'function' ? normalizarMaterialesArray_ : null);
+    const arrMats = fnNormMats
+      ? fnNormMats(t.materiales)
+      : (Array.isArray(t.materiales) ? t.materiales : []);
+
+    const esItemRetiroHub_ = m => !!(m && (m.es_retiro || String(m.id || '').toUpperCase() === 'RETIRO-BODEGA' || String(m.unidad || '').toUpperCase() === 'RETIRO'));
+    const esRetiroHub = !!(t.es_retiro || /RETIRO BODEGA/i.test(String(descRaw || '')) || /DESINSTAL/i.test(String(t.actividad_nombre || '')) || (Array.isArray(arrMats) && arrMats.some(esItemRetiroHub_)));
+
+    let matsHtml = '';
+    if (Array.isArray(arrMats) && arrMats.length) {
+      matsHtml = arrMats.map(m => {
+        if (esItemRetiroHub_(m)) {
+          return '<div class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-amber-50 border border-amber-300 rounded-lg text-xs text-amber-900 shadow-2xs whitespace-normal break-words"><span class="material-symbols-outlined text-[15px] text-amber-600">assignment_return</span><span class="font-bold">RETIRO DE MATERIALES · Reingreso pendiente a Bodega</span></div>';
+        }
+        return [
+          '<div class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-slate-50 border border-slate-200/90 rounded-lg text-xs font-mono text-slate-800 shadow-2xs whitespace-normal break-words">',
+          '  <span class="w-1.5 h-1.5 rounded-full ' + (m.tipo === 'EQUIPO' ? 'bg-blue-600' : 'bg-emerald-600') + '"></span>',
+          '  <span class="font-semibold text-slate-900">' + escapeHtml(m.nombre || 'Material') + '</span>',
+          '  <span class="px-1.5 py-0.2 rounded bg-white text-blue-700 font-bold border border-slate-200 text-[11px]">× ' + escapeHtml(m.cantidad || 1) + '</span>',
+          '</div>'
+        ].join('');
+      }).join('');
+    } else if (esRetiroHub) {
+      matsHtml = '<div class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-amber-50 border border-amber-300 rounded-lg text-xs text-amber-900 shadow-2xs whitespace-normal break-words"><span class="material-symbols-outlined text-[15px] text-amber-600">assignment_return</span><span class="font-bold">RETIRO DE MATERIALES · Reingreso pendiente a Bodega</span></div>';
+    } else if (typeof t.materiales === 'string' && t.materiales.trim() && !t.materiales.trim().startsWith('[') && !t.materiales.trim().startsWith('{')) {
+      matsHtml = '<div class="font-mono text-slate-800 text-xs font-medium whitespace-normal break-words">' + escapeHtml(t.materiales) + '</div>';
+    } else {
+      matsHtml = '<span class="text-slate-400 text-xs italic">Sin materiales asignados</span>';
+    }
+
+    // Evidencias Fotográficas
+    const fnEvSh = window.extraerUrlsEvidencias_ || (typeof extraerUrlsEvidencias_ === 'function' ? extraerUrlsEvidencias_ : null);
+    const urlsEv = fnEvSh ? fnEvSh(t) : (String(t.evidencias_url || '').split(/[\n,]+/).map(u => u.trim()).filter(u => u.startsWith('http:') || u.startsWith('https:')));
+    let evidenciasHtml = '<span class="text-slate-400 text-xs italic">Sin fotos</span>';
+    if (urlsEv.length) {
+      const jsonUrls = JSON.stringify(urlsEv).replace(/"/g, '&quot;');
+      evidenciasHtml = urlsEv.map((u, i) => [
+        '<button type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 text-xs font-semibold cursor-pointer transition-all active:scale-95 shadow-2xs" onclick="abrirEvidenciasDeTicket_(\'' + tId + '\', ' + jsonUrls + ', ' + i + ', { tipo: \'smarthub\', id: \'' + tId + '\' })" title="Ver foto ' + (i + 1) + ' en visor de alta resolución">',
+        '  <img src="' + ((typeof obtenerDriveThumbnail_ === 'function') ? obtenerDriveThumbnail_(u, 60) : u) + '" class="w-4 h-4 rounded object-cover border border-emerald-300" onerror="this.style.display=\'none\';"/>',
+        '  <span>Foto ' + (i + 1) + '</span>',
+        '  <span class="material-symbols-outlined text-[13px]">zoom_in</span>',
+        '</button>'
+      ].join('')).join('');
+    }
+
+    // Personal Técnico
+    const tecAsignado = escapeHtml(t.tecnico_asignado || 'Por asignar');
+    const tecReq = t.tecnicos_requeridos || 1;
+
+    // Contacto Directo de la Sede / Entidad
+    const contactosHtml = renderizarGlobitosContactoSmartHub_(t);
+
+    // Botones de Acciones Operativas y de Terreno
+    let btnPrincipal = '';
+    const esRechazoEvid = (t.ultimo_evento === 'RECHAZO_EVIDENCIAS' || t.ultimo_evento === 'RECHAZO_DOCUMENTAL' || t.estado === 'REVISOR_SOPORTE' || t.estado === 'DEBUILT_PENDIENTE');
+    let btnSubsanar = '';
+    if (esRechazoEvid && ['ADMIN', 'SOPORTE', 'NOC', 'JEFE_SOPORTE', 'JEFE_NOC'].includes(rol)) {
+      btnSubsanar = '<button class="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-white bg-amber-600 hover:bg-amber-700 shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-amber-500 cursor-pointer active:scale-95" onclick=\'Swal.close(); subsanarEvidenciasTicketUI("' + tId + '", "' + escapeHtml(t.evidencias_url || '') + '")\' type="button"><span class="material-symbols-outlined text-[15px]">edit_note</span><span>Subsanar Evidencias</span></button>';
+    }
+
+    const esProgramableHub = ['Creado', 'Pendiente', 'PENDIENTE_REPROGRAMACION', 'EN_ESPERA', 'POSPONER'].includes(t.estado);
+    if (['ADMIN', 'PROGRAMACION', 'JEFE_SOPORTE', 'JEFE_NOC'].includes(rol) && esProgramableHub) {
+      const lblAgendar = (t.estado === 'PENDIENTE_REPROGRAMACION' || t.ultimo_evento === 'RECHAZO_REPROGRAMAR' || t.ultimo_evento === 'RECHAZO_ACTIVIDAD_INCOMPLETA') ? 'Reprogramar Visita' : ((t.ultimo_evento === 'VISITA_PARCIAL_PENDIENTE' || t.estado === 'EN_ESPERA' || t.estado === 'POSPONER') ? 'Reagendar Visita' : 'Agendar Visita');
+      btnPrincipal = [
+        btnSubsanar,
+        '<button class="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-white ' + (t.estado === 'PENDIENTE_REPROGRAMACION' ? 'bg-rose-600 hover:bg-rose-700' : 'bg-brand-600 hover:bg-brand-700') + ' shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-1 active:scale-[0.99] cursor-pointer" onclick=\'Swal.close(); abrirModalProgramar("' + tId + '")\' type="button"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5" stroke-linecap="round" stroke-linejoin="round"></path></svg><span>' + lblAgendar + '</span></button>'
+      ].filter(Boolean).join('');
+    } else if (t.estado === 'Programado') {
+      const puedeEnviarAuditar = ['ADMIN', 'SOPORTE', 'NOC', 'JEFE_SOPORTE', 'JEFE_NOC'].includes(rol);
+      const btnAtender = puedeEnviarAuditar ? '<button class="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-xs sm:text-[13px] font-bold text-white bg-orange-600 hover:bg-orange-700 shadow-md shadow-orange-500/20 transition-all focus:outline-none focus:ring-2 focus:ring-orange-500 active:scale-[0.99] cursor-pointer" onclick=\'Swal.close(); marcarComoAtendidoUI("' + tId + '")\' type="button"><span class="material-symbols-outlined text-[16px]">construction</span><span>Marcar como Atendido</span></button>' : '';
+      const esConf = (t.estado_visita === 'Confirmada');
+      btnPrincipal = [
+        btnSubsanar,
+        btnAtender,
+        !esConf ? '<button class="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer active:scale-95" onclick=\'Swal.close(); confirmarVisitaUI("' + tId + '")\' type="button"><span class="material-symbols-outlined text-[15px]">check_circle</span><span>Confirmar Visita</span></button>' : '',
+        '<button class="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 transition-colors cursor-pointer active:scale-95" onclick=\'Swal.close(); registrarNovedadVisitaUI("' + tId + '")\' type="button"><span class="material-symbols-outlined text-[15px]">report_problem</span><span>Registrar Novedad</span></button>',
+        '<button class="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 transition-colors cursor-pointer active:scale-95" onclick=\'Swal.close(); posponerTicketUI("' + tId + '")\' type="button"><span class="material-symbols-outlined text-[15px]">pause_circle</span><span>Posponer a Pendiente</span></button>'
+      ].filter(Boolean).join('');
+    } else if (t.estado === 'Auditar') {
+      if (['ADMIN', 'JEFE_SOPORTE', 'JEFE_NOC', 'PROGRAMACION'].includes(rol)) {
+        btnPrincipal = [
+          btnSubsanar,
+          '<div class="grid grid-cols-2 gap-2 w-full">' +
+            '<button class="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition-all cursor-pointer active:scale-95 shadow-2xs" onclick=\'Swal.close(); rechazarTicketUI("' + tId + '")\' type="button" title="Rechazar auditoría por evidencias o calidad"><span class="material-symbols-outlined text-[15px]">cancel</span><span>Rechazar</span></button>' +
+            '<button class="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold text-white bg-purple-700 hover:bg-purple-800 shadow-sm transition-all cursor-pointer active:scale-95" onclick=\'Swal.close(); typeof aprobarYCerrarUI === "function" ? aprobarYCerrarUI("' + tId + '") : aprobarAuditoriaInlineUI_("' + tId + '")\' type="button" title="Auditar fotos, calidad y certificar cierre"><span class="material-symbols-outlined text-[15px]">verified</span><span>Aprobar (+' + puntos + ' pts)</span></button>' +
+          '</div>'
+        ].filter(Boolean).join('');
+      } else {
+        btnPrincipal = '<div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-center text-xs text-amber-900 shadow-2xs"><div class="font-bold flex items-center justify-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span><span class="material-symbols-outlined text-[15px] text-amber-600">hourglass_top</span><span>En Revisión por Auditoría</span></div><div class="text-[11px] text-amber-700 mt-1">Intervención registrada en campo. Auditoría validará los puntos.</div></div>';
+      }
+    } else if (estadoNormModal === 'REVISOR_SOPORTE' || estadoNormModal === 'DEBUILT_PENDIENTE') {
+      btnPrincipal = [
+        btnSubsanar,
+        '<div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-center text-xs text-amber-900 shadow-2xs"><div class="font-bold flex items-center justify-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span><span class="material-symbols-outlined text-[15px] text-amber-600">photo_camera</span><span>Pendiente de Subsanación Documental</span></div><div class="text-[11px] text-amber-700 mt-1">Soporte técnico debe completar las evidencias requeridas por auditoría para retornar el ticket a certificación.</div></div>'
+      ].filter(Boolean).join('');
+    } else if (t.estado === 'Cerrado') {
+      btnPrincipal = '<div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-center text-xs text-emerald-900 shadow-2xs"><div class="font-bold flex items-center justify-center gap-1.5"><span class="material-symbols-outlined text-[15px] text-emerald-600">task_alt</span><span>Ticket Finalizado y Liquidado</span></div><div class="text-[11px] text-emerald-700 mt-1 font-bold">+' + puntos + ' pts otorgados</div></div>';
+    }
+
+    const jsonTicketEncoded = encodeURIComponent(JSON.stringify(t)).replace(/'/g, '%27');
+    const esAdmin = !!(typeof estado !== 'undefined' && estado.sesion && (
+      (estado.sesion.permisos && estado.sesion.permisos.admin) ||
+      (estado.sesion.usuario && estado.sesion.usuario.rol === 'ADMIN')));
+    const puedeEditarCerrado = esAdmin || ['JEFE_SOPORTE', 'JEFE_NOC'].includes(rol);
+    const puedeOperar = esAdmin || ['SOPORTE', 'NOC', 'JEFE_SOPORTE', 'JEFE_NOC', 'PROGRAMACION'].includes(rol);
+    const esCerrado = t.estado === 'Cerrado';
+
+    let btnEditar = '';
+    const bloqueadoEnAuditar = (t.estado === 'Auditar' && ['SOPORTE', 'NOC'].includes(rol));
+    if (esCerrado && !puedeEditarCerrado) {
+      btnEditar = '<button class="text-slate-400 cursor-not-allowed opacity-80 flex items-center gap-1" disabled title="Ticket Cerrado y bloqueado. Solo Jefatura o un Administrador pueden editarlo." type="button"><span class="material-symbols-outlined text-[14px]">lock</span><span>Ticket Cerrado (Bloqueado)</span></button>';
+    } else if (bloqueadoEnAuditar) {
+      btnEditar = '<button class="text-slate-400 cursor-not-allowed opacity-80 flex items-center gap-1" disabled title="Ticket en Auditoría. Solo Jefatura o un Administrador pueden modificarlo." type="button"><span class="material-symbols-outlined text-[14px]">lock</span><span>En Auditoría (Bloqueado)</span></button>';
+    } else if (puedeOperar) {
+      btnEditar = '<button class="text-slate-600 hover:text-slate-900 hover:underline flex items-center gap-1 transition-colors cursor-pointer" onclick=\'Swal.close(); editarTicketAdminUI(decodeURIComponent("' + jsonTicketEncoded + '"))\' type="button"><span class="material-symbols-outlined text-[14px]">edit</span><span>Editar Ticket</span></button>';
+    }
+
+    let btnCancelar = '';
+    if (!['Cerrado', 'Cancelado'].includes(t.estado) && puedeOperar) {
+      btnCancelar = '<button class="text-rose-600 hover:text-rose-800 hover:underline flex items-center gap-1 transition-colors cursor-pointer" onclick=\'Swal.close(); cancelarTicketAdminUI("' + tId + '")\' type="button"><span class="material-symbols-outlined text-[14px]">cancel</span><span>Cancelar Ticket</span></button>';
+    }
+
+    if (rol === 'TECNICO') {
+      btnPrincipal = '<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-center text-xs text-slate-700 shadow-2xs"><div class="font-bold flex items-center justify-center gap-1.5"><span class="material-symbols-outlined text-base text-slate-500">engineering</span><span>Orden Asignada · Solo Lectura</span></div><div class="text-[11px] text-slate-500 mt-1">Consulte la ficha técnica, bitácora de novedades y mapa. El reporte operativo lo gestiona Soporte / Programación.</div></div>';
+      btnEditar = '';
+      btnCancelar = '';
+    } else if (rol === 'BODEGA') {
+      const btnFaltaModal = esRetiroHub
+        ? '<div class="mt-2.5 w-full px-3 py-2 rounded-xl text-xs font-bold text-amber-900 bg-amber-100 border border-amber-300 flex items-center justify-center gap-1.5"><span class="material-symbols-outlined text-[16px] text-amber-700">assignment_return</span><span>Reingreso Pendiente (Retiro en Sitio)</span></div>'
+        : ((t.estado === 'Programado' && typeof abrirModalFaltaMaterial_ === 'function')
+          ? '<button class="mt-2.5 w-full px-3 py-2 rounded-xl text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-95" onclick=\'Swal.close(); abrirModalFaltaMaterial_("' + tId + '")\' type="button"><span class="material-symbols-outlined text-[16px]">warning</span><span>Reportar Falta de Material</span></button>'
+          : '');
+      btnPrincipal = '<div class="p-3 rounded-xl bg-orange-50/60 border border-orange-200/80 text-center text-xs text-slate-700 shadow-2xs"><div class="font-bold text-orange-900 flex items-center justify-center gap-1.5"><span class="material-symbols-outlined text-base text-orange-600">inventory_2</span><span>Despacho de Bodega · Solo Lectura</span></div><div class="text-[11px] text-slate-600 mt-1">Ficha técnica completa de la orden para alistamiento de materiales y verificación logística.</div>' + btnFaltaModal + '</div>';
+      btnEditar = '';
+      btnCancelar = '';
+    }
+
+    if (t._esHistorico) {
+      btnPrincipal = '<div class="p-3 rounded-xl bg-slate-100 border border-slate-300 text-center text-xs text-slate-700 shadow-2xs"><div class="font-bold flex items-center justify-center gap-1.5"><span class="material-symbols-outlined text-[15px] text-slate-600">inventory_2</span><span>Registro Histórico en Cold Storage</span></div><div class="text-[11px] text-slate-500 mt-1">Ticket auditado y resguardado. Modo de solo lectura inmutable.</div></div>';
+      btnEditar = '';
+      btnCancelar = '';
+    }
+
+    const modalHtml = [
+      '<main class="w-full flex-1 flex flex-col text-left font-sans bg-white overflow-hidden" data-purpose="unified-ticket-modal" id="ticket-modal">',
+      '  <!-- BEGIN: ModalHeader (Compacto, sin saturar con nombre de escuela) -->',
+      '  <header class="px-4 py-3 sm:px-5 sm:py-3.5 border-b border-slate-100 bg-white shrink-0">',
+      '    <div class="flex items-center justify-between gap-2">',
+      '      <div class="flex items-center gap-2 min-w-0">',
+      '        <span class="font-mono font-bold text-xs sm:text-[13px] px-2.5 py-1 rounded-md bg-blue-50 text-brand-700 border border-blue-200/80 shadow-2xs shrink-0 tracking-tight">',
+      '          #' + tId,
+      '        </span>',
+      (t._esHistorico ? '        <span class="inline-flex items-center gap-1 font-mono font-bold text-[11px] px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 border border-slate-300 shadow-2xs shrink-0"><span class="material-symbols-outlined text-[13px] text-slate-600">archive</span>📁 Registro Histórico Archivado</span>' : ''),
+      '        <span class="text-slate-300 font-light select-none">•</span>',
+      '        <span class="text-xs text-slate-500 font-medium truncate">',
+      '          Orden de Despacho &bull; <strong class="font-normal font-tabular text-slate-600">' + fCreacion + '</strong>',
+      '        </span>',
+      '      </div>',
+      '      <div class="flex items-center gap-1.5 shrink-0">',
+      '        ' + prioBadgeHtml,
+      (esRetiroHub ? '        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-300">RETIRO</span>' : ''),
+      (rol === 'TECNICO')
+        ? ((t.estado === 'Cerrado' || String(t.estado || '').toUpperCase() === 'CERRADO')
+            ? '        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60 font-mono"><span class="material-symbols-outlined text-[12px] text-emerald-600">verified</span>+' + puntos + ' pts desembolsados</span>'
+            : '        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium bg-slate-100 text-slate-500 border border-slate-200 font-mono italic" title="Puntos sujetos a validación de auditoría"><span class="material-symbols-outlined text-[11px] text-slate-400">hourglass_empty</span>Puntos tras auditoría</span>'
+          )
+        : '        <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60 font-mono">+' + puntos + ' pts</span>',
+      '        <button aria-label="Cerrar modal (Esc)" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100 transition-colors focus:outline-none focus:ring-2 focus:ring-slate-300 shrink-0 ml-1" onclick="Swal.close()" title="Cerrar (Esc)" type="button">',
+      '          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6l12 12" stroke-linecap="round" stroke-linejoin="round"></path></svg>',
+      '        </button>',
+      '      </div>',
+      '    </div>',
+      '  </header>',
+      '  <!-- END: ModalHeader -->',
+      '  <div class="shrink-0">' + stepperHtml + (bannerDespachoHtml ? bannerDespachoHtml : '') + '</div>',
+      '  <!-- BEGIN: Tabs de Navegación SmartHub -->',
+      '  <nav aria-label="Secciones del Ticket" class="px-5 pt-2 pb-0 bg-slate-50/70 border-b border-slate-200/80 flex items-center justify-between gap-2 shrink-0">',
+      '    <div class="flex items-center gap-1 sm:gap-2">',
+      '      <button id="btnTabSmartHubDetalles" onclick="conmutarTabSmartHub_(\'detalles\')" type="button" class="tab-smarthub-btn text-brand-600 border-b-2 border-brand-500 pb-2 px-3 font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer">',
+      '        <span class="material-symbols-outlined text-[16px]">description</span>',
+      '        <span>Ficha Técnica</span>',
+      '      </button>',
+      '      <button id="btnTabSmartHubTrazabilidad" onclick="conmutarTabSmartHub_(\'trazabilidad\')" type="button" class="tab-smarthub-btn text-slate-500 hover:text-slate-800 border-b-2 border-transparent pb-2 px-3 font-semibold text-xs flex items-center gap-1.5 transition-all cursor-pointer">',
+      '        <span class="material-symbols-outlined text-[16px]">history_edu</span>',
+      '        <span>Bitácora de Eventos</span>',
+      '        <span id="badgeTabSmartHubEventos" class="inline-flex items-center px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700">0</span>',
+      '      </button>',
+      '    </div>',
+      '  </nav>',
+      '  <!-- END: Tabs de Navegación -->',
+      '  <!-- BEGIN: Tab 1 - Detalles del Ticket -->',
+      '  <div id="tabContentSmartHubDetalles" class="p-4 sm:p-5 overflow-y-auto flex-1 min-h-0 space-y-4 custom-scrollbar">',
+      '    <div class="grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-5 items-start">',
+      '      <!-- Left Column: Destination, School, Activity, Diagnosis & Materials (7 cols) -->',
+      '      <div class="md:col-span-7 space-y-3.5">',
+      '        <!-- Destination & Activity Card (Agrupación Coherente) -->',
+      '        <div class="bg-white p-3.5 sm:p-4 rounded-xl border border-slate-200/90 shadow-2xs space-y-2.5">',
+      '          <div class="flex items-start justify-between gap-2">',
+      '            <div class="min-w-0 flex-1">',
+      '              <div class="flex items-center gap-1.5">',
+      '                <span class="material-symbols-outlined text-slate-500 text-[18px]">account_balance</span>',
+      '                <h2 class="text-sm sm:text-base font-bold text-slate-900 tracking-tight leading-snug break-words" title="' + escapeHtml(t.entidad_nombre || entNom) + '">',
+      '                  ' + entNom,
+      '                </h2>',
+      '              </div>',
+      '              <div class="flex items-center gap-1.5 text-xs text-slate-600 mt-0.5 flex-wrap">',
+      '                <span class="material-symbols-outlined text-[15px] text-rose-500 shrink-0">pin_drop</span>',
+      '                <span class="font-semibold text-slate-800">' + escapeHtml(t.zona || 'Sin Zona') + '</span>',
+      (t.direccion_servicio ? '                <span class="text-slate-400">•</span><span class="text-slate-500 truncate" title="' + escapeHtml(t.direccion_servicio) + '">' + escapeHtml(t.direccion_servicio) + '</span>' : ''),
+      '              </div>',
+      '            </div>',
+      (linkMapsHtml ? '            ' + linkMapsHtml : ''),
+      '          </div>',
+      '          <!-- Actividad Compacta (Proporcional, no gigante) -->',
+      '          <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap">',
+      '            <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100/90 border border-slate-200 text-xs font-semibold text-slate-800">',
+      '              <span class="material-symbols-outlined text-[15px] text-brand-600">build</span>',
+      '              <span>' + escapeHtml(t.actividad_nombre || 'Mantenimiento') + '</span>',
+      (t.actividad_id ? '              <span class="font-mono text-[10px] text-slate-500 font-normal">(' + escapeHtml(t.actividad_id) + ')</span>' : ''),
+      '            </div>',
+      '          </div>',
+      '          <!-- Contactos de la Sede / Entidad (Click-to-Copy) -->',
+      (contactosHtml ? '          <div class="pt-2 border-t border-slate-100">' + contactosHtml + '</div>' : ''),
+      '        </div>',
+      '        <!-- Description / Reported Issue Block (Altura Natural, CERO Scrollbars Internos) -->',
+      '        <div class="space-y-1.5">',
+      '          <span class="text-[10.5px] font-mono font-bold uppercase tracking-wider text-slate-400 block">Diagnóstico Técnico & Solución en Campo</span>',
+      '          <div class="bg-white p-3.5 rounded-xl border border-slate-200/90 shadow-2xs space-y-2 text-xs leading-relaxed text-slate-700">',
+      '            ' + descHtml,
+      '          </div>',
+      '        </div>',
+      '        <!-- Materials & Equipment Block (Altura Natural) -->',
+      '        <div class="p-3.5 rounded-xl border border-slate-200/80 bg-white shadow-2xs space-y-1.5">',
+      '          <div class="flex items-center justify-between">',
+      '            <span class="text-[10.5px] font-mono font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">',
+      '              <span class="material-symbols-outlined text-[15px] text-blue-600">inventory_2</span>',
+      '              Materiales y Equipos Utilizados ' + (Array.isArray(arrMats) && arrMats.length ? '<span class="text-slate-500 font-mono font-normal">(' + arrMats.length + ')</span>' : '') + '',
+      '            </span>',
+      '          </div>',
+      '          <div class="flex flex-wrap gap-1.5 pt-0.5">',
+      '            ' + matsHtml,
+      '          </div>',
+      '        </div>',
+      '        <!-- Photographic Evidences Block -->',
+      (urlsEv && urlsEv.length ? [
+        '        <div class="p-3 rounded-xl border border-slate-200/80 bg-slate-50/70 space-y-1.5">',
+        '          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Evidencias Fotográficas</span>',
+        '          <div class="flex flex-wrap gap-1.5">' + evidenciasHtml + '</div>',
+        '        </div>'
+      ].join('') : ''),
+      '      </div>',
+      '      <!-- Right Column: Operational Action Center (5 cols) -->',
+      '      <div class="md:col-span-5 flex flex-col space-y-3.5">',
+      '        <!-- Cuadrilla Asignada -->',
+      '        <div class="flex items-center justify-between text-xs px-3.5 py-2.5 bg-slate-50/90 rounded-xl border border-slate-200/80">',
+      '          <div class="flex items-center gap-2 min-w-0">',
+      '            <span class="material-symbols-outlined text-slate-500 text-[18px]">engineering</span>',
+      '            <div class="min-w-0">',
+      '              <span class="text-[10px] uppercase font-bold text-slate-400 block">Cuadrilla Asignada</span>',
+      '              <span id="smarthub-tecnico-asignado" class="font-semibold text-slate-900 truncate block">' + tecAsignado + '</span>',
+      '            </div>',
+      '          </div>',
+      '          <span class="inline-flex items-center gap-1 text-[11px] font-medium text-purple-700 bg-purple-50 px-2 py-0.5 rounded-full border border-purple-200 shrink-0">',
+      '            <span class="material-symbols-outlined text-[14px]">groups</span><span>' + tecReq + ' Requerido</span>',
+      '          </span>',
+      '        </div>',
+      '        <!-- Botonera Táctica -->',
+      '        <div class="space-y-2.5 bg-slate-50/60 p-3.5 rounded-xl border border-slate-200/80">',
+      '          <span class="text-[10.5px] font-mono font-bold uppercase tracking-wider text-slate-400 block">Centro de Operaciones</span>',
+      '          ' + btnPrincipal,
+      '          <button class="w-full inline-flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold text-blue-700 bg-blue-50/70 hover:bg-blue-100/80 border border-blue-200/80 shadow-2xs transition-all cursor-pointer active:scale-95" onclick="conmutarTabSmartHub_(\'trazabilidad\')" type="button">',
+      '            <span class="flex items-center gap-1.5"><span class="material-symbols-outlined text-[16px] text-blue-600">history_edu</span><span>Ver Bitácora de Eventos</span></span>',
+      '            <span id="btnEventosBadgeSmartHub" class="px-2 py-0.2 rounded-full text-[10px] font-mono font-bold bg-white text-blue-800 border border-blue-200">' + ((t.historial && t.historial.length) ? (t.historial.length + ' eventos') : '... eventos') + '</span>',
+      '          </button>',
+      '          <!-- Discrete Footer Action Links -->',
+      '          <div class="pt-2 border-t border-slate-200/80 flex items-center justify-center gap-3 text-xs font-medium text-center">',
+      (btnEditar ? '            ' + btnEditar : ''),
+      (btnEditar && btnCancelar ? '            <span class="text-slate-300">•</span>' : ''),
+      (btnCancelar ? '            ' + btnCancelar : ''),
+      '          </div>',
+      '        </div>',
+      '      </div>',
+      '    </div>',
+      '  </div>',
+      '  <!-- END: Tab 1 - Detalles -->',
+      '  <!-- BEGIN: Tab 2 - Bitácora & Trazabilidad -->',
+      '  <div id="tabContentSmartHubTrazabilidad" class="hidden p-4 sm:p-5 overflow-y-auto flex-1 min-h-0 space-y-4 bg-slate-50/30 custom-scrollbar">',
+      '    <div class="flex items-center justify-between pb-3 border-b border-slate-200/80">',
+      '      <div>',
+      '        <h2 class="text-xs sm:text-sm font-bold text-slate-800 flex items-center gap-1.5">',
+      '          <span class="material-symbols-outlined text-brand-600 text-[18px]">timeline</span>',
+      '          Bitácora Cronológica de Eventos e Intervenciones',
+      '        </h2>',
+      '        <p class="text-[11px] text-slate-500 mt-0.5">Historial secuencial de asignaciones, novedades de visita, evidencias y auditorías.</p>',
+      '      </div>',
+      '      <button type="button" onclick="conmutarTabSmartHub_(\'detalles\')" class="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 hover:text-brand-700 bg-white hover:bg-brand-50 px-3 py-1.5 rounded-lg border border-brand-200 shadow-2xs transition-colors shrink-0 cursor-pointer active:scale-95">',
+      '        <span>&larr; Volver a Ficha Técnica</span>',
+      '      </button>',
+      '    </div>',
+      '    <div id="smarthub-timeline-full-container" class="py-2">',
+      '      <div class="py-10 text-center text-slate-400 text-xs flex items-center justify-center gap-2">',
+      '        <span class="inline-block w-4 h-4 border-2 border-brand-500 border-t-transparent rounded-full animate-spin"></span>',
+      '        Cargando bitácora de trazabilidad...',
+      '      </div>',
+      '    </div>',
+      '  </div>',
+      '  <!-- END: Tab 2 - Trazabilidad -->',
+      '  <!-- BEGIN: ModalFooter (Minimalista) -->',
+      '  <footer class="px-5 py-3 bg-slate-50/90 border-t border-slate-100 flex items-center justify-end shrink-0">',
+      '    <button class="px-4 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:text-slate-900 bg-white hover:bg-slate-100 border border-slate-300 shadow-2xs transition-colors focus:outline-none focus:ring-2 focus:ring-slate-300 cursor-pointer active:scale-95" onclick="Swal.close()" type="button">',
+      '      Cerrar <span class="text-[10px] text-slate-400 ml-0.5 font-normal">(Esc)</span>',
+      '    </button>',
+      '  </footer>',
+      '  <!-- END: ModalFooter -->',
+      '</main>'
+    ].join('');
+
+  return modalHtml;
+}
+window.renderizarSmartHubModalHtml_ = renderizarSmartHubModalHtml_;
+</script>
+
+<!-- ===== MÓDULO CONSOLIDADO: Views_SmartHub_ModalControlador.html ===== -->
+<script>
+/**
+ * Views_SmartHub_ModalControlador.html — Controlador del modal SmartHub y modal de Cierre de tickets.
+ * Módulo desacoplado de Views_SmartHub (SRP).
+ */
+  /**
+   * Modal Unificado de Diagnóstico y Operaciones (SmartHub Enterprise)
+   * Integra Ficha Técnica, Diagnóstico, Materiales, Evidencias, Stepper y Acciones Rápidas
+   */
+  async function abrirSmartHub(param, opts = {}) {
+    let t;
+    const rolUsuario_ = (estado && estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol) || '';
+    if (typeof param === 'string') {
+      if (param.startsWith('{') || param.startsWith('[')) {
+        try { t = JSON.parse(param); } catch (e) { t = null; }
+      }
+      const vistaAct = (typeof estado !== 'undefined' && estado && estado.vista) ? estado.vista : '';
+      const buscarEnDashboard_ = () => {
+        if (typeof dashboardTicketsState !== 'undefined' && Array.isArray(dashboardTicketsState.ticketsActuales)) {
+          const hit = dashboardTicketsState.ticketsActuales.find(x => String(x.ticket_id) === String(param));
+          if (hit) return Object.assign({}, hit);
+        }
+        return null;
+      };
+      const buscarEnSmartHub_ = () => {
+        if (typeof _shCacheTickets_ !== 'undefined' && Array.isArray(_shCacheTickets_)) {
+          const tkSh = _shCacheTickets_.find(x => String(x.ticket_id) === String(param));
+          if (tkSh) {
+            const copy = Object.assign({}, tkSh);
+            const as = (typeof _shCacheAsignaciones_ !== 'undefined' && _shCacheAsignaciones_[param]) || {};
+            if (as.tecnico_nombre) copy.tecnico_asignado = as.tecnico_nombre;
+            if (as.fecha_programada) copy.fecha_programada = as.fecha_programada;
+            if (as.hora_programada) copy.hora_programada = as.hora_programada;
+            if (as.estado_visita) copy.estado_visita = as.estado_visita;
+            if (as.observacion) copy.ultima_observacion_visita = as.observacion;
+            if (as.evento) copy.ultimo_evento = as.evento;
+            return copy;
+          }
+        }
+        return null;
+      };
+      const buscarEnProg_ = () => {
+        if (typeof programacionState_ !== 'undefined' && programacionState_.dataCache && Array.isArray(programacionState_.dataCache.tickets)) {
+          const tkProg = programacionState_.dataCache.tickets.find(x => String(x.ticket_id) === String(param));
+          if (tkProg) {
+            const copy = Object.assign({}, tkProg);
+            const as = (programacionState_.dataCache.asignaciones && programacionState_.dataCache.asignaciones[param]) || {};
+            if (as.tecnico_nombre) copy.tecnico_asignado = as.tecnico_nombre;
+            if (as.fecha_programada) copy.fecha_programada = as.fecha_programada;
+            if (as.hora_programada) copy.hora_programada = as.hora_programada;
+            if (as.estado_visita) copy.estado_visita = as.estado_visita;
+            if (as.observacion) copy.ultima_observacion_visita = as.observacion;
+            if (as.evento) copy.ultimo_evento = as.evento;
+            return copy;
+          }
+        }
+        return null;
+      };
+      const buscarEnBodega_ = () => {
+        if (typeof _bodegaDespachosCache_ !== 'undefined' && Array.isArray(_bodegaDespachosCache_)) {
+          const tkBod = _bodegaDespachosCache_.find(x => String(x.ticket_id) === String(param) || String(x.codigo) === String(param));
+          if (tkBod) return Object.assign({}, tkBod);
+        }
+        return null;
+      };
+      const ordenFuentes = vistaAct === 'consultar'
+        ? [buscarEnDashboard_, buscarEnProg_, buscarEnSmartHub_, buscarEnBodega_]
+        : (vistaAct === 'programar'
+          ? [buscarEnProg_, buscarEnDashboard_, buscarEnSmartHub_, buscarEnBodega_]
+          : (vistaAct === 'bodega'
+            ? [buscarEnBodega_, buscarEnDashboard_, buscarEnProg_, buscarEnSmartHub_]
+            : [buscarEnSmartHub_, buscarEnDashboard_, buscarEnProg_, buscarEnBodega_]));
+      for (const fn of ordenFuentes) {
+        if (!t) t = fn();
+      }
+      if (!t && typeof recuperarSmartHubOfflineCache_ === 'function') {
+        const offCache = recuperarSmartHubOfflineCache_();
+        if (offCache && Array.isArray(offCache.tickets)) {
+          const tkOff = offCache.tickets.find(x => String(x.ticket_id) === String(param));
+          if (tkOff) {
+            t = Object.assign({}, tkOff);
+            const as = (offCache.asignaciones && offCache.asignaciones[param]) || {};
+            if (as.tecnico_nombre) t.tecnico_asignado = as.tecnico_nombre;
+            if (as.fecha_programada) t.fecha_programada = as.fecha_programada;
+            if (as.hora_programada) t.hora_programada = as.hora_programada;
+          }
+        }
+      }
+      if (!t) {
+        carga(true, 'Cargando orden...');
+        try {
+          const res = await api('detalleTicket', param);
+          t = res.ticket;
+        } finally {
+          carga(false);
+        }
+      }
+    } else if (typeof param === 'object' && param !== null) {
+      t = param;
+    }
+    if (!t) return;
+
+    // Resiliencia de Coordenadas y Contacto: Si faltan latitud/longitud o datos de entidad, cruzar con dashboard o catálogos
+    if ((!t.latitud || !t.longitud) && typeof dashboardTicketsState !== 'undefined' && Array.isArray(dashboardTicketsState.ticketsActuales)) {
+      const tDash = dashboardTicketsState.ticketsActuales.find(x => String(x.ticket_id) === String(t.ticket_id));
+      if (tDash) {
+        if (!t.latitud && tDash.latitud) t.latitud = tDash.latitud;
+        if (!t.longitud && tDash.longitud) t.longitud = tDash.longitud;
+        if (!t.zona && tDash.zona) t.zona = tDash.zona;
+        if (!t.telefono_entidad && tDash.telefono_entidad) t.telefono_entidad = tDash.telefono_entidad;
+        if (!t.telefono_respaldo && tDash.telefono_respaldo) t.telefono_respaldo = tDash.telefono_respaldo;
+      }
+    }
+    if ((!t.latitud || !t.longitud) && typeof estado !== 'undefined' && estado && estado.catalogos && t.entidad_id) {
+      const entPool = [].concat(estado.catalogos.clientes || [], estado.catalogos.escuelas || [], estado.catalogos.infraestructura || []);
+      const entMatch = entPool.find(e => String(e.cliente_id || e.escuela_id || e.infra_id || e.id || '') === String(t.entidad_id));
+      if (entMatch) {
+        if (!t.latitud && entMatch.latitud) t.latitud = entMatch.latitud;
+        if (!t.longitud && entMatch.longitud) t.longitud = entMatch.longitud;
+      }
+    }
+    window._smartHubTicketActual = t;
+
+    const rol = (estado && estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol) || '';
+    const tId = escapeHtml(t.ticket_id || '');
+    const rawEntNom = t.entidad_nombre || 'Ticket';
+    const entNom = escapeHtml(typeof sanearNombreEntidad_ === 'function' ? sanearNombreEntidad_(rawEntNom, t) : rawEntNom);
+    const tipoTicket = escapeHtml(t.tipo_ticket || 'GAS V8');
+    const fCreacion = escapeHtml(t.fecha_creacion || 'N/A');
+    let puntos = Number(t.puntos_otorgados || 0);
+    if (!puntos) {
+      const normId_ = v => String(v == null ? '' : v).trim().toLowerCase();
+      const acts = (estado && estado.catalogos && estado.catalogos.actividades) || [];
+      const aObj = acts.find(x => normId_(x.actividad_id) === normId_(t.actividad_id) || (x.nombre_actividad && normId_(x.nombre_actividad) === normId_(t.actividad_nombre)) || (x.nombre && normId_(x.nombre) === normId_(t.actividad_nombre)));
+      if (aObj && aObj.valor !== undefined && aObj.valor !== '') puntos = Number(aObj.valor);
+    }
+    const prio = String(t.prioridad || 'Media').trim();
+
+    const modalHtml = renderizarSmartHubModalHtml_({ t, rol, tId, entNom, tipoTicket, fCreacion, puntos, prio });
+    Swal.fire({
+      width: 'min(96vw, 52rem)',
+      showConfirmButton: false,
+      showCloseButton: false,
+      customClass: { popup: 'teleops-modal-unified-smarthub' },
+      html: modalHtml
+    });
+
+    // Consulta asíncrona no bloqueante de la última actividad del historial y carga de la bitácora
+    setTimeout(async () => {
+      try {
+        if (typeof estaOffline_ === 'function' && estaOffline_()) {
+          const statusEl = document.getElementById('smarthub-historial-status');
+          if (statusEl) statusEl.innerHTML = '<span class="text-amber-700 text-xs flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">cloud_off</span> Consulta en modo local</span>';
+          return;
+        }
+        const d = await api('detalleTicket', tId);
+        if (d && d.ticket && !opts._refreshedFromServer) {
+          const estSrv = String(d.ticket.estado || '').trim();
+          const estLoc = String(t.estado || '').trim();
+          if (estSrv && estSrv !== estLoc) {
+            const modalVivo = document.getElementById('ticket-modal');
+            if (modalVivo && window._smartHubTicketActual && String(window._smartHubTicketActual.ticket_id) === String(tId)) {
+              const merged = Object.assign({}, t, d.ticket);
+              return abrirSmartHub(merged, Object.assign({}, opts, { _refreshedFromServer: true }));
+            }
+          }
+        }
+        const hist = (d && d.historial) ? d.historial : [];
+        const statusEl = document.getElementById('smarthub-historial-status');
+        const tecEl = document.getElementById('smarthub-tecnico-asignado');
+
+        // Actualizar contador del tab de trazabilidad y botón de bitácora
+        const badgeTab = document.getElementById('badgeTabSmartHubEventos');
+        if (badgeTab) badgeTab.textContent = String(hist.length || 0);
+        const btnEvBadge = document.getElementById('btnEventosBadgeSmartHub');
+        if (btnEvBadge) btnEvBadge.textContent = `${hist.length || 0} eventos`;
+
+        const timelineFullEl = document.getElementById('smarthub-timeline-full-container');
+        if (timelineFullEl) {
+          timelineFullEl.innerHTML = renderizarTimelineHistorialHtml_(hist, t);
+        }
+
+        // Actualizar técnico asignado de inmediato si no estaba presente
+        let tecNombre = (d && d.ticket && d.ticket.tecnico_asignado) || '';
+        if (!tecNombre && hist.length > 0) {
+          const ultProg = hist.slice().reverse().find(h => ['PROGRAMADO', 'REPROGRAMADO', 'CIERRE', 'ATENCION_EN_SITIO', 'EN_SITIO'].includes(h.evento) && h.tecnico_nombre);
+          const ultConTec = ultProg || hist.slice().reverse().find(h => h.tecnico_nombre);
+          if (ultConTec) tecNombre = ultConTec.tecnico_nombre;
+        }
+        if (tecEl && tecNombre) {
+          tecEl.textContent = tecNombre;
+          tecEl.className = 'font-semibold text-slate-900';
+          if (t) t.tecnico_asignado = tecNombre;
+          if (typeof dashboardTicketsState !== 'undefined' && Array.isArray(dashboardTicketsState.ticketsActuales)) {
+            const tkEncontrado = dashboardTicketsState.ticketsActuales.find(x => String(x.ticket_id) === String(tId));
+            if (tkEncontrado) tkEncontrado.tecnico_asignado = tecNombre;
+          }
+        }
+
+        if (statusEl) {
+          if (hist.length > 0) {
+            // Filtrar eventos representativos de visitas e intervenciones
+            const asignacionesVisitas = hist.filter(h => ['PROGRAMADO', 'REPROGRAMADO', 'VISITA_PARCIAL_PENDIENTE', 'RECHAZO_REPROGRAMAR', 'RECHAZO_AUDITORIA', 'RECHAZO_EVIDENCIAS', 'SUBSANACION_EVIDENCIAS', 'AUDITORIA_SOLICITADA', 'CIERRE_AUDITADO'].includes(h.evento));
+
+            if (asignacionesVisitas.length > 0) {
+              let htmlVisitas = '<div class="space-y-1 text-left">';
+              asignacionesVisitas.forEach((h, idx) => {
+                const ev = h.evento;
+                let colorTag = 'bg-slate-100 text-slate-700 border-slate-200';
+                let nombreTag = 'Programado';
+                if (ev === 'RECHAZO_REPROGRAMAR' || ev === 'RECHAZO_AUDITORIA') {
+                  colorTag = 'bg-rose-50 text-rose-700 border-rose-200'; nombreTag = 'Rechazo Campo';
+                } else if (ev === 'RECHAZO_EVIDENCIAS') {
+                  colorTag = 'bg-amber-50 text-amber-800 border-amber-200'; nombreTag = 'Falta Evidencia';
+                } else if (ev === 'VISITA_PARCIAL_PENDIENTE') {
+                  colorTag = 'bg-sky-50 text-sky-800 border-sky-200'; nombreTag = 'Parcial / Pendiente';
+                } else if (ev === 'REPROGRAMADO') {
+                  colorTag = 'bg-purple-50 text-purple-700 border-purple-200'; nombreTag = 'Reprogramado';
+                } else if (ev === 'SUBSANACION_EVIDENCIAS') {
+                  colorTag = 'bg-indigo-50 text-indigo-700 border-indigo-200'; nombreTag = 'Subsanado';
+                } else if (ev === 'AUDITORIA_SOLICITADA') {
+                  colorTag = 'bg-blue-50 text-blue-700 border-blue-200'; nombreTag = 'Atendido';
+                } else if (ev === 'CIERRE_AUDITADO') {
+                  colorTag = 'bg-emerald-50 text-emerald-700 border-emerald-200'; nombreTag = 'Cerrado';
+                }
+                const fh = typeof formatearFechaHoraHist_ === 'function' ? formatearFechaHoraHist_(h.fecha_programada, h.hora_programada) : (h.fecha_programada || '');
+                htmlVisitas += `
+                  <div class="flex items-center justify-between gap-1 text-[11px] py-0.5 border-b border-slate-100 last:border-0">
+                    <div class="min-w-0 truncate">
+                      <span class="font-bold text-slate-800">#${idx + 1}</span>
+                      <span class="text-slate-700 ml-1 truncate font-medium">${escapeHtml(h.tecnico_nombre || tecNombre || 'Cuadrilla')}</span>
+                      ${fh ? `<span class="text-slate-400 font-mono text-[10px] ml-1">(${escapeHtml(fh)})</span>` : ''}
+                    </div>
+                    <span class="px-1.5 py-0.2 rounded font-bold text-[9px] border ${colorTag} shrink-0">${nombreTag}</span>
+                  </div>
+                `;
+              });
+              htmlVisitas += '</div>';
+              statusEl.innerHTML = htmlVisitas;
+            } else {
+              const ultimo = hist[hist.length - 1];
+              statusEl.innerHTML = '<span class="font-semibold text-slate-800">' + escapeHtml(ultimo.evento) + '</span> &bull; <span class="text-slate-600">' + escapeHtml(ultimo.tecnico_nombre || tecNombre || 'Técnico') + '</span>';
+            }
+          } else if (tecNombre) {
+            statusEl.innerHTML = '<span class="font-semibold text-slate-800">PROGRAMADO</span> &bull; <span class="text-slate-600">' + escapeHtml(tecNombre) + '</span>';
+          } else {
+            statusEl.textContent = 'Sin actividades o visitas registradas.';
+          }
+        }
+      } catch (err) {
+        const statusEl = document.getElementById('smarthub-historial-status');
+        if (statusEl && statusEl.textContent === 'Consultando historial...') {
+          statusEl.textContent = 'Sin actividades registradas todavía.';
+        }
+      }
+    }, 50);
+  }
+
+  /**
+   * Cierre operativo formal de la orden
+   */
+  async function abrirModalCerrar(ticketId) {
+    carga(true, 'Consultando orden y técnicos asignados...');
+    let tecnicosAsignados = [];
+    try {
+      if (typeof estaOffline_ === 'function' && estaOffline_()) {
+        throw new Error('Offline (red no disponible)');
+      }
+      const d = await api('detalleTicket', ticketId);
+      const historial = (d && d.historial) || [];
+
+      // Buscar las asignaciones del último evento de programación
+      const progs = historial.filter(h => h.evento === 'PROGRAMADO' || h.evento === 'REPROGRAMADO');
+      if (progs.length > 0) {
+        progs.sort((a, b) => new Date(b.fecha_registro) - new Date(a.fecha_registro));
+        const ultFecha = new Date(progs[0].fecha_registro).getTime();
+        const ultimos = progs.filter(h => Math.abs(new Date(h.fecha_registro).getTime() - ultFecha) < 5000 && h.tecnico_id);
+        const vistos = new Set();
+        ultimos.forEach(h => {
+          if (!vistos.has(h.tecnico_id)) {
+            vistos.add(h.tecnico_id);
+            tecnicosAsignados.push({ id: h.tecnico_id, nombre: h.tecnico_nombre || h.tecnico_id });
+          }
+        });
+      }
+
+      // Si no hubo evento explícito, buscar los que tengan estado_visita === 'Programado'
+      if (!tecnicosAsignados.length) {
+        const activos = historial.filter(h => h.estado_visita === 'Programado' && h.tecnico_id);
+        const vistos = new Set();
+        activos.forEach(h => {
+          if (!vistos.has(h.tecnico_id)) {
+            vistos.add(h.tecnico_id);
+            tecnicosAsignados.push({ id: h.tecnico_id, nombre: h.tecnico_nombre || h.tecnico_id });
+          }
+        });
+      }
+    } catch (e) {
+      console.warn('Extrayendo técnicos locales para cierre:', e);
+      if (typeof _shCacheAsignaciones_ !== 'undefined' && _shCacheAsignaciones_[ticketId]) {
+        const as = _shCacheAsignaciones_[ticketId];
+        if (as.tecnico_id || as.tecnico_nombre) {
+          tecnicosAsignados.push({ id: as.tecnico_id || 'TEC_LOCAL', nombre: as.tecnico_nombre || 'Técnico Asignado' });
+        }
+      }
+      if (!tecnicosAsignados.length && typeof _shCacheTickets_ !== 'undefined') {
+        const tk = _shCacheTickets_.find(x => String(x.ticket_id) === String(ticketId));
+        if (tk && tk.tecnico_asignado) {
+          tecnicosAsignados.push({ id: 'TEC_LOCAL', nombre: tk.tecnico_asignado });
+        }
+      }
+    } finally {
+      carga(false);
+    }
+
+    if (!tecnicosAsignados.length) {
+      const continuar = await confirmar(
+        'Sin técnicos asignados',
+        'Esta orden no registra técnicos asignados previamente en la programación. ¿Desea continuar con el cierre?',
+        { icono: 'warning', confirmButtonText: 'Continuar de todos modos', peligro: false }
+      );
+      if (!continuar) return;
+    }
+
+    const esquema = construirEsquemaCerrar(tecnicosAsignados);
+    esquema.titulo = 'Cerrar Orden ' + ticketId;
+
+    esquema.onGuardar = async function (values) {
+      const payload = Object.assign({
+        ticketId: ticketId,
+        tecnicoIds: tecnicosAsignados.map(t => t.id)
+      }, values, {
+        evidencias: values.evidencias || []
+      });
+      carga(true, 'Cerrando orden...');
+      try {
+        if (typeof estaOffline_ === 'function' && estaOffline_()) {
+          throw new TypeError('Failed to fetch (offline)');
+        }
+        return await api('cerrarTicket', payload);
+      } catch (errApi) {
+        if (typeof encolarAccionOffline_ === 'function' && (typeof estaOffline_ === 'function' && estaOffline_() || errApi.message.includes('fetch') || errApi.message.includes('offline') || errApi.message.includes('Network'))) {
+          encolarAccionOffline_('cerrarTicket', payload);
+          if (typeof marcarTicketLocalAtendido_ === 'function') {
+            marcarTicketLocalAtendido_(ticketId, 'Cerrado');
+          }
+          return { ok: true, offline: true, mensaje: 'Cierre guardado localmente en modo offline' };
+        }
+        throw errApi;
+      } finally {
+        carga(false);
+      }
+    };
+
+    const r = await FormKit.abrir(esquema, {});
+    if (r.cancelado) return;
+    if (r.resultado && r.resultado.offline) {
+      await Swal.fire('Guardado en Dispositivo (Offline)', 'El cierre de la orden ' + ticketId + ' fue registrado en tu dispositivo. Se enviará automáticamente cuando recuperes cobertura.', 'info');
+    } else {
+      await Swal.fire('Orden Cerrada', 'Se otorgaron ' + (r.resultado && r.resultado.puntosPorTecnico ? r.resultado.puntosPorTecnico : 0) + ' puntos a cada técnico participante.', 'success');
+    }
+    if (typeof navegar === 'function') {
+      navegar(estado.vista || 'smarthub');
+    }
+  }
+
+  function alternarModoSmartHub_(ticketId) {
+    abrirSmartHub(ticketId);
+  }
+
+  var _shFiltroTecnicoModo_ = 'programadas';
+  var _shCacheTickets_ = [];
+  var _shCacheAsignaciones_ = {};
+  var _shEsModoOffline_ = false;
+
+  function filtrarSmartHubTecnico_(modo) {
+    _shFiltroTecnicoModo_ = modo || 'programadas';
+    const bProg = document.getElementById('btnShTecProg');
+    const bTodas = document.getElementById('btnShTecTodas');
+    if (bProg && bTodas) {
+      const esProg = _shFiltroTecnicoModo_ === 'programadas';
+      bProg.className = esProg
+        ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-lime-800 shadow-2xs border border-lime-200 transition-all cursor-pointer'
+        : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all cursor-pointer';
+      bTodas.className = !esProg
+        ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-lime-800 shadow-2xs border border-lime-200 transition-all cursor-pointer'
+        : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all cursor-pointer';
+    }
+    renderizarListaSmartHub_();
+  }
+  window.filtrarSmartHubTecnico_ = filtrarSmartHubTecnico_;
+
+  function renderizarListaSmartHub_() {
+    const rolActual_ = (typeof estado !== 'undefined' && estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol) || '';
+    const esTecnico_ = rolActual_ === 'TECNICO';
+    const cont = $('#smarthubLista');
+    if (!cont) return;
+
+    let bannerHtml = '';
+    if (_shEsModoOffline_) {
+      const offInfo = typeof recuperarSmartHubOfflineCache_ === 'function' ? recuperarSmartHubOfflineCache_() : null;
+      bannerHtml = typeof renderizarBannerOfflineSmartHub_ === 'function' ? renderizarBannerOfflineSmartHub_(offInfo ? offInfo.count : _shCacheTickets_.length, offInfo ? offInfo.fechaHoraFmt : '') : '';
+    }
+
+    const lista = (esTecnico_ && _shFiltroTecnicoModo_ === 'todas')
+      ? _shCacheTickets_
+      : _shCacheTickets_.filter(t => t.estado === 'Programado');
+
+    const cProg = document.getElementById('countShTecProg');
+    const cTodas = document.getElementById('countShTecTodas');
+    if (cProg) cProg.textContent = _shCacheTickets_.filter(t => t.estado === 'Programado').length;
+    if (cTodas) cTodas.textContent = _shCacheTickets_.length;
+
+    if (!lista.length) {
+      cont.innerHTML = bannerHtml + `
+        <div class="p-8 text-center rounded-2xl bg-surface-container-low/50 border border-slate-200/80">
+          <div class="w-12 h-12 rounded-2xl bg-surface-container mx-auto flex items-center justify-center text-primary mb-3">
+            <span class="material-symbols-outlined text-[28px]">task_alt</span>
+          </div>
+          <h3 class="text-base font-bold text-on-surface">${esTecnico_ ? 'No tienes órdenes programadas para hoy' : 'No hay órdenes programadas pendientes para hoy'}</h3>
+          <p class="text-xs text-on-surface-variant max-w-md mx-auto mt-1 mb-4">${esTecnico_ ? 'Tu agenda de campo se encuentra al día. Consulta con Programación para nuevas asignaciones.' : 'Todas las cuadrillas han completado sus servicios o aún no se han asignado turnos en la agenda.'}</p>
+          ${esTecnico_ ? '' : '<button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-semibold shadow-xs transition-all cursor-pointer" onclick="navegar(\'programar\')">Abrir Agenda y Programar</button>'}
+        </div>
+      `;
+      return;
+    }
+
+    cont.innerHTML = bannerHtml + `
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        ${lista.map(t => {
+          const asig = _shCacheAsignaciones_[t.ticket_id] || {};
+          t.tecnico_asignado = asig.tecnico_nombre || t.tecnico_asignado || '';
+          t.fecha_programada = asig.fecha_programada || t.fecha_programada || '';
+          t.hora_programada = asig.hora_programada || t.hora_programada || '';
+          if (typeof renderizarTicketCardUniversal_ === 'function') {
+            return renderizarTicketCardUniversal_(t, { asig, contexto: 'smarthub', soloLectura: esTecnico_ });
+          }
+          return '';
+        }).join('')}
+      </div>
+    `;
+  }
+
+  /**
+   * VISTA SMARTHUB CUADRILLAS: Centro Operativo de Campo y Despacho en Vivo (Absorbido de Views_SmartHub_Vista)
+   */
+  async function vistaSmartHub() {
+    const rolActual_ = (typeof estado !== 'undefined' && estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol) || '';
+    const esTecnico_ = rolActual_ === 'TECNICO';
+    const tituloHub = esTecnico_ ? 'Mi Agenda de Campo' : 'SmartHub Cuadrillas';
+    const descHub = esTecnico_ ? 'Mis órdenes de trabajo asignadas en terreno e itinerario programado (Modo Solo Lectura).' : 'Centro de operaciones en campo, itinerario técnico en vivo y telemetría de despacho.';
+    const puedeVerAgenda_ = !!(typeof estado !== 'undefined' && estado.sesion && estado.sesion.permisos && estado.sesion.permisos.programar);
+    const prefCorreoTec_ = !!(typeof estado !== 'undefined' && estado.sesion && estado.sesion.usuario && estado.sesion.usuario.alerta_material_email);
+    const toggleCorreoTecHtml = esTecnico_ ? `
+      <label class="h-9 px-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-200/90 flex items-center gap-2 cursor-pointer transition-all select-none text-xs font-medium text-slate-700 shadow-2xs" title="Activar o desactivar la recepción de alertas de agenda">
+        <span class="material-symbols-outlined text-[16px] text-lime-700">notifications_active</span>
+        <span>Recibir alertas de agenda</span>
+        <input type="checkbox" id="chkPreferenciaCorreoTecnico" class="sr-only peer" ${prefCorreoTec_ ? 'checked' : ''} onchange="cambiarPreferenciaCorreoBodega_(this.checked)">
+        <div class="w-7 h-4 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-lime-600 relative"></div>
+      </label>
+    ` : '';
+    const btnAgendaHtml = puedeVerAgenda_ ? `
+      <button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-semibold shadow-xs transition-all cursor-pointer" onclick="navegar('programar')">
+        <span class="material-symbols-outlined text-[16px]">calendar_month</span> Ver Agenda
+      </button>
+    ` : '';
+    const barraFiltroTecnicoHtml = esTecnico_ ? `
+      <div class="mb-4 flex items-center justify-between flex-wrap gap-2 bg-slate-50 p-2 rounded-xl border border-slate-200/80">
+        <div class="flex items-center gap-1.5">
+          <button type="button" id="btnShTecProg" onclick="filtrarSmartHubTecnico_('programadas')" class="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-lime-800 shadow-2xs border border-lime-200 transition-all cursor-pointer">
+            <span class="material-symbols-outlined text-[15px] mr-1 text-lime-700">calendar_month</span> Programadas Activas <span id="countShTecProg" class="ml-1 font-mono text-[10px]">0</span>
+          </button>
+          <button type="button" id="btnShTecTodas" onclick="filtrarSmartHubTecnico_('todas')" class="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all cursor-pointer">
+            <span class="material-symbols-outlined text-[15px] mr-1 text-slate-500">list_alt</span> Todas Mis Órdenes <span id="countShTecTodas" class="ml-1 font-mono text-[10px]">0</span>
+          </button>
+        </div>
+        <span class="text-[11px] font-mono text-slate-500 flex items-center gap-1"><span class="material-symbols-outlined text-[14px] text-lime-700">verified_user</span> Vista personal filtrada por tu ID técnico</span>
+      </div>
+    ` : '';
+
+    $('#viewContainer').innerHTML = `
+      <div class="card">
+        <div class="flex items-center justify-between flex-wrap gap-3 mb-4">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+            <h2 class="section-title m-0 text-xl font-bold tracking-tight">${tituloHub}</h2>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            ${toggleCorreoTecHtml}
+            <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 text-slate-700 text-xs font-semibold shadow-2xs transition-all cursor-pointer active:scale-95" onclick="vistaSmartHub()">
+              <span class="material-symbols-outlined text-[16px]">sync</span> Actualizar
+            </button>
+            ${btnAgendaHtml}
+          </div>
+        </div>
+
+        <!-- KPI SUMMARY BAR (STITCH BENTO PODS) -->
+        <div id="smarthubKpis" class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
+          <div class="p-4 rounded-xl bg-surface-container-low border border-slate-200/80 shadow-xs">
+            <span class="text-[11px] text-outline font-data-mono uppercase tracking-wider">${esTecnico_ ? 'Mis Órdenes Hoy/Ruta' : 'Órdenes Hoy'}</span>
+            <div class="text-2xl font-bold font-data-mono text-on-surface mt-1" id="shKpiTotal">—</div>
+          </div>
+          <div class="p-4 rounded-xl bg-surface-container-low border border-slate-200/80 shadow-xs">
+            <span class="text-[11px] text-outline font-data-mono uppercase tracking-wider">${esTecnico_ ? 'Total Histórico Mío' : 'En Atención'}</span>
+            <div class="text-2xl font-bold font-data-mono text-primary mt-1" id="shKpiAtencion">—</div>
+          </div>
+          <div class="p-4 rounded-xl bg-surface-container-low border border-slate-200/80 shadow-xs">
+            <span class="text-[11px] text-outline font-data-mono uppercase tracking-wider">Por Confirmar</span>
+            <div class="text-2xl font-bold font-data-mono text-amber-700 mt-1" id="shKpiConfirmar">—</div>
+          </div>
+          <div class="p-4 rounded-xl bg-surface-container-low border border-slate-200/80 shadow-xs">
+            <span class="text-[11px] text-outline font-data-mono uppercase tracking-wider">${esTecnico_ ? 'Puntos Desembolsados' : 'Puntos en Juego'}</span>
+            <div class="text-2xl font-bold font-data-mono text-emerald-700 mt-1" id="shKpiPuntos">—</div>
+          </div>
+        </div>
+
+        ${barraFiltroTecnicoHtml}
+
+        <!-- LISTADO OPERATIVO DE SERVICIOS -->
+        <div id="smarthubLista" class="space-y-4">
+          <div class="sh-loading-box">
+            <div class="spinner mx-auto mb-2"></div>
+            ${esTecnico_ ? 'Cargando mis órdenes de trabajo...' : 'Cargando cuadrillas y servicios en vivo...'}
+          </div>
+        </div>
+      </div>
+    `;
+
+    try {
+      if (typeof estaOffline_ === 'function' && estaOffline_()) {
+        throw new TypeError('Failed to fetch (offline)');
+      }
+      const data = await api('listarProgramacion');
+      const tickets = (data && data.tickets) || [];
+      const asignaciones = (data && data.asignaciones) || {};
+      _shCacheTickets_ = tickets;
+      _shCacheAsignaciones_ = asignaciones;
+      _shEsModoOffline_ = false;
+
+      // Persistir snapshot local para disponibilidad offline
+      if (typeof guardarSmartHubOfflineCache_ === 'function') {
+        guardarSmartHubOfflineCache_(tickets, asignaciones);
+      }
+
+      const cont = $('#smarthubLista');
+      if (!cont) return;
+
+      const programados = tickets.filter(t => t.estado === 'Programado');
+      const porConfirmar = programados.filter(t => {
+        const asig = asignaciones[t.ticket_id] || {};
+        return asig.estado_visita !== 'Confirmada';
+      });
+
+      let totalPuntos = 0;
+      if (esTecnico_) {
+        // Al técnico únicamente se le contabilizan los puntos de órdenes cerradas y auditadas
+        tickets.forEach(t => {
+          if (t.estado === 'Cerrado' || String(t.estado || '').toUpperCase() === 'CERRADO') {
+            totalPuntos += Number(t.puntos_otorgados || 0);
+          }
+        });
+      } else {
+        programados.forEach(t => { totalPuntos += Number(t.puntos_otorgados || 0); });
+      }
+
+      const elTot = $('#shKpiTotal'); if (elTot) elTot.textContent = programados.length;
+      const elAtn = $('#shKpiAtencion'); if (elAtn) elAtn.textContent = esTecnico_ ? tickets.length : programados.length;
+      const elCnf = $('#shKpiConfirmar'); if (elCnf) elCnf.textContent = porConfirmar.length;
+      const elPts = $('#shKpiPuntos'); if (elPts) elPts.textContent = totalPuntos + ' PTS';
+
+      renderizarListaSmartHub_();
+    } catch (e) {
+      console.warn('[SmartHub] Error de red o conexión:', e);
+      let datosOffline = null;
+      if (typeof recuperarSmartHubOfflineCache_ === 'function') {
+        datosOffline = recuperarSmartHubOfflineCache_();
+      }
+
+      if (datosOffline && Array.isArray(datosOffline.tickets) && datosOffline.tickets.length > 0) {
+        _shCacheTickets_ = datosOffline.tickets;
+        _shCacheAsignaciones_ = datosOffline.asignaciones || {};
+        _shEsModoOffline_ = true;
+
+        const programados = _shCacheTickets_.filter(t => t.estado === 'Programado');
+        const porConfirmar = programados.filter(t => {
+          const asig = _shCacheAsignaciones_[t.ticket_id] || {};
+          return asig.estado_visita !== 'Confirmada';
+        });
+
+        let totalPuntos = 0;
+        if (esTecnico_) {
+          _shCacheTickets_.forEach(t => {
+            if (t.estado === 'Cerrado' || String(t.estado || '').toUpperCase() === 'CERRADO') {
+              totalPuntos += Number(t.puntos_otorgados || 0);
+            }
+          });
+        } else {
+          programados.forEach(t => { totalPuntos += Number(t.puntos_otorgados || 0); });
+        }
+
+        const elTot = $('#shKpiTotal'); if (elTot) elTot.textContent = programados.length;
+        const elAtn = $('#shKpiAtencion'); if (elAtn) elAtn.textContent = esTecnico_ ? _shCacheTickets_.length : programados.length;
+        const elCnf = $('#shKpiConfirmar'); if (elCnf) elCnf.textContent = porConfirmar.length;
+        const elPts = $('#shKpiPuntos'); if (elPts) elPts.textContent = totalPuntos + ' PTS';
+
+        renderizarListaSmartHub_();
+      } else {
+        const cont = $('#smarthubLista');
+        if (cont) cont.innerHTML = `<div class="p-6 text-center text-rose-600">Error al cargar SmartHub: ${escapeHtml(e.message)}<div class="mt-2 text-xs text-slate-500">No se encontraron órdenes en caché local. Conéctate a internet para sincronizar tu agenda inicial.</div></div>`;
+      }
+    }
+  }
+
+window.abrirSmartHub = abrirSmartHub;
+window.abrirModalCerrar = abrirModalCerrar;
+window.alternarModoSmartHub_ = alternarModoSmartHub_;
+window.vistaSmartHub = vistaSmartHub;
+</script>

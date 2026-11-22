@@ -1,0 +1,1884 @@
+<!-- ===== MÓDULO CONSOLIDADO: Views_Admin_Filtros.html ===== -->
+<script>
+  /* ============================================================
+     MÓDULO DE ADMINISTRACIÓN · CATÁLOGOS MAESTROS Y CONFIGURACIÓN
+     Fase 6 - Rediseño Profesional Stitch Enterprise (Tailwind CSS)
+     - Pestañas superiores estilizadas con iconos canónicos Material Symbols
+     - Tarjeta Header profesional con estado en vivo, refresco y botón de alta
+     - Banner de integridad: Protocolo de Bajas Lógicas v3.6
+     - Barra de filtros responsiva en grid de 12 columnas con toggle iOS
+     - Grid responsivo de micro-tarjetas (1 col móvil, 2 tablet, 4 desktop)
+     - Botón de llamada click-to-copy (0 enlaces tel:) y acciones rápidas
+     - Paginación interactiva completa con selector de registros (20/50/100/250)
+     ============================================================ */
+
+  // ============================================================
+  // COPIA ESPEJO de normalizarBusqueda_() (Admin.gs) — BLOQUE A4.
+  // Utilizada también de forma global por TicketForm.js.html.
+  // ============================================================
+  function normalizarBusquedaCliente(texto) {
+    return String(texto == null ? '' : texto).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+  }
+
+  const ADMIN_CONFIG = {
+    Usuarios: { clave: 'email', campos: [['email', 'email', true], ['nombre', 'text', true], ['cedula', 'text', false], ['pin', 'password', false], ['rol', 'select', true], ['activo', 'select', true]] },
+    Clientes: { clave: 'cliente_id', campos: [['nombre_completo', 'text', true], ['numero_abonado', 'text', false], ['documento', 'text', false], ['direccion', 'text', false], ['telefono', 'text', false], ['ancho_banda', 'text', true], ['tecnologia', 'select', true], ['ip_wan', 'text', false], ['municipio', 'text', true], ['zona', 'select', true], ['latitud', 'text', false], ['longitud', 'text', false], ['nodo', 'nodo_infraestructura', false], ['fallas', 'number', false], ['telefono_respaldo', 'text', false], ['contacto_respaldo_nombre', 'text', false], ['contacto_respaldo_cargo', 'text', false], ['activo', 'select', false]] },
+    Escuelas: { clave: 'escuela_id', campos: [['sede', 'text', true], ['municipio', 'text', true], ['zona', 'select', true], ['latitud', 'text', false], ['longitud', 'text', false], ['contacto_docente', 'text', true], ['telefono', 'text', false], ['ancho_banda', 'text', true], ['codigo_dane', 'text', false], ['establecimiento', 'text', false], ['tecnologia', 'select', false], ['nodo', 'nodo_infraestructura', false], ['proveedor_red', 'select', false], ['zona_sede', 'select', false], ['fallas', 'number', false], ['telefono_respaldo', 'text', false], ['contacto_respaldo_nombre', 'text', false], ['contacto_respaldo_cargo', 'text', false], ['activo', 'select', false]] },
+    Actividades: { clave: 'actividad_id', campos: [['nombre_actividad', 'text', true], ['valor', 'number', true], ['horas', 'number', false], ['descripcion', 'text', true], ['tipo_entidad', 'select', true], ['activo', 'select', false]] },
+    Materiales: { clave: 'material_id', campos: [['nombre', 'text', true], ['tipo', 'select', true], ['referencia', 'text', true], ['marca', 'text', false], ['tecnologia', 'select', false], ['unidad', 'select', true], ['activo', 'select', false]] },
+    Infraestructura: { clave: 'infra_id', campos: [['nombre', 'text', true], ['municipio', 'text', true], ['zona', 'text', true], ['nombre_contacto', 'text', true], ['telefono_contacto', 'text', false], ['latitud', 'text', false], ['longitud', 'text', false], ['depende_de', 'nodo_infraestructura', false], ['infraestructura', 'text', false], ['contratista', 'text', false], ['tipo_sistema_energia', 'text', false], ['altura', 'text', false], ['fallas', 'number', false], ['telefono_respaldo', 'text', false], ['contacto_respaldo_nombre', 'text', false], ['contacto_respaldo_cargo', 'text', false], ['activo', 'select', false]] },
+    Tecnicos: { clave: 'tecnico_id', campos: [['cedula', 'text', false], ['nombre', 'text', true], ['email', 'email', false], ['celular', 'text', true], ['zona_cobertura', 'select', true], ['puntaje_actual', 'number', true], ['especialidad', 'select', false], ['activo', 'select', false]] }
+  };
+
+  const OPCIONES_SELECT = {
+    tecnologia: ['FTTH', 'GPON', 'RADIOENLACE', 'HFC', 'COBRE', 'SATELITAL', 'N/A'],
+    zona: ['BARBOSA', 'SAN GIL', 'BUCARAMANGA', 'PIEDECUESTA', 'FLORIDABLANCA', 'EL CARMEN DE CHUCURI', 'CIMITARRA', 'MALAGA', 'SABANA DE TORRES'],
+    zona_sede: ['BARBOSA', 'SAN GIL', 'BUCARAMANGA', 'PIEDECUESTA', 'FLORIDABLANCA', 'EL CARMEN DE CHUCURI', 'CIMITARRA', 'MALAGA', 'SABANA DE TORRES'],
+    zona_cobertura: ['BARBOSA', 'SAN GIL', 'BUCARAMANGA', 'PIEDECUESTA', 'FLORIDABLANCA', 'EL CARMEN DE CHUCURI', 'CIMITARRA', 'MALAGA', 'SABANA DE TORRES', 'TODAS'],
+    especialidad: ['FIBRA OPTICA', 'RADIOENLACE', 'SOPORTE', 'INSTALACION', 'GENERAL', 'N/A'],
+    tipo_entidad: ['CLIENTE', 'ESCUELA', 'INFRAESTRUCTURA', 'INTERNO', 'TODAS'],
+    tipo: ['EQUIPO', 'CONSUMIBLE', 'HERRAMIENTA'],
+    unidad: ['UND', 'MTS', 'KIT'],
+    proveedor_red: ['RED OCA', 'ATENEA', 'STARLINK', 'TERCERO']
+  };
+
+  let adminState = { entidad: '', pagina: 1, paginas: 1, total: 0, limite: 20, busqueda: '', zona: '', municipio: '', especifico: '', inactivos: false, registros: [], zonas: [], municipios: [], especificos: [], esRecientes: true, indice: [], indiceListo: false };
+  let adminReqSeq = 0;
+  let adminIdxReqSeq = 0;
+
+  // Placeholder dinámico del buscador por entidad (BLOQUE A5.8)
+  const PLACEHOLDER_ADMIN_BUSQUEDA = {
+    Clientes: 'Buscar por ID o nombre del cliente...',
+    Escuelas: 'Buscar por ID, sede o establecimiento...',
+    Tecnicos: 'Buscar por ID, nombre o cédula...',
+    Usuarios: 'Buscar por correo o nombre...',
+    Actividades: 'Buscar por ID o actividad...',
+    Materiales: 'Buscar por ID o material...',
+    Infraestructura: 'Buscar por ID o nodo...'
+  };
+
+  const ENTIDAD_META = {
+    Clientes: { icono: 'supervisor_account', tabIcon: 'badge', singular: 'Cliente', titulo: 'Gestión de Clientes' },
+    Escuelas: { icono: 'school', tabIcon: 'school', singular: 'Escuela', titulo: 'Gestión de Sedes Educativas' },
+    Infraestructura: { icono: 'cell_tower', tabIcon: 'cell_tower', singular: 'Infraestructura', titulo: 'Infraestructura y Nodos' },
+    Usuarios: { icono: 'manage_accounts', tabIcon: 'manage_accounts', singular: 'Usuario', titulo: 'Usuarios y Roles' },
+    Actividades: { icono: 'checklist', tabIcon: 'checklist', singular: 'Actividad', titulo: 'Catálogo de Actividades' },
+    Materiales: { icono: 'inventory_2', tabIcon: 'inventory_2', singular: 'Material', titulo: 'Inventario de Materiales' },
+    Tecnicos: { icono: 'groups', tabIcon: 'groups', singular: 'Técnico', titulo: 'Padrón de Técnicos en Campo' }
+  };
+
+  const LABELS_COLUMNAS = {
+    nombre_completo: 'Cliente / Razón Social',
+    municipio: 'Municipio',
+    tecnologia: 'Tecnología',
+    ancho_banda: 'Ancho de Banda',
+    telefono: 'Teléfono',
+    telefono_respaldo: 'Teléfono Respaldo',
+    contacto_respaldo_nombre: 'Contacto Respaldo',
+    contacto_respaldo_cargo: 'Cargo Respaldo',
+    zona: 'Zona',
+    activo: 'Estado',
+    codigo_dane: 'Cód. DANE',
+    establecimiento: 'Institución',
+    sede: 'Sede Educativa',
+    contacto_docente: 'Contacto Docente',
+    nombre: 'Nombre / Identificador',
+    nombre_actividad: 'Actividad',
+    valor: 'Puntos Otorgados',
+    horas: 'Duración (Hrs)',
+    tipo_entidad: 'Aplica a',
+    referencia: 'Referencia',
+    marca: 'Marca',
+    unidad: 'Unidad Medida',
+    infraestructura: 'Tipo Estructura',
+    contratista: 'Contratista',
+    cedula: 'Cédula',
+    celular: 'Celular',
+    zona_cobertura: 'Cobertura',
+    latitud: 'Latitud',
+    longitud: 'Longitud',
+    nombre_contacto: 'Nombre de Contacto',
+    telefono_contacto: 'Número de Contacto',
+    puntaje_actual: 'Puntos Acumulados',
+    especialidad: 'Especialidad',
+    rol: 'Rol de Sistema',
+    email: 'Correo Electrónico',
+    fallas: 'Fallas Reportadas',
+    altura: 'Altura (m)',
+    tipo_sistema_energia: 'Sistema Energía',
+    depende_de: 'Depende de / Nodo padre',
+    nodo: 'Nodo / Rebote de Conexión',
+    zona_sede: 'Zona Sede',
+    numero_abonado: 'N° Abonado',
+    documento: 'Documento / NIT',
+    direccion: 'Dirección de Servicio',
+    ip_wan: 'IP WAN',
+    proveedor_red: 'Proveedor de Red'
+  };
+
+  // Spinner profesional dentro del contenedor de tarjetas
+  function mostrarSpinnerTablaAdmin_(mostrar) {
+    const contenedor = $('#adminTableContainer');
+    if (!contenedor) return;
+    const previo = document.getElementById('adminTableLoading');
+    if (previo) previo.remove();
+    if (!mostrar) return;
+    const overlay = document.createElement('div');
+    overlay.id = 'adminTableLoading';
+    overlay.className = 'absolute inset-0 bg-white/80 dark:bg-slate-900/80 backdrop-blur-[2px] z-10 flex flex-col items-center justify-center gap-2 rounded-xl text-center min-h-[160px]';
+    overlay.innerHTML = '<div class="spinner"></div><span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Consultando registros...</span>';
+    contenedor.appendChild(overlay);
+  }
+
+  async function cargarPaginaAdmin(pagina) {
+    const seq = ++adminReqSeq;
+    const p = Math.max(1, Number(pagina) || 1);
+    const contenedor = $('#adminTableContainer');
+    if (contenedor && (!adminState.registros || !adminState.registros.length)) {
+      contenedor.innerHTML = '<div class="col-span-full text-center py-12 text-slate-400"><div class="spinner mx-auto mb-3"></div><span class="text-xs font-semibold">Consultando registros optimizados...</span></div>';
+    } else {
+      mostrarSpinnerTablaAdmin_(true);
+    }
+    try {
+      const r = await api('listarEntidadAdminPaginado', adminState.entidad, {
+        pagina: p,
+        limite: adminState.limite || 20,
+        buscar: adminState.busqueda,
+        zona: adminState.zona,
+        municipio: adminState.municipio,
+        especifico: adminState.especifico,
+        inactivos: adminState.inactivos
+      });
+      if (seq !== adminReqSeq) return;
+      adminState.registros = (r && r.registros) || [];
+      adminState.total = (r && r.total) || 0;
+      adminState.pagina = (r && r.pagina) || 1;
+      adminState.paginas = (r && r.paginas) || 1;
+      adminState.esRecientes = Boolean(r && r.esRecientes);
+      if (r && Array.isArray(r.zonas)) adminState.zonas = r.zonas;
+      if (r && Array.isArray(r.municipios)) adminState.municipios = r.municipios;
+      if (r && Array.isArray(r.especificos)) adminState.especificos = r.especificos;
+      actualizarSelectorZonas();
+      actualizarSelectorMunicipio();
+      actualizarSelectorEspecifico();
+      actualizarBadgeEstado();
+      renderizarTablaAdmin();
+    } catch (err) {
+      if (contenedor) contenedor.innerHTML = `<div class="col-span-full text-center py-10 text-rose-500 font-semibold text-xs">Error cargando datos: ${escapeHtml(err.message)}</div>`;
+    }
+  }
+
+  // Carga el índice ligero de la entidad (BLOQUE A5.2)
+  async function cargarIndiceAdmin() {
+    const seq = ++adminIdxReqSeq;
+    adminState.indice = [];
+    adminState.indiceListo = false;
+    try {
+      const idx = await api('obtenerIndiceEntidadAdmin', adminState.entidad);
+      if (seq !== adminIdxReqSeq) return;
+      adminState.indice = (idx && idx.indices) || [];
+      adminState.indiceListo = true;
+      const md = (idx && idx.metadatos) || {};
+      if (Array.isArray(md.zonas)) adminState.zonas = md.zonas;
+      if (Array.isArray(md.municipios)) adminState.municipios = md.municipios;
+      if (Array.isArray(md.especificos)) adminState.especificos = md.especificos;
+      actualizarSelectorZonas();
+      actualizarSelectorMunicipio();
+      actualizarSelectorEspecifico();
+    } catch (err) {
+      if (seq !== adminIdxReqSeq) return;
+      adminState.indiceListo = false;
+      console.error('Índice de entidad no disponible:', err);
+    }
+  }
+
+  function actualizarBadgeEstado() {
+    const badge = $('#adminBadgeEstado');
+    if (!badge) return;
+    if (adminState.esRecientes) {
+      badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800';
+      badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> ${adminState.limite || 20} registros más recientes`;
+    } else {
+      badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800';
+      const cant = adminState.total;
+      badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span> Filtro activo: ${cant} coincidencia${cant !== 1 ? 's' : ''}`;
+    }
+  }
+
+  // Pobla un select estructurado y gestiona la visibilidad de su columna envolvente y chips del drawer
+  function poblarSelectorAdmin_(sel, arr, valor, textoVacio, prefijo) {
+    if (!sel) return;
+    const wrap = sel.closest('.filter-col-wrap');
+    if (!arr || !arr.length) {
+      if (wrap) wrap.classList.add('hidden');
+      sel.innerHTML = '';
+      sincronizarChipsDrawerAdmin_(sel.id, [], valor, textoVacio);
+      return;
+    }
+    if (wrap) wrap.classList.remove('hidden');
+    let opcionesHtml = `<option value="">${escapeHtml(textoVacio)}</option>`;
+    arr.forEach(v => {
+      const selAttr = (String(v) === String(valor || '')) ? ' selected' : '';
+      opcionesHtml += `<option value="${escapeHtml(v)}"${selAttr}>${escapeHtml(prefijo || '')}${escapeHtml(v)}</option>`;
+    });
+    sel.innerHTML = opcionesHtml;
+    if (valor && sel.value !== valor) sel.value = valor;
+    sincronizarChipsDrawerAdmin_(sel.id, arr, valor, textoVacio);
+  }
+
+  function sincronizarChipsDrawerAdmin_(selId, arr, valorActual, textoVacio) {
+    let contId = '';
+    let fnClick = '';
+    let icono = 'category';
+    let dataAttr = 'data-item';
+
+    if (selId === 'adminFiltroZona') {
+      contId = '#drawerAdminZonasContainer';
+      fnClick = 'seleccionarZonaAdminDrawer_';
+      icono = 'location_on';
+      dataAttr = 'data-zona';
+    } else if (selId === 'adminFiltroMunicipio') {
+      contId = '#drawerAdminMunicipiosContainer';
+      fnClick = 'seleccionarMunicipioAdminDrawer_';
+      icono = 'location_city';
+      dataAttr = 'data-mun';
+    } else if (selId === 'adminFiltroEspecifico') {
+      contId = '#drawerAdminEspecContainer';
+      fnClick = 'seleccionarEspecAdminDrawer_';
+      icono = 'tune';
+      dataAttr = 'data-espec';
+    }
+
+    const cont = $(contId);
+    if (!cont) return;
+
+    if (!arr || !arr.length) {
+      cont.innerHTML = `<p class="text-xs text-slate-400 italic py-1">Sin opciones adicionales para este catálogo</p>`;
+      return;
+    }
+
+    const val = String(valorActual || '');
+    let html = `
+      <button type="button" ${dataAttr}="" class="chip-filter-btn ${!val ? 'active' : ''} col-span-2 w-full" onclick="${fnClick}('')">
+        <span class="material-symbols-outlined text-[16px] text-blue-600">travel_explore</span>
+        <span class="flex-1 text-left font-medium">${escapeHtml(textoVacio || 'Todos')}</span>
+      </button>
+    `;
+    arr.forEach(item => {
+      const sItem = String(item);
+      const act = (sItem === val) ? 'active' : '';
+      html += `
+        <button type="button" ${dataAttr}="${escapeHtml(sItem)}" class="chip-filter-btn ${act} w-full truncate" onclick="${fnClick}('${escapeHtml(sItem)}')">
+          <span class="material-symbols-outlined text-[15px] text-blue-500">${icono}</span>
+          <span class="truncate text-left">${escapeHtml(sItem)}</span>
+        </button>
+      `;
+    });
+    cont.innerHTML = html;
+  }
+
+  function toggleDrawerFiltrosAdmin_(abrir) {
+    const drawer = $('#drawerFiltrosAdmin');
+    const backdrop = $('#backdropFiltrosAdmin');
+    if (!drawer || !backdrop) return;
+    if (abrir) {
+      backdrop.classList.add('active');
+      drawer.classList.add('open');
+      actualizarTotalDrawerAdmin_();
+    } else {
+      drawer.classList.remove('open');
+      backdrop.classList.remove('active');
+    }
+  }
+
+  function seleccionarZonaAdminDrawer_(zona) {
+    adminState.zona = zona;
+    const sel = $('#adminFiltroZona');
+    if (sel) sel.value = zona;
+    const cont = $('#drawerAdminZonasContainer');
+    if (cont) {
+      cont.querySelectorAll('.chip-filter-btn').forEach(btn => {
+        btn.classList.toggle('active', (btn.getAttribute('data-zona') || '') === String(zona));
+      });
+    }
+    const lbl = $('#lblDrawerAdminZonaSeleccionada');
+    if (lbl) lbl.textContent = zona || 'Todas';
+    actualizarSelectorMunicipio();
+    actualizarTotalDrawerAdmin_();
+  }
+
+  function seleccionarMunicipioAdminDrawer_(mun) {
+    adminState.municipio = mun;
+    const sel = $('#adminFiltroMunicipio');
+    if (sel) sel.value = mun;
+    const cont = $('#drawerAdminMunicipiosContainer');
+    if (cont) {
+      cont.querySelectorAll('.chip-filter-btn').forEach(btn => {
+        btn.classList.toggle('active', (btn.getAttribute('data-mun') || '') === String(mun));
+      });
+    }
+    const lbl = $('#lblDrawerAdminMunSeleccionado');
+    if (lbl) lbl.textContent = mun || 'Todos';
+    actualizarTotalDrawerAdmin_();
+  }
+
+  function seleccionarEspecAdminDrawer_(espec) {
+    adminState.especifico = espec;
+    const sel = $('#adminFiltroEspecifico');
+    if (sel) sel.value = espec;
+    const cont = $('#drawerAdminEspecContainer');
+    if (cont) {
+      cont.querySelectorAll('.chip-filter-btn').forEach(btn => {
+        btn.classList.toggle('active', (btn.getAttribute('data-espec') || '') === String(espec));
+      });
+    }
+    const lbl = $('#lblDrawerAdminEspecSeleccionado');
+    if (lbl) lbl.textContent = espec || 'Todos';
+    actualizarTotalDrawerAdmin_();
+  }
+
+  function actualizarTotalDrawerAdmin_() {
+    const q = valorBusquedaAdmin_();
+    const count = contarLocalAdmin_(q);
+    const badge = $('#drawerBadgeTotalFiltradoAdmin');
+    if (badge) {
+      badge.textContent = `${count != null ? count : (adminState.total || 0)} registros`;
+    }
+  }
+
+  function actualizarBadgesFiltrosAdmin_() {
+    let activos = 0;
+    if (adminState.zona) activos++;
+    if (adminState.municipio) activos++;
+    if (adminState.especifico) activos++;
+    if (adminState.inactivos) activos++;
+
+    const badgeBtn = $('#badgeFiltrosActivosAdmin');
+    if (badgeBtn) {
+      if (activos > 0) {
+        badgeBtn.textContent = activos;
+        badgeBtn.classList.remove('hidden');
+      } else {
+        badgeBtn.classList.add('hidden');
+      }
+    }
+
+    const btnReset = $('#btnResetFiltrosAdmin');
+    if (btnReset) {
+      btnReset.classList.toggle('hidden', activos === 0 && !adminState.busqueda);
+    }
+
+    // Pills de filtros activos debajo de la barra
+    const pillsCont = $('#adminActiveFilterPillsContainer');
+    if (pillsCont) {
+      let pillsHtml = '';
+      if (adminState.zona) {
+        pillsHtml += `
+          <button type="button" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-blue-50 text-blue-800 border border-blue-200 flex items-center gap-1.5 transition-all hover:bg-blue-100" onclick="seleccionarZonaAdminDrawer_(''); dispararFiltroEstructurado_();">
+            <span class="material-symbols-outlined text-[13px] text-blue-600">location_on</span><span>${escapeHtml(adminState.zona)}</span>
+            <span class="text-blue-500 font-bold flex items-center"><span class="material-symbols-outlined text-[14px]">close</span></span>
+          </button>
+        `;
+      }
+      if (adminState.municipio) {
+        pillsHtml += `
+          <button type="button" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-blue-50 text-blue-800 border border-blue-200 flex items-center gap-1.5 transition-all hover:bg-blue-100" onclick="seleccionarMunicipioAdminDrawer_(''); dispararFiltroEstructurado_();">
+            <span class="material-symbols-outlined text-[13px] text-blue-600">location_city</span><span>${escapeHtml(adminState.municipio)}</span>
+            <span class="text-blue-500 font-bold flex items-center"><span class="material-symbols-outlined text-[14px]">close</span></span>
+          </button>
+        `;
+      }
+      if (adminState.especifico) {
+        pillsHtml += `
+          <button type="button" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-blue-50 text-blue-800 border border-blue-200 flex items-center gap-1.5 transition-all hover:bg-blue-100" onclick="seleccionarEspecAdminDrawer_(''); dispararFiltroEstructurado_();">
+            <span class="material-symbols-outlined text-[13px] text-blue-600">settings</span><span>${escapeHtml(adminState.especifico)}</span>
+            <span class="text-blue-500 font-bold flex items-center"><span class="material-symbols-outlined text-[14px]">close</span></span>
+          </button>
+        `;
+      }
+      if (adminState.inactivos) {
+        pillsHtml += `
+          <button type="button" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-rose-50 text-rose-800 border border-rose-200 flex items-center gap-1.5 transition-all hover:bg-rose-100" onclick="toggleInactivosAdmin_(false);">
+            <span class="material-symbols-outlined text-[13px] text-rose-600">block</span><span>Incluyendo inactivos</span>
+            <span class="text-rose-500 font-bold flex items-center"><span class="material-symbols-outlined text-[14px]">close</span></span>
+          </button>
+        `;
+      }
+      pillsCont.innerHTML = pillsHtml;
+    }
+  }
+
+  function resetearTodosFiltrosAdmin_() {
+    adminState.busqueda = '';
+    adminState.zona = '';
+    adminState.municipio = '';
+    adminState.especifico = '';
+    adminState.inactivos = false;
+    adminState.pagina = 1;
+
+    const inp = $('#adminBuscar'); if (inp) inp.value = '';
+    const chk = $('#adminInactivos'); if (chk) chk.checked = false;
+    const btnClr = $('#btnAdminSearchClear'); if (btnClr) btnClr.classList.add('hidden');
+
+    seleccionarZonaAdminDrawer_('');
+    seleccionarMunicipioAdminDrawer_('');
+    seleccionarEspecAdminDrawer_('');
+
+    toggleDrawerFiltrosAdmin_(false);
+    actualizarBadgesFiltrosAdmin_();
+    pintarContadorLocalAdmin_('');
+    cargarPaginaAdmin(1);
+  }
+
+  function aplicarFiltrosDesdeDrawerAdmin_() {
+    toggleDrawerFiltrosAdmin_(false);
+    adminState.busqueda = valorBusquedaAdmin_();
+    adminState.pagina = 1;
+    actualizarBadgesFiltrosAdmin_();
+    pintarContadorLocalAdmin_(valorBusquedaAdmin_());
+    cargarPaginaAdmin(1);
+  }
+
+  function toggleInactivosAdmin_(val) {
+    adminState.inactivos = !!val;
+    const chk = $('#adminInactivos');
+    if (chk) chk.checked = adminState.inactivos;
+    adminState.pagina = 1;
+    actualizarBadgesFiltrosAdmin_();
+    pintarContadorLocalAdmin_(valorBusquedaAdmin_());
+    cargarPaginaAdmin(1);
+  }
+
+  function actualizarSelectorZonas() {
+    poblarSelectorAdmin_($('#adminFiltroZona'), adminState.zonas, adminState.zona, 'Todas las Zonas', '');
+  }
+
+  function actualizarSelectorMunicipio() {
+    poblarSelectorAdmin_($('#adminFiltroMunicipio'), adminState.municipios, adminState.municipio, 'Todos los municipios', '');
+  }
+
+  function actualizarSelectorEspecifico() {
+    poblarSelectorAdmin_($('#adminFiltroEspecifico'), adminState.especificos, adminState.especifico, 'Todos los criterios', '');
+  }
+
+window.ADMIN_CONFIG = ADMIN_CONFIG;
+window.OPCIONES_SELECT = OPCIONES_SELECT;
+window.ENTIDAD_META = ENTIDAD_META;
+window.LABELS_COLUMNAS = LABELS_COLUMNAS;
+window.adminState = adminState;
+window.normalizarBusquedaCliente = normalizarBusquedaCliente;
+window.mostrarSpinnerTablaAdmin_ = mostrarSpinnerTablaAdmin_;
+window.cargarPaginaAdmin = cargarPaginaAdmin;
+window.cargarIndiceAdmin = cargarIndiceAdmin;
+window.actualizarBadgeEstado = actualizarBadgeEstado;
+window.poblarSelectorAdmin_ = poblarSelectorAdmin_;
+window.sincronizarChipsDrawerAdmin_ = sincronizarChipsDrawerAdmin_;
+window.toggleDrawerFiltrosAdmin_ = toggleDrawerFiltrosAdmin_;
+window.seleccionarZonaAdminDrawer_ = seleccionarZonaAdminDrawer_;
+window.seleccionarMunicipioAdminDrawer_ = seleccionarMunicipioAdminDrawer_;
+window.seleccionarEspecAdminDrawer_ = seleccionarEspecAdminDrawer_;
+window.actualizarTotalDrawerAdmin_ = actualizarTotalDrawerAdmin_;
+window.actualizarBadgesFiltrosAdmin_ = actualizarBadgesFiltrosAdmin_;
+window.resetearTodosFiltrosAdmin_ = resetearTodosFiltrosAdmin_;
+window.aplicarFiltrosDesdeDrawerAdmin_ = aplicarFiltrosDesdeDrawerAdmin_;
+window.toggleInactivosAdmin_ = toggleInactivosAdmin_;
+window.actualizarSelectorZonas = actualizarSelectorZonas;
+window.actualizarSelectorMunicipio = actualizarSelectorMunicipio;
+window.actualizarSelectorEspecifico = actualizarSelectorEspecifico;
+</script>
+
+<!-- ===== MÓDULO CONSOLIDADO: Views_Admin_Tabla.html ===== -->
+<script>
+/**
+ * Views_Admin_Tabla.html — Renderizado de micro-tarjetas, formato de celdas, contadores y paginación.
+ * Módulo desacoplado de Views_Admin (SRP).
+ */
+  // ---------- BLOQUE A5.3/5.6: cálculo LOCAL del conteo (0 ms, sin red) ----------
+  function valorBusquedaAdmin_() {
+    const inp = $('#adminBuscar');
+    return inp ? inp.value : (adminState.busqueda || '');
+  }
+
+  function indiceCoincide_(it, q) {
+    if (q && String(it.t == null ? '' : it.t).indexOf(q) < 0) return false;
+    if (!adminState.inactivos && Number(it.e) !== 1) return false;
+    if (adminState.zona && String(it.z == null ? '' : it.z).toUpperCase() !== String(adminState.zona).toUpperCase()) return false;
+    if (adminState.municipio && String(it.m == null ? '' : it.m).toUpperCase() !== String(adminState.municipio).toUpperCase()) return false;
+    if (adminState.especifico && String(it.f == null ? '' : it.f).toUpperCase() !== String(adminState.especifico).toUpperCase()) return false;
+    return true;
+  }
+
+  function contarLocalAdmin_(texto) {
+    if (!adminState.indiceListo) return null;
+    const q = normalizarBusquedaCliente(texto);
+    if (!q) return null;
+    const idx = adminState.indice || [];
+    let n = 0;
+    for (let k = 0; k < idx.length; k++) if (indiceCoincide_(idx[k], q)) n++;
+    return n;
+  }
+
+  // Badge en vivo debajo del input + sincronización inmediata con el pill del header
+  function pintarContadorLocalAdmin_(texto) {
+    const live = $('#adminLiveBadge');
+    const hayTexto = normalizarBusquedaCliente(texto).length > 0;
+    const n = contarLocalAdmin_(texto);
+    if (n === null) {
+      if (live) { live.classList.add('hidden'); live.innerHTML = ''; }
+      if (!hayTexto) actualizarBadgeEstado();
+      return;
+    }
+    const txt = `${n} coincidencia${n !== 1 ? 's' : ''}`;
+    if (live) {
+      live.classList.remove('hidden');
+      live.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-primary inline-block"></span> <span>${txt} en base de datos</span>`;
+    }
+    const badge = $('#adminBadgeEstado');
+    if (badge && hayTexto) {
+      badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800';
+      badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span> ${txt}`;
+    }
+  }
+
+  function formatearCeldaAdmin(campo, valor) {
+    if (valor === undefined || valor === null || valor === '') return '<span class="text-slate-400">—</span>';
+    const str = String(valor);
+    if (campo === 'activo') {
+      const esSi = str.toUpperCase() === 'SI';
+      return esSi
+        ? '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200"><span class="w-1 h-1 rounded-full bg-emerald-500"></span> Activo</span>'
+        : '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-rose-50 text-rose-700 border border-rose-200"><span class="w-1 h-1 rounded-full bg-rose-500"></span> Inactivo</span>';
+    }
+    if (campo === 'ancho_banda') {
+      return `<span class="font-semibold text-slate-700 dark:text-slate-200">${escapeHtml(str)} Mbps</span>`;
+    }
+    if (campo === 'zona' || campo === 'zona_sede' || campo === 'zona_cobertura') {
+      return `<span class="inline-flex items-center gap-0.5 text-slate-800 dark:text-slate-200 font-medium"><span class="material-symbols-outlined text-red-500 text-xs">location_on</span>${escapeHtml(str)}</span>`;
+    }
+    if (campo === 'telefono' || campo === 'celular' || campo === 'telefono_contacto' || campo === 'telefono_respaldo') {
+      const telLimpio = String(str).trim().replace(/[^0-9 +()\-]/g, '');
+      if (!telLimpio) return '<span class="text-slate-400">—</span>';
+      return `<button type="button" class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-50 hover:bg-blue-100 text-primary font-mono text-[11px] font-medium border border-blue-200/50 transition-colors" onclick="copiarTelefono_(event, '${escapeHtml(telLimpio.replace(/'/g, "\\'"))}')" title="Click para copiar número"><span class="material-symbols-outlined text-xs">call</span>${escapeHtml(str)}</button>`;
+    }
+    if (campo === 'nombre_completo' || campo === 'nombre' || campo === 'sede') {
+      return `<strong class="text-slate-900 dark:text-white font-bold">${escapeHtml(str)}</strong>`;
+    }
+    if (campo === 'puntaje_actual' || campo === 'valor' || campo === 'horas') {
+      return `<span class="font-mono font-semibold text-slate-800 dark:text-slate-200">${escapeHtml(str)}</span>`;
+    }
+    return escapeHtml(str);
+  }
+
+  function generarPildorasPaginacionAdmin_(paginaActual, totalPaginas) {
+    const p = Number(paginaActual) || 1;
+    const tot = Number(totalPaginas) || 1;
+    if (tot <= 1) {
+      return `<button type="button" class="px-2.5 py-1 rounded bg-primary text-white font-medium shadow-xs text-xs">1</button>`;
+    }
+    const pags = [];
+    if (tot <= 5) {
+      for (let i = 1; i <= tot; i++) pags.push(i);
+    } else {
+      pags.push(1);
+      let inicio = Math.max(2, p - 1);
+      let fin = Math.min(tot - 1, p + 1);
+      if (p <= 3) { inicio = 2; fin = 4; }
+      else if (p >= tot - 2) { inicio = tot - 3; fin = tot - 1; }
+      if (inicio > 2) pags.push('...');
+      for (let i = inicio; i <= fin; i++) pags.push(i);
+      if (fin < tot - 1) pags.push('...');
+      pags.push(tot);
+    }
+
+    return pags.map(item => {
+      if (item === '...') {
+        return `<span class="px-1.5 py-1 text-slate-400 text-xs">...</span>`;
+      }
+      const esActivo = item === p;
+      if (esActivo) {
+        return `<button type="button" class="px-2.5 py-1 rounded bg-primary text-white font-semibold shadow-xs text-xs">${item}</button>`;
+      }
+      return `<button type="button" class="px-2.5 py-1 rounded border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors text-xs" onclick="cargarPaginaAdmin(${item})">${item}</button>`;
+    }).join('');
+  }
+
+  function renderizarTablaAdmin() {
+    const { entidad } = adminState;
+    const cfg = ADMIN_CONFIG[entidad];
+    if (!cfg || !$('#adminTableContainer')) return;
+    const clave = cfg.clave;
+    const combinarCoordenadas = (entidad === 'Clientes' || entidad === 'Escuelas' || entidad === 'Infraestructura');
+    const camposVisibles = cfg.campos.filter(c => c[2] && (!combinarCoordenadas || (c[0] !== 'latitud' && c[0] !== 'longitud')));
+    const meta = ENTIDAD_META[entidad] || { singular: entidad.slice(0, -1) };
+
+    const visibles = Array.isArray(adminState.registros) ? adminState.registros : [];
+
+    const cards = visibles.map(r => {
+      const jsonStr = encodeURIComponent(JSON.stringify(r)).replace(/'/g, '%27');
+      const campoNombre = camposVisibles.length > 0 ? camposVisibles[0][0] : 'nombre';
+      const nombre = escapeHtml(String(r[campoNombre] || r[clave] || ''));
+      const id = escapeHtml(String(r[clave] || ''));
+      const activo = String(r.activo).toUpperCase() === 'SI';
+
+      // Filas de detalle en el cuerpo de la tarjeta
+      const detalles = camposVisibles.slice(1).map(c => {
+        const valRaw = r[c[0]];
+        const label = escapeHtml(LABELS_COLUMNAS[c[0]] || c[0]);
+
+        if (c[0] === 'zona' || c[0] === 'zona_sede' || c[0] === 'zona_cobertura') {
+          const zonaVal = String(valRaw || '—');
+          return `
+            <div class="flex items-start justify-between text-slate-500 dark:text-slate-400 pt-0.5">
+              <span class="uppercase tracking-wider text-[10px] font-medium">${label}</span>
+              <span class="font-medium text-slate-800 dark:text-slate-200 text-right flex items-center gap-0.5 max-w-[140px] truncate">
+                <span class="material-symbols-outlined text-red-500 text-xs flex-shrink-0">location_on</span>
+                <span class="truncate" title="${escapeHtml(zonaVal)}">${escapeHtml(zonaVal)}</span>
+              </span>
+            </div>
+          `;
+        }
+
+        if (c[0] === 'ancho_banda') {
+          return `
+            <div class="flex items-center justify-between text-slate-500 dark:text-slate-400">
+              <span class="uppercase tracking-wider text-[10px] font-medium">${label}</span>
+              <span class="font-semibold text-slate-700 dark:text-slate-200">${escapeHtml(String(valRaw || '—'))} Mbps</span>
+            </div>
+          `;
+        }
+
+        if (c[0] === 'tecnologia') {
+          return `
+            <div class="flex items-center justify-between text-slate-500 dark:text-slate-400">
+              <span class="uppercase tracking-wider text-[10px] font-medium">${label}</span>
+              <span class="font-mono text-slate-700 dark:text-slate-200">${escapeHtml(String(valRaw || '—'))}</span>
+            </div>
+          `;
+        }
+
+        if (c[0] === 'municipio') {
+          return `
+            <div class="flex items-center justify-between text-slate-500 dark:text-slate-400">
+              <span class="uppercase tracking-wider text-[10px] font-medium">${label}</span>
+              <span class="font-semibold text-slate-700 dark:text-slate-200">${escapeHtml(String(valRaw || '—'))}</span>
+            </div>
+          `;
+        }
+
+        if (c[0] === 'puntaje_actual' || c[0] === 'valor' || c[0] === 'horas') {
+          return `
+            <div class="flex items-center justify-between text-slate-500 dark:text-slate-400">
+              <span class="uppercase tracking-wider text-[10px] font-medium">${label}</span>
+              <span class="font-mono font-semibold text-slate-800 dark:text-slate-200">${escapeHtml(String(valRaw || '0'))}</span>
+            </div>
+          `;
+        }
+
+        return `
+          <div class="flex items-center justify-between text-slate-500 dark:text-slate-400">
+            <span class="uppercase tracking-wider text-[10px] font-medium">${label}</span>
+            <span class="font-semibold text-slate-700 dark:text-slate-200 truncate max-w-[150px]" title="${escapeHtml(String(valRaw || ''))}">${escapeHtml(String(valRaw || '—'))}</span>
+          </div>
+        `;
+      }).join('');
+
+      // Fila de coordenadas con enlace directo a Google Maps
+      let coordHtml = '';
+      if (combinarCoordenadas) {
+        const lat = String(r.latitud == null ? '' : r.latitud).trim();
+        const lng = String(r.longitud == null ? '' : r.longitud).trim();
+        if (lat && lng) {
+          const urlMaps = 'https' + '://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(lat) + ',' + encodeURIComponent(lng);
+          coordHtml = `
+            <div class="flex items-center justify-between text-slate-500 dark:text-slate-400">
+              <span class="uppercase tracking-wider text-[10px] font-medium">Coordenadas</span>
+              <a href="${urlMaps}" target="_blank" rel="noopener noreferrer" class="font-mono text-[10px] text-blue-600 hover:text-blue-800 dark:text-blue-400 flex items-center gap-0.5 hover:underline" title="Ver en Google Maps">
+                <span>${escapeHtml(lat)}, ${escapeHtml(lng)}</span>
+                <span class="material-symbols-outlined text-[11px]">open_in_new</span>
+              </a>
+            </div>
+          `;
+        } else if (lat || lng) {
+          coordHtml = `
+            <div class="flex items-center justify-between text-slate-500 dark:text-slate-400">
+              <span class="uppercase tracking-wider text-[10px] font-medium">Coordenadas</span>
+              <span class="font-mono text-[10px] text-slate-600 dark:text-slate-400">${escapeHtml(lat || lng)}</span>
+            </div>
+          `;
+        }
+      }
+
+      // Teléfono saneado y botón de contacto click-to-copy (un solo número limpio)
+      const sanearTel = window.sanearTelefonoUnico_ || (v => String(v || '').trim());
+      const tel = sanearTel(r.telefono || r.telefono_contacto || r.celular);
+      const telResp = sanearTel(r.telefono_respaldo);
+
+      let telBtnHtml = '';
+      if (tel) {
+        telBtnHtml = `
+          <button type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/60 dark:hover:bg-blue-900/60 text-primary dark:text-blue-300 font-mono text-[11px] font-medium border border-blue-200/50 dark:border-blue-800/50 transition-colors" onclick="copiarTelefono_(event, '${escapeHtml(tel.replace(/'/g, "\\'"))}')" title="Click para copiar teléfono">
+            <span class="material-symbols-outlined text-xs">call</span>
+            <span>${escapeHtml(tel)}</span>
+          </button>
+        `;
+      } else if (telResp) {
+        telBtnHtml = `
+          <button type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/60 dark:hover:bg-blue-900/60 text-primary dark:text-blue-300 font-mono text-[11px] font-medium border border-blue-200/50 dark:border-blue-800/50 transition-colors" onclick="copiarTelefono_(event, '${escapeHtml(telResp.replace(/'/g, "\\'"))}')" title="Click para copiar respaldo">
+            <span class="material-symbols-outlined text-xs">call</span>
+            <span>${escapeHtml(telResp)}</span>
+          </button>
+        `;
+      } else {
+        telBtnHtml = `<span class="font-mono text-[10px] text-slate-400 select-none">${id}</span>`;
+      }
+
+      // Botones de acción rápida
+      const actionBtnsHtml = `
+        <div class="flex items-center gap-1">
+          <button type="button" class="p-1 rounded text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" title="Ver detalles" onclick='verModalAdmin("${entidad}", "${jsonStr}")'>
+            <span class="material-symbols-outlined text-sm">visibility</span>
+          </button>
+          <button type="button" class="p-1 rounded text-amber-500 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors" title="Editar" onclick='abrirModalEntidad("${entidad}", "${jsonStr}")'>
+            <span class="material-symbols-outlined text-sm">edit</span>
+          </button>
+          ${activo ? `
+          <button type="button" class="p-1 rounded text-rose-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors" title="Baja Lógica" onclick='bajaAdmin("${entidad}", "${String(r[clave]).replace(/"/g, '&quot;')}")'>
+            <span class="material-symbols-outlined text-sm">delete</span>
+          </button>` : `
+          <button type="button" class="p-1 rounded text-emerald-500 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors" title="Reactivar registro" onclick='activarAdmin("${entidad}", "${String(r[clave]).replace(/"/g, '&quot;')}")'>
+            <span class="material-symbols-outlined text-sm">restore_from_trash</span>
+          </button>`}
+        </div>
+      `;
+
+      return `
+        <div class="bg-white dark:bg-slate-900 border ${activo ? 'border-slate-200 dark:border-slate-800' : 'border-rose-200 dark:border-rose-900/50 opacity-80'} rounded-xl p-4 shadow-subtle hover:border-blue-400/60 dark:hover:border-blue-500/50 hover:shadow-md transition-all flex flex-col justify-between group">
+          <div>
+            <div class="flex items-start justify-between gap-2 mb-2 pb-2 border-b border-slate-100 dark:border-slate-800/80">
+              <div class="overflow-hidden">
+                <h3 class="text-xs font-bold uppercase tracking-tight text-slate-900 dark:text-white truncate" title="${nombre}">
+                  ${nombre}
+                </h3>
+                <span class="font-mono text-[11px] font-semibold text-slate-400 dark:text-slate-500">${id}</span>
+              </div>
+              <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium ${activo ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60' : 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60'} flex-shrink-0">
+                <span class="w-1 h-1 rounded-full ${activo ? 'bg-emerald-500' : 'bg-rose-500'}"></span> ${activo ? 'Activo' : 'Inactivo'}
+              </span>
+            </div>
+            <div class="space-y-1.5 text-[11px] my-3">
+              ${detalles}
+              ${coordHtml}
+            </div>
+          </div>
+          <div class="pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-2">
+            ${telBtnHtml}
+            ${actionBtnsHtml}
+          </div>
+        </div>
+      `;
+    }).join('') || `
+      <div class="col-span-full text-center py-12 px-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-subtle">
+        <div class="w-12 h-12 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-400 mx-auto flex items-center justify-center mb-3">
+          <span class="material-symbols-outlined text-2xl">search_off</span>
+        </div>
+        <h4 class="text-sm font-bold text-slate-800 dark:text-slate-200 mb-1">Sin registros coincidentes</h4>
+        <p class="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">No se encontraron resultados con los filtros actuales. Modifica la búsqueda o restablece los filtros.</p>
+        ${!adminState.esRecientes ? `<button type="button" class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-blue-50 text-primary border border-blue-200 hover:bg-blue-100 transition-colors" onclick="restablecerFiltrosAdmin_()"><span class="material-symbols-outlined text-sm">restart_alt</span> Restablecer filtros</button>` : ''}
+      </div>
+    `;
+
+    $('#adminTableContainer').innerHTML = `<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">${cards}</div>`;
+
+    // Footer de Paginación interactiva
+    const lim = Number(adminState.limite) || 20;
+    const p = Number(adminState.pagina) || 1;
+    const totPags = Number(adminState.paginas) || 1;
+    const totalRegs = Number(adminState.total) || 0;
+    const desde = totalRegs > 0 ? (p - 1) * lim + 1 : 0;
+    const hasta = Math.min(p * lim, totalRegs);
+    const esPrimero = p <= 1;
+    const esUltimo = p >= totPags;
+
+    $('#adminPagination').innerHTML = `
+      <div class="flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400 pt-3 pb-8">
+        <div class="flex items-center gap-3 font-mono text-[11px] flex-wrap">
+          <span>Mostrando <strong class="text-slate-800 dark:text-slate-200">${desde} a ${hasta}</strong> de <strong class="text-primary font-bold">${totalRegs}</strong> ${escapeHtml(meta.singular.toLowerCase())}s registrados</span>
+          <span class="text-slate-300 dark:text-slate-700">|</span>
+          <label class="inline-flex items-center gap-1.5 font-sans font-medium text-slate-600 dark:text-slate-400">
+            <span>Ver:</span>
+            <select id="adminPageSizeSelect" class="py-0.5 px-2 text-xs font-mono font-semibold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded text-primary focus:ring-1 focus:ring-primary cursor-pointer">
+              <option value="20" ${lim === 20 ? 'selected' : ''}>20</option>
+              <option value="50" ${lim === 50 ? 'selected' : ''}>50</option>
+              <option value="100" ${lim === 100 ? 'selected' : ''}>100</option>
+              <option value="250" ${lim === 250 ? 'selected' : ''}>250</option>
+            </select>
+            <span>por pág.</span>
+          </label>
+        </div>
+        <div class="flex items-center gap-1 font-medium flex-wrap">
+          <button type="button" id="btnAdminPrev" class="px-2.5 py-1 rounded border border-slate-200 dark:border-slate-800 ${esPrimero ? 'text-slate-300 dark:text-slate-600 cursor-not-allowed opacity-60' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors'}" ${esPrimero ? 'disabled' : ''}>Anterior</button>
+          ${generarPildorasPaginacionAdmin_(p, totPags)}
+          <button type="button" id="btnAdminNext" class="px-2.5 py-1 rounded border border-slate-200 dark:border-slate-800 ${esUltimo ? 'text-slate-300 dark:text-slate-600 cursor-not-allowed opacity-60' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors'}" ${esUltimo ? 'disabled' : ''}>Siguiente</button>
+          ${!adminState.esRecientes ? `<button type="button" id="btnRestaurarRecientes" class="ml-2 px-2.5 py-1 rounded border border-blue-200 bg-blue-50 text-primary hover:bg-blue-100 font-sans text-xs inline-flex items-center gap-1" title="Limpiar filtros y volver a recientes"><span class="material-symbols-outlined text-xs">restart_alt</span> Limpiar</button>` : ''}
+        </div>
+      </div>
+    `;
+
+    const selSize = $('#adminPageSizeSelect');
+    if (selSize) {
+      selSize.onchange = (e) => {
+        adminState.limite = Number(e.target.value) || 20;
+        adminState.pagina = 1;
+        cargarPaginaAdmin(1);
+      };
+    }
+    const btnPrev = $('#btnAdminPrev');
+    if (btnPrev && !esPrimero) {
+      btnPrev.onclick = () => { adminState.pagina = p - 1; cargarPaginaAdmin(p - 1); };
+    }
+    const btnNext = $('#btnAdminNext');
+    if (btnNext && !esUltimo) {
+      btnNext.onclick = () => { adminState.pagina = p + 1; cargarPaginaAdmin(p + 1); };
+    }
+    const btnRestaurar = $('#btnRestaurarRecientes');
+    if (btnRestaurar) {
+      btnRestaurar.onclick = restablecerFiltrosAdmin_;
+    }
+  }
+
+  function restablecerFiltrosAdmin_() {
+    adminState.busqueda = '';
+    adminState.zona = '';
+    adminState.municipio = '';
+    adminState.especifico = '';
+    adminState.pagina = 1;
+    const inp = $('#adminBuscar'); if (inp) inp.value = '';
+    const sz = $('#adminFiltroZona'); if (sz) sz.value = '';
+    const sm = $('#adminFiltroMunicipio'); if (sm) sm.value = '';
+    const se = $('#adminFiltroEspecifico'); if (se) se.value = '';
+    const bc = $('#btnAdminSearchClear'); if (bc) bc.classList.add('hidden');
+    pintarContadorLocalAdmin_('');
+    cargarPaginaAdmin(1);
+  }
+window.valorBusquedaAdmin_ = valorBusquedaAdmin_;
+window.indiceCoincide_ = indiceCoincide_;
+window.contarLocalAdmin_ = contarLocalAdmin_;
+window.pintarContadorLocalAdmin_ = pintarContadorLocalAdmin_;
+window.formatearCeldaAdmin = formatearCeldaAdmin;
+window.generarPildorasPaginacionAdmin_ = generarPildorasPaginacionAdmin_;
+window.renderizarTablaAdmin = renderizarTablaAdmin;
+window.restablecerFiltrosAdmin_ = restablecerFiltrosAdmin_;
+</script>
+
+<!-- ===== MÓDULO CONSOLIDADO: Views_Admin_Vistas.html ===== -->
+<script>
+/**
+ * Views_Admin_Vistas.html — Shell de navegación, vista directa, vista por sección y modal de detalle.
+ * Módulo desacoplado de Views_Admin (SRP).
+ */
+  function verModalAdmin(entidad, jsonStr) {
+    const r = JSON.parse(decodeURIComponent(jsonStr));
+    const cfg = ADMIN_CONFIG[entidad];
+    const meta = ENTIDAD_META[entidad] || { icono: 'badge', singular: entidad.slice(0, -1) };
+
+    let htmlCampos = `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs font-sans">`;
+    htmlCampos += `<div class="sm:col-span-2 bg-blue-50/70 border border-blue-200 p-3 rounded-xl flex items-center justify-between">
+      <div>
+        <span class="text-slate-500 text-[10.5px] font-bold uppercase tracking-wider block">Identificador Clave (${escapeHtml(cfg.clave)})</span>
+        <strong class="font-mono text-blue-900 text-sm sm:text-base">${escapeHtml(String(r[cfg.clave] || ''))}</strong>
+      </div>
+      <span class="material-symbols-outlined text-blue-600 text-2xl">key</span>
+    </div>`;
+
+    cfg.campos.forEach(c => {
+      const etiqueta = LABELS_COLUMNAS[c[0]] || c[0];
+      const val = formatearCeldaAdmin(c[0], r[c[0]]);
+      htmlCampos += `<div class="bg-white border border-slate-200 p-2.5 rounded-xl shadow-2xs">
+        <span class="text-slate-400 text-[10px] font-bold uppercase tracking-wider block">${escapeHtml(etiqueta)}</span>
+        <div class="mt-1 font-semibold text-slate-800 truncate">${val}</div>
+      </div>`;
+    });
+    htmlCampos += `</div>`;
+
+    Swal.fire({
+      showConfirmButton: false,
+      showCloseButton: false,
+      padding: 0,
+      customClass: { popup: 'fk-modal-bento' },
+      width: Math.min(680, window.innerWidth * 0.94),
+      html: `
+        <div class="flex flex-col text-left font-sans select-none overflow-hidden rounded-2xl">
+          <!-- Topbar Boutique -->
+          <div class="fk-bento-topbar flex items-center justify-between p-3.5 px-4 sm:px-5 bg-white border-b border-slate-200 sticky top-0 z-10">
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 border border-blue-200 flex items-center justify-center shadow-2xs shrink-0">
+                <span class="material-symbols-outlined text-[20px]">${meta.icono || 'badge'}</span>
+              </div>
+              <div>
+                <h3 class="text-sm font-bold text-slate-900 leading-tight">Detalle de ${escapeHtml(meta.singular)}</h3>
+                <p class="text-[11px] font-mono text-slate-500 leading-tight">Catálogo Administrativo · Registro Inmutable</p>
+              </div>
+            </div>
+            <button type="button" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer" onclick="Swal.close()" title="Cerrar">
+              <span class="material-symbols-outlined text-[20px]">close</span>
+            </button>
+          </div>
+
+          <!-- Body -->
+          <div class="p-4 sm:p-5 bg-slate-50/50 max-h-[70vh] overflow-y-auto">
+            ${htmlCampos}
+          </div>
+
+          <!-- Footer -->
+          <div class="fk-bento-footer flex items-center justify-end p-3 px-4 sm:px-5 bg-white border-t border-slate-200">
+            <button type="button" class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 transition-all cursor-pointer" onclick="Swal.close()">
+              Cerrar Detalle
+            </button>
+          </div>
+        </div>
+      `
+    });
+  }
+
+  async function vistaAdminDirecta(entidad) {
+    const vc = $('#viewContainer');
+    if (vc) vc.innerHTML = `<div id="adminContent"></div>`;
+    await vistaAdminSeccion(entidad);
+  }
+
+  async function vistaAdminSeccion(entidad) {
+    if (entidad === 'Tickets') return vistaAdminTickets();
+    let cont = $('#adminContent');
+    if (!cont) {
+      const vc = $('#viewContainer');
+      if (vc) {
+        vc.innerHTML = `<div id="adminContent"></div>`;
+        cont = $('#adminContent');
+      }
+    }
+    if (!cont) return;
+
+    adminState.entidad = entidad;
+    adminState.busqueda = '';
+    adminState.inactivos = false;
+    adminState.pagina = 1;
+    adminState.zona = '';
+    adminState.municipio = '';
+    adminState.especifico = '';
+    adminState.indice = [];
+    adminState.indiceListo = false;
+    adminState.zonas = [];
+    adminState.municipios = [];
+    adminState.especificos = [];
+
+    const rolActual = (typeof estado !== 'undefined' && estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol) || '';
+    const tabsPermitidasPorRol = {
+      'ADMIN': ['Clientes', 'Escuelas', 'Infraestructura', 'Actividades', 'Materiales', 'Tecnicos', 'Usuarios'],
+      'JEFE_SOPORTE': ['Clientes', 'Escuelas', 'Infraestructura', 'Actividades', 'Materiales', 'Tecnicos'],
+      'JEFE_NOC': ['Clientes', 'Escuelas', 'Infraestructura', 'Actividades', 'Materiales', 'Tecnicos'],
+      'PROGRAMACION': ['Clientes', 'Escuelas', 'Infraestructura', 'Actividades', 'Materiales', 'Tecnicos'],
+      'NOC': ['Clientes', 'Escuelas', 'Infraestructura', 'Materiales'],
+      'SOPORTE': ['Clientes', 'Escuelas', 'Materiales']
+    };
+    const permitidas = tabsPermitidasPorRol[rolActual] || ['Clientes'];
+    if (!permitidas.includes(entidad)) {
+      const def = ['NOC', 'JEFE_NOC'].includes(rolActual) ? 'Infraestructura' : permitidas[0];
+      return vistaAdminSeccion(def);
+    }
+
+    const tabs = [
+      { id: 'Clientes', label: 'Clientes', icono: 'badge' },
+      { id: 'Escuelas', label: 'Escuelas', icono: 'school' },
+      { id: 'Infraestructura', label: 'Infraestructura', icono: 'cell_tower' },
+      { id: 'Actividades', label: 'Actividades', icono: 'checklist' },
+      { id: 'Materiales', label: 'Materiales', icono: 'inventory_2' },
+      { id: 'Tecnicos', label: 'Técnicos', icono: 'groups' },
+      { id: 'Usuarios', label: 'Usuarios', icono: 'manage_accounts' }
+    ];
+
+    const meta = ENTIDAD_META[entidad] || { icono: 'dataset', tabIcon: 'dataset', singular: entidad.slice(0, -1), titulo: 'Gestión de ' + entidad };
+
+    const tabsHtml = `
+      <div class="flex flex-wrap items-center gap-1.5 pb-1 text-xs select-none mb-4">
+        ${tabs.map(t => {
+          const habilitada = permitidas.includes(t.id);
+          const esActivo = t.id === entidad;
+          if (!habilitada) {
+            return `
+              <button type="button" disabled class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md font-medium text-slate-400 bg-slate-100 border border-slate-200/80 whitespace-nowrap cursor-not-allowed opacity-60" title="Catálogo restringido para el rol ${escapeHtml(rolActual)} (requiere rol superior)">
+                <span class="material-symbols-outlined text-slate-400 text-sm">lock</span>
+                <span>${t.label}</span>
+              </button>
+            `;
+          }
+          if (esActivo) {
+            return `
+              <button type="button" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-md font-semibold bg-primary text-white shadow-sm shadow-blue-500/20 whitespace-nowrap" onclick="vistaAdminSeccion('${t.id}')">
+                <span class="material-symbols-outlined text-base">${t.icono}</span>
+                <span>${t.label}</span>
+              </button>
+            `;
+          }
+          return `
+            <button type="button" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-md font-medium text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 shadow-2xs whitespace-nowrap transition-colors" onclick="vistaAdminSeccion('${t.id}')">
+              <span class="material-symbols-outlined text-slate-400 text-base">${t.icono}</span>
+              <span>${t.label}</span>
+            </button>
+          `;
+        }).join('')}
+      </div>
+    `;
+
+    cont.innerHTML = `
+      <!-- 7 PESTAÑAS CANÓNICAS CON ESTILO PRO -->
+      ${tabsHtml}
+
+      <!-- TARJETA HEADER HERO & FILTROS AVANZADOS -->
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-subtle space-y-4 mb-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-lg bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800/80 flex items-center justify-center text-primary">
+              <span class="material-symbols-outlined text-2xl">${meta.icono}</span>
+            </div>
+            <div>
+              <div class="flex items-center gap-2.5">
+                <h1 class="text-lg font-bold text-slate-900 dark:text-white tracking-tight">${escapeHtml(meta.titulo)}</h1>
+                <span id="adminBadgeEstado" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                  ${adminState.limite || 20} registros más recientes
+                </span>
+              </div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/80 transition-colors shadow-2xs" onclick="vistaAdminSeccion('${entidad}')" title="Refrescar catálogo">
+              <span class="material-symbols-outlined text-base">refresh</span>
+              <span>Refrescar</span>
+            </button>
+            <button type="button" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-primary text-white hover:bg-primary-hover shadow-sm shadow-blue-500/20 transition-all" id="btnCrearAdmin">
+              <span class="material-symbols-outlined text-base">add</span>
+              <span>Crear ${escapeHtml(meta.singular)}</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- PROTOCOLO DE BAJAS LÓGICAS V3.6 BANNER -->
+        <div class="flex items-center gap-2.5 px-3.5 py-2 rounded-lg bg-blue-50/70 dark:bg-blue-950/40 border border-blue-200/70 dark:border-blue-800/40 text-blue-900 dark:text-blue-200 text-xs">
+          <span class="material-symbols-outlined text-primary text-lg flex-shrink-0">verified_user</span>
+          <div class="leading-relaxed">
+            <strong class="font-semibold text-primary dark:text-blue-400">Protocolo de Bajas Lógicas v3.6:</strong>
+            <span class="text-slate-600 dark:text-slate-300">Registros protegidos con trazabilidad criptográfica y auditoría inmutable en <code class="font-mono text-[11px] bg-blue-100/70 dark:bg-blue-900/60 text-blue-800 dark:text-blue-200 px-1 py-0.5 rounded">Registro_Cambios</code>.</span>
+          </div>
+        </div>
+
+        <!-- 3. BARRA BOUTIQUE DE FILTROS DE CATÁLOGO & CRUD -->
+        <section class="w-full bg-white rounded-2xl border border-slate-200/80 shadow-[0_4px_20px_-4px_rgba(15,23,42,0.04)] p-3.5 sm:p-4 mb-4">
+          <!-- Fila Superior: Buscador amplio + Toggle Inactivos + Botón Filtros Minimalista -->
+          <div class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 sm:gap-4">
+            <!-- Buscador Amplio con Icono Sutil y Atajo ⌘K -->
+            <div class="relative flex-1 group">
+              <span class="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-blue-600 transition-colors text-[20px] pointer-events-none">
+                search
+              </span>
+              <input class="w-full h-11 pl-11 pr-24 bg-slate-50/70 border border-slate-200/70 rounded-xl text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-100 transition-all font-normal outline-none no-mayus" 
+                     id="adminBuscar" 
+                     placeholder="${escapeHtml(PLACEHOLDER_ADMIN_BUSQUEDA[entidad] || 'Buscar en toda la base de datos...')}" 
+                     value="${escapeHtml(adminState.busqueda)}" 
+                     type="text"/>
+              <div class="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
+                <button type="button" id="btnAdminSearchClear" class="text-slate-400 hover:text-slate-600 w-5 h-5 rounded-full hover:bg-slate-200/60 flex items-center justify-center text-xs hidden cursor-pointer font-bold transition-colors" title="Limpiar búsqueda"><span class="material-symbols-outlined text-[13px]">close</span></button>
+                <kbd class="hidden sm:inline-block px-1.5 py-0.5 rounded-md bg-white border border-slate-200 text-slate-400 font-mono text-[10px] shadow-xs pointer-events-none">
+                  ⌘K
+                </kbd>
+              </div>
+              <div id="adminLiveBadge" class="hidden text-[11px] font-medium text-primary mt-1.5 flex items-center gap-1.5"></div>
+            </div>
+
+            <!-- Acciones Derecha: Toggle Inactivos y Botón Filtros Minimalista -->
+            <div class="flex items-center gap-2.5 shrink-0 justify-between sm:justify-end">
+              <!-- Switch Inactivos Boutique -->
+              <label class="h-11 px-3 sm:px-4 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/70 flex items-center gap-2 cursor-pointer transition-all select-none text-xs font-medium text-slate-700" title="Activa para consultar también registros dados de baja">
+                <input class="sr-only peer" type="checkbox" id="adminInactivos" ${adminState.inactivos ? 'checked' : ''} onchange="toggleInactivosAdmin_(this.checked)"/>
+                <div class="w-7 h-4 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-blue-600 relative"></div>
+                <span class="hidden sm:inline">Mostrar inactivos</span>
+                <span class="sm:hidden">Inactivos</span>
+              </label>
+
+              <!-- Botón Filtros Minimalista con Badge Circular -->
+              <button type="button" class="h-11 px-4 sm:px-4.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium flex items-center gap-2.5 transition-all shadow-sm active:scale-[0.98] cursor-pointer" id="btnAbrirFiltrosAdmin" onclick="toggleDrawerFiltrosAdmin_(true)">
+                <span class="material-symbols-outlined text-[18px] text-slate-200">tune</span>
+                <span class="tracking-tight font-medium">Filtros</span>
+                <span id="badgeFiltrosActivosAdmin" class="hidden min-w-[20px] h-5 px-1.5 rounded-full bg-blue-500 text-white font-mono text-[11px] flex items-center justify-center font-semibold">
+                  0
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Fila Inferior: Filtros de Catálogo Aplicados y Contador -->
+          <div class="mt-3.5 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            <div class="flex flex-wrap items-center gap-1.5" id="adminQuickFiltersPills">
+              <button type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-2 transition-colors quick-view-pill active filter-tab-btn cursor-pointer" id="tabAdminTodos" onclick="resetearTodosFiltrosAdmin_()">
+                <span>Todos los registros</span>
+                <span id="adminTotalPillBadge" class="px-1.5 py-0.5 rounded bg-blue-100/70 text-blue-900 font-mono text-[10px] font-semibold">${adminState.total || 20}</span>
+              </button>
+              <div id="adminActiveFilterPillsContainer" class="flex flex-wrap items-center gap-1.5"></div>
+            </div>
+
+            <!-- Contador de Registros y Reset -->
+            <div class="flex items-center gap-3 shrink-0 ml-auto">
+              <span class="text-xs text-slate-500 font-mono" id="adminFooterCountLabel">
+                Mostrando <strong id="adminCountVisible" class="text-slate-800 font-bold">${adminState.total || 20}</strong> registros
+              </span>
+              <button type="button" id="btnResetFiltrosAdmin" class="text-xs text-blue-600 hover:text-blue-800 font-semibold underline underline-offset-2 hidden cursor-pointer" onclick="resetearTodosFiltrosAdmin_()">
+                Restablecer
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- CAJÓN LATERAL (SLIDE-OUT DRAWER) DE FILTROS CATÁLOGOS & CRUDS -->
+        <div id="backdropFiltrosAdmin" class="filter-drawer-backdrop" onclick="toggleDrawerFiltrosAdmin_(false)"></div>
+
+        <aside id="drawerFiltrosAdmin" class="filter-drawer-panel border-l border-slate-100">
+          <div class="p-6 pb-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/60">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-primary text-[20px]">tune</span>
+                <h2 class="text-base sm:text-lg font-bold text-slate-900 tracking-tight">Filtros de Catálogo</h2>
+              </div>
+              <p class="text-xs text-slate-400 mt-0.5">${escapeHtml(meta.nombre)} · Segmentación avanzada</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" class="text-xs text-slate-400 hover:text-slate-900 font-medium underline underline-offset-4 decoration-slate-200 hover:decoration-slate-500 transition-colors cursor-pointer" onclick="resetearTodosFiltrosAdmin_()">
+                Restablecer
+              </button>
+              <button type="button" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition-colors cursor-pointer" onclick="toggleDrawerFiltrosAdmin_(false)">
+                <span class="material-symbols-outlined text-[18px]">close</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="flex-1 overflow-y-auto p-6 space-y-6">
+            <!-- Hidden selects for 100% backward compatibility with backend API -->
+            <div class="hidden">
+              <select id="adminFiltroZona"></select>
+              <select id="adminFiltroMunicipio"></select>
+              <select id="adminFiltroEspecifico"></select>
+            </div>
+
+            <!-- SECCIÓN: ZONA GEOGRÁFICA -->
+            <div class="space-y-2.5 filter-col-wrap" id="wrapFiltroZona">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-[15px] text-red-500">location_on</span>
+                  Zona
+                </span>
+                <span id="lblDrawerAdminZonaSeleccionada" class="text-[11px] text-blue-600 font-semibold font-mono">Todas</span>
+              </div>
+              <div id="drawerAdminZonasContainer" class="grid grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-1">
+                <button type="button" data-zona="" class="chip-filter-btn active col-span-2 w-full" onclick="seleccionarZonaAdminDrawer_('')">
+                  <span class="material-symbols-outlined text-[16px] text-blue-600">travel_explore</span>
+                  <span class="flex-1 text-left font-medium">Todas las zonas</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- SECCIÓN: MUNICIPIO -->
+            <div class="space-y-2.5 filter-col-wrap" id="wrapFiltroMunicipio">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-[15px] text-slate-400">location_city</span>
+                  Municipio
+                </span>
+                <span id="lblDrawerAdminMunSeleccionado" class="text-[11px] text-blue-600 font-semibold font-mono">Todos</span>
+              </div>
+              <div id="drawerAdminMunicipiosContainer" class="grid grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-1">
+                <button type="button" data-mun="" class="chip-filter-btn active col-span-2 w-full" onclick="seleccionarMunicipioAdminDrawer_('')">
+                  <span class="material-symbols-outlined text-[16px] text-blue-600">domain</span>
+                  <span class="flex-1 text-left font-medium">Todos los municipios</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- SECCIÓN: CRITERIO ESPECÍFICO -->
+            <div class="space-y-2.5 filter-col-wrap" id="wrapFiltroEspecifico">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-[15px] text-slate-400">tune</span>
+                  <span id="lblDrawerAdminEspecTitulo">Criterio del Catálogo</span>
+                </span>
+                <span id="lblDrawerAdminEspecSeleccionado" class="text-[11px] text-blue-600 font-semibold font-mono">Todos</span>
+              </div>
+              <div id="drawerAdminEspecContainer" class="grid grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-1">
+                <button type="button" data-espec="" class="chip-filter-btn active col-span-2 w-full" onclick="seleccionarEspecAdminDrawer_('')">
+                  <span class="material-symbols-outlined text-[16px] text-blue-600">category</span>
+                  <span class="flex-1 text-left font-medium">Todos los criterios</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="p-5 border-t border-slate-100 bg-slate-50/70 flex items-center justify-between gap-3">
+            <button type="button" class="h-11 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-medium transition-colors cursor-pointer" onclick="toggleDrawerFiltrosAdmin_(false)">
+              Cancelar
+            </button>
+            <button type="button" class="h-11 flex-1 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-sm transition-all flex items-center justify-center gap-2 active:scale-[0.99] cursor-pointer" onclick="aplicarFiltrosDesdeDrawerAdmin_()">
+              <span>Aplicar Filtros</span>
+              <span id="drawerBadgeTotalFiltradoAdmin" class="font-mono text-[11px] font-normal px-2 py-0.5 rounded-md bg-slate-800 text-slate-200">
+                0
+              </span>
+            </button>
+          </div>
+        </aside>
+      </div>
+
+      <!-- CONTENEDOR PRINCIPAL DE TARJETAS Y PAGINACIÓN -->
+      <div id="adminTableContainer" class="relative min-h-[220px]"></div>
+      <div id="adminPagination"></div>
+    `;
+
+    $('#btnCrearAdmin').onclick = () => abrirModalEntidad(entidad);
+
+    const dispararFiltroEstructurado_ = () => {
+      adminState.busqueda = valorBusquedaAdmin_();
+      adminState.pagina = 1;
+      actualizarBadgesFiltrosAdmin_();
+      pintarContadorLocalAdmin_(valorBusquedaAdmin_());
+      cargarPaginaAdmin(1);
+    };
+
+    const selZona = $('#adminFiltroZona');
+    if (selZona) {
+      selZona.onchange = (e) => { adminState.zona = e.target.value; dispararFiltroEstructurado_(); };
+    }
+
+    const selMunicipio = $('#adminFiltroMunicipio');
+    if (selMunicipio) {
+      selMunicipio.onchange = (e) => { adminState.municipio = e.target.value; dispararFiltroEstructurado_(); };
+    }
+
+    const selEspecifico = $('#adminFiltroEspecifico');
+    if (selEspecifico) {
+      selEspecifico.onchange = (e) => { adminState.especifico = e.target.value; dispararFiltroEstructurado_(); };
+    }
+
+    // Buscador: cálculo LOCAL inmediato en cada tecla + debounce de red de 300 ms
+    let dbId = null;
+    const inpBusq = $('#adminBuscar');
+    const btnClear = $('#btnAdminSearchClear');
+
+    const toggleClear = (val) => {
+      if (btnClear) btnClear.classList.toggle('hidden', !val);
+    };
+
+    if (inpBusq) {
+      toggleClear(inpBusq.value);
+      inpBusq.oninput = (e) => {
+        const v = e.target.value;
+        toggleClear(v);
+        pintarContadorLocalAdmin_(v);
+        clearTimeout(dbId);
+        dbId = setTimeout(() => {
+          adminState.busqueda = v;
+          adminState.pagina = 1;
+          cargarPaginaAdmin(1);
+        }, 180);
+      };
+    }
+
+    if (btnClear && inpBusq) {
+      btnClear.onclick = () => {
+        inpBusq.value = '';
+        toggleClear('');
+        restablecerFiltrosAdmin_();
+      };
+    }
+
+    $('#adminInactivos').onchange = (e) => {
+      adminState.inactivos = e.target.checked;
+      adminState.busqueda = valorBusquedaAdmin_();
+      adminState.pagina = 1;
+      pintarContadorLocalAdmin_(valorBusquedaAdmin_());
+      cargarPaginaAdmin(1);
+    };
+
+    await Promise.all([cargarIndiceAdmin(), cargarPaginaAdmin(1)]);
+    pintarContadorLocalAdmin_(valorBusquedaAdmin_());
+  }
+
+window.verModalAdmin = verModalAdmin;
+window.vistaAdminDirecta = vistaAdminDirecta;
+window.vistaAdminSeccion = vistaAdminSeccion;
+</script>
+
+<!-- ===== MÓDULO CONSOLIDADO: Views_Admin_CRUD.html ===== -->
+<script>
+  // Views_Admin_CRUD.html — Controladores de interacción, modales y acciones CRUD de Administración.
+  // Modularizado para desacoplar las vistas de catálogos de los flujos de modificación y auditoría.
+
+  /**
+   * Abre el modal de alta o edición para una entidad maestra usando FormKit y FormEsquemas_Entidades.
+   */
+  async function abrirModalEntidad(entidad, jsonDatos = null) {
+    const cfg = ADMIN_CONFIG[entidad];
+    const datos = jsonDatos ? JSON.parse(decodeURIComponent(jsonDatos)) : {};
+    const edicion = Boolean(jsonDatos);
+
+    const esquema = construirEsquemaEntidad(entidad);
+    const NOMBRES_SINGULAR = {
+      'Clientes': 'Cliente',
+      'Tecnicos': 'Técnico',
+      'Materiales': 'Material',
+      'Infraestructura': 'Nodo de Infraestructura'
+    };
+    const nombreSingular = NOMBRES_SINGULAR[entidad] || String(entidad).replace(/s$/, '');
+    esquema.titulo = (edicion ? 'Editar ' : 'Crear ') + nombreSingular;
+    esquema.textoGuardar = edicion ? 'Guardar Cambios' : 'Crear Registro';
+    if (edicion) {
+      esquema.campos.forEach(c => {
+        if (c.nombre === cfg.clave) { c.soloLectura = true; c.valorInicial = datos[cfg.clave]; }
+        if (c.requeridoSiEdicion || c.nombre === 'motivo') c.requerido = true;
+        if (c.nombre === 'motivo') c.placeholder = 'Obligatorio para justificar cambios';
+      });
+    }
+
+    esquema.onGuardar = async function (values) {
+      const payload = Object.assign({}, values);
+      if (edicion) payload[cfg.clave] = datos[cfg.clave];
+      carga(true, 'Guardando registro...');
+      try { return await api('guardarEntidadAdmin', entidad, payload); }
+      finally { carga(false); }
+    };
+
+    const r = await FormKit.abrir(esquema, datos);
+    if (r.cancelado) return;
+
+    let msgExito = `Registro ${r.resultado.accion}: <b>${escapeHtml(r.resultado.id)}</b>`;
+    if (r.resultado && r.resultado.ticketsSincronizados > 0) {
+      msgExito += `<br><span class="text-xs text-slate-600 block mt-1">Se sincronizaron automáticamente <b>${r.resultado.ticketsSincronizados}</b> ticket(s) en su histórico.</span>`;
+    }
+    await Swal.fire('Guardado Exitoso', msgExito, 'success');
+    const prevMats = (typeof estado !== 'undefined' && estado.catalogos && Array.isArray(estado.catalogos.materiales)) ? estado.catalogos.materiales.slice() : null;
+    const prevActs = (typeof estado !== 'undefined' && estado.catalogos && Array.isArray(estado.catalogos.actividades)) ? estado.catalogos.actividades.slice() : null;
+    invalidarCatalogosFrontend_(entidad);
+    if (entidad === 'Materiales') {
+      const payloadGuardado = Object.assign({}, r.values || {}, { material_id: r.resultado && r.resultado.id });
+      if (typeof sincronizarCatalogoMaterialesFrontend_ === 'function') {
+        sincronizarCatalogoMaterialesFrontend_(payloadGuardado, prevMats);
+      }
+    } else if (entidad === 'Actividades') {
+      const payloadGuardado = Object.assign({}, r.values || {}, { actividad_id: r.resultado && r.resultado.id });
+      if (typeof sincronizarCatalogoActividadesFrontend_ === 'function') {
+        sincronizarCatalogoActividadesFrontend_(payloadGuardado, prevActs);
+      }
+    }
+    await cargarPaginaAdmin(adminState.pagina);
+  }
+
+  /**
+   * Desactiva lógicamente un registro de entidad (baja lógica reversible con auditoría).
+   */
+  async function bajaAdmin(entidad, id) {
+    if (!await confirmar('¿Desactivar registro?', 'La baja es lógica: se conserva la trazabilidad y podrá reactivarse editando el registro.', { icono: 'delete', peligro: true, confirmButtonText: 'Sí, Desactivar' })) return;
+    try {
+      carga(true);
+      await api('desactivarEntidadAdmin', entidad, id, 'Baja desde módulo ADMIN');
+      invalidarCatalogosFrontend_(entidad);
+      if (entidad === 'Materiales' && typeof sincronizarCatalogoMaterialesFrontend_ === 'function') {
+        sincronizarCatalogoMaterialesFrontend_();
+      } else if (entidad === 'Actividades' && typeof sincronizarCatalogoActividadesFrontend_ === 'function') {
+        sincronizarCatalogoActividadesFrontend_();
+      }
+      await cargarPaginaAdmin(adminState.pagina);
+    } catch (error) {
+      Swal.fire('Error', error.message, 'error');
+    } finally {
+      carga(false);
+    }
+  }
+
+  /**
+   * Reactiva un registro de entidad previamente desactivado.
+   */
+  async function activarAdmin(entidad, id) {
+    if (!await confirmar('¿Activar registro?', 'El registro volverá a estar disponible operativamente.', { icono: 'check_circle', confirmButtonText: 'Sí, Activar' })) return;
+    try {
+      carga(true);
+      await api('guardarEntidadAdmin', entidad, { [ADMIN_CONFIG[entidad].clave]: id, activo: 'SI', motivo: 'Reactivación' });
+      invalidarCatalogosFrontend_(entidad);
+      if (entidad === 'Materiales' && typeof sincronizarCatalogoMaterialesFrontend_ === 'function') {
+        sincronizarCatalogoMaterialesFrontend_();
+      } else if (entidad === 'Actividades' && typeof sincronizarCatalogoActividadesFrontend_ === 'function') {
+        sincronizarCatalogoActividadesFrontend_();
+      }
+      await cargarPaginaAdmin(adminState.pagina);
+    } catch (error) {
+      Swal.fire('Error', error.message, 'error');
+    } finally {
+      carga(false);
+    }
+  }
+
+  /**
+   * Vista integral de técnicos con navegación de sub-pestañas (Padrón, Reporte de Puntos, Auditoría).
+   */
+  async function vistaTecnicosGlobal(subvista = 'CRUD') {
+    $('#viewContainer').innerHTML = `
+    <div class="card bg-canvas-dots">
+      <div class="flex items-center gap-2 mb-4 pb-3 border-b border-surface-container">
+        <span class="p-1.5 rounded-lg bg-cyan-100 text-cyan-800 dark:bg-cyan-950/50 dark:text-cyan-300">
+          <span class="material-symbols-outlined text-[20px]">engineering</span>
+        </span>
+        <h2 class="section-title m-0 text-xl font-bold tracking-tight">Gestión Operativa de Cuadrillas & Técnicos</h2>
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5 pb-1 text-xs select-none mb-4">
+        <button type="button" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-md font-semibold ${subvista === 'CRUD' ? 'bg-primary text-white shadow-sm shadow-blue-500/20' : 'text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 shadow-2xs'} whitespace-nowrap transition-colors" onclick="vistaTecnicosGlobal('CRUD')">
+          <span class="material-symbols-outlined text-base">groups</span>
+          <span>Padrón de Técnicos</span>
+        </button>
+        <button type="button" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-md font-semibold ${subvista === 'Reporte' ? 'bg-primary text-white shadow-sm shadow-blue-500/20' : 'text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 shadow-2xs'} whitespace-nowrap transition-colors" onclick="vistaTecnicosGlobal('Reporte')">
+          <span class="material-symbols-outlined text-base">monetization_on</span>
+          <span>Reporte de Bonificaciones</span>
+        </button>
+        <button type="button" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-md font-semibold ${subvista === 'Auditoria' ? 'bg-primary text-white shadow-sm shadow-blue-500/20' : 'text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 shadow-2xs'} whitespace-nowrap transition-colors" onclick="vistaTecnicosGlobal('Auditoria')">
+          <span class="material-symbols-outlined text-base">security</span>
+          <span>Auditoría del Sistema</span>
+        </button>
+      </div>
+      <div id="adminContent"></div>
+    </div>
+  `;
+
+    if (subvista === 'CRUD') {
+      await vistaAdminSeccion('Tecnicos');
+    } else if (subvista === 'Reporte') {
+      await vistaReportePuntos('#adminContent');
+    } else if (subvista === 'Auditoria') {
+      $('#adminContent').innerHTML = `
+        <div class="fk-intro mb-4 text-xs text-slate-800">
+          <strong>Diferencia con Reporte:</strong> La <em>Auditoría</em> es una herramienta de <strong>seguridad y trazabilidad técnica</strong>. Permite rastrear qué usuario (correo) modificó información, qué cambios realizó y la justificación dada, abarcando todos los módulos (tickets, configuraciones, usuarios).
+        </div>
+        <div class="admin-filter-bar flex flex-wrap items-center gap-2.5 p-3 bg-white border border-slate-200/90 rounded-xl mb-4 shadow-2xs">
+          <div class="admin-search-wrap flex-1 min-w-[220px]">
+            <span class="search-icon"><span class="material-symbols-outlined text-[16px]">search</span></span>
+            <input type="text" id="auditBuscar" class="admin-search-input no-mayus" placeholder="Buscar por usuario, entidad, ID, acción o campo...">
+          </div>
+          <input type="date" id="auditDesde" class="admin-zone-select" title="Fecha inicial">
+          <input type="date" id="auditHasta" class="admin-zone-select" title="Fecha final">
+          <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FF5E14] hover:bg-orange-600 active:scale-95 text-white text-xs font-semibold shadow-xs transition-all cursor-pointer" id="btnAuditFiltrar">
+            <span class="material-symbols-outlined text-[16px]">filter_alt</span> Filtrar
+          </button>
+          <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 active:scale-95 text-slate-700 text-xs font-semibold shadow-2xs transition-all cursor-pointer" id="btnAuditLimpiar">
+            <span class="material-symbols-outlined text-[16px]">clear_all</span> Limpiar
+          </button>
+          <span id="auditContador" class="admin-badge-status admin-badge-busqueda hidden font-data-mono ml-auto"></span>
+        </div>
+        <div class="table-wrap rep-table-container" id="auditTabla"></div>
+      `;
+
+      let audSeq = 0;
+      const cargarAuditoria = async () => {
+        const seq = ++audSeq;
+        const elB = $('#auditBuscar'), elD = $('#auditDesde'), elH = $('#auditHasta');
+        const buscar = elB ? elB.value : '';
+        const desde = elD ? elD.value : '';
+        const hasta = elH ? elH.value : '';
+        const cont = $('#auditTabla');
+        if (cont) cont.innerHTML = '<div class="admin-loading-box"><div class="spinner w-7 h-7 mx-auto mb-2"></div><span class="text-xs font-semibold text-slate-600">Consultando auditoría...</span></div>';
+        try {
+          const r = await api('auditoria', buscar, desde, hasta);
+          if (seq !== audSeq) return;
+          const filas = Array.isArray(r) ? r : [];
+          const cnt = $('#auditContador');
+          if (cnt) { cnt.classList.remove('hidden'); cnt.innerHTML = `<span class="admin-badge-dot"></span> <span class="material-symbols-outlined text-[13px] align-middle">receipt_long</span> ${filas.length} registro${filas.length !== 1 ? 's' : ''}`; }
+          if (cont) {
+            cont.innerHTML = `<table class="table-dense"><thead><tr><th>Fecha / Hora</th><th>Usuario</th><th>Acción</th><th>Referencia (ID)</th></tr></thead><tbody>${filas.map(x => `<tr class="hover:bg-surface-container-low transition-colors"><td><span class="data-mono text-xs">${new Date(x.fecha).toLocaleString('es-CO')}</span></td><td>${escapeHtml(x.usuario_email)}</td><td><span class="badge bg-slate-200 text-slate-800">${escapeHtml(x.accion)}</span></td><td><strong class="data-mono">${escapeHtml(x.entidad_id)}</strong></td></tr>`).join('') || '<tr><td colspan="4" class="text-center p-6 text-slate-400">No hay registros de auditoría.</td></tr>'}</tbody></table>`;
+          }
+        } catch (e) {
+          if (seq !== audSeq) return;
+          if (cont) cont.innerHTML = `<p class="text-rose-600 p-3.5 font-semibold text-xs">Error: ${escapeHtml(e.message)}</p>`;
+        }
+      };
+
+      if ($('#btnAuditFiltrar')) $('#btnAuditFiltrar').onclick = () => cargarAuditoria();
+      if ($('#btnAuditLimpiar')) $('#btnAuditLimpiar').onclick = () => {
+        if ($('#auditBuscar')) $('#auditBuscar').value = '';
+        if ($('#auditDesde')) $('#auditDesde').value = '';
+        if ($('#auditHasta')) $('#auditHasta').value = '';
+        cargarAuditoria();
+      };
+      if ($('#auditBuscar')) $('#auditBuscar').onkeydown = (e) => { if (e.key === 'Enter') cargarAuditoria(); };
+      await cargarAuditoria();
+    }
+  }
+
+  // ---- ADMINISTRACIÓN Y CONTROL DE TICKETS ----
+
+  let adminTkState = { pagina: 1, paginas: 1, total: 0, limite: 20, buscar: '', estado: '', prioridad: '', tipo: '', zona: '' };
+  let adminTkReq = 0;
+
+  async function vistaAdminTickets() {
+    adminTkState = { pagina: 1, paginas: 1, total: 0, limite: 20, buscar: '', estado: '', prioridad: '', tipo: '', zona: '' };
+
+    $('#adminContent').innerHTML = `
+      <div class="flex items-center gap-2 mb-2">
+        <span class="p-1 rounded bg-amber-100 text-amber-800">
+          <span class="material-symbols-outlined text-[18px]">build</span>
+        </span>
+        <h3 class="section-title m-0 text-base font-bold">Edición y Cancelación Administrativa de Tickets</h3>
+      </div>
+      <p class="text-xs text-slate-500 mb-4">Las cancelaciones y ediciones no eliminan datos: generan eventos administrativos auditables con registro de usuario y motivo.</p>
+      
+      <div class="admin-filter-bar flex flex-wrap items-center gap-2 p-3 bg-white border border-slate-200/90 rounded-xl mb-4 shadow-2xs">
+        <div class="admin-search-wrap flex-1 min-w-[240px]">
+          <span class="search-icon"><span class="material-symbols-outlined text-[16px]">search</span></span>
+          <input type="text" id="tkAdminBuscar" class="admin-search-input no-mayus" placeholder="Buscar por ID, cliente o actividad...">
+        </div>
+        <select id="tkAdminEstado" class="admin-zone-select">
+          <option value="">Estado: Todos</option>
+          <option value="Creado">Creado</option>
+          <option value="Programado">Programado</option>
+          <option value="Pendiente">Pendiente</option>
+          <option value="Cerrado">Cerrado</option>
+          <option value="Cancelado">Cancelado</option>
+        </select>
+        <select id="tkAdminPrioridad" class="admin-zone-select">
+          <option value="">Prioridad: Todas</option>
+          <option value="Baja">Baja</option>
+          <option value="Media">Media</option>
+          <option value="Alta">Alta</option>
+        </select>
+        <select id="tkAdminTipo" class="admin-zone-select">
+          <option value="">Tipo: Todos</option>
+          <option value="CLIENTE">Cliente</option>
+          <option value="INTERNO">Interno</option>
+        </select>
+        <select id="tkAdminZona" class="admin-zone-select"><option value="">Zona: Todas</option></select>
+      </div>
+      <div class="table-wrap rep-table-container" id="tkAdminTabla"></div>
+      <div class="pagination admin-pagination-dock" id="adminTkPag"></div>`;
+
+    const poblarZonas = (zonas) => {
+      const sel = $('#tkAdminZona');
+      if (!sel || !Array.isArray(zonas) || !zonas.length) return;
+      const clave = zonas.join('|');
+      if (sel.dataset.zonasKey === clave) return;
+      const actual = adminTkState.zona || '';
+      sel.innerHTML = '<option value="">Zona: Todas</option>' +
+        zonas.map(z => `<option value="${escapeHtml(z)}"${z === actual ? ' selected' : ''}>${escapeHtml(z)}</option>`).join('');
+      if (actual && sel.value !== actual) {
+        const opt = document.createElement('option');
+        opt.value = actual;
+        opt.textContent = actual;
+        sel.appendChild(opt);
+        sel.value = actual;
+      }
+      sel.dataset.zonasKey = clave;
+    };
+
+    const render = async () => {
+      const seq = ++adminTkReq;
+      const cont = $('#tkAdminTabla');
+      if (cont) cont.innerHTML = '<div class="admin-loading-box"><div class="spinner w-7 h-7 mx-auto mb-2"></div><span class="text-xs font-semibold text-slate-600">Consultando tickets...</span></div>';
+      try {
+        const r = await api('listarTicketsPaginado', {
+          buscar: adminTkState.buscar,
+          estado: adminTkState.estado,
+          prioridad: adminTkState.prioridad,
+          tipo: adminTkState.tipo,
+          zona: adminTkState.zona,
+          pagina: adminTkState.pagina,
+          limite: adminTkState.limite || 20
+        });
+        if (seq !== adminTkReq) return;
+        poblarZonas(r && r.zonas);
+        const tickets = (r && r.tickets) || [];
+        adminTkState.pagina = (r && r.pagina) || 1;
+        adminTkState.paginas = (r && r.paginas) || 1;
+        adminTkState.total = (r && r.total) || 0;
+        if (cont) {
+          cont.innerHTML = `
+            <table class="table-dense">
+              <thead>
+                <tr>
+                  <th class="w-28">ID Ticket</th>
+                  <th>Cliente / Entidad</th>
+                  <th class="w-32">Estado</th>
+                  <th class="w-40 text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${tickets.map(t => {
+                  let glowClass = 'border-l-indigo-500';
+                  if (t.estado === 'Cerrado') glowClass = 'border-l-emerald-500';
+                  else if (t.estado === 'Pendiente') glowClass = 'border-l-amber-500';
+                  else if (t.estado === 'Auditar') glowClass = 'border-l-purple-500';
+                  else if (t.estado === 'Cancelado') glowClass = 'border-l-rose-500';
+                  return `
+                    <tr class="hover:bg-surface-container-low transition-colors border-l-[3px] ${glowClass}">
+                      <td class="data-mono font-bold text-primary">${escapeHtml(t.ticket_id)}</td>
+                      <td>
+                        <div class="font-semibold text-on-surface">${escapeHtml(typeof sanearNombreEntidad_ === 'function' ? sanearNombreEntidad_(t.entidad_nombre, t) : t.entidad_nombre)}</div>
+                        <div class="text-[11px] text-secondary">${escapeHtml(t.actividad_nombre || '')}</div>
+                      </td>
+                      <td><span class="badge ${escapeHtml(t.estado)}">${escapeHtml(t.estado)}</span></td>
+                      <td class="text-right">
+                        <button class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 text-slate-700 text-xs font-semibold shadow-2xs transition-all cursor-pointer active:scale-95" onclick='editarTicketAdminUI(decodeURIComponent("${encodeURIComponent(JSON.stringify(t)).replace(/'/g, '%27')}"))'>Editar</button>
+                        <button class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-semibold shadow-2xs transition-all cursor-pointer active:scale-95" onclick='cancelarTicketAdminUI("${escapeHtml(t.ticket_id)}")'>Cancelar</button>
+                      </td>
+                    </tr>
+                  `;
+                }).join('') || '<tr><td colspan="4" class="text-center p-6 text-slate-400">No hay tickets coincidentes.</td></tr>'}
+              </tbody>
+            </table>`;
+        }
+        const pc = $('#adminTkPag');
+        if (pc) {
+          const p = Number(adminTkState.pagina) || 1;
+          const totPags = Number(adminTkState.paginas) || 1;
+          const lim = Number(adminTkState.limite) || 20;
+          const totalRegs = Number(r && r.total) || 0;
+          const desde = totalRegs > 0 ? (p - 1) * lim + 1 : 0;
+          const hasta = Math.min(p * lim, totalRegs);
+          const esAtkPrimero = p <= 1;
+          const esAtkUltimo = p >= totPags;
+
+          pc.innerHTML = `
+            <div class="flex items-center justify-between w-full px-2 flex-wrap gap-2 text-xs">
+              <div class="flex items-center gap-2 text-secondary flex-wrap">
+                <span>Mostrando <strong class="data-mono font-bold text-on-surface">${desde} - ${hasta}</strong> de <strong class="data-mono font-bold text-primary">${totalRegs}</strong> tickets</span>
+                <span class="text-slate-300">|</span>
+                <label class="inline-flex items-center gap-1.5 font-medium">
+                  Ver:
+                  <select id="atkPageSizeSelect" class="bg-surface-container-low border border-outline-variant/30 rounded px-2 py-0.5 text-xs font-data-mono font-semibold text-primary cursor-pointer focus:outline-none focus:border-primary">
+                    <option value="20" ${lim === 20 ? 'selected' : ''}>20</option>
+                    <option value="50" ${lim === 50 ? 'selected' : ''}>50</option>
+                    <option value="100" ${lim === 100 ? 'selected' : ''}>100</option>
+                    <option value="250" ${lim === 250 ? 'selected' : ''}>250</option>
+                  </select>
+                  por pág.
+                </label>
+              </div>
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <button class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold shadow-2xs transition-all ${esAtkPrimero ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer active:scale-95'}" id="atkFirst" ${esAtkPrimero ? 'disabled' : ''} title="Primera página"><span class="material-symbols-outlined text-[16px]">first_page</span> Primera</button>
+                <button class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold shadow-2xs transition-all ${esAtkPrimero ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer active:scale-95'}" id="atkPrev" ${esAtkPrimero ? 'disabled' : ''} title="Página anterior"><span class="material-symbols-outlined text-[16px]">chevron_left</span> Anterior</button>
+                <span class="data-mono font-bold text-xs px-2 py-1 rounded bg-surface-container border border-outline-variant/20">Página ${p} de ${totPags}</span>
+                <button class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold shadow-2xs transition-all ${esAtkUltimo ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer active:scale-95'}" id="atkNext" ${esAtkUltimo ? 'disabled' : ''} title="Página siguiente">Siguiente <span class="material-symbols-outlined text-[16px]">chevron_right</span></button>
+                <button class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold shadow-2xs transition-all ${esAtkUltimo ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer active:scale-95'}" id="atkLast" ${esAtkUltimo ? 'disabled' : ''} title="Última página">Última <span class="material-symbols-outlined text-[16px]">last_page</span></button>
+              </div>
+            </div>`;
+
+          const selSize = $('#atkPageSizeSelect');
+          if (selSize) {
+            selSize.onchange = (e) => {
+              adminTkState.limite = Number(e.target.value) || 20;
+              adminTkState.pagina = 1;
+              render();
+            };
+          }
+          if ($('#atkFirst') && !esAtkPrimero) $('#atkFirst').onclick = () => { adminTkState.pagina = 1; render(); };
+          if ($('#atkPrev') && !esAtkPrimero) $('#atkPrev').onclick = () => { adminTkState.pagina = p - 1; render(); };
+          if ($('#atkNext') && !esAtkUltimo) $('#atkNext').onclick = () => { adminTkState.pagina = p + 1; render(); };
+          if ($('#atkLast') && !esAtkUltimo) $('#atkLast').onclick = () => { adminTkState.pagina = totPags; render(); };
+        }
+      } catch (e) {
+        if (seq !== adminTkReq) return;
+        if (cont) cont.innerHTML = `<div class="text-center p-6 text-rose-600 font-semibold text-xs">Error cargando datos: ${escapeHtml(e.message)}</div>`;
+      }
+    };
+
+    let dbIdTk = null;
+    if ($('#tkAdminBuscar')) {
+      $('#tkAdminBuscar').oninput = (e) => {
+        const v = e.target.value;
+        clearTimeout(dbIdTk);
+        dbIdTk = setTimeout(() => { adminTkState.buscar = v; adminTkState.pagina = 1; render(); }, 300);
+      };
+    }
+    const cambiarFiltroTk_ = (campo, valor) => {
+      adminTkState[campo] = valor;
+      adminTkState.pagina = 1;
+      render();
+    };
+    if ($('#tkAdminEstado')) $('#tkAdminEstado').onchange = (e) => cambiarFiltroTk_('estado', e.target.value);
+    if ($('#tkAdminPrioridad')) $('#tkAdminPrioridad').onchange = (e) => cambiarFiltroTk_('prioridad', e.target.value);
+    if ($('#tkAdminTipo')) $('#tkAdminTipo').onchange = (e) => cambiarFiltroTk_('tipo', e.target.value);
+    if ($('#tkAdminZona')) $('#tkAdminZona').onchange = (e) => cambiarFiltroTk_('zona', e.target.value);
+
+    await render();
+  }
+
+  /**
+   * Abre modal de edición administrativa para un ticket existente.
+   */
+  async function editarTicketAdminUI(json) {
+    let t = null;
+    try { t = (typeof json === 'object') ? json : JSON.parse(json); } catch (e) { t = null; }
+    if (!t) return;
+
+    if (typeof abrirModalTicket === 'function') {
+      return abrirModalTicket(estado.catalogos, t);
+    }
+
+    const esquema = construirEsquemaEditarTicket(t, estado.catalogos);
+
+    esquema.onGuardar = async function (values) {
+      const v = values;
+      const esInt = v.tipoTicket === 'INTERNO';
+      let entId = '';
+      if (!esInt) {
+        if (v.entidad && typeof v.entidad === 'object') {
+          const idKey = (typeof TF_ID_ENTIDAD !== 'undefined' && TF_ID_ENTIDAD[v.tipoEntidad]) ? TF_ID_ENTIDAD[v.tipoEntidad] : 'cliente_id';
+          entId = v.entidad.id || v.entidad[idKey] || v.entidad.cliente_id || v.entidad.escuela_id || v.entidad.infra_id || '';
+        } else if (v.entidad) {
+          entId = String(v.entidad);
+        } else {
+          entId = t.entidad_id || '';
+        }
+      }
+
+      const payload = {
+        ticketId: t.ticket_id,
+        motivo: v.motivo,
+        tipoTicket: v.tipoTicket,
+        prioridad: v.prioridad,
+        personalRequerido: v.personalRequerido || '1',
+        tipoEntidad: esInt ? 'INTERNO' : v.tipoEntidad,
+        entidadId: entId,
+        actividadId: v.actividadId,
+        causa: v.causa,
+        procedimiento: v.procedimiento,
+        solucion: v.solucion,
+        descripcionBreve: v.descripcionBreve,
+        materiales: v.materiales || [],
+        evidencias: v.evidencias || [],
+        estado: v.estado
+      };
+
+      carga(true, 'Guardando modificaciones...');
+      try {
+        const rolEdit = (typeof estado !== 'undefined' && estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol) || '';
+        const esAdmin = !!(typeof estado !== 'undefined' && estado.sesion && (
+          (estado.sesion.permisos && estado.sesion.permisos.admin) ||
+          rolEdit === 'ADMIN'));
+        if (esAdmin) {
+          return await api('editarTicketAdmin', payload);
+        } else if (rolEdit === 'PROGRAMACION') {
+          return await api('editarTicket', {
+            ticketId: t.ticket_id,
+            motivo: v.motivo,
+            personalRequerido: v.personalRequerido || '1'
+          });
+        } else {
+          return await api('editarTicket', payload);
+        }
+      } finally {
+        carga(false);
+      }
+    };
+
+    const r = await FormKit.abrir(esquema, {});
+    if (r.cancelado) return;
+
+    await Swal.fire('Correcto', 'Ticket ' + t.ticket_id + ' actualizado y auditado correctamente.', 'success');
+    if (estado.vista === 'consultar') {
+      navegar('consultar');
+    } else {
+      adminTkState.pagina = 1;
+      vistaAdminTickets();
+    }
+  }
+
+  /**
+   * Abre modal de cancelación administrativa para un ticket.
+   */
+  async function cancelarTicketAdminUI(ticketId) {
+    const esquema = construirEsquemaAnular();
+    esquema.titulo = 'Cancelar Ticket ' + ticketId;
+
+    esquema.onGuardar = async function (values) {
+      carga(true, 'Cancelando ticket...');
+      try { return await api('cancelarTicketAdmin', ticketId, values.motivo, values.evidencias || []); }
+      finally { carga(false); }
+    };
+
+    const r = await FormKit.abrir(esquema, {});
+    if (r.cancelado) return;
+
+    await Swal.fire('Ticket cancelado', `El ticket ${ticketId} fue cancelado exitosamente.`, 'success');
+    navegar('consultar');
+  }
+
+  /**
+   * Invalida los catálogos en caché frontend para forzar recarga dinámica.
+   */
+  function invalidarCatalogosFrontend_(entidad) {
+    try {
+      localStorage.removeItem('teleops_catalogos_v1');
+    } catch (_) {}
+    if (typeof estado !== 'undefined' && estado) {
+      if (!estado.catalogos) estado.catalogos = {};
+      if (entidad === 'Infraestructura') {
+        estado.catalogos.nodos = null;
+        estado.catalogos.infraestructura = null;
+      } else if (entidad === 'Tecnicos') {
+        estado.catalogos.tecnicos = null;
+      } else if (entidad === 'Materiales') {
+        estado.catalogos.materiales = null;
+      } else if (entidad === 'Clientes') {
+        estado.catalogos.clientes = null;
+      } else if (entidad === 'Escuelas') {
+        estado.catalogos.escuelas = null;
+      } else if (entidad === 'Actividades') {
+        estado.catalogos.actividades = null;
+      } else {
+        estado.catalogos = {};
+      }
+    }
+    if (window.apiCache && typeof window.apiCache === 'object') {
+      Object.keys(window.apiCache).forEach(k => {
+        if (k.includes('obtenerCatalogos') || k.includes('obtenerOpcionesSelect') || (entidad && k.includes(entidad))) {
+          delete window.apiCache[k];
+        }
+      });
+    }
+  }
+
+  /**
+   * Abre el Mini-Mapa Leaflet para verificar coordenadas de un formulario en edición/creación.
+   */
+  function verificarCoordenadasModal_() {
+    const modal = document.querySelector('.swal2-container');
+    if (!modal) return;
+    const inLat = modal.querySelector('input[name="latitud"]');
+    const inLng = modal.querySelector('input[name="longitud"]');
+    const latVal = inLat ? inLat.value : '';
+    const lngVal = inLng ? inLng.value : '';
+    const lat = parseFloat(latVal);
+    const lng = parseFloat(lngVal);
+
+    if (isNaN(lat) || isNaN(lng) || (lat === 0 && lng === 0)) {
+      if (typeof Swal !== 'undefined' && typeof Swal.showValidationMessage === 'function') {
+        Swal.showValidationMessage('Ingrese latitud y longitud válidas para verificar en el mapa.');
+        setTimeout(() => { if (typeof Swal.resetValidationMessage === 'function') Swal.resetValidationMessage(); }, 3500);
+      }
+      return;
+    }
+
+    const inNom = modal.querySelector('input[name="nombre"]') || modal.querySelector('input[name="nombre_completo"]') || modal.querySelector('input[name="establecimiento"]');
+    const nombre = inNom ? inNom.value : 'Previsualización GPS';
+
+    if (typeof mostrarMiniMapaModal === 'function') {
+      mostrarMiniMapaModal({
+        lat: lat,
+        lng: lng,
+        titulo: nombre,
+        subtitulo: 'Verificación de Coordenadas Geográficas'
+      });
+    }
+  }
+
+  window.invalidarCatalogosFrontend_ = invalidarCatalogosFrontend_;
+  window.verificarCoordenadasModal_ = verificarCoordenadasModal_;
+</script>

@@ -1,3 +1,1083 @@
+<!-- ===== MÓDULO CONSOLIDADO: FormKit.js.html ===== -->
+<script>
+  /* ============================================================
+     FORMKIT ENGINE · MOTOR DECLARATIVO DE FORMULARIOS & MODALES BENTO
+     Plataforma TeleOps / TechTickets GAS V8
+     Soporta:
+       - Layout 'bento-7-5' (Creación y Edición de Tickets Operativos)
+       - Layout 'bento-8-4' (Alta y Edición de Entidades Maestras)
+       - Layout estándar responsive (Modales ágiles de despacho y cierre)
+     ============================================================ */
+  const FormKit = (function () {
+    const tipos = {};
+
+    function registrarTipo(nombre, def) { tipos[nombre] = def; }
+
+    function attrs(c) {
+      let a = ' name="' + escapeHtml(c.nombre) + '"';
+      if (c.requerido === true) a += ' required';
+      if (c.soloLectura) a += ' readonly';
+      if (c.deshabilitado) a += ' disabled';
+      return a;
+    }
+
+    function ph(c) { return c.placeholder ? ' placeholder="' + escapeHtml(c.placeholder) + '"' : ''; }
+
+    function opcionesDe(c, ctx, cache) {
+      const op = c.opciones;
+      if (!op) return [];
+      if (Array.isArray(op)) return op;
+      if (typeof op === 'function') { try { return op(ctx) || []; } catch (e) { return []; } }
+      if (op.endpoint) { const l = cache[c.nombre]; return l && l.length ? l : (op.respaldo || []); }
+      return [];
+    }
+
+    function htmlOpciones(c, valor, lista) {
+      const norm = v => (v === undefined || v === null) ? '' : String(v);
+      const actuales = Array.isArray(valor)
+        ? new Set(valor.map(norm).filter(v => v !== ''))
+        : new Set([norm(valor)].filter(v => v !== ''));
+
+      const mapa = new Map();
+      (lista || []).forEach(o => {
+        const esObj = o !== null && typeof o === 'object';
+        const val = norm(esObj ? o.value : o);
+        const txt = esObj ? norm(o.label != null ? o.label : o.value) : norm(o);
+        if (!mapa.has(val)) mapa.set(val, txt);
+      });
+      actuales.forEach(a => { if (!mapa.has(a)) mapa.set(a, a); });
+
+      let h = c.vacio ? '<option value="">Seleccione...</option>' : '';
+      mapa.forEach((txt, val) => {
+        h += '<option value="' + escapeHtml(val) + '"' + (actuales.has(val) ? ' selected' : '') + '>' + escapeHtml(txt) + '</option>';
+      });
+      return h;
+    }
+
+    function inputHtml(tipo, c, v) {
+      const paso = tipo === 'number' ? ' step="' + escapeHtml(c.step || '0.01') + '"' : '';
+      return '<input class="form-input" type="' + tipo + '"' + attrs(c) + ph(c) + ' value="' + escapeHtml(v) + '"' + paso + '>';
+    }
+
+    // --- TIPOS PRIMITIVOS NATIVOS ---
+    ['text', 'number', 'email', 'date', 'time'].forEach(t => registrarTipo(t, { html: (c, v) => inputHtml(t, c, v) }));
+    registrarTipo('password', {
+      html: (c, v) => '<div class="relative w-full"><input class="form-input pr-10" type="password" id="fk_pwd_' + escapeHtml(c.nombre) + '"' + attrs(c) + ph(c) + ' value="' + escapeHtml(v) + '"><button type="button" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 transition-colors cursor-pointer" onclick="const inp=document.getElementById(\'fk_pwd_' + escapeHtml(c.nombre) + '\');const ic=this.querySelector(\'.material-symbols-outlined\');if(inp.type===\'password\'){inp.type=\'text\';ic.textContent=\'visibility_off\';}else{inp.type=\'password\';ic.textContent=\'visibility\';}" title="Mostrar / Ocultar"><span class="material-symbols-outlined text-[18px]">visibility</span></button></div>'
+    });
+    registrarTipo('textarea', { html: (c, v) => '<textarea class="form-textarea"' + attrs(c) + ph(c) + '>' + escapeHtml(v) + '</textarea>' });
+    registrarTipo('select', { html: (c, v, l) => '<select class="form-select"' + attrs(c) + (c.estilo ? ' style="' + escapeHtml(c.estilo) + '"' : '') + '>' + htmlOpciones(c, v, l) + '</select>' });
+    registrarTipo('multiselect', { html: (c, v, l) => '<select class="form-select" multiple' + attrs(c) + (c.estilo ? ' style="' + escapeHtml(c.estilo) + '"' : '') + '>' + htmlOpciones(c, v, l) + '</select>' });
+    registrarTipo('hidden', { grupo: false, html: (c, v) => '<input type="hidden"' + attrs(c) + ' value="' + escapeHtml(v) + '">' });
+
+    // --- CONTEXTO REACTIVO (ctx) ---
+    function crearCtx(valores, render, campos) {
+      const forzados = {};
+      const porNombre = {};
+      (campos || []).forEach(c => { porNombre[c.nombre] = c; });
+      return {
+        getVal: n => valores[n],
+        setVal: (n, v) => { valores[n] = v; render(); },
+        getValues: () => Object.assign({}, valores),
+        setVisible: (n, b) => { forzados[n] = !!b; render(); },
+        setOpciones: (n, arr) => { if (porNombre[n]) porNombre[n].opciones = arr; render(n); },
+        _forzados: forzados
+      };
+    }
+
+    // --- RENDERIZADOR PRINCIPAL DE FORMULARIOS ---
+    async function abrir(esquema, datosIniciales) {
+      const campos = (esquema && esquema.campos) || [];
+      const datos = datosIniciales || {};
+      const valores = {}, cache = {}, controles = {}, grupos = {}, porNombre = {}, cardsPorSeccion = {};
+      let form = null, vivo = true;
+      let resultadoGuardado = undefined;
+
+      campos.forEach(c => {
+        porNombre[c.nombre] = c;
+        valores[c.nombre] = (datos[c.nombre] !== undefined && datos[c.nombre] !== null)
+          ? datos[c.nombre]
+          : (c.valorInicial !== undefined ? c.valorInicial : '');
+      });
+
+      const ctx = crearCtx(valores, render, campos);
+
+      function evalVisible(c) {
+        if (ctx._forzados[c.nombre] !== undefined) return ctx._forzados[c.nombre];
+        if (typeof c.visibleSi === 'function') { try { return !!c.visibleSi(ctx); } catch (e) { return true; } }
+        return true;
+      }
+
+      function poblar(nombre) {
+        const c = porNombre[nombre], sel = controles[nombre];
+        if (!c || !sel || !sel.options) return;
+        sel.innerHTML = htmlOpciones(c, valores[nombre], opcionesDe(c, ctx, cache));
+      }
+
+      function render(repoblar) {
+        if (!form) return;
+        let seccionOculta = false;
+        campos.forEach(c => {
+          if (c.tipo === 'seccion') {
+            const visSec = evalVisible(c);
+            seccionOculta = !visSec;
+            if (c._secId && cardsPorSeccion[c._secId]) {
+              const card = cardsPorSeccion[c._secId];
+              card.classList.toggle('hidden', !visSec);
+              card.hidden = !visSec;
+              if (!visSec) card.setAttribute('aria-hidden', 'true');
+              else card.removeAttribute('aria-hidden');
+            }
+            return;
+          }
+          if (seccionOculta) {
+            c._visible = false;
+            const g = grupos[c.nombre];
+            if (g) {
+              g.classList.add('hidden');
+              g.hidden = true;
+              g.setAttribute('aria-hidden', 'true');
+              g.querySelectorAll('input, select, textarea, button').forEach(x => { x.disabled = true; });
+            }
+            const el = controles[c.nombre];
+            if (el && 'disabled' in el) el.disabled = true;
+            return;
+          }
+          const vis = evalVisible(c);
+          c._visible = vis;
+          const g = grupos[c.nombre];
+          if (g) {
+            g.classList.toggle('hidden', !vis);
+            g.hidden = !vis;
+            if (!vis) {
+              g.setAttribute('aria-hidden', 'true');
+              g.querySelectorAll('input, select, textarea, button').forEach(x => { x.disabled = true; });
+            } else {
+              g.removeAttribute('aria-hidden');
+              if (c.deshabilitado) {
+                g.querySelectorAll('input, select, textarea, button').forEach(x => { x.disabled = true; });
+              } else {
+                g.querySelectorAll('input, select, textarea, button').forEach(x => { x.disabled = false; });
+              }
+            }
+            if (typeof c.requerido === 'function') {
+              const req = !!c.requerido(ctx);
+              const star = g.querySelector('.fk-req-star');
+              if (star) star.classList.toggle('hidden', !req);
+            }
+            if (typeof c.label === 'function') {
+              const lblSpan = g.querySelector('.fk-label-text');
+              if (lblSpan) lblSpan.textContent = c.label(ctx);
+            }
+          }
+          const el = controles[c.nombre];
+          if (el && 'disabled' in el) el.disabled = !vis || !!c.deshabilitado;
+        });
+        if (repoblar) poblar(repoblar);
+      }
+
+      function alCambiar(nombre, el) {
+        if (!vivo || !porNombre[nombre]) return;
+        const c = porNombre[nombre];
+        valores[nombre] = (c.tipo === 'multiselect')
+          ? Array.from(el.selectedOptions || []).map(o => o.value)
+          : el.value;
+        render();
+        if (typeof c.onChange === 'function') {
+          try { c.onChange(ctx, valores[nombre]); } catch (e) { console.error('FormKit onChange:', e); }
+        }
+      }
+
+      // Precarga de selects dinámicos con endpoint
+      const asyncos = campos.filter(c => c.opciones && c.opciones.endpoint);
+      if (asyncos.length) {
+        if (typeof carga === 'function') carga(true, 'Cargando opciones...');
+        try {
+          await Promise.all(asyncos.map(async c => {
+            let lista = [];
+            if (typeof api === 'function') {
+              try { lista = await api(c.opciones.endpoint, ...(c.opciones.args || [])) || []; } catch (e) { lista = []; }
+            }
+            cache[c.nombre] = lista.length ? lista : (c.opciones.respaldo || []);
+          }));
+        } finally { if (typeof carga === 'function') carga(false); }
+      }
+
+      // --- CONSTRUCCIÓN DEL CONTENIDO HTML SEGÚN LAYOUT ---
+      const layoutTipo = esquema.layout || 'standard';
+      let htmlCol1 = '';
+      let htmlCol2 = '';
+      let colActual = 1;
+      let cardAbierta = false;
+      let secIndex = 0;
+
+      const appendACol = (htmlStr) => {
+        if (layoutTipo === 'bento-7-5' || layoutTipo === 'bento-8-4') {
+          if (colActual === 2) htmlCol2 += htmlStr;
+          else htmlCol1 += htmlStr;
+        } else {
+          htmlCol1 += htmlStr;
+        }
+      };
+
+      const cerrarCard = () => {
+        if (cardAbierta) {
+          appendACol('</div>');
+          cardAbierta = false;
+        }
+      };
+
+      campos.forEach(c => {
+        c._enSeccionOculta = false;
+        if (c.tipo === 'seccion') {
+          cerrarCard();
+          if (c.columna) colActual = Number(c.columna);
+          c._secId = 'fk_sec_' + (++secIndex);
+          const cls = 'fk-card' + (c.clase ? ' ' + c.clase : '');
+          const stepBadge = c.paso ? `<span class="fk-card-step font-data-mono text-slate-500 text-[11px] font-semibold">${escapeHtml(c.paso)}</span>` : '';
+          const cardHeader = `
+            <div class="fk-card-header flex items-center justify-between pb-3 border-b border-surface-container/60 mb-1">
+              <h4 class="fk-card-title font-headline-sm text-headline-sm text-on-surface font-semibold flex items-center gap-2 m-0">
+                ${c.icono ? `<span class="material-symbols-outlined text-[18px] text-primary">${c.icono}</span>` : ''}
+                <span>${escapeHtml(c.titulo || c.label || '')}</span>
+              </h4>
+              ${stepBadge}
+            </div>
+          `;
+          appendACol('<div class="' + cls + '" data-fk-sec="' + escapeHtml(c._secId) + '">' + cardHeader);
+          cardAbierta = true;
+          return;
+        }
+
+        const def = tipos[c.tipo] || tipos.text;
+        const ctl = def.html(c, valores[c.nombre], opcionesDe(c, ctx, cache));
+        const ayuda = c.ayudaHtml ? `<div class="form-hint text-slate-500 text-[11px] mt-0.5">${c.ayudaHtml}</div>` : (c.ayuda ? `<small class="form-hint text-slate-500 text-[11px] mt-0.5">${escapeHtml(c.ayuda)}</small>` : '');
+        const esReqFn = typeof c.requerido === 'function';
+        const reqInit = (c.requerido === true || (esReqFn && c.requerido(ctx)));
+        const reqAsterisk = `<span class="fk-req-star text-rose-500 font-data-mono font-bold ml-0.5${reqInit ? '' : ' hidden'}">*</span>`;
+        const labelText = typeof c.label === 'function' ? c.label(ctx) : (c.label || c.nombre);
+        const gridClass = c.gridCols ? ` ${c.gridCols}` : '';
+
+        const fieldHtml = (c.tipo === 'hidden' || def.grupo === false)
+          ? ctl
+          : `<div class="form-group flex flex-col gap-1${gridClass}" data-fk="${escapeHtml(c.nombre)}"><label class="form-label text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider flex items-center justify-between"><span class="fk-label-text">${escapeHtml(labelText)}</span>${reqAsterisk}</label>${ctl}${ayuda}</div>`;
+
+        appendACol(fieldHtml);
+      });
+      cerrarCard();
+
+      // Ensamblaje según Layout Bento (distribución armónica sin huecos vacíos)
+      let cuerpoForm = '';
+      const tieneCol2 = !!(htmlCol2 && htmlCol2.trim().length > 0);
+
+      if (layoutTipo === 'bento-7-5') {
+        if (tieneCol2) {
+          cuerpoForm = `
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start text-left">
+              <div class="lg:col-span-7 flex flex-col gap-5">${htmlCol1}</div>
+              <div class="lg:col-span-5 flex flex-col gap-5">${htmlCol2}</div>
+            </div>
+          `;
+        } else {
+          cuerpoForm = `<div class="w-full flex flex-col gap-5 text-left">${htmlCol1}</div>`;
+        }
+      } else if (layoutTipo === 'bento-8-4') {
+        const sidebar = htmlCol2 || (esquema.sidebarHtml || '');
+        if (sidebar && sidebar.trim().length > 0) {
+          cuerpoForm = `
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start text-left">
+              <div class="lg:col-span-8 flex flex-col gap-5">${htmlCol1}</div>
+              <div class="lg:col-span-4 flex flex-col gap-5">${sidebar}</div>
+            </div>
+          `;
+        } else {
+          cuerpoForm = `<div class="w-full flex flex-col gap-5 text-left">${htmlCol1}</div>`;
+        }
+      } else {
+        cuerpoForm = `<div class="modal-form flex flex-col gap-4 text-left">${htmlCol1}</div>`;
+      }
+
+      // Topbar e Intro
+      let introHtml = '';
+      if (esquema.introTemplate) {
+        const t = document.getElementById(esquema.introTemplate);
+        if (t) introHtml = '<div class="fk-intro mb-4">' + t.innerHTML + '</div>';
+      } else if (esquema.intro) {
+        introHtml = '<div class="fk-intro mb-4">' + String(esquema.intro) + '</div>';
+      }
+
+      const headerBento = generarHeaderBentoHtml_(esquema, layoutTipo);
+      const footerBento = generarFooterBentoHtml_(esquema);
+      const anchoModal = esquema.width || (layoutTipo === 'bento-7-5' ? 1200 : (layoutTipo === 'bento-8-4' ? 1260 : 640));
+
+      const respuesta = await Swal.fire({
+        html: `
+          <div class="flex flex-col w-full max-h-[90vh] overflow-hidden">
+            <div class="shrink-0">${headerBento}</div>
+            <div class="fk-bento-body p-3.5 sm:p-6 overflow-y-auto flex-1 min-h-0">
+              ${introHtml}
+              <form id="fkForm" class="w-full">${cuerpoForm}</form>
+            </div>
+            <div class="shrink-0">${footerBento}</div>
+          </div>
+        `,
+        customClass: { popup: 'fk-modal-bento' },
+        width: anchoModal,
+        showConfirmButton: false,
+        showCancelButton: false,
+        allowOutsideClick: false,
+        didOpen: () => {
+          form = document.getElementById('fkForm');
+          if (!form) return;
+          form.addEventListener('submit', e => e.preventDefault());
+          form.querySelectorAll('[data-fk]').forEach(g => { grupos[g.getAttribute('data-fk')] = g; });
+          form.querySelectorAll('[data-fk-sec]').forEach(el => { cardsPorSeccion[el.getAttribute('data-fk-sec')] = el; });
+
+          // Atajo de teclado: Ctrl + Enter / Cmd + Enter para enviar
+          form.addEventListener('keydown', (e) => {
+            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+              e.preventDefault();
+              const btn = document.getElementById('fk-btn-submit');
+              if (btn && !btn.disabled) btn.click();
+            }
+          });
+
+          // Botón de guardado manual de borrador
+          const btnDraft = document.getElementById('fk-btn-draft');
+          if (btnDraft) {
+            btnDraft.onclick = () => {
+              try {
+                const draftValues = {};
+                campos.forEach(c => { draftValues[c.nombre] = ctx.getVal(c.nombre); });
+                localStorage.setItem('teleops_draft_ticket', JSON.stringify(draftValues));
+                const badge = document.getElementById('fkDraftTelemetry');
+                if (badge) {
+                  badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Guardado ahora · 0ms';
+                }
+                const toast = document.getElementById('copy-toast');
+                if (toast) {
+                  toast.innerHTML = '<span class="material-symbols-outlined text-[18px]">check_circle</span> Borrador guardado localmente';
+                  toast.classList.add('show');
+                  setTimeout(() => toast.classList.remove('show'), 2000);
+                }
+              } catch (err) {
+                console.error('Error guardando borrador:', err);
+              }
+            };
+          }
+
+          campos.forEach(c => {
+            const def = tipos[c.tipo] || tipos.text;
+            const container = form.querySelector('[data-fk="' + escapeHtml(c.nombre) + '"]') || form.querySelector('[data-campo="' + escapeHtml(c.nombre) + '"]');
+
+            if (typeof def.init === 'function') {
+              try { def.init(c, container, ctx); } catch (e) { console.error('FormKit init:', e); }
+            }
+
+            const el = form.elements.namedItem(c.nombre);
+            if (el) {
+              controles[c.nombre] = el;
+              const ev = (el.tagName === 'SELECT' || el.type === 'checkbox' || el.type === 'radio') ? 'change' : 'input';
+              el.addEventListener(ev, () => {
+                alCambiar(c.nombre, el);
+                // Autosave sutil en background para layout bento-7-5
+                if (layoutTipo === 'bento-7-5') {
+                  try {
+                    const draftValues = {};
+                    campos.forEach(f => { draftValues[f.nombre] = ctx.getVal(f.nombre); });
+                    localStorage.setItem('teleops_draft_ticket', JSON.stringify(draftValues));
+                  } catch (_) {}
+                }
+              });
+            } else if (container) {
+              controles[c.nombre] = container;
+            }
+          });
+          render();
+
+          // Enlace del botón de confirmación personalizado
+          const btnSubmit = document.getElementById('fk-btn-submit');
+          if (btnSubmit) {
+            btnSubmit.onclick = async () => {
+              const res = await ejecutarPreConfirm_();
+              if (res) Swal.close({ isConfirmed: true, value: res });
+            };
+          }
+        }
+      });
+
+      async function ejecutarPreConfirm_() {
+        const f = document.getElementById('fkForm');
+        if (!f) return false;
+        render();
+
+        const payload = Object.fromEntries(new FormData(f));
+
+        for (const c of campos) {
+          if (c._visible === false || c._enSeccionOculta) continue;
+          const def = tipos[c.tipo] || tipos.text;
+
+          let val = payload[c.nombre];
+          if (typeof def.getValue === 'function') {
+            try {
+              val = await def.getValue(c, controles[c.nombre], ctx);
+              payload[c.nombre] = val;
+            } catch (e) {
+              Swal.showValidationMessage(e.message || 'Error en ' + (c.label || c.nombre));
+              return false;
+            }
+          } else if (c.tipo === 'multiselect') {
+            const el = controles[c.nombre];
+            val = el ? Array.from(el.selectedOptions || []).map(o => o.value) : [];
+            payload[c.nombre] = val;
+          } else {
+            const el = controles[c.nombre] || f.elements.namedItem(c.nombre);
+            val = el && el.value !== undefined ? String(el.value) : (val || '');
+          }
+
+          const req = (typeof c.requerido === 'function') ? !!c.requerido(ctx) : !!c.requerido;
+          if (req) {
+            const vacio = Array.isArray(val) ? val.length === 0 : (val === null || val === undefined || String(val).trim() === '');
+            if (vacio) {
+              Swal.showValidationMessage(c.mensajeRequerido || ('Complete el campo "' + (c.label || c.nombre) + '".'));
+              return false;
+            }
+          }
+
+          if (typeof def.validate === 'function') {
+            const err = await def.validate(c, val, ctx);
+            if (err) {
+              Swal.showValidationMessage(err);
+              return false;
+            }
+          }
+
+          if (typeof c.validador === 'function') {
+            const err = await c.validador(val, ctx, c);
+            if (err) {
+              Swal.showValidationMessage(err);
+              return false;
+            }
+          }
+        }
+
+        for (const c of campos) {
+          if (c._visible === false || c._enSeccionOculta) continue;
+          const el = f.elements.namedItem(c.nombre);
+          if (el && typeof el.checkValidity === 'function' && !el.checkValidity()) {
+            Swal.showValidationMessage(el.validationMessage || ('Valor inválido en "' + (c.label || c.nombre) + '".'));
+            return false;
+          }
+        }
+
+        if (typeof esquema.onGuardar === 'function') {
+          const btnSubmit = document.getElementById('fk-btn-submit');
+          const originalHtml = btnSubmit ? btnSubmit.innerHTML : '';
+          if (btnSubmit) {
+            btnSubmit.disabled = true;
+            btnSubmit.innerHTML = '<span class="material-symbols-outlined text-[18px] animate-spin">refresh</span><span>Guardando (LockService)...</span>';
+          }
+          try {
+            resultadoGuardado = await esquema.onGuardar(payload, ctx);
+          } catch (e) {
+            if (btnSubmit) { btnSubmit.disabled = false; btnSubmit.innerHTML = originalHtml; }
+            if (!(e && e.silencioso)) {
+              Swal.showValidationMessage((e && e.message) ? e.message : 'No se pudo guardar. Intente nuevamente.');
+            }
+            return false;
+          }
+        }
+        return payload;
+      }
+
+      return (respuesta.isConfirmed && respuesta.value)
+        ? { values: respuesta.value, cancelado: false, resultado: resultadoGuardado }
+        : { cancelado: true, resultado: undefined };
+    }
+
+    return { registrarTipo, abrir };
+  })();
+  window.FormKit = FormKit;
+</script>
+
+<!-- ===== MÓDULO CONSOLIDADO: FormKit_Widgets.js.html ===== -->
+<script>
+  /* ============================================================
+     FORMKIT WIDGETS · COMPONENTES PERSONALIZADOS REUTILIZABLES
+     - pill_group: selectores táctiles tipo píldora
+     - tecnicos_asignados: badges de técnicos en órdenes
+     - nodo_infraestructura: selector con autocompletado OLT/ODF
+     - selector_tecnicos_zona: asignador reactivo con alertas de zona
+     ============================================================ */
+
+  // --- 1. PILL GROUP ---
+  FormKit.registrarTipo('pill_group', {
+    html: (c, v) => {
+      const disAttr = c.deshabilitado ? ' disabled' : '';
+      const disCls = c.deshabilitado ? ' opacity-50 pointer-events-none cursor-not-allowed' : '';
+      let h = '<div class="pill-group' + disCls + '">';
+      (c.opciones || []).forEach(o => {
+        const val = typeof o === 'object' ? o.value : o;
+        const label = typeof o === 'object' ? o.label : o;
+        const icon = typeof o === 'object' && o.icon ? `<span class="material-symbols-outlined text-[16px]">${o.icon}</span>` : '';
+        const active = String(v) === String(val) ? ' active' : '';
+        h += `<button type="button" class="pill${active} inline-flex items-center gap-1.5" data-value="${escapeHtml(val)}"${disAttr}>${icon}<span>${escapeHtml(label)}</span></button>`;
+      });
+      h += '</div>';
+      return h;
+    },
+    init: (c, container, ctx) => {
+      if (!container || c.deshabilitado) return;
+      container.querySelectorAll('.pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          container.querySelectorAll('.pill').forEach(b => b.classList.toggle('active', b === btn));
+          ctx.setVal(c.nombre, btn.dataset.value);
+          if (typeof c.onChange === 'function') {
+            try { c.onChange(ctx, btn.dataset.value); } catch (e) { console.error('pill_group onChange:', e); }
+          }
+        });
+      });
+    },
+    getValue: (c, container, ctx) => ctx.getVal(c.nombre)
+  });
+
+  // --- 2. TÉCNICOS ASIGNADOS (Solo lectura) ---
+  FormKit.registrarTipo('tecnicos_asignados', {
+    grupo: true,
+    html: (c, v) => {
+      const tecs = c.tecnicos || [];
+      if (!tecs.length) {
+        return '<div class="p-3 text-xs rounded-lg bg-amber-50 text-amber-800 border border-amber-200 flex items-center gap-1.5"><span class="material-symbols-outlined text-[16px] text-amber-600">warning</span> No se encontraron técnicos asignados previamente a este ticket.</div>';
+      }
+      const badges = tecs.map(t => `
+        <div class="flex items-center gap-2 p-2 px-3 bg-blue-50 border border-blue-200 rounded-lg text-xs font-semibold text-blue-900">
+          <span class="material-symbols-outlined text-[16px] text-blue-600">engineering</span>
+          <span>${escapeHtml(t.nombre || t.id)}</span>
+        </div>
+      `).join('');
+      return `
+        <div class="flex flex-col gap-1.5">
+          ${badges}
+          <small class="text-secondary text-[11px] mt-1 inline-flex items-center gap-1"><span class="material-symbols-outlined text-[13px] text-secondary">lock</span> Personal registrado en la programación (solo lectura).</small>
+        </div>
+      `;
+    },
+    getValue: (c, container, ctx) => (c.tecnicos || []).map(t => t.id)
+  });
+
+  // --- 3. NODO DE INFRAESTRUCTURA (Smart Search OLT / Torre / POP) ---
+  FormKit.registrarTipo('nodo_infraestructura', {
+    grupo: true,
+    html: (c, v) => {
+      const valorActual = escapeHtml(v || '');
+      return `
+        <div class="fk-nodo-picker-box relative" data-campo="${escapeHtml(c.nombre)}">
+          <div class="relative flex items-center">
+            <span class="material-symbols-outlined absolute left-3 text-[18px] text-primary pointer-events-none z-10">hub</span>
+            <input type="text" class="form-input fk-nodo-input pl-9 pr-16 font-semibold text-on-surface bg-surface-container-low rounded-lg focus:ring-2 focus:ring-primary-container"
+              name="${escapeHtml(c.nombre)}" value="${valorActual}" placeholder="Buscar OLT, POP, Torre o Splitter..." autocomplete="off">
+            <div class="absolute right-2 flex items-center gap-1 z-10">
+              <button type="button" class="fk-nodo-clear-btn p-1 text-secondary hover:text-on-surface rounded text-xs" title="Limpiar" style="${v ? '' : 'display:none;'}"><span class="material-symbols-outlined text-[14px]">close</span></button>
+              <button type="button" class="fk-nodo-toggle-btn p-1 px-1.5 bg-surface-container text-secondary hover:text-on-surface rounded text-[11px]" title="Desplegar catálogo"><span class="material-symbols-outlined text-[14px]">expand_more</span></button>
+            </div>
+          </div>
+          <div class="fk-nodo-dropdown hidden absolute top-full left-0 right-0 mt-1 z-50 bg-surface-container-lowest border border-surface-container-high rounded-xl shadow-xl overflow-hidden">
+            <div class="p-2 px-3 bg-surface-container-low border-b border-surface-container flex justify-between items-center text-[11px] font-bold text-secondary uppercase">
+              <span class="inline-flex items-center gap-1.5"><span class="material-symbols-outlined text-[15px]">cell_tower</span> Catálogo de Infraestructura & Nodos</span>
+              <span class="fk-nodo-total-count px-1.5 py-0.5 rounded-full bg-surface-container text-primary font-data-mono">0 disp.</span>
+            </div>
+            <div class="fk-nodo-items-container max-h-56 overflow-y-auto py-1">
+              <div class="p-4 text-center text-secondary text-xs">Cargando nodos...</div>
+            </div>
+          </div>
+          <div class="fk-nodo-preview mt-2" style="${v ? '' : 'display:none;'}"></div>
+        </div>
+      `;
+    },
+    init: async (c, container, ctx) => {
+      if (!container) return;
+      const input = container.classList && container.classList.contains('fk-nodo-input') ? container : container.querySelector('.fk-nodo-input');
+      const clearBtn = container.querySelector('.fk-nodo-clear-btn');
+      const toggleBtn = container.querySelector('.fk-nodo-toggle-btn');
+      const dropdown = container.querySelector('.fk-nodo-dropdown');
+      const countBadge = container.querySelector('.fk-nodo-total-count');
+      const itemsContainer = container.querySelector('.fk-nodo-items-container');
+      const preview = container.querySelector('.fk-nodo-preview');
+
+      let nodos = (typeof estado !== 'undefined' && estado.catalogos && estado.catalogos.nodos) || null;
+      if (!nodos || !Array.isArray(nodos) || nodos.length === 0) {
+        try {
+          if (typeof api === 'function') {
+            nodos = await api('obtenerNodosInfraestructura');
+            if (typeof estado !== 'undefined' && estado.catalogos) estado.catalogos.nodos = nodos;
+          }
+        } catch (e) {
+          nodos = [];
+        }
+      }
+      nodos = nodos || [];
+
+      const actualizarPreview = (val) => {
+        if (!preview) return;
+        const v = String(val || '').trim();
+        if (!v) {
+          preview.style.display = 'none';
+          preview.innerHTML = '';
+          if (clearBtn) clearBtn.style.display = 'none';
+          return;
+        }
+        if (clearBtn) clearBtn.style.display = 'inline-block';
+        preview.style.display = 'block';
+
+        const match = nodos.find(n => String(n.nombre || '').trim().toUpperCase() === v.toUpperCase());
+        if (match) {
+          const z = match.zona ? '<span class="material-symbols-outlined text-[13px] align-middle">location_on</span> ' + escapeHtml(match.zona) : '';
+          const m = match.municipio ? '<span class="material-symbols-outlined text-[13px] align-middle">apartment</span> ' + escapeHtml(match.municipio) : '';
+          const infId = match.infra_id ? `(#${escapeHtml(match.infra_id)})` : '';
+          preview.innerHTML = `
+            <div class="flex items-center gap-2.5 p-2 px-3 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-900">
+              <span class="material-symbols-outlined text-[18px] text-emerald-600">verified</span>
+              <div class="flex-1 leading-tight min-w-0">
+                <strong class="text-emerald-950 font-semibold">${escapeHtml(match.nombre)}</strong> <small class="text-emerald-700 font-data-mono">${infId}</small><br>
+                <span class="text-emerald-800 text-[11px] flex items-center gap-1 flex-wrap">${[m, z].filter(Boolean).join(' · ')}</span>
+              </div>
+              <span class="px-2 py-0.5 rounded bg-emerald-600 text-white font-label-sm text-[10px] uppercase font-bold">Verificado</span>
+            </div>
+          `;
+        } else {
+          preview.innerHTML = `
+            <div class="flex items-center gap-2 p-2 px-3 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700">
+              <span class="material-symbols-outlined text-[16px] text-slate-500">info</span>
+              <div class="flex-1 leading-tight">
+                <strong>Nodo / Torre especificada:</strong> ${escapeHtml(v)}
+              </div>
+            </div>
+          `;
+        }
+      };
+
+      const renderItems = (filtro) => {
+        if (!itemsContainer) return;
+        const qNorm = normalizarBusquedaCliente(filtro);
+        const filtrados = nodos.filter(n => {
+          if (!qNorm) return true;
+          const cad = normalizarBusquedaCliente(`${n.infra_id || ''} ${n.nombre || ''} ${n.municipio || ''} ${n.zona || ''}`);
+          return cad.includes(qNorm);
+        });
+
+        if (countBadge) countBadge.textContent = filtrados.length + ' disp.';
+        if (!filtrados.length) {
+          itemsContainer.innerHTML = `
+            <div class="p-3 text-center text-secondary text-xs">
+              Sin coincidencias para "<strong>${escapeHtml(filtro)}</strong>"
+            </div>
+          `;
+          return;
+        }
+
+        const valActual = (input ? input.value : '').trim().toUpperCase();
+        itemsContainer.innerHTML = filtrados.map(n => {
+          const esSel = (String(n.nombre || '').trim().toUpperCase() === valActual);
+          return `
+            <div class="fk-nodo-option flex items-center justify-between p-2 px-3 cursor-pointer border-b border-surface-container/40 transition-colors ${esSel ? 'bg-primary-fixed/30 border-l-4 border-l-primary' : 'hover:bg-surface-container-low'}" data-nombre="${escapeHtml(n.nombre)}">
+              <div class="flex flex-col min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="font-semibold text-xs text-on-surface truncate inline-flex items-center gap-1"><span class="material-symbols-outlined text-[14px] text-primary">cell_tower</span> ${escapeHtml(n.nombre)}</span>
+                  ${n.infra_id ? `<span class="font-data-mono text-[10px] text-secondary">#${escapeHtml(n.infra_id)}</span>` : ''}
+                </div>
+                <span class="text-[11px] text-secondary truncate inline-flex items-center gap-1">${escapeHtml(n.municipio || '')} · <span class="material-symbols-outlined text-[12px]">location_on</span> ${escapeHtml(n.zona || 'Sin Zona')}</span>
+              </div>
+              <span class="px-2 py-0.5 rounded bg-surface-container text-primary font-data-mono text-[10px] font-bold uppercase">${escapeHtml(n.tipo || 'Nodo')}</span>
+            </div>
+          `;
+        }).join('');
+
+        itemsContainer.querySelectorAll('.fk-nodo-option').forEach(opt => {
+          opt.onclick = (e) => {
+            e.stopPropagation();
+            const nom = opt.getAttribute('data-nombre');
+            if (input) input.value = nom;
+            ctx.setVal(c.nombre, nom);
+            actualizarPreview(nom);
+            cerrarDrop();
+          };
+        });
+      };
+
+      const abrirDrop = async () => {
+        if (!dropdown) return;
+        if ((!nodos || !nodos.length) && typeof api === 'function') {
+          try {
+            nodos = await api('obtenerNodosInfraestructura') || [];
+            if (typeof estado !== 'undefined' && estado.catalogos) estado.catalogos.nodos = nodos;
+          } catch (_) {}
+        }
+        renderItems(input ? input.value : '');
+        dropdown.classList.remove('hidden');
+        if (toggleBtn) toggleBtn.textContent = '▲';
+      };
+
+      const cerrarDrop = () => {
+        if (!dropdown) return;
+        dropdown.classList.add('hidden');
+        if (toggleBtn) toggleBtn.textContent = '▼';
+      };
+
+      if (input) {
+        input.addEventListener('focus', () => abrirDrop());
+        input.addEventListener('input', () => {
+          const val = input.value;
+          ctx.setVal(c.nombre, val);
+          renderItems(val);
+          if (dropdown && dropdown.classList.contains('hidden')) abrirDrop();
+          actualizarPreview(val);
+        });
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape' || e.key === 'Enter') {
+            e.preventDefault();
+            cerrarDrop();
+          }
+        });
+      }
+
+      if (toggleBtn) {
+        toggleBtn.onclick = (e) => {
+          e.stopPropagation();
+          if (dropdown.classList.contains('hidden')) { abrirDrop(); if (input) input.focus(); }
+          else cerrarDrop();
+        };
+      }
+
+      if (clearBtn) {
+        clearBtn.onclick = (e) => {
+          e.stopPropagation();
+          if (input) { input.value = ''; input.focus(); }
+          ctx.setVal(c.nombre, '');
+          actualizarPreview('');
+          renderItems('');
+        };
+      }
+
+      const clickAfuera = (e) => {
+        if (container && !container.contains(e.target)) cerrarDrop();
+      };
+      document.addEventListener('click', clickAfuera);
+
+      const valIni = ctx.getVal(c.nombre) || (input ? input.value : '');
+      actualizarPreview(valIni);
+    },
+    getValue: (c, container, ctx) => {
+      if (!container) return '';
+      const input = container.classList && container.classList.contains('fk-nodo-input') ? container : container.querySelector('.fk-nodo-input');
+      return input ? input.value.trim().toUpperCase() : '';
+    }
+  });
+
+  /**
+   * Generadores Bento: Encabezado y Pie de página para modal FormKit (absorbido de FormKit_Bento)
+   */
+  function generarHeaderBentoHtml_(esquema, layoutTipo) {
+    return `        <div class="fk-bento-topbar flex items-center justify-between p-3 px-4 sm:p-4 sm:px-6 bg-surface-container-lowest border-b border-surface-container sticky top-0 z-30">
+            <div class="flex items-center gap-3">
+              <span class="w-8 h-8 rounded-lg bg-primary-container text-on-primary flex items-center justify-center font-bold">
+                <span class="material-symbols-outlined text-[20px]">${esquema.icono || 'receipt_long'}</span>
+              </span>
+              <div class="flex flex-col text-left">
+                <div class="flex items-center gap-2">
+                  <h3 class="font-headline-sm text-headline-sm text-on-surface font-semibold m-0 leading-tight">${escapeHtml(esquema.titulo || 'Formulario')}</h3>
+                  ${esquema.badgeId ? `<span class="px-2 py-0.5 rounded bg-surface-container text-primary font-data-mono text-xs font-bold">${escapeHtml(esquema.badgeId)}</span>` : ''}
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="text-[11px] text-slate-500">OCA TICS Suite · LockService::MutexEnabled (V8) · <span class="font-data-mono text-slate-700 font-bold">Ctrl+Enter ↵</span></span>
+                  ${layoutTipo === 'bento-7-5' ? `<span id="fkDraftTelemetry" class="text-[11px] text-emerald-600 font-semibold hidden sm:inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>Borrador auto-guardado · 0ms</span>` : ''}
+                </div>
+              </div>
+            </div>
+            <button type="button" class="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer" onclick="Swal.close()" title="Cerrar">
+              <span class="material-symbols-outlined text-[20px]">close</span>
+            </button>
+          </div>
+        `;
+  }
+
+  function generarFooterBentoHtml_(esquema) {
+    return `        <div class="fk-bento-footer flex items-center justify-between p-3 px-4 sm:p-4 sm:px-6 bg-surface-container-lowest border-t border-surface-container sticky bottom-0 z-30">
+            <div class="flex items-center gap-2">
+              <button type="button" class="btn-fk-cancel px-3 sm:px-4 py-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 text-xs font-semibold transition-colors cursor-pointer" onclick="Swal.close()">
+                ${escapeHtml(esquema.textoCancelar || 'Cancelar')}
+              </button>
+              ${esquema.botonBorrador ? `<button type="button" id="fk-btn-draft" class="px-3 py-2 rounded-lg bg-surface-container text-on-surface text-xs font-semibold hover:bg-surface-container-high transition-colors flex items-center gap-1" title="Guardar borrador en memoria local"><span class="material-symbols-outlined text-[16px]">save</span><span>Guardar Borrador</span></button>` : ''}
+            </div>
+            <div class="flex items-center gap-4">
+              <div class="hidden sm:flex flex-col text-right">
+                <span class="text-[11px] text-emerald-600 font-semibold">Validación FormKit: Completa</span>
+                <span class="font-data-mono text-[10px] text-slate-400">LockService(30000ms)</span>
+              </div>
+              <button type="button" class="btn-fk-confirm px-4 sm:px-5 py-2.5 rounded-lg bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 transition-all shadow-md flex items-center gap-2 cursor-pointer" id="fk-btn-submit">
+                <span class="material-symbols-outlined text-[18px]">check_circle</span>
+                <span>${escapeHtml(esquema.textoGuardar || 'Guardar Registro')}</span>
+              </button>
+            </div>
+          </div>
+        `;
+  }
+  window.generarHeaderBentoHtml_ = generarHeaderBentoHtml_;
+  window.generarFooterBentoHtml_ = generarFooterBentoHtml_;
+
+  /* ============================================================
+     4. SELECTOR AVANZADO DE TÉCNICOS POR ZONA Y DOTACIÓN (Absorbido de FormKit_WidgetTecnicos)
+     ============================================================ */
+  FormKit.registrarTipo('selector_tecnicos_zona', {
+    grupo: true,
+    html: (c, v) => {
+      const todosLosTecs = ((typeof estado !== 'undefined' && estado.catalogos && estado.catalogos.tecnicos) || []);
+      const zTicket = String(c.zonaTicket || 'Sin Zona').trim();
+      const reqDotacion = Math.max(1, Number(c.personalRequerido || 1));
+      const normZ = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+      const ztNorm = normZ(zTicket);
+
+      const coincide = zTec => {
+        if (!ztNorm || ztNorm === 'sin zona' || ztNorm === 'general' || ztNorm === 'interna') return true;
+        const zcNorm = normZ(zTec);
+        return zcNorm ? (zcNorm.includes(ztNorm) || ztNorm.includes(zcNorm)) : false;
+      };
+
+      const tecsZona = todosLosTecs.filter(t => coincide(t.zona_cobertura || t.zona));
+      const tecsOtros = todosLosTecs.filter(t => !coincide(t.zona_cobertura || t.zona));
+
+      const renderFilaTec = (t, esZona) => {
+        const zTec = String(t.zona_cobertura || t.zona || 'Sin Zona').trim();
+        const badgeHtml = esZona
+          ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-semibold border border-emerald-300"><span class="material-symbols-outlined text-[13px] text-emerald-700">check</span> Zona ${escapeHtml(zTec)}</span>`
+          : `<span class="px-2 py-0.5 rounded-full bg-surface-container text-secondary text-[11px] font-medium border border-surface-container-high">Zona: ${escapeHtml(zTec)}</span>`;
+
+        return `
+          <label class="fk-tec-item flex items-center justify-between p-2.5 px-3 mb-2 rounded-xl border border-surface-container-high cursor-pointer transition-all hover:bg-surface-container-low select-none ${esZona ? 'bg-surface-container-lowest' : 'bg-surface-container-low/50'}"
+            data-id="${escapeHtml(t.tecnico_id)}" data-nombre="${escapeHtml(t.nombre)}" data-zona="${escapeHtml(zTec)}" data-es-zona="${esZona ? '1' : '0'}">
+            <div class="flex items-center gap-3">
+              <input type="checkbox" class="fk-tec-check w-4 h-4 rounded text-primary-container focus:ring-primary-container" value="${escapeHtml(t.tecnico_id)}">
+              <div class="flex flex-col">
+                <span class="font-semibold text-xs text-on-surface inline-flex items-center gap-1.5"><span class="material-symbols-outlined text-[15px] text-primary">engineering</span> ${escapeHtml(t.nombre)}</span>
+                <span class="text-[11px] text-secondary">${escapeHtml(t.especialidad || 'Técnico de Campo')}</span>
+              </div>
+            </div>
+            <div>${badgeHtml}</div>
+          </label>
+        `;
+      };
+
+      const htmlZona = tecsZona.length
+        ? tecsZona.map(t => renderFilaTec(t, true)).join('')
+        : `<div class="p-3 text-xs rounded-lg bg-amber-50 text-amber-800 border border-amber-200 mb-2 flex items-center gap-1.5"><span class="material-symbols-outlined text-[16px] text-amber-600">warning</span> No hay técnicos en zona <strong>${escapeHtml(zTicket)}</strong>. Puede seleccionar técnicos de otras zonas.</div>`;
+      const htmlOtros = tecsOtros.map(t => renderFilaTec(t, false)).join('');
+
+      return `
+        <div class="fk-selector-tecs-wrap flex flex-col gap-3" data-zona-ticket="${escapeHtml(zTicket)}" data-personal-req="${reqDotacion}">
+          <!-- Barra Reactiva de Dotación -->
+          <div class="p-3 bg-surface-container-low border border-surface-container rounded-xl flex items-center justify-between flex-wrap gap-2">
+            <div class="flex flex-col">
+              <span class="text-xs font-semibold text-on-surface inline-flex items-center gap-1.5"><span class="material-symbols-outlined text-[16px] text-primary">groups</span> Dotación de Personal Requerida: <strong class="text-primary font-bold">${reqDotacion} Técnico(s)</strong></span>
+              <span class="text-[11px] text-secondary">Ajuste la cuadrilla según la complejidad del requerimiento.</span>
+            </div>
+            <span class="badge-dotacion-estado px-3 py-1 rounded-full bg-surface-container text-secondary text-xs font-bold font-data-mono">
+              0 de ${reqDotacion} asignados
+            </span>
+          </div>
+
+          <!-- Bandeja de Chips -->
+          <div class="flex flex-col gap-1.5">
+            <div class="flex justify-between items-center text-xs text-secondary font-semibold uppercase tracking-wider">
+              <span>Cuadrilla Seleccionada:</span>
+              <span class="text-[11px] lowercase opacity-80">(clic en retirar)</span>
+            </div>
+            <div class="fk-chips-asig flex flex-wrap gap-1.5 p-2.5 bg-surface-container-lowest border border-dashed border-surface-container-high rounded-xl min-h-[42px] items-center">
+              <span class="fk-chips-empty text-secondary text-xs italic">Ningún técnico asignado todavía.</span>
+            </div>
+          </div>
+
+          <!-- Alerta fuera de zona -->
+          <div class="alerta-fuera-zona-box hidden p-3 bg-error-container text-on-error-container border border-error/30 rounded-xl text-xs"></div>
+
+          <!-- Filtro y Pestañas -->
+          <div class="p-2 bg-surface-container-low rounded-xl flex flex-col gap-2">
+            <div class="relative flex items-center">
+              <span class="material-symbols-outlined absolute left-2.5 text-[16px] text-secondary pointer-events-none">search</span>
+              <input type="text" class="fk-tec-busq w-full h-8 pl-8 pr-3 rounded-lg bg-surface-container-lowest text-xs text-on-surface border border-surface-container focus:ring-2 focus:ring-primary" placeholder="Filtrar técnico por nombre o especialidad...">
+            </div>
+            <div class="flex gap-1.5">
+              <button type="button" class="btn-tab-zona flex-1 py-1 px-2 rounded-lg text-xs font-bold bg-primary text-on-primary shadow-xs inline-flex items-center justify-center gap-1" data-tab="zona"><span class="material-symbols-outlined text-[14px]">location_on</span> Zona ${escapeHtml(zTicket)} (${tecsZona.length})</button>
+              <button type="button" class="btn-tab-otros flex-1 py-1 px-2 rounded-lg text-xs font-semibold bg-surface-container-lowest text-secondary border border-surface-container inline-flex items-center justify-center gap-1" data-tab="otros"><span class="material-symbols-outlined text-[14px]">public</span> Otras Zonas (${tecsOtros.length})</button>
+              <button type="button" class="btn-tab-todos flex-1 py-1 px-2 rounded-lg text-xs font-semibold bg-surface-container-lowest text-secondary border border-surface-container inline-flex items-center justify-center gap-1" data-tab="todos"><span class="material-symbols-outlined text-[14px]">groups</span> Todos (${todosLosTecs.length})</button>
+            </div>
+          </div>
+
+          <!-- Listas -->
+          <div class="fk-lista-tecs-zona max-h-56 overflow-y-auto pr-1">${htmlZona}</div>
+          <div class="fk-lista-tecs-otros hidden max-h-56 overflow-y-auto pr-1">${htmlOtros || '<div class="p-2 text-xs text-secondary">Sin otros técnicos.</div>'}</div>
+        </div>
+      `;
+    },
+    init: (c, container, ctx) => {
+      if (!container) return;
+      const wrapEl = container.querySelector('.fk-selector-tecs-wrap');
+      const zTicket = wrapEl ? wrapEl.getAttribute('data-zona-ticket') : 'Sin Zona';
+      const reqDotacion = Number((wrapEl && wrapEl.getAttribute('data-personal-req')) || 1);
+
+      const chipsBox = container.querySelector('.fk-chips-asig');
+      const alertaBox = container.querySelector('.alerta-fuera-zona-box');
+      const badgeDotacion = container.querySelector('.badge-dotacion-estado');
+      const inputBusq = container.querySelector('.fk-tec-busq');
+      const tabZonaBtn = container.querySelector('.btn-tab-zona');
+      const tabOtrosBtn = container.querySelector('.btn-tab-otros');
+      const tabTodosBtn = container.querySelector('.btn-tab-todos');
+      const listaZona = container.querySelector('.fk-lista-tecs-zona');
+      const listaOtros = container.querySelector('.fk-lista-tecs-otros');
+
+      const cambiarTab = (nuevaTab) => {
+        [tabZonaBtn, tabOtrosBtn, tabTodosBtn].forEach(b => {
+          if (!b) return;
+          const esActiva = b.dataset.tab === nuevaTab;
+          b.className = esActiva
+            ? 'flex-1 py-1 px-2 rounded-lg text-xs font-bold bg-primary text-on-primary shadow-xs'
+            : 'flex-1 py-1 px-2 rounded-lg text-xs font-semibold bg-surface-container-lowest text-secondary border border-surface-container';
+        });
+        if (nuevaTab === 'zona') {
+          if (listaZona) listaZona.classList.remove('hidden');
+          if (listaOtros) listaOtros.classList.add('hidden');
+        } else if (nuevaTab === 'otros') {
+          if (listaZona) listaZona.classList.add('hidden');
+          if (listaOtros) listaOtros.classList.remove('hidden');
+        } else {
+          if (listaZona) listaZona.classList.remove('hidden');
+          if (listaOtros) listaOtros.classList.remove('hidden');
+        }
+      };
+
+      if (tabZonaBtn) tabZonaBtn.onclick = () => cambiarTab('zona');
+      if (tabOtrosBtn) tabOtrosBtn.onclick = () => cambiarTab('otros');
+      if (tabTodosBtn) tabTodosBtn.onclick = () => cambiarTab('todos');
+
+      if (inputBusq) {
+        inputBusq.oninput = () => {
+          const q = normalizarBusquedaCliente(inputBusq.value);
+          container.querySelectorAll('.fk-tec-item').forEach(it => {
+            const nom = normalizarBusquedaCliente(it.dataset.nombre || '');
+            const zon = normalizarBusquedaCliente(it.dataset.zona || '');
+            it.classList.toggle('hidden', !(nom.includes(q) || zon.includes(q)));
+          });
+        };
+      }
+
+      const checks = container.querySelectorAll('.fk-tec-check');
+      const actualizarUI = () => {
+        const seleccionados = [];
+        const itemsData = [];
+        const fueraDeZona = [];
+
+        checks.forEach(chk => {
+          if (chk.checked) {
+            seleccionados.push(chk.value);
+            const it = chk.closest('.fk-tec-item');
+            if (it) {
+              const d = { id: chk.value, nombre: it.dataset.nombre, zona: it.dataset.zona, esZona: it.dataset.esZona === '1' };
+              itemsData.push(d);
+              if (!d.esZona) fueraDeZona.push(d);
+            }
+          }
+        });
+
+        if (badgeDotacion) {
+          const n = seleccionados.length;
+          badgeDotacion.textContent = `${n} de ${reqDotacion} asignados`;
+          if (n === 0) {
+            badgeDotacion.className = 'badge-dotacion-estado px-3 py-1 rounded-full bg-surface-container text-secondary text-xs font-bold font-data-mono';
+          } else if (n === reqDotacion) {
+            badgeDotacion.className = 'badge-dotacion-estado px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold font-data-mono';
+            badgeDotacion.innerHTML = `<span class="material-symbols-outlined text-[13px] align-middle">check</span> Dotación Completa (${n}/${reqDotacion})`;
+          } else if (n < reqDotacion) {
+            badgeDotacion.className = 'badge-dotacion-estado px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold font-data-mono';
+            badgeDotacion.innerHTML = `<span class="material-symbols-outlined text-[13px] align-middle">warning</span> Faltan ${reqDotacion - n} para dotación`;
+          } else {
+            badgeDotacion.className = 'badge-dotacion-estado px-3 py-1 rounded-full bg-blue-100 text-blue-800 text-xs font-bold font-data-mono';
+            badgeDotacion.innerHTML = `<span class="material-symbols-outlined text-[13px] align-middle">add_circle</span> Refuerzo extra (+${n - reqDotacion})`;
+          }
+        }
+
+        if (chipsBox) {
+          if (!itemsData.length) {
+            chipsBox.innerHTML = '<span class="fk-chips-empty text-secondary text-xs italic">Ningún técnico asignado todavía.</span>';
+          } else {
+            chipsBox.innerHTML = itemsData.map(td => `
+              <span class="fk-chip-asig inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold shadow-xs ${td.esZona ? 'bg-blue-100 text-blue-900 border border-blue-300' : 'bg-red-100 text-red-900 border border-red-300'}" data-id="${escapeHtml(td.id)}">
+                <span class="inline-flex items-center gap-1">${td.esZona ? '' : '<span class="material-symbols-outlined text-[13px] text-amber-600">warning</span>'}<span class="material-symbols-outlined text-[14px]">engineering</span> ${escapeHtml(td.nombre)} (${escapeHtml(td.zona)})</span>
+                <button type="button" class="btn-del-chip hover:opacity-75 font-bold text-sm leading-none flex items-center" title="Retirar"><span class="material-symbols-outlined text-[14px]">close</span></button>
+              </span>
+            `).join('');
+
+            chipsBox.querySelectorAll('.btn-del-chip').forEach(btn => {
+              btn.onclick = (e) => {
+                e.stopPropagation();
+                const chip = btn.closest('.fk-chip-asig');
+                if (!chip) return;
+                const idToRemove = chip.getAttribute('data-id');
+                const targetChk = container.querySelector('.fk-tec-check[value="' + idToRemove + '"]');
+                if (targetChk) {
+                  targetChk.checked = false;
+                  actualizarUI();
+                }
+              };
+            });
+          }
+        }
+
+        if (alertaBox) {
+          if (fueraDeZona.length > 0) {
+            alertaBox.classList.remove('hidden');
+            const nombres = fueraDeZona.map(x => `<strong>${escapeHtml(x.nombre)}</strong> (Zona: ${escapeHtml(x.zona)})`).join(', ');
+            alertaBox.innerHTML = `<span class="material-symbols-outlined text-[16px] text-error align-middle mr-1">warning</span> <strong>Advertencia:</strong> Técnico(s) fuera de zona de atención (${escapeHtml(zTicket)}): ${nombres}.`;
+          } else {
+            alertaBox.classList.add('hidden');
+            alertaBox.innerHTML = '';
+          }
+        }
+
+        ctx.setVal(c.nombre, seleccionados);
+      };
+
+      checks.forEach(chk => {
+        chk.addEventListener('change', actualizarUI);
+        const item = chk.closest('.fk-tec-item');
+        if (item) {
+          item.addEventListener('click', (e) => {
+            if (e.target !== chk && !e.target.classList.contains('btn-del-chip')) {
+              chk.checked = !chk.checked;
+              actualizarUI();
+            }
+          });
+        }
+      });
+
+      const valIni = ctx.getVal(c.nombre);
+      if (Array.isArray(valIni) && valIni.length > 0) {
+        checks.forEach(chk => {
+          if (valIni.includes(chk.value)) chk.checked = true;
+        });
+      }
+      actualizarUI();
+    },
+    getValue: (c, container, ctx) => {
+      if (!container) return [];
+      return Array.from(container.querySelectorAll('.fk-tec-check:checked')).map(x => x.value);
+    },
+    validate: (c, val) => {
+      if (!val || (Array.isArray(val) && val.length === 0)) {
+        return c.mensajeRequerido || 'Debe seleccionar al menos un técnico para la programación.';
+      }
+      return null;
+    }
+  });
+</script>
+
+<!-- ===== MÓDULO CONSOLIDADO: FormKit_TicketsWidgets.js.html ===== -->
 <style id="teleops-nueva-orden-styles">
   #modalNuevaOrdenStitch { position: fixed; inset: 0; z-index: 9500; background: rgba(11, 19, 43, 0.72); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; padding: 12px; }
   .st-modal-shell { width: 100%; max-width: 1060px; max-height: 92vh; background: #F4F6F9; border-radius: 16px; border: 1px solid #cbd5e1; box-shadow: 0 24px 55px rgba(11, 19, 43, 0.30); display: flex; flex-direction: column; overflow: hidden; text-align: left; }
@@ -2440,4 +3520,797 @@
   }
 
   window.abrirModalTicket = abrirModalTicket;
+</script>
+
+<!-- ===== MÓDULO CONSOLIDADO: FormEsquemas_Tickets.js.html ===== -->
+<script>
+/**
+ * FormEsquemas_Tickets.js.html — Esquemas FormKit Unificados para Entidades Maestras, Tickets y Ciclo Operativo.
+ * Arquitectura Bento 8:4 / 7:5 (TeleOps Work Order Standard).
+ */
+
+  // Fecha LOCAL (YYYY-MM-DD) para evitar desfase UTC en Colombia (UTC-5).
+  function hoyLocalISO() {
+    const d = new Date();
+    const p = n => String(n).padStart(2, '0');
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
+
+  function mananaLocalISO() {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return y + '-' + m + '-' + day;
+  }
+
+  // ===== FLUJO DE ESTADOS (Espejo exacto del WORKFLOW en Config.gs) =====
+  const FLUJO_ESTADOS_TICKET = {
+    'Creado': ['Programado', 'Cancelado'],
+    'Programado': ['Pendiente', 'Auditar', 'Cancelado', 'POSPONER', 'EN_ESPERA', 'PENDIENTE_REPROGRAMACION'],
+    'Pendiente': ['Programado', 'Auditar', 'Cancelado', 'POSPONER', 'EN_ESPERA'],
+    'Auditar': ['Cerrado', 'Programado', 'Pendiente', 'PENDIENTE_REPROGRAMACION', 'REVISOR_SOPORTE', 'DEBUILT_PENDIENTE'],
+    'PENDIENTE_REPROGRAMACION': ['Programado', 'Cancelado'],
+    'REVISOR_SOPORTE': ['Auditar', 'Cancelado'],
+    'DEBUILT_PENDIENTE': ['Auditar', 'Cancelado'],
+    'POSPONER': ['Programado', 'Pendiente', 'Auditar', 'Cancelado'],
+    'EN_ESPERA': ['Programado', 'Pendiente', 'Auditar', 'Cancelado'],
+    'Cerrado': [],
+    'Cancelado': []
+  };
+
+  function construirOpcionesEstado(estadoActual, esAdmin) {
+    const actual = String(estadoActual || '').trim();
+    if (esAdmin) return ['Creado', 'Programado', 'Pendiente', 'Auditar', 'Cerrado', 'Cancelado', 'PENDIENTE_REPROGRAMACION', 'REVISOR_SOPORTE', 'EN_ESPERA'];
+    const destinos = FLUJO_ESTADOS_TICKET[actual] || [];
+    const lista = [actual];
+    destinos.forEach(d => { if (!lista.includes(d)) lista.push(d); });
+    return lista;
+  }
+
+  function parsearDescripcionTicket(desc) {
+    const str = String(desc || '').trim();
+    if (!str) return { causa: '', procedimiento: '', observaciones: '', solucion: '', descripcionBreve: '' };
+    const cMatch = str.match(/CAUSA:\s*([\s\S]*?)(?=\r?\n(?:PROCEDIMIENTO|REPORTE|OBSERVACIONES|OBS|SOLUCION):|$)/i);
+    const rMatch = str.match(/(?:REPORTE|OBSERVACIONES|OBS|SINTOMA):\s*([\s\S]*?)(?=\r?\n(?:PROCEDIMIENTO|SOLUCION):|$)/i);
+    const pMatch = str.match(/PROCEDIMIENTO:\s*([\s\S]*?)(?=\r?\nSOLUCION:|$)/i);
+    const sMatch = str.match(/SOLUCION:\s*([\s\S]*?)$/i);
+    if (cMatch || pMatch || rMatch || sMatch) {
+      let proc = pMatch ? pMatch[1].trim() : '';
+      let obs = rMatch ? rMatch[1].trim() : '';
+      if (!obs && proc) {
+        const oMatch = proc.match(/Obs:\s*([\s\S]*)$/i);
+        if (oMatch) {
+          obs = oMatch[1].trim();
+        } else if (!/^(RETIRO BODEGA:|Sin materiales requeridos|Materiales:|Intervenci[oó]n t[eé]cnica en sitio|Orden de retiro de materiales)/i.test(proc)) {
+          obs = proc.replace(/RETIRO BODEGA:\s*[^|]*\|?\s*/i, '').trim();
+        }
+      }
+      return {
+        causa: cMatch ? cMatch[1].trim() : '',
+        procedimiento: proc,
+        observaciones: obs,
+        solucion: sMatch ? sMatch[1].trim() : '',
+        descripcionBreve: ''
+      };
+    }
+    return { causa: '', procedimiento: '', observaciones: str, solucion: '', descripcionBreve: str };
+  }
+
+  /**
+   * Helper de agrupación: convierte una lista plana de campos en tarjetas seccionales
+   * ({ tipo: 'seccion', titulo, clase, visibleSi }) seguidas de sus campos.
+   */
+  function conSecciones(campos, grupos) {
+    const usados = {};
+    const out = [];
+    (grupos || []).forEach(g => {
+      const tanda = [];
+      (g.campos || []).forEach(n => {
+        const c = campos.find(x => x.nombre === n);
+        if (c && !usados[n]) { usados[n] = 1; tanda.push(c); }
+      });
+      if (!tanda.length) return;
+      const seccion = {
+        tipo: 'seccion',
+        titulo: g.titulo || '',
+        clase: g.clase || '',
+        visibleSi: g.visibleSi,
+        columna: g.columna || 1,
+        paso: g.paso || '',
+        icono: g.icono || ''
+      };
+      out.push(seccion);
+      tanda.forEach(c => out.push(c));
+    });
+    // Campos no listados van al final
+    campos.forEach(c => { if (!usados[c.nombre]) out.push(c); });
+    return out;
+  }
+
+  // Tarjetas (secciones) por entidad distribuidas en Bento 8:4 (Col 1: Datos principales, Col 2: Estado/Auditoría/Contacto).
+  const GRUPOS_ENTIDAD = {
+    Usuarios: [
+      { titulo: 'Identificación y Credenciales', campos: ['email', 'nombre', 'cedula', 'pin'], columna: 1, icono: 'badge' },
+      { titulo: 'Permisos Operativos', campos: ['rol'], columna: 1, icono: 'admin_panel_settings' },
+      { titulo: 'Control de Estado y Acceso', campos: ['activo'], columna: 2, icono: 'toggle_on' },
+      { titulo: 'Auditoría y Justificación', campos: ['motivo'], columna: 2, icono: 'history_edu' }
+    ],
+    Clientes: [
+      { titulo: 'Identificación del Cliente', campos: ['nombre_completo', 'numero_abonado', 'documento', 'direccion', 'municipio'], columna: 1, icono: 'person' },
+      { titulo: 'Parámetros de Conectividad', campos: ['tecnologia', 'ancho_banda', 'nodo', 'ip_wan'], columna: 1, icono: 'router' },
+      { titulo: 'Ubicación Cartográfica', campos: ['latitud', 'longitud', 'zona'], columna: 1, icono: 'pin_drop' },
+      { titulo: 'Canales de Contacto', campos: ['telefono', 'telefono_respaldo', 'contacto_respaldo_nombre', 'contacto_respaldo_cargo'], columna: 2, icono: 'contact_phone' },
+      { titulo: 'Estado y Diagnóstico', campos: ['fallas', 'activo'], columna: 2, icono: 'health_and_safety' },
+      { titulo: 'Auditoría', campos: ['motivo'], columna: 2, icono: 'history_edu' }
+    ],
+    Escuelas: [
+      { titulo: 'Identificación Institucional', campos: ['codigo_dane', 'establecimiento', 'sede'], columna: 1, icono: 'school' },
+      { titulo: 'Ubicación Geográfica', campos: ['municipio', 'zona', 'zona_sede', 'latitud', 'longitud'], columna: 1, icono: 'map' },
+      { titulo: 'Conectividad y Red', campos: ['tecnologia', 'ancho_banda', 'nodo', 'proveedor_red'], columna: 1, icono: 'wifi' },
+      { titulo: 'Directorio y Contacto', campos: ['telefono', 'contacto_docente', 'telefono_respaldo', 'contacto_respaldo_nombre', 'contacto_respaldo_cargo'], columna: 2, icono: 'call' },
+      { titulo: 'Estado de Servicio', campos: ['fallas', 'activo'], columna: 2, icono: 'checklist' },
+      { titulo: 'Auditoría', campos: ['motivo'], columna: 2, icono: 'history_edu' }
+    ],
+    Actividades: [
+      { titulo: 'Definición de Actividad', campos: ['nombre_actividad', 'descripcion'], columna: 1, icono: 'build' },
+      { titulo: 'Baremo de Puntos y SLA', campos: ['valor', 'horas'], columna: 1, icono: 'timer' },
+      { titulo: 'Clasificación de Alcance', campos: ['tipo_entidad'], columna: 2, icono: 'category' },
+      { titulo: 'Estado y Auditoría', campos: ['activo', 'motivo'], columna: 2, icono: 'verified' }
+    ],
+    Materiales: [
+      { titulo: 'Identificación del Material', campos: ['nombre', 'tipo'], columna: 1, icono: 'inventory_2' },
+      { titulo: 'Especificación Técnica', campos: ['referencia', 'marca', 'tecnologia', 'unidad'], columna: 1, icono: 'precision_manufacturing' },
+      { titulo: 'Control de Inventario', campos: ['activo', 'motivo'], columna: 2, icono: 'inventory' }
+    ],
+    Infraestructura: [
+      { titulo: 'Identificación de Torre / Sitio', campos: ['nombre', 'infraestructura', 'contratista'], columna: 1, icono: 'cell_tower' },
+      { titulo: 'Emplazamiento Geográfico', campos: ['municipio', 'zona', 'latitud', 'longitud'], columna: 1, icono: 'location_on' },
+      { titulo: 'Estructura y Energía', campos: ['altura', 'tipo_sistema_energia', 'depende_de'], columna: 1, icono: 'bolt' },
+      { titulo: 'Contacto de Acceso', campos: ['nombre_contacto', 'telefono_contacto', 'telefono_respaldo', 'contacto_respaldo_nombre', 'contacto_respaldo_cargo'], columna: 2, icono: 'phone_in_talk' },
+      { titulo: 'Operatividad y Estado', campos: ['fallas', 'activo'], columna: 2, icono: 'speed' },
+      { titulo: 'Auditoría', campos: ['motivo'], columna: 2, icono: 'history_edu' }
+    ],
+    Tecnicos: [
+      { titulo: 'Identificación Personal', campos: ['cedula', 'nombre', 'email'], columna: 1, icono: 'badge' },
+      { titulo: 'Contacto Directo', campos: ['celular'], columna: 1, icono: 'smartphone' },
+      { titulo: 'Operación y Cuadrilla', campos: ['zona_cobertura', 'especialidad', 'puntaje_actual'], columna: 2, icono: 'groups' },
+      { titulo: 'Estado y Control', campos: ['activo', 'motivo'], columna: 2, icono: 'history_edu' }
+    ]
+  };
+
+  /**
+   * Construye el esquema dinámico de FormKit para dar de alta o editar una entidad maestra.
+   * Utiliza distribución Bento 8:4 para pantallas amplias con sidebar de telemetría.
+   */
+  function construirEsquemaEntidad(entidad) {
+    const cfg = ADMIN_CONFIG[entidad] || { clave: '', campos: [] };
+    const DICCIONARIO_LABELS = {
+      pin: 'Contraseña / PIN Inicial',
+      telefono: 'Teléfono',
+      telefono_respaldo: 'Teléfono Respaldo',
+      contacto_respaldo_nombre: 'Nombre Contacto Respaldo',
+      contacto_respaldo_cargo: 'Cargo Contacto Respaldo',
+      contacto_docente: 'Contacto Docente',
+      nombre_contacto: 'Nombre Contacto',
+      telefono_contacto: 'Teléfono Contacto',
+      nombre_completo: 'Nombre Completo',
+      codigo_dane: 'Cód. DANE',
+      zona_sede: 'Zona Sede',
+      tipo_sistema_energia: 'Sistema Energía',
+      ancho_banda: 'Ancho de Banda',
+      altura: 'Altura (m)',
+      fallas: 'Fallas Reportadas',
+      nodo: 'Nodo / Rebote de Conexión',
+      depende_de: 'Depende de / Nodo padre',
+      rol: 'Rol',
+      activo: 'Activo',
+      numero_abonado: 'N° Abonado',
+      documento: 'Documento / NIT',
+      direccion: 'Dirección de Servicio',
+      ip_wan: 'IP WAN',
+      proveedor_red: 'Proveedor de Red'
+    };
+
+    const etiqueta = n => {
+      if (DICCIONARIO_LABELS[n]) return DICCIONARIO_LABELS[n];
+      if (typeof LABELS_COLUMNAS !== 'undefined' && LABELS_COLUMNAS[n]) return LABELS_COLUMNAS[n];
+      return String(n).replace(/_/g, ' ');
+    };
+
+    const campos = cfg.campos.map(([nombre, tipo]) => {
+      let tipoReal = tipo;
+      if ((nombre === 'nodo' && (entidad === 'Clientes' || entidad === 'Escuelas')) || (nombre === 'depende_de' && entidad === 'Infraestructura')) {
+        tipoReal = 'nodo_infraestructura';
+      }
+      const labelFinal = (nombre === 'nodo') ? 'Nodo / Rebote de Conexión' : (nombre === 'depende_de') ? 'Depende de / Nodo padre' : etiqueta(nombre);
+      const c = { nombre: nombre, tipo: tipoReal, label: labelFinal, requerido: false };
+
+      if (nombre === 'nodo' || nombre === 'depende_de') {
+        c.ayuda = 'Seleccione o busque la torre, nodo o rebote de infraestructura al cual se conecta el cliente.';
+      }
+
+      // Obligatoriedad por reglas de negocio
+      if (nombre === 'nombre' || nombre === 'nombre_completo') c.requerido = true;
+      if (nombre === 'email' && entidad === 'Usuarios') c.requerido = true;
+      if (nombre === 'tipo_entidad' && entidad === 'Actividades') c.requerido = true;
+
+      if (nombre === 'pin' && entidad === 'Usuarios') {
+        c.ayuda = 'PIN numérico o contraseña de acceso inicial del usuario.';
+        c.placeholder = '••••••••';
+      }
+      if (nombre === 'cedula') {
+        c.placeholder = 'Solo números (sin puntos ni espacios)';
+        c.validador = (val) => {
+          if (!val) return null;
+          if (!/^\d+$/.test(String(val).trim())) {
+            return 'La cédula debe contener únicamente números.';
+          }
+          return null;
+        };
+      }
+      if ((entidad === 'Clientes' || entidad === 'Escuelas' || entidad === 'Infraestructura')) {
+        if (nombre === 'latitud') c.placeholder = 'Ej: 7.125390';
+        if (nombre === 'longitud') {
+          c.placeholder = 'Ej: -73.119800';
+          c.ayudaHtml = '<button type="button" class="mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-blue-50 hover:bg-blue-100 active:scale-95 text-blue-700 text-xs font-semibold border border-blue-200 transition-all cursor-pointer shadow-2xs" onclick="verificarCoordenadasModal_()"><span class="material-symbols-outlined text-[15px]">pin_drop</span>📍 Verificar Coordenadas en Mapa Leaflet</button>';
+        }
+      }
+
+      if (tipo === 'select') {
+        if (nombre === 'rol') {
+          c.tipo = 'pill_group';
+          c.opciones = [
+            { value: 'ADMIN', label: 'Admin', icon: 'shield_person' },
+            { value: 'JEFE_SOPORTE', label: 'Jefe Soporte', icon: 'support_agent' },
+            { value: 'JEFE_NOC', label: 'Jefe NOC', icon: 'dns' },
+            { value: 'PROGRAMACION', label: 'Prog', icon: 'calendar_month' },
+            { value: 'SOPORTE', label: 'Soporte', icon: 'headset_mic' },
+            { value: 'NOC', label: 'NOC', icon: 'router' },
+            { value: 'TECNICO', label: 'Técnico', icon: 'engineering' },
+            { value: 'BODEGA', label: 'Bodega', icon: 'inventory_2' }
+          ];
+          c.valorInicial = 'SOPORTE';
+        } else if (nombre === 'activo') {
+          c.opciones = ['SI', 'NO'];
+          c.valorInicial = 'SI';
+        } else if (nombre === 'tipo_entidad') {
+          c.opciones = (OPCIONES_SELECT.tipo_entidad || []).slice();
+        } else if (entidad === 'Materiales' && (nombre === 'tipo' || nombre === 'unidad')) {
+          c.opciones = (OPCIONES_SELECT[nombre] || []).slice();
+        } else if (nombre === 'proveedor_red') {
+          c.opciones = (OPCIONES_SELECT.proveedor_red || []).slice();
+        } else {
+          c.opciones = { endpoint: 'obtenerOpcionesSelect', args: [entidad, nombre], respaldo: OPCIONES_SELECT[nombre] || [] };
+          c.vacio = true;
+        }
+      }
+      if (tipo === 'number') c.step = '0.01';
+      return c;
+    });
+
+    // Campo de auditoría obligatorio en edición
+    campos.push({
+      nombre: 'motivo',
+      tipo: 'text',
+      label: 'Motivo / justificación',
+      requerido: false,
+      requeridoSiEdicion: true,
+      mensajeRequerido: 'Indique el motivo del cambio por políticas de auditoría.',
+      placeholder: 'Opcional en creación, obligatorio en edición'
+    });
+
+    const singular = String(entidad).endsWith('es') ? String(entidad).slice(0, -2) : String(entidad).slice(0, -1);
+
+    return {
+      titulo: 'Administración de ' + singular,
+      layout: 'bento-8-4',
+      width: 960,
+      textoGuardar: 'Guardar Registro',
+      campos: conSecciones(campos, GRUPOS_ENTIDAD[entidad] || [])
+    };
+  }
+
+  // ---- ESQUEMA DE EDICIÓN DE TICKET ----
+  function construirEsquemaEditarTicket(t, catalogos) {
+    const cats = catalogos || (typeof estado !== 'undefined' && estado.catalogos) || { actividades: [], tecnicos: [], materiales: [] };
+    const desc = parsearDescripcionTicket(t.descripcion);
+    const rolActual = String((typeof estado !== 'undefined' && estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol) || '').toUpperCase();
+    const esProgramacion = rolActual === 'PROGRAMACION';
+    const esAdmin = !!(typeof estado !== 'undefined' && estado.sesion && (
+      (estado.sesion.permisos && estado.sesion.permisos.admin) ||
+      rolActual === 'ADMIN'));
+    let mats = [];
+    try { mats = Array.isArray(t.materiales) ? t.materiales : JSON.parse(t.materiales || '[]'); } catch (e) { mats = []; }
+    const esInterno = t.tipo_ticket === 'INTERNO';
+    const tipoEnt = esInterno ? 'INTERNO' : (t.tipo_entidad || 'CLIENTE');
+
+    const entidadObj = t.entidad_id ? {
+      cliente_id: t.entidad_id,
+      escuela_id: t.entidad_id,
+      infra_id: t.entidad_id,
+      nombre: t.entidad_nombre || '',
+      nombre_completo: t.entidad_nombre || '',
+      sede: t.entidad_nombre || '',
+      municipio: t.direccion_servicio || '',
+      zona: '',
+      telefono: t.telefono_entidad || ''
+    } : null;
+
+    return {
+      titulo: 'Editar Ticket ' + (t.ticket_id || '') + (esProgramacion ? ' · Edición Logística (Dotación)' : ''),
+      layout: 'bento-7-5',
+      width: 1080,
+      textoGuardar: 'Guardar Cambios',
+      campos: conSecciones([
+        {
+          nombre: 'tipoTicket', label: 'Tipo de ticket', tipo: 'pill_group', valorInicial: esInterno ? 'INTERNO' : 'CLIENTE',
+          deshabilitado: esProgramacion,
+          opciones: [
+            { value: 'CLIENTE', label: 'OR- Cliente', icon: 'person' },
+            { value: 'INTERNO', label: 'INT- Interno', icon: 'home_repair_service' }
+          ],
+          onChange: (ctx, v) => {
+            ctx.setVal('actividadId', '');
+            if (v === 'INTERNO') ctx.setVal('entidad', null);
+            const tEnt = (v === 'INTERNO') ? 'INTERNO' : 'CLIENTE';
+            ctx.setVal('tipoEntidad', tEnt);
+            const pillsEnt = document.querySelector('#fkForm [data-fk="tipoEntidad"]');
+            if (pillsEnt) pillsEnt.querySelectorAll('.pill').forEach(b => b.classList.toggle('active', b.dataset.value === tEnt));
+            if (typeof tfRepintarActividades === 'function') tfRepintarActividades();
+            const grpMat = document.querySelector('#fkForm [data-fk="materiales"]');
+            const cardMat = (grpMat && grpMat.parentElement && grpMat.parentElement.classList.contains('fk-card')) ? grpMat.parentElement : null;
+            if (cardMat) cardMat.classList.toggle('hidden', v === 'INTERNO');
+          }
+        },
+        {
+          nombre: 'prioridad', label: 'Prioridad', tipo: 'pill_group', valorInicial: t.prioridad || 'Media', deshabilitado: esProgramacion,
+          opciones: [
+            { value: 'Baja', label: 'Baja', icon: 'arrow_downward' },
+            { value: 'Media', label: 'Media', icon: 'drag_handle' },
+            { value: 'Alta', label: 'Alta', icon: 'arrow_upward' },
+            { value: 'Crítica', label: 'Crítica', icon: 'priority_high' }
+          ]
+        },
+        {
+          nombre: 'personalRequerido', label: 'Personal requerido', tipo: 'pill_group', valorInicial: String(t.personal_requerido || 1),
+          ayuda: esProgramacion ? 'Candado Logístico PROGRAMACION: Único parámetro editable junto al motivo.' : undefined,
+          opciones: [
+            { value: '1', label: '1 Técnico', icon: 'person' },
+            { value: '2', label: '2 Técnicos', icon: 'group' },
+            { value: '3', label: '3 Técnicos', icon: 'group' },
+            { value: '4', label: '4+ Técnicos', icon: 'groups' }
+          ]
+        },
+        {
+          nombre: 'tipoEntidad', label: 'Tipo de entidad', tipo: 'pill_group', valorInicial: tipoEnt,
+          deshabilitado: esProgramacion,
+          opciones: [
+            { value: 'CLIENTE', label: 'Cliente', icon: 'home' },
+            { value: 'ESCUELA', label: 'Escuela', icon: 'school' },
+            { value: 'INFRAESTRUCTURA', label: 'Infraestructura', icon: 'cell_tower' }
+          ],
+          visibleSi: ctx => ctx.getVal('tipoTicket') !== 'INTERNO',
+          onChange: (ctx) => {
+            ctx.setVal('entidad', null);
+            ctx.setVal('actividadId', '');
+            if (typeof window.tfEntidadPickerReset === 'function') window.tfEntidadPickerReset();
+            if (typeof tfRepintarActividades === 'function') tfRepintarActividades();
+          }
+        },
+        {
+          nombre: 'entidad', label: 'Buscar entidad', tipo: 'smart_search', valorInicial: entidadObj,
+          deshabilitado: esProgramacion, soloLectura: esProgramacion,
+          visibleSi: ctx => !esProgramacion && ctx.getVal('tipoTicket') !== 'INTERNO',
+          requerido: ctx => !esProgramacion && ctx.getVal('tipoTicket') !== 'INTERNO'
+        },
+        {
+          nombre: 'actividadId', label: 'Actividad operativa', tipo: 'actividad_ticket', valorInicial: t.actividad_id || '',
+          deshabilitado: esProgramacion, soloLectura: esProgramacion,
+          visibleSi: () => !esProgramacion,
+          opciones: function (ctx) {
+            const esInt = ctx.getVal('tipoTicket') === 'INTERNO';
+            const tipo = esInt ? 'INTERNO' : ctx.getVal('tipoEntidad');
+            return (cats.actividades || []).filter(function (a) {
+              const tip = String(a.tipo_entidad || '').toUpperCase();
+              return tip === 'TODAS' || tip === tipo;
+            });
+          },
+          requerido: () => !esProgramacion
+        },
+        { nombre: 'causa', label: 'Causa / Diagnóstico', tipo: 'textarea', placeholder: 'Diagnóstico o causa técnica...', valorInicial: desc.causa,
+          soloLectura: esProgramacion, deshabilitado: esProgramacion,
+          visibleSi: ctx => ctx.getVal('tipoTicket') !== 'INTERNO', requerido: ctx => !esProgramacion && ctx.getVal('tipoTicket') !== 'INTERNO' },
+        { nombre: 'procedimiento', label: 'Procedimiento ejecutado', tipo: 'textarea', placeholder: 'Acciones realizadas...', valorInicial: desc.procedimiento,
+          soloLectura: esProgramacion, deshabilitado: esProgramacion,
+          visibleSi: ctx => ctx.getVal('tipoTicket') !== 'INTERNO', requerido: ctx => !esProgramacion && ctx.getVal('tipoTicket') !== 'INTERNO' },
+        { nombre: 'solucion', label: 'Solución aplicada', tipo: 'textarea', placeholder: 'Solución técnica final...', valorInicial: desc.solucion,
+          soloLectura: esProgramacion, deshabilitado: esProgramacion,
+          visibleSi: ctx => ctx.getVal('tipoTicket') !== 'INTERNO', requerido: ctx => !esProgramacion && ctx.getVal('tipoTicket') !== 'INTERNO' },
+        { nombre: 'descripcionBreve', tipo: 'textarea', label: 'Descripción breve', valorInicial: desc.descripcionBreve,
+          soloLectura: esProgramacion, deshabilitado: esProgramacion,
+          visibleSi: ctx => ctx.getVal('tipoTicket') === 'INTERNO', requerido: ctx => !esProgramacion && ctx.getVal('tipoTicket') === 'INTERNO',
+          placeholder: 'Describa brevemente la labor interna' },
+        { nombre: 'materiales', label: 'Gestión de materiales', tipo: 'carrito_materiales', valorInicial: mats,
+          visibleSi: ctx => !esProgramacion && ctx.getVal('tipoTicket') !== 'INTERNO' },
+        { nombre: 'evidencias', label: 'Evidencias fotográficas', tipo: 'evidencias', valorInicial: [],
+          visibleSi: () => !esProgramacion },
+        {
+          nombre: 'estado', label: 'Estado del Ticket', tipo: 'select', valorInicial: t.estado,
+          opciones: construirOpcionesEstado(t.estado, esAdmin),
+          deshabilitado: !esAdmin,
+          ayuda: esAdmin ? 'Admin puede cambiar a cualquier estado.' : 'Solo administradores pueden forzar cambios de estado.'
+        },
+        { nombre: 'motivo', label: 'Motivo del cambio (auditoría obligatoria)', tipo: 'textarea', requerido: true,
+          placeholder: 'Justificación detallada de este cambio...' }
+      ], [
+        { titulo: '1. Clasificación Operativa', icono: 'segment', paso: 'INFO', columna: 1, clase: 'fk-card-grid', campos: ['tipoTicket', 'tipoEntidad', 'prioridad', 'personalRequerido'] },
+        { titulo: '2. Entidad y Requerimiento', icono: 'domain', paso: 'BASE', columna: 1, visibleSi: () => !esProgramacion, campos: ['entidad', 'actividadId'] },
+        { titulo: '3. Diagnóstico y Solución Técnica (Solo Lectura)', icono: 'assignment', paso: 'TÉCNICO', columna: 1, campos: ['causa', 'procedimiento', 'solucion', 'descripcionBreve'] },
+        { titulo: 'Control de Estado y Auditoría', icono: 'verified_user', paso: 'OBLIGATORIO', columna: 2, clase: 'fk-card-highlight', campos: ['estado', 'motivo'] },
+        { titulo: '4. Materiales y Repuestos', icono: 'inventory_2', paso: 'STOCK', columna: 2, visibleSi: ctx => !esProgramacion && ctx.getVal('tipoTicket') !== 'INTERNO', campos: ['materiales'] },
+        { titulo: '5. Evidencias de Campo', icono: 'photo_camera', paso: 'FOTOS', columna: 2, visibleSi: () => !esProgramacion, campos: ['evidencias'] }
+      ])
+    };
+  }
+
+  // ---- ESQUEMA DE CREACIÓN DE TICKET (Bento 7:5 TeleOps) ----
+  function construirEsquemaTicket(catalogos) {
+    const cats = catalogos || (typeof estado !== 'undefined' && estado.catalogos) || { actividades: [], tecnicos: [], materiales: [] };
+    const rolActual = (typeof estado !== 'undefined' && estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol) || '';
+    const tipoEntidadDefecto = ['NOC', 'JEFE_NOC'].includes(rolActual) ? 'INFRAESTRUCTURA' : 'CLIENTE';
+    return {
+      titulo: 'Nueva Orden de Trabajo',
+      layout: 'bento-7-5',
+      width: 1140,
+      textoGuardar: 'Emitir Ticket Operativo',
+      campos: conSecciones([
+        {
+          nombre: 'tipoTicket', label: 'Tipo de ticket', tipo: 'pill_group', valorInicial: 'CLIENTE',
+          opciones: [
+            { value: 'CLIENTE', label: 'OR- Cliente', icon: 'person' },
+            { value: 'INTERNO', label: 'INT- Interno', icon: 'home_repair_service' }
+          ],
+          onChange: (ctx, v) => {
+            ctx.setVal('actividadId', '');
+            if (v === 'INTERNO') ctx.setVal('entidad', null);
+            const tipoEnt = (v === 'INTERNO') ? 'INTERNO' : 'CLIENTE';
+            ctx.setVal('tipoEntidad', tipoEnt);
+            const pillsEnt = document.querySelector('#fkForm [data-fk="tipoEntidad"]');
+            if (pillsEnt) pillsEnt.querySelectorAll('.pill').forEach(b => b.classList.toggle('active', b.dataset.value === tipoEnt));
+            if (typeof tfRepintarActividades === 'function') tfRepintarActividades();
+            const grpMat = document.querySelector('#fkForm [data-fk="materiales"]');
+            const cardMat = (grpMat && grpMat.parentElement && grpMat.parentElement.classList.contains('fk-card')) ? grpMat.parentElement : null;
+            if (cardMat) cardMat.classList.toggle('hidden', v === 'INTERNO');
+          }
+        },
+        {
+          nombre: 'prioridad', label: 'Prioridad de Despacho', tipo: 'pill_group', valorInicial: 'Media',
+          opciones: [
+            { value: 'Baja', label: 'Baja', icon: 'arrow_downward' },
+            { value: 'Media', label: 'Media', icon: 'drag_handle' },
+            { value: 'Alta', label: 'Alta', icon: 'arrow_upward' },
+            { value: 'Crítica', label: 'Crítica', icon: 'priority_high' }
+          ]
+        },
+        {
+          nombre: 'personalRequerido', label: 'Personal Requerido', tipo: 'pill_group', valorInicial: '1',
+          opciones: [
+            { value: '1', label: '1 Técnico', icon: 'person' },
+            { value: '2', label: '2 Técnicos', icon: 'group' },
+            { value: '3', label: '3 Técnicos', icon: 'group' },
+            { value: '4', label: '4+ Técnicos', icon: 'groups' }
+          ]
+        },
+        {
+          nombre: 'tipoEntidad', label: 'Dominio de Entidad', tipo: 'pill_group', valorInicial: tipoEntidadDefecto,
+          opciones: [
+            { value: 'CLIENTE', label: 'Cliente', icon: 'home' },
+            { value: 'ESCUELA', label: 'Escuela', icon: 'school' },
+            { value: 'INFRAESTRUCTURA', label: 'Infraestructura', icon: 'cell_tower' }
+          ],
+          visibleSi: ctx => ctx.getVal('tipoTicket') !== 'INTERNO',
+          onChange: (ctx) => {
+            ctx.setVal('entidad', null);
+            ctx.setVal('actividadId', '');
+            if (typeof window.tfEntidadPickerReset === 'function') window.tfEntidadPickerReset();
+            if (typeof tfRepintarActividades === 'function') tfRepintarActividades();
+          }
+        },
+        {
+          nombre: 'entidad', label: 'Búsqueda Inteligente de Entidad', tipo: 'smart_search',
+          visibleSi: ctx => ctx.getVal('tipoTicket') !== 'INTERNO',
+          requerido: ctx => ctx.getVal('tipoTicket') !== 'INTERNO'
+        },
+        {
+          nombre: 'actividadId', label: 'Actividad Operativa y Baremo', tipo: 'actividad_ticket',
+          opciones: function (ctx) {
+            const esInt = ctx.getVal('tipoTicket') === 'INTERNO';
+            const tipo = esInt ? 'INTERNO' : ctx.getVal('tipoEntidad');
+            return (cats.actividades || []).filter(function (a) {
+              const t = String(a.tipo_entidad || '').toUpperCase();
+              return t === 'TODAS' || t === tipo;
+            });
+          },
+          requerido: true
+        },
+        { nombre: 'causa', label: 'Diagnóstico / Causa Inicial', tipo: 'textarea', placeholder: 'Detalle de la falla o requerimiento reportado...',
+          visibleSi: ctx => ctx.getVal('tipoTicket') !== 'INTERNO', requerido: ctx => ctx.getVal('tipoTicket') !== 'INTERNO' },
+        { nombre: 'procedimiento', label: 'Procedimiento Estándar', tipo: 'textarea', placeholder: 'Procedimiento o protocolo a ejecutar en campo...',
+          visibleSi: ctx => ctx.getVal('tipoTicket') !== 'INTERNO', requerido: ctx => ctx.getVal('tipoTicket') !== 'INTERNO' },
+        { nombre: 'solucion', label: 'Solución Prevista / Propuesta', tipo: 'textarea', placeholder: 'Solución técnica recomendada...',
+          visibleSi: ctx => ctx.getVal('tipoTicket') !== 'INTERNO', requerido: ctx => ctx.getVal('tipoTicket') !== 'INTERNO' },
+        { nombre: 'descripcionBreve', tipo: 'textarea', label: 'Descripción de la Labor',
+          visibleSi: ctx => ctx.getVal('tipoTicket') === 'INTERNO', requerido: ctx => ctx.getVal('tipoTicket') === 'INTERNO',
+          placeholder: 'Describa el trabajo interno a desarrollar...' },
+        { nombre: 'materiales', label: 'Asignación de Materiales de Bodega', tipo: 'carrito_materiales',
+          visibleSi: ctx => ctx.getVal('tipoTicket') !== 'INTERNO' },
+        { nombre: 'evidencias', label: 'Evidencias Iniciales (Fotos / Reportes)', tipo: 'evidencias' }
+      ], [
+        { titulo: '1. Clasificación Operativa', icono: 'segment', paso: 'PASO 01/03', columna: 1, clase: 'fk-card-grid', campos: ['tipoTicket', 'tipoEntidad', 'prioridad', 'personalRequerido'] },
+        { titulo: '2. Entidad y Baremo de Actividad', icono: 'manage_search', paso: 'RAM DEBOUNCE', columna: 1, campos: ['entidad', 'actividadId'] },
+        { titulo: '3. Diagnóstico y Procedimiento', icono: 'assignment', paso: 'TELEMETRÍA', columna: 1, campos: ['causa', 'procedimiento', 'solucion', 'descripcionBreve'] },
+        { titulo: '4. Materiales y Suministros', icono: 'inventory_2', paso: 'STOCK BODEGA', columna: 2, visibleSi: ctx => ctx.getVal('tipoTicket') !== 'INTERNO', campos: ['materiales'] },
+        { titulo: '5. Soportes de Campo', icono: 'photo_camera', paso: 'EVIDENCIAS', columna: 2, campos: ['evidencias'] }
+      ])
+    };
+  }
+
+  // ---- ESQUEMAS OPERATIVOS Y CICLO DE VIDA ----
+
+  function construirEsquemaProgramar(ticket) {
+    const manana = mananaLocalISO();
+    const t = ticket || {};
+    const zona = String(t.zona || 'Sin Zona').trim();
+    const personalReq = Math.max(1, Number(t.personal_requerido || 1));
+
+    const bannerInfo = '<div class="bg-sky-50 border border-sky-200 border-l-4 border-l-sky-600 rounded-lg p-3 sm:p-3.5 mb-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-left text-xs sm:text-sm">' +
+      '<div><span class="text-slate-500 text-[11px] font-bold uppercase tracking-wider">Cliente / Entidad</span><br><strong class="text-slate-900 text-sm font-semibold">' + escapeHtml(t.entidad_nombre || 'Sin cliente') + '</strong></div>' +
+      '<div><span class="text-slate-500 text-[11px] font-bold uppercase tracking-wider">Actividad</span><br><strong class="text-slate-900 text-sm font-semibold">' + escapeHtml(t.actividad_nombre || 'Sin actividad') + '</strong></div>' +
+      '<div><span class="text-slate-500 text-[11px] font-bold uppercase tracking-wider">Zona de Atención</span><br><span class="badge inline-flex items-center gap-1 bg-sky-600 text-white font-bold text-xs px-2 py-0.5 rounded whitespace-nowrap mt-0.5"><span class="material-symbols-outlined text-[13px]">location_on</span>' + escapeHtml(zona) + '</span></div>' +
+      '<div><span class="text-slate-500 text-[11px] font-bold uppercase tracking-wider">Personal Requerido</span><br><span class="badge inline-flex items-center gap-1 bg-indigo-600 text-white font-bold text-xs px-2 py-0.5 rounded whitespace-nowrap mt-0.5"><span class="material-symbols-outlined text-[13px]">groups</span>' + personalReq + ' Técnico(s)</span></div>' +
+    '</div>';
+
+    return {
+      titulo: 'Programar ' + (t.ticket_id || 'Ticket'),
+      width: 760,
+      textoGuardar: 'Guardar Programación',
+      intro: bannerInfo,
+      campos: conSecciones([
+        { nombre: 'fecha', tipo: 'date', label: 'Fecha de visita', requerido: true, valorInicial: manana },
+        { nombre: 'hora', tipo: 'time', label: 'Hora estimada', requerido: true, valorInicial: '08:00' },
+        { nombre: 'observacion', tipo: 'textarea', label: 'Observaciones de programación', placeholder: 'Opcional. Ingrese requerimientos especiales o notas de campo...' },
+        { nombre: 'zona', tipo: 'select', label: 'Zona (opcional)', opciones: ['NORTE', 'SUR', 'ESTE', 'OESTE', 'CENTRO', 'URBANA', 'RURAL', 'N/A'], vacio: true, valorInicial: zona },
+        {
+          nombre: 'tecnicoIds',
+          tipo: 'selector_tecnicos_zona',
+          label: 'Asignación de Técnico(s)',
+          zonaTicket: zona,
+          personalRequerido: personalReq,
+          requerido: true,
+          mensajeRequerido: 'Debe seleccionar al menos un técnico para la programación.'
+        }
+      ], [
+        { titulo: 'Fecha y Horario Estimado', campos: ['fecha', 'hora', 'zona'] },
+        { titulo: 'Observaciones de Coordinación', campos: ['observacion'] },
+        { titulo: 'Cuadrilla Técnica Asignada', campos: ['tecnicoIds'], clase: 'fk-card-full' }
+      ])
+    };
+  }
+
+  function construirEsquemaCerrar(tecnicosAsignados) {
+    const hoy = hoyLocalISO();
+    const tecs = Array.isArray(tecnicosAsignados) ? tecnicosAsignados : [];
+    return {
+      titulo: 'Cerrar Orden de Servicio',
+      width: 680,
+      textoGuardar: 'Confirmar Cierre Operativo',
+      introTemplate: 'fkIntroCierre',
+      campos: conSecciones([
+        {
+          nombre: 'tecnicoIds',
+          tipo: 'tecnicos_asignados',
+          label: 'Técnico(s) que ejecutaron la labor',
+          tecnicos: tecs,
+          requerido: true,
+          mensajeRequerido: 'La orden no tiene técnicos asignados para registrar el cierre.'
+        },
+        { nombre: 'fechaActividad', tipo: 'date', label: 'Fecha de actividad', requerido: true, valorInicial: hoy },
+        { nombre: 'horaLlegada', tipo: 'time', label: 'Hora de llegada a sitio', requerido: true },
+        { nombre: 'horaFin', tipo: 'time', label: 'Hora de finalización', requerido: true },
+        { nombre: 'observacionCierre', tipo: 'textarea', label: 'Observaciones / Trabajos realizados', requerido: true, placeholder: 'Detalle de la labor ejecutada, novedades o hallazgos...' },
+        { nombre: 'evidencias', tipo: 'evidencias', label: 'Evidencias fotográficas (máx. 3)', requerido: false }
+      ], [
+        { titulo: 'Personal Técnico Ejecutor', campos: ['tecnicoIds'] },
+        { titulo: 'Fecha y Registro Horario', campos: ['fechaActividad', 'horaLlegada', 'horaFin'] },
+        { titulo: 'Informe de Actividades', campos: ['observacionCierre'] },
+        { titulo: 'Soportes de Campo', campos: ['evidencias'] }
+      ])
+    };
+  }
+
+  function construirEsquemaAtendido() {
+    const hoy = hoyLocalISO();
+    return {
+      titulo: 'Marcar como Atendido',
+      width: 680,
+      textoGuardar: 'Enviar a Auditoría',
+      introTemplate: 'fkIntroCierre',
+      campos: conSecciones([
+        { nombre: 'fechaActividad', tipo: 'date', label: 'Fecha de actividad', requerido: true, valorInicial: hoy },
+        { nombre: 'horaLlegada', tipo: 'time', label: 'Hora de llegada a sitio', requerido: true },
+        { nombre: 'horaFin', tipo: 'time', label: 'Hora de finalización', requerido: true },
+        { nombre: 'observacionCierre', tipo: 'textarea', label: 'Trabajos realizados en sitio', requerido: true, placeholder: 'Detalle de la labor ejecutada, solución aplicada...' },
+        { nombre: 'evidencias', tipo: 'evidencias', label: 'Evidencias fotográficas (máx. 3)', requerido: false }
+      ], [
+        { titulo: 'Registro de Horarios', campos: ['fechaActividad', 'horaLlegada', 'horaFin'] },
+        { titulo: 'Resumen de Intervención', campos: ['observacionCierre'] },
+        { titulo: 'Evidencias', campos: ['evidencias'] }
+      ])
+    };
+  }
+
+  function construirEsquemaPosponer() {
+    return {
+      titulo: 'Posponer Actividad / Registro de Visita Parcial',
+      width: 620,
+      textoGuardar: 'Guardar y Enviar a Reprogramación',
+      intro: '<div class="bg-amber-50 border border-amber-200 border-l-4 border-l-amber-500 rounded-lg p-3 mb-3 text-xs sm:text-sm text-amber-900 leading-relaxed">' +
+        '<strong class="inline-flex items-center gap-1"><span class="material-symbols-outlined text-[16px] text-amber-700">pause_circle</span> Registro de Aplazamiento o Intervención:</strong> Si no hubo desplazamiento a terreno (predeterminado), puede guardar de inmediato o dejar justificación y evidencias opcionales. Si la cuadrilla sí asistió a terreno pero no culminó, registre el avance alcanzado, qué quedó pendiente y las evidencias de soporte para su posterior reprogramación.' +
+      '</div>',
+      campos: conSecciones([
+        {
+          nombre: 'seAsistio',
+          tipo: 'pill_group',
+          label: '¿Se asistió al sitio de la actividad?',
+          valorInicial: 'NO',
+          opciones: [
+            { value: 'NO', label: 'No se desplazó (Inconveniente previo)', icon: 'cancel' },
+            { value: 'SI', label: 'Sí, se asistió a terreno', icon: 'directions_car' }
+          ]
+        },
+        {
+          nombre: 'laboresRealizadas',
+          tipo: 'textarea',
+          label: 'Labores realizadas / Avance en sitio',
+          placeholder: 'Describa qué se alcanzó a diagnosticar, instalar o reparar durante la jornada...',
+          visibleSi: ctx => ctx.getVal('seAsistio') === 'SI',
+          requerido: ctx => ctx.getVal('seAsistio') === 'SI',
+          mensajeRequerido: 'Al haber asistido a terreno, debe detallar las labores realizadas.'
+        },
+        {
+          nombre: 'motivoPendiente',
+          tipo: 'textarea',
+          label: ctx => ctx.getVal('seAsistio') === 'SI' ? '¿Qué quedó pendiente en terreno y motivo del aplazamiento?' : 'Motivo / Justificación del aplazamiento (Opcional)',
+          placeholder: 'Detalle qué faltó por culminar o la justificación del aplazamiento...',
+          requerido: ctx => ctx.getVal('seAsistio') === 'SI',
+          mensajeRequerido: 'Al haber asistido a terreno, debe especificar qué quedó pendiente.'
+        },
+        {
+          nombre: 'evidencias',
+          tipo: 'evidencias',
+          label: 'Evidencias fotográficas (Opcional, máx. 3)',
+          requerido: false
+        }
+      ], [
+        { titulo: 'Estado de la Asistencia', campos: ['seAsistio'] },
+        { titulo: 'Avance Realizado en Sitio', visibleSi: ctx => ctx.getVal('seAsistio') === 'SI', campos: ['laboresRealizadas'] },
+        { titulo: 'Pendientes y Justificación', campos: ['motivoPendiente'] },
+        { titulo: 'Soportes Fotográficos', campos: ['evidencias'] }
+      ])
+    };
+  }
+
+  function construirEsquemaSubsanarEvidencias(evidenciasPrevias) {
+    const urlsPrev = String(evidenciasPrevias || '').split(/[\n,]+/).map(u => u.trim()).filter(u => u.startsWith('http:') || u.startsWith('https:'));
+    let htmlPrev = '';
+    if (urlsPrev.length) {
+      htmlPrev = '<div class="mb-3 text-xs text-slate-700"><strong>Evidencias actuales registradas:</strong><br>' +
+        urlsPrev.map((u, i) => `<a href="${escapeHtml(u)}" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:text-blue-800 underline mr-2 inline-flex items-center gap-0.5 text-xs font-medium"><span class="material-symbols-outlined text-[13px]">photo_camera</span>Foto ${i + 1} ↗</a>`).join('') +
+      '</div>';
+    }
+    return {
+      titulo: 'Subsanar Evidencias y Documentación',
+      width: 600,
+      textoGuardar: 'Subsanar y Reenviar a Auditoría',
+      intro: '<div class="bg-blue-50 border border-blue-200 border-l-4 border-l-blue-600 rounded-lg p-3 mb-3 text-xs sm:text-sm text-blue-900 leading-relaxed">' +
+        '<strong class="inline-flex items-center gap-1"><span class="material-symbols-outlined text-[16px] text-blue-700">edit_note</span>Subsanación Directa de Soporte:</strong> La actividad técnica sí se realizó en terreno. Adjunte las evidencias fotográficas faltantes o notas aclaratorias para reenviar el ticket directamente a <strong>Auditoría</strong> sin requerir reprogramación de cuadrilla.' +
+      '</div>' + htmlPrev,
+      campos: conSecciones([
+        {
+          nombre: 'evidencias',
+          tipo: 'evidencias',
+          label: 'Nuevas evidencias fotográficas (Drive / Upload, máx. 3)',
+          requerido: false
+        },
+        {
+          nombre: 'evidenciasUrl',
+          tipo: 'text',
+          label: 'O enlace web / carpeta Drive adicional:',
+          placeholder: 'https://drive.google.com/... (opcional)',
+          requerido: false
+        },
+        {
+          nombre: 'notas',
+          tipo: 'textarea',
+          label: 'Aclaraciones o notas de soporte para el auditor',
+          placeholder: 'Indique qué evidencia se adjuntó o aclare la duda técnica...',
+          requerido: true,
+          mensajeRequerido: 'Ingrese una breve nota de subsanación para el auditor.'
+        }
+      ], [
+        { titulo: 'Adjuntar Nuevas Fotos / Enlaces', campos: ['evidencias', 'evidenciasUrl'] },
+        { titulo: 'Notas de Subsanación', campos: ['notas'] }
+      ])
+    };
+  }
+
+  function construirEsquemaConfirmarVisita(_contactoSugerido) {
+    return {
+      titulo: 'Confirmar Visita de Servicio',
+      width: 520,
+      textoGuardar: 'Guardar Confirmación',
+      intro: '<div class="bg-emerald-50 border border-emerald-200 border-l-4 border-l-emerald-600 rounded-lg p-3 mb-3 text-xs sm:text-sm text-emerald-900 leading-relaxed">' +
+        '<strong class="inline-flex items-center gap-1"><span class="material-symbols-outlined text-[16px] text-emerald-600">check_circle</span>Confirmación de Visita:</strong> Puede registrar una nota u observación de la confirmación (opcional).' +
+      '</div>',
+      campos: conSecciones([
+        {
+          nombre: 'observacion',
+          tipo: 'textarea',
+          label: 'Notas de confirmación (opcional)',
+          placeholder: 'Ej: Estará disponible en horas de la mañana, portón principal abierto...'
+        }
+      ], [
+        { titulo: 'Detalle de Confirmación', campos: ['observacion'], clase: 'fk-card-full' }
+      ])
+    };
+  }
+
+  function construirEsquemaNovedadVisita() {
+    return {
+      titulo: 'Registrar Novedad en Visita',
+      width: 520,
+      textoGuardar: 'Guardar Novedad',
+      intro: '<div class="bg-amber-50 border border-amber-200 border-l-4 border-l-amber-600 rounded-lg p-3 mb-3 text-xs sm:text-sm text-amber-900 leading-relaxed">' +
+        '<strong class="inline-flex items-center gap-1"><span class="material-symbols-outlined text-[16px] text-amber-600">warning</span>Novedad de Contacto:</strong> Indique la razón por la cual la visita queda pendiente de confirmación (ej. no contesta, pidió llamar más tarde, etc.).' +
+      '</div>',
+      campos: conSecciones([
+        {
+          nombre: 'motivo',
+          tipo: 'textarea',
+          label: 'Detalle de la novedad',
+          placeholder: 'Ej: No contesta teléfono de contacto ni respaldo; se dejó mensaje...',
+          requerido: true,
+          mensajeRequerido: 'Debe ingresar el detalle de la novedad.'
+        }
+      ], [
+        { titulo: 'Novedad / Causa', campos: ['motivo'], clase: 'fk-card-full' }
+      ])
+    };
+  }
+
+  function construirEsquemaAnular() {
+    return {
+      titulo: 'Cancelar Ticket',
+      width: 620,
+      textoGuardar: 'Confirmar Cancelación',
+      campos: conSecciones([
+        { nombre: 'motivo', tipo: 'textarea', label: 'Motivo de la cancelación', requerido: true, placeholder: 'Motivo detallado de la cancelación por auditoría...' },
+        { nombre: 'evidencias', tipo: 'evidencias', label: 'Evidencias fotográficas (opcional)', requerido: false }
+      ], [
+        { titulo: 'Motivo de Cancelación', campos: ['motivo'] },
+        { titulo: 'Evidencias Opcionales', campos: ['evidencias'] }
+      ])
+    };
+  }
+
+  // ===== EXPOSICIÓN GLOBAL =====
+  Object.assign(window, {
+    FLUJO_ESTADOS_TICKET, construirOpcionesEstado, parsearDescripcionTicket,
+    construirEsquemaEntidad, construirEsquemaEditarTicket, construirEsquemaTicket,
+    construirEsquemaProgramar, construirEsquemaCerrar, construirEsquemaAtendido,
+    construirEsquemaPosponer, construirEsquemaSubsanarEvidencias,
+    construirEsquemaConfirmarVisita, construirEsquemaNovedadVisita, construirEsquemaAnular
+  });
 </script>
