@@ -192,7 +192,7 @@ function obtenerFrecuenciasPorNodo(nodoNombre) {
   const ss = ss_();
   asegurarHojaFrecuencias_(ss);
 
-  const raw = rows_('Frecuencias_Nodos').filter(r => String(r.estado || '').toUpperCase() !== 'ELIMINADO');
+  const raw = (tableCachedO1_('Frecuencias_Nodos', 300) || []).filter(r => String(r.estado || '').toUpperCase() !== 'ELIMINADO');
   const busqueda = String(nodoNombre || '').trim().toUpperCase();
   const raizBusqueda = normalizarRaizNodo_(busqueda);
 
@@ -245,9 +245,9 @@ function obtenerResumenNodosFrecuencias() {
   const ss = ss_();
   asegurarHojaFrecuencias_(ss);
 
-  const rawFrec = rows_('Frecuencias_Nodos').filter(r => String(r.estado || '').toUpperCase() !== 'ELIMINADO');
+  const rawFrec = (tableCachedO1_('Frecuencias_Nodos', 300) || []).filter(r => String(r.estado || '').toUpperCase() !== 'ELIMINADO');
   const rawInfra = (typeof catalogoActivo_ === 'function' ? catalogoActivo_('Infraestructura') : null)
-    || rows_('Infraestructura').filter(r => String(r.activo || 'SI').toUpperCase() === 'SI');
+    || (tableCachedO1_('Infraestructura', 300) || []).filter(r => String(r.activo || 'SI').toUpperCase() === 'SI');
 
   const nombresOficiales = rawInfra.map(i => String(i.nombre || '').trim().toUpperCase()).filter(Boolean);
   const indiceNodos = construirIndiceNodosOficiales_(nombresOficiales);
@@ -342,21 +342,12 @@ function eliminarRadioAP(frecuenciaId) {
   return conLock_(() => {
     const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
     const sh = asegurarHojaFrecuencias_(ss);
-    const valores = sh.getDataRange().getValues();
+    const reg = leerFilaPorIdO1_('Frecuencias_Nodos', 'frecuencia_id', idStr);
+    if (!reg || !reg._row) throw new Error('No se encontró el enlace con ID ' + idStr);
 
-    let fila = -1;
-    let apNombre = '';
-    let nodoNombre = '';
-    for (let i = 1; i < valores.length; i++) {
-      if (String(valores[i][0]).trim() === idStr) {
-        fila = i + 1;
-        nodoNombre = String(valores[i][1]).trim();
-        apNombre = String(valores[i][2]).trim();
-        break;
-      }
-    }
-
-    if (fila < 0) throw new Error('No se encontró el enlace con ID ' + idStr);
+    const fila = reg._row;
+    const nodoNombre = String(reg.nodo_nombre || '').trim();
+    const apNombre = String(reg.ap_nombre || '').trim();
 
     sh.deleteRow(fila);
     SpreadsheetApp.flush();
@@ -397,20 +388,12 @@ function cambiarEstadoRadioAP(frecuenciaId, nuevoEstado) {
   return conLock_(() => {
     const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
     const sh = asegurarHojaFrecuencias_(ss);
-    const valores = sh.getDataRange().getValues();
     const cols = HEADERS.Frecuencias_Nodos;
+    const reg = leerFilaPorIdO1_('Frecuencias_Nodos', 'frecuencia_id', idStr);
+    if (!reg || !reg._row) throw new Error('No se encontró el enlace con ID ' + idStr);
 
-    let fila = -1;
-    let nodoNombre = '';
-    for (let i = 1; i < valores.length; i++) {
-      if (String(valores[i][0]).trim() === idStr) {
-        fila = i + 1;
-        nodoNombre = String(valores[i][1]).trim();
-        break;
-      }
-    }
-
-    if (fila < 0) throw new Error('No se encontró el enlace con ID ' + idStr);
+    const fila = reg._row;
+    const nodoNombre = String(reg.nodo_nombre || '').trim();
 
     const idxEstado = cols.indexOf('estado') + 1;
     const idxActivo = cols.indexOf('activo') + 1;
@@ -506,25 +489,16 @@ function guardarFrecuenciaNodo(datos) {
   return conLock_(() => {
     const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
     const sh = asegurarHojaFrecuencias_(ss);
-    const valores = sh.getDataRange().getValues();
     const cols = HEADERS.Frecuencias_Nodos;
 
     let idFrecuencia = String(datos.frecuencia_id || '').trim();
-    let filaModificar = -1;
-
-    if (idFrecuencia) {
-      for (let i = 1; i < valores.length; i++) {
-        if (String(valores[i][0]).trim() === idFrecuencia) {
-          filaModificar = i + 1;
-          break;
-        }
-      }
-    }
+    const existente = idFrecuencia ? leerFilaPorIdO1_('Frecuencias_Nodos', 'frecuencia_id', idFrecuencia) : null;
+    const filaModificar = (existente && existente._row) ? existente._row : -1;
 
     if (filaModificar > 0) {
       // Modificar existente (respetar estado/activo si ya existía y no viene en payload)
-      const valAntEstado = String(valores[filaModificar - 1][cols.indexOf('estado')] || 'ACTIVO');
-      const valAntActivo = String(valores[filaModificar - 1][cols.indexOf('activo')] || 'SI');
+      const valAntEstado = String(existente.estado || 'ACTIVO');
+      const valAntActivo = String(existente.activo || 'SI');
       sh.getRange(filaModificar, 1, 1, cols.length).setValues([[
         idFrecuencia, nodo, ap, canal, frec, min, max,
         datos.referencia_equipo || '',
@@ -540,6 +514,7 @@ function guardarFrecuenciaNodo(datos) {
         datos.estado || 'ACTIVO', datos.activo || 'SI',
         u.email, ahora
       ]);
+      if (typeof invalidarIndiceO1_ === 'function') invalidarIndiceO1_('Frecuencias_Nodos');
     }
 
     SpreadsheetApp.flush();
