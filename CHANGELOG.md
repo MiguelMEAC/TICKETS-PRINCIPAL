@@ -4,6 +4,19 @@
 
 ---
 
+## [AUDITORÍA CONTINUA WAVE 6–7 M63–M70 - Nov 2026] - VERSIÓN 95 (@95): `tableCachedO1_` EN CATÁLOGOS (`0` `getValues()` NO-CORE), FIX FAVICON `403`, CERTIFICACIÓN VISUAL & BENCHMARK 1,200 TICKETS
+- **Optimización Backend `.gs` & Caché O(1) (`M67`):**
+  - Refactorizado `Catalogos_Admin.gs` (`maestroEntidades_` -> `leerHoja` y `obtenerOpcionesSelect`) para leer mediante `tableCachedO1_(..., 300)` preservando el guard `'Columna no encontrada: ' + campo`. Verificado **`NON_CORE_GETVALUES_COUNT=0`** fuera de `Core.gs` y **`12/12 PASS`** en suite Node `vm`.
+- **Integridad Visual, Cero Errores HTTP 403 & Benchmark `TeleOpsStore` (`M67`–`M69`):**
+  - `Views_Dashboard.html:663`: corregida ortografía `<code>Auditoria</code>` -> `<code>Auditoría</code>` (`ORT_HTML_COUNT=0`).
+  - `Index.html` y `Brand_Assets.html`: eliminadas referencias externas `https://i.imgur.com/IErwNi5.png` / `FGIYf89.png` que generaban HTTP `403 Forbidden`, unificando favicons Base64/SVG inline (`httpErrors=[]`).
+  - Certificación en Chrome Headless CDP (`M68`, `M68_M69_CDP_ALL_PASSED=true`): `totalIssues=0`, `consoleErrors=[]`, `uncaughtErrors=[]`, `rpcErrors={}` y cierre limpio de `#modalNuevaOrdenStitch` via `#stBtnCerrarX` (`OVERLAY_COUNT_AFTER_CLOSE=0`). Verificadas visualmente las 6 capturas en `capturas/nocturno_final/`: `modal_nuevo_ticket_1440x900.png` (píldoras de actividad renderizadas), `flota_combustible_1440x900.png`, `admin_catalogos_1440x900.png`, `reportes_bonificaciones_1440x900.png` (Regla #7: `ALFER MAURICIO GONZALEZ B` = `+1 pts` / `1` cerrado excluyendo `#OR-0002` `0 pts`), `bodega_rol_ofuscado_1440x900.png` (rol `BODEGA`, `2 UND` / `+ 120 MTS`, sin fuga de teléfono) y `smarthub_rol_tecnico_390x844.png` (rol `TECNICO` móvil `390x844`, `scrollWidth=390`).
+  - `M69` Benchmark (`1,202` tickets en `window.TeleOpsStore`): `upsertMs=0.6 ms`, `getO1Ms=0 ms` (`< 1 ms`), `query1200Ms=0.1 ms` (`< 15 ms`, `200` coincidencias).
+- **Despliegue Producción GAS (`M70`):**
+  - Verificadas puertas estáticas (`SYNTAX_CHECK ok=54 err=0`, `NON_CORE_GETVALUES_COUNT=0`, `ORT_HTML_COUNT=0`, `12/12` pruebas unitarias `vm`) y desplegada versión **`@95`** en los 3 Deployment IDs productivos.
+
+---
+
 ## [AUDITORÍA CONTINUA WAVE 5 M57–M62 - Nov 2026] - VERSIÓN 94 (@94): UNIFICACIÓN CROMÁTICA CORPORATIVA OCA TICS, REGLA #7 SMARTHUB Y CERTIFICACIÓN CDP 8 ROLES
 - **Rendimiento O(1) & Integridad Backend `.gs` (`M57`):**
   - Reemplazado escaneo lineal en `Tickets_Service.gs` (`detalleTicket`) sobre `Asignaciones` por `tableCachedO1_('Asignaciones', 120)` + `obtenerHeadersHoja_()` en `Core.gs:actualizarBaseDeDatos`. Validado `10/10` en suite Node `vm` (`M60_UNIT_ALL_PASSED count=10`).

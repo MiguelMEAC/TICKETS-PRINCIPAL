@@ -942,48 +942,39 @@ function maestroEntidades_() {
     const nombreCol_ = v => String(nuevaCol_(String(v == null ? '' : v).trim())).toLowerCase();
 
     const leerHoja = (hoja, prefijo, colId, colsTel, colsZona, colNom, colSede) => {
-      const sh = sh_(hoja);
-      const lr = sh.getLastRow();
-      const lc = sh.getLastColumn();
-      if (lr < 2 || lc < 1) return;
-      const vals = sh.getRange(1, 1, lr, lc).getValues();
-      const headers = vals[0].map(nombreCol_);
-      const iId = headers.indexOf(colId);
-      if (iId < 0) return;
+      const filas = tableCachedO1_(hoja, 300);
+      if (!filas || !filas.length) return;
 
-      let iTel = -1;
-      for (let k = 0; k < colsTel.length; k++) {
-        const p = headers.indexOf(colsTel[k]);
-        if (p >= 0) { iTel = p; break; }
-      }
-      const iTelResp = headers.indexOf('telefono_respaldo');
-      const iRespNom = headers.indexOf('contacto_respaldo_nombre');
-      const iRespCar = headers.indexOf('contacto_respaldo_cargo');
-      const iLat = headers.indexOf('latitud');
-      const iLng = headers.indexOf('longitud');
-      const iZona = colsZona.map(c => headers.indexOf(c)).filter(p => p >= 0);
-      const iNom = colNom ? headers.indexOf(colNom) : -1;
-      const iSede = colSede ? headers.indexOf(colSede) : -1;
+      const strCol = (r, c) => {
+        if (!c || !r) return '';
+        if (r[c] !== undefined && r[c] !== null && r[c] !== '') return String(r[c]).trim();
+        const cLow = String(c).toLowerCase();
+        if (r[cLow] !== undefined && r[cLow] !== null && r[cLow] !== '') return String(r[cLow]).trim();
+        return '';
+      };
 
-      for (let f = 1; f < vals.length; f++) {
-        const fila = vals[f];
-        const id = String(fila[iId] == null ? '' : fila[iId]).trim();
+      for (let f = 0; f < filas.length; f++) {
+        const fila = filas[f];
+        const id = strCol(fila, colId);
         if (!id) continue;
 
         let z = '';
-        for (let k = 0; k < iZona.length && !z; k++) {
-          z = String(fila[iZona[k]] == null ? '' : fila[iZona[k]]).trim();
+        for (let k = 0; k < colsZona.length && !z; k++) {
+          z = strCol(fila, colsZona[k]);
         }
-        const lat = iLat >= 0 ? String(fila[iLat] == null ? '' : fila[iLat]).trim() : '';
-        const lng = iLng >= 0 ? String(fila[iLng] == null ? '' : fila[iLng]).trim() : '';
-        const tel = iTel >= 0 ? String(fila[iTel] == null ? '' : fila[iTel]).trim() : '';
-        const telResp = iTelResp >= 0 ? String(fila[iTelResp] == null ? '' : fila[iTelResp]).trim() : '';
-        const respNom = iRespNom >= 0 ? String(fila[iRespNom] == null ? '' : fila[iRespNom]).trim() : '';
-        const respCar = iRespCar >= 0 ? String(fila[iRespCar] == null ? '' : fila[iRespCar]).trim() : '';
+        const lat = strCol(fila, 'latitud');
+        const lng = strCol(fila, 'longitud');
+        let tel = '';
+        for (let k = 0; k < colsTel.length && !tel; k++) {
+          tel = strCol(fila, colsTel[k]);
+        }
+        const telResp = strCol(fila, 'telefono_respaldo');
+        const respNom = strCol(fila, 'contacto_respaldo_nombre');
+        const respCar = strCol(fila, 'contacto_respaldo_cargo');
 
         let nom = '';
-        const nPrincipal = iNom >= 0 ? String(fila[iNom] == null ? '' : fila[iNom]).trim() : '';
-        const nSede = iSede >= 0 ? String(fila[iSede] == null ? '' : fila[iSede]).trim() : '';
+        const nPrincipal = strCol(fila, colNom);
+        const nSede = strCol(fila, colSede);
         if (prefijo === 'ESCUELA') nom = nSede || nPrincipal;
         else if (nPrincipal && nSede) nom = nPrincipal + ' - ' + nSede;
         else nom = nPrincipal || nSede;
@@ -1196,15 +1187,21 @@ function obtenerOpcionesSelect(entidad, campo){
   const key = 'opts_' + entidad + '_' + campo;
   let cache = null;
   try { cache = CacheService.getScriptCache(); const hit = cache.get(key); if (hit) return JSON.parse(hit); } catch (e) {}
-  const hoja = sh_(entidad);
-  const ult = hoja.getLastRow();
+  const filas = tableCachedO1_(entidad, 300);
   const set = {};
-  if (ult >= 2) {
-    const h = obtenerHeadersHoja_(entidad);
-    const idx = h.indexOf(campo);
-    if (idx < 0) throw new Error('Columna no encontrada: ' + campo);
-    const vals = hoja.getRange(2, idx + 1, ult - 1, 1).getValues();
-    vals.forEach(f => { const v = String(f[0] == null ? '' : f[0]).trim(); if (v) set[v] = 1; });
+  if (filas && filas.length) {
+    const campoLow = String(campo).toLowerCase();
+    const muestra = filas[0] || {};
+    if (!Object.prototype.hasOwnProperty.call(muestra, campo) && !Object.prototype.hasOwnProperty.call(muestra, campoLow)) {
+      throw new Error('Columna no encontrada: ' + campo);
+    }
+    for (let i = 0; i < filas.length; i++) {
+      const r = filas[i];
+      if (!r) continue;
+      const rawVal = Object.prototype.hasOwnProperty.call(r, campo) ? r[campo] : r[campoLow];
+      const v = String(rawVal == null ? '' : rawVal).trim();
+      if (v) set[v] = 1;
+    }
   }
   const arr = Object.keys(set).sort();
   try { if (cache) cache.put(key, JSON.stringify(arr), 3600); } catch (e) {}

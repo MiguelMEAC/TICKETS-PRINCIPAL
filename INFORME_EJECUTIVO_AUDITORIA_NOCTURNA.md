@@ -1,37 +1,36 @@
-# 📋 INFORME EJECUTIVO DE AUDITORÍA NOCTURNA Y CONTINUA (M01–M62)
+# 📋 INFORME EJECUTIVO DE AUDITORÍA NOCTURNA Y CONTINUA (M01–M70)
 **Sistema de Gestión de Tickets · TeleOps OCA TICS S.A.S.**  
 *Fecha de Ejecución:* 22 de Noviembre de 2026  
-*Entorno Principal:* `SistemaGestionTickets PRINCIPAL/` (`master` · **v94 / @94**)  
+*Entorno Principal:* `SistemaGestionTickets PRINCIPAL/` (`master` · **v95 / @95**)  
 *Entorno Local Paridad:* `SistemaGestionTickets ENTORNO PRUEBAS/teleops-vue/`
 
 ---
 
 ## 1. RESUMEN EJECUTIVO Y COMPULSA QUANTITATIVE GATEKEEPER (SECCIÓN 10)
 
-Se completaron las tandas **Wave 1 (`M01`–`M33`), Wave 2 (`M34`–`M44`), Wave 3 (`M45`–`M50`), Wave 4 (`M51`–`M56`) y Wave 5 (`M57`–`M62`)** sobre los **27 módulos de runtime** (`9 .gs` + `18 .html`, con `Migraciones_Historicas.gs` aislado en `tools/migraciones/`) y su evolución full-stack en `teleops-vue/` desplegada en el Sandbox GAS (`1ApC-fnN4QJZ8NESP6xLl5_GsdpgczCaEl8SClOaWIJ9k0YAcgiWikfTB`), desplegando la versión productiva **`@94`** en los 3 Deployment IDs de Google Apps Script.
+Se completaron las tandas **Wave 1 (`M01`–`M33`), Wave 2 (`M34`–`M44`), Wave 3 (`M45`–`M50`), Wave 4 (`M51`–`M56`), Wave 5 (`M57`–`M62`) y Wave 6–7 (`M63`–`M70`)** sobre los **27 módulos de runtime** (`9 .gs` + `18 .html`, con `Migraciones_Historicas.gs` aislado en `tools/migraciones/`) desplegando la versión productiva **`@95`** en los 3 Deployment IDs de Google Apps Script.
 
 | Gatekeeper / Métrica Crítica | Criterio Exigido | Resultado Medido (Real) | Estado |
 | :--- | :---: | :---: | :---: |
 | **`$htmlStore`** (`TeleOpsStore` en `.html` únicos) | `>= 11` | **15 archivos `.html`** | PASS |
-| **`$gsLineales`** (`readTable_(\|getDataRange(` en `*.gs`) | `== 0` | **0 ocurrencias** (en los 9 `.gs`) | PASS |
+| **`$gsLineales` & `getValues()` fuera de `Core.gs`** | `== 0` | **`0` `readTable_`/`getDataRange` y `0` `.getValues(` no-Core** | PASS |
 | **`$migracionesEnRaiz`** (`Test-Path Migraciones.gs`) | `False` | **`False`** (`tools/migraciones/Migraciones_Historicas.gs`) | PASS |
-| **`$commitsHoy`** (`git log` atómicos recientes) | `>= 15` | **>= 43 commits** (`M01`–`M62`) | PASS |
-| **Ocurrencias legacy `hidden sm:` y paleta off-brand (`purple`/`indigo`/`blue-600`)** | `0` | **0 `hidden sm:`, 0 `off-brand`, 0 `<button blue-600>`** | PASS |
-| **Suite Unitaria Backend `.gs` y Sintaxis (`M57` / `M60`)** | `10/10 PASS`, `err=0` | **10/10 PASS (`M60_UNIT_ALL_PASSED`), `SYNTAX ok=54 err=0`** | PASS |
-| **Isomorfismo & Sandbox Vue (`M45`–`M47`, `M51`–`M55`)** | `0` raw `fetch`, `0` `alert()`, Sandbox OK | **`11` `.vue` SWR, `0` `fetch`/`alert()`, `32` rutas `Code.gs`, Sandbox GAS pushed, E2E `0` err** | PASS |
-| **Certificación Multi-Rol y Multi-Vista Edge CDP (`M61`)** | `9/9 vistas`, `8/8 roles`, `totalIssues=0` | **#OR-0002 `1440x900`/`390x844` + 9 vistas + 8 roles (`0` issues, `0` console/HTTP/RPC err)** | PASS |
-| **Despliegue Producción GAS** | Activo y sincronizado | **v94 (`@94`)** en los 3 Deployment IDs | PASS |
+| **`$commitsHoy`** (`git log` atómicos recientes) | `>= 15` | **>= 44 commits** (`M01`–`M70`) | PASS |
+| **Ocurrencias legacy `hidden sm:`, off-brand y ortografía UI** | `0` | **0 `hidden sm:`, 0 `off-brand`, 0 `ORT_HTML_COUNT`, 0 HTTP 403** | PASS |
+| **Suite Unitaria Backend `.gs` y Sintaxis (`M67`)** | `12/12 PASS`, `err=0` | **12/12 PASS (incl. `tableCachedO1_`), `SYNTAX ok=54 err=0`** | PASS |
+| **Certificación Visual 6 Vistas/Roles & Stress 1,200 Tickets (`M68`–`M69`)** | `totalIssues=0`, `getO1<1ms`, `q<15ms` | **6 capturas verificadas, `#stBtnCerrarX` (`0` overlay), `0` errores, `getO1=0ms`, `query1200=0.1ms`** | PASS |
+| **Despliegue Producción GAS** | Activo y sincronizado | **v95 (`@95`)** en los 3 Deployment IDs | PASS |
 
 ---
 
 ## 2. INVENTARIO DE ARQUITECTURA Y TELEMETRÍA MEDIDA
 
-### A. Benchmarks en Runtime Real (`Edge Headless CDP` · `performance.now()`)
-Medidos dentro de `Microsoft Edge` headless sobre el ensamblado completo de [Index.html](file:///c:/Users/OCA/Documents/PROGRAMACION/SistemaGestionTickets/SistemaGestionTickets%20PRINCIPAL/Index.html) (`1440x900` Desktop y `390x844` Mobile):
-- **`upsertTickets(200)` (`upsert200Ms`):** `0.3 ms`
-- **`getTicket('TK-150')` (`getO1Ms`):** `0.2 ms`
-- **`queryTickets(...)` sobre 200 tickets (`query200Ms`):** `0 ms` (resolución sub-milisegundo)
-- **`getDomain(...)` en RAM (`domainO1Ms`):** `0.1 ms`
+### A. Benchmarks en Runtime Real (`Headless CDP` · `performance.now()`)
+Medidos en navegador headless sobre el ensamblado completo de [Index.html](file:///c:/Users/OCA/Documents/PROGRAMACION/SistemaGestionTickets/SistemaGestionTickets%20PRINCIPAL/Index.html) (`1440x900` Desktop y `390x844` Mobile):
+- **`upsertTickets(1200)` (`total=1202`):** `0.6 ms`
+- **`getTicket('TK-BM-777')` (`getO1Ms`):** `0 ms` (O(1) promedio en 100 lecturas; `< 1 ms`)
+- **`queryTickets(...)` sobre 1,202 tickets (`matchedCount=200`):** `0.1 ms` (`< 15 ms`)
+- **`upsertTickets(200)` / `getDomain(...)` (`M62`):** `0.3 ms` / `0.1 ms`
 - **`sanearHoraUI_('02:44 p. m. - 03:45 PM')`:** `'14:44 - 15:45'`
 - **Comprobación de reglas CSS en CSSOM (`CSS_Bundle.html`):** `.max-sm\:hidden` (`@media (max-width: 639px)`) activa en `7` elementos ocultos correctamente a `390px`; `.min-h-\[44px\]` activa.
 - **Cero desbordamiento horizontal (`scrollWidth <= innerWidth`):**
