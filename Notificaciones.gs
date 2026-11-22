@@ -26,7 +26,7 @@ function obtenerEmailsPorRoles_(roles, exigirToggleSi) {
   const rolesUpper = roles.map(function(r) { return String(r).toUpperCase().trim(); });
 
   try {
-    const usuarios = rows_('Usuarios') || [];
+    const usuarios = tableCachedO1_('Usuarios', 300) || [];
     const emails = [];
     usuarios.forEach(function(u) {
       if (!u || !u.email) return;
@@ -230,7 +230,7 @@ function enviarDigestGlobal_(esRescate) {
 
   // Verificar idempotencia en Notificaciones_Log
   try {
-    const logs = rows_('Notificaciones_Log') || [];
+    const logs = tableCachedO1_('Notificaciones_Log', 180) || [];
     const yaEnviado = logs.some(function(l) {
       return String(l.clave || '').trim() === claveDigest && (l.estado === 'ENVIADO' || l.estado === 'SIMULADO_BLOQUEADO' || l.estado === 'REGISTRADO_IN_APP');
     });
@@ -240,7 +240,7 @@ function enviarDigestGlobal_(esRescate) {
   } catch (_) {}
 
   // Obtener despachos de mañana reutilizando la lógica de Bodega
-  const asignaciones = rows_('Asignaciones') || [];
+  const asignaciones = tableCachedO1_('Asignaciones', 120) || [];
   const ultimaAsignacionPorTicket = {};
   asignaciones.forEach(function(a) {
     if (!a.ticket_id) return;
@@ -251,7 +251,7 @@ function enviarDigestGlobal_(esRescate) {
     }
   });
 
-  const tickets = rows_('Tickets') || [];
+  const tickets = tableCachedO1_('Tickets', 120) || [];
   const despachosManana = [];
 
   tickets.forEach(function(t) {
@@ -397,20 +397,20 @@ function obtenerNotificacionesInApp() {
 
   let rolesFaltaMaterial = ['PROGRAMACION', 'ADMIN', 'JEFE_SOPORTE', 'JEFE_NOC'];
   try {
-    const filasCfg = rows_('Config_Notificaciones') || [];
+    const filasCfg = tableCachedO1_('Config_Notificaciones', 300) || [];
     const rRoles = filasCfg.find(function(x) { return String(x.clave || '').trim() === 'notif_falta_material_roles'; });
     if (rRoles && rRoles.valor) {
       rolesFaltaMaterial = String(rRoles.valor).split(',').map(function(s) { return s.trim().toUpperCase(); }).filter(Boolean);
     }
   } catch (_) {}
 
-  const tickets = rows_('Tickets') || [];
+  const tickets = tableCachedO1_('Tickets', 120) || [];
   const mapaTickets = {};
   tickets.forEach(function(t) {
     if (t && t.ticket_id) mapaTickets[String(t.ticket_id).trim()] = t;
   });
 
-  const asignaciones = rows_('Asignaciones') || [];
+  const asignaciones = tableCachedO1_('Asignaciones', 120) || [];
   const items = [];
   const vistos = {};
 
