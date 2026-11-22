@@ -389,7 +389,16 @@
 
     for (const id of ids) {
       try {
-        await api('aprobarTicketJefe', id, undefined, feedback || 'Aprobación masiva en lote');
+        if (typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.optimisticMutate === 'function') {
+          await TeleOpsStore.optimisticMutate({
+            fn: 'aprobarTicketJefe',
+            args: [id, undefined, feedback || 'Aprobación masiva en lote'],
+            ticketId: id,
+            patch: { estado: 'Cerrado' }
+          });
+        } else {
+          await api('aprobarTicketJefe', id, undefined, feedback || 'Aprobación masiva en lote');
+        }
         exitosos++;
       } catch (err) {
         console.error(`Error aprobando ticket ${id}:`, err);
@@ -470,7 +479,7 @@
             <div class="flex items-center gap-2 flex-shrink-0">
               <label class="h-10 px-3 rounded-xl bg-slate-50 hover:bg-slate-100/80 border border-slate-200/70 text-slate-700 text-xs font-semibold cursor-pointer select-none transition-all flex items-center gap-2">
                 <input type="checkbox" id="audCheckAll" class="w-4 h-4 rounded text-purple-600 focus:ring-purple-500 border-slate-300 bg-white cursor-pointer" onchange="toggleSelectAllAuditoria_(this.checked)">
-                <span class="hidden sm:inline">Seleccionar todos</span>
+                <span class="max-sm:hidden inline">Seleccionar todos</span>
                 <span class="sm:hidden">Todos</span>
               </label>
               <span id="audSelectedBadge" class="hidden font-mono text-[11px] bg-purple-50 text-purple-700 px-2.5 py-1 rounded-xl font-bold border border-purple-200">
@@ -495,7 +504,7 @@
                      oninput="filtrarTarjetasAuditoria_()">
               <div class="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
                 <button id="btnAudClearSearch" type="button" class="text-slate-400 hover:text-slate-600 w-5 h-5 rounded-full hover:bg-slate-200/60 flex items-center justify-center text-xs hidden cursor-pointer font-bold transition-colors" onclick="limpiarBuscarAuditoria_()" title="Borrar búsqueda"><span class="material-symbols-outlined text-[13px]">close</span></button>
-                <kbd class="hidden sm:inline-block px-1.5 py-0.5 rounded-md bg-white border border-slate-200 text-slate-400 font-mono text-[9px] shadow-xs pointer-events-none">⌘K</kbd>
+                <kbd class="max-sm:hidden inline-block px-1.5 py-0.5 rounded-md bg-white border border-slate-200 text-slate-400 font-mono text-[9px] shadow-xs pointer-events-none">⌘K</kbd>
               </div>
             </div>
 
@@ -601,6 +610,18 @@
         </div>
       </div>
     `;
+
+    if (typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.queryTickets === 'function') {
+      const memAud = TeleOpsStore.queryTickets(t => String(t.estado || '').trim().toUpperCase() === 'AUDITAR');
+      if (memAud.length > 0) {
+        auditoriaTicketsCache_ = memAud;
+        const swrProgAud = typeof TeleOpsStore.getDomain === 'function' ? TeleOpsStore.getDomain('programacion') : null;
+        if (swrProgAud && swrProgAud.asignaciones) window.auditoriaAsignacionesCache_ = swrProgAud.asignaciones;
+        const bCont = $('#audContador'), bTxt = $('#audContadorTexto');
+        if (bCont && bTxt) { bCont.style.display = 'inline-flex'; bTxt.textContent = memAud.length; }
+        if (typeof renderizarAuditoriaCards === 'function') renderizarAuditoriaCards();
+      }
+    }
 
     try {
       const res = await Promise.all([
