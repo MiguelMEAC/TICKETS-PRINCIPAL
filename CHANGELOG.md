@@ -4,6 +4,27 @@
 
 ---
 
+## [AUDITORÍA CONTINUA WAVE 30 M161–M165 - Nov 2026] - VERSIÓN 121 (@121): HOMOLOGACIÓN SEMÁFORO CROMÁTICO ESTRICTO POR ESTADO DE TICKET Y ERRADICACIÓN DE BADGE VERDE FALSO EN MODAL
+- **Corrección de Mapeo Cromático por Estado (`App_Core.js.html` L1245–L1255):**
+  - Incorporado formalmente el estado `CREADO` (`bg-blue-50 text-blue-700 border-blue-200` con micro-punto `bg-blue-500` pulsante) dentro de `obtenerBadgeEstadoTicket_()`, el cual caía por defecto al estilo neutro gris pizarra.
+  - Asegurada la paleta canónica inequívoca:
+    - **`Creado`**: Azul Tecnológico (`bg-blue-50 text-blue-700`, punto azul).
+    - **`Programado`**: Azul/Cyan de Marca (`bg-sky-50 text-sky-800`, punto brand).
+    - **`Pendiente`**: Ámbar Operativo (`bg-amber-50 text-amber-700`, punto ámbar).
+    - **`Auditar`**: Ámbar Intenso de Revisión (`bg-amber-50 text-amber-800`, punto ámbar 600).
+    - **`Pendiente Reprogramación`**: Rosa / Rojo (`bg-rose-50 text-rose-700`, punto rose).
+    - **`Cerrado`**: Verde Esmeralda de Aprobación (`bg-emerald-50 text-emerald-700`, punto esmeralda).
+    - **`Cancelado`**: Gris Pizarra Neutral (`bg-rose-50 text-rose-700`, punto rose).
+- **Erradicación de Badge Estático Falso en Cabecera Modal (`Views_Programacion.html` L1005–L1010):**
+  - Reemplazado el badge verde hardcodeado (`bg-emerald-50`) en la cabecera de `Despachar Orden` por la invocación canónica a `obtenerBadgeEstadoTicket_(ticket.estado)`, garantizando que el modal refleje en tiempo real el color y dot semántico real del ticket abierto (e.g. Azul para `Creado`, Sky para `Programado`, etc.).
+- **Borde Lateral de Resalte en Tarjetas (`UI_TicketCard.html` L156–L165):**
+  - Incorporado `CREADO: 'border-l-4 border-l-blue-600'` y `REVISOR_SOPORTE: 'border-l-4 border-l-blue-600'` en `glowMap`, asegurando identidad visual completa y consistente en la Mesa de Tickets y Programación.
+- **Compuertas & Despliegue de Producción:**
+  - Gatekeepers `m110_gatekeeper.mjs` y `m123_vm_suite.mjs` verificados: `M110_GATEKEEPER_ALL_PASSED=true`, `48/48 PASS`.
+  - Versión **`@121`** compilada y desplegada a los 3 Deployment IDs productivos de Google Apps Script.
+
+---
+
 ## [AUDITORÍA CONTINUA WAVE 29 M156–M160 - Nov 2026] - VERSIÓN 120 (@120): CORRECCIÓN ARQUITECTÓNICA DE DISTRIBUCIÓN EN MODAL DESPACHAR, ERRADICACIÓN DE COLISIÓN BADGE-BOTÓN Y BADGE DE REFUERZOS INDEPENDIENTE
 - **Corrección de Distribución y Jerarquía en Columna Derecha (`Views_Programacion.html` L1165–L1190):**
   - Reubicada la alerta `#alertaFueraZona` al interior del contenedor de dotación bajo `Asignar Cuadrilla`, con formato ultracompacto (`text-[11px] px-2.5 py-1`) de 1 sola línea (`truncate`), erradicando el banner invasivo de 5 líneas que desplazaba el buscador y la tarjeta de técnico sugerido fuera del viewport.

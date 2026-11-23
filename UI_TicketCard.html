@@ -153,7 +153,17 @@
     const esCerrado = (estNorm === 'CERRADO' || estNorm === 'CANCELADO');
     const estaConfirmada = (asig.estado_visita === 'Confirmada' || t.estado_visita === 'Confirmada');
 
-    const glowMap = { PENDIENTE: 'border-l-4 border-l-amber-500', PROGRAMADO: 'border-l-4 border-l-brand-600', PENDIENTE_REPROGRAMACION: 'border-l-4 border-l-rose-600', AUDITAR: 'border-l-4 border-l-amber-600', CERRADO: 'border-l-4 border-l-emerald-500', CANCELADO: 'border-l-4 border-l-rose-500', EN_ESPERA: 'border-l-4 border-l-amber-500' };
+    const glowMap = {
+      CREADO: 'border-l-4 border-l-blue-600',
+      PENDIENTE: 'border-l-4 border-l-amber-500',
+      PROGRAMADO: 'border-l-4 border-l-brand-600',
+      PENDIENTE_REPROGRAMACION: 'border-l-4 border-l-rose-600',
+      AUDITAR: 'border-l-4 border-l-amber-600',
+      CERRADO: 'border-l-4 border-l-emerald-500',
+      CANCELADO: 'border-l-4 border-l-rose-500',
+      EN_ESPERA: 'border-l-4 border-l-amber-500',
+      REVISOR_SOPORTE: 'border-l-4 border-l-blue-600'
+    };
     const glowClass = glowMap[estNorm] || 'border-l-4 border-l-slate-300';
 
     // Prioridad con estilo pill idéntico a Mesa de Tickets (insensible a mayúsculas y tildes)
