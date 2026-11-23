@@ -111,9 +111,9 @@
     if (btnLote) {
       btnLote.disabled = n === 0;
       if (n > 0) {
-        btnLote.classList.remove('opacity-60', 'cursor-not-allowed');
+        btnLote.classList.remove('opacity-40', 'opacity-50', 'opacity-60', 'cursor-not-allowed');
       } else {
-        btnLote.classList.add('opacity-60', 'cursor-not-allowed');
+        btnLote.classList.add('opacity-50', 'cursor-not-allowed');
       }
     }
     if (checkAll && auditoriaTicketsCache_.length > 0) {
@@ -442,7 +442,7 @@
     auditoriaSeleccionados_.clear();
     window.auditoriaTicketActivoId_ = null;
     const rolAud_ = (typeof estado !== 'undefined' && estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol) || '';
-    const esAdminAud_ = rolAud_ === 'ADMIN';
+    const puedeAprobarLoteAud_ = ['ADMIN', 'JEFE_SOPORTE', 'JEFE_NOC'].includes(rolAud_);
 
     $('#viewContainer').innerHTML = `
       <div class="flex flex-col w-full pb-8 text-on-surface">
@@ -474,8 +474,8 @@
         <section class="w-full bg-white rounded-2xl border border-slate-200/80 shadow-[0_4px_20px_-4px_rgba(15,23,42,0.04)] p-3 sm:p-4 mb-4">
           <!-- Fila Superior: Selección masiva + Buscador amplio + Ordenar + Modo de Vista + Filtros -->
           <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
-            <!-- Bloque Selección Masiva y Acción de Lote (Exclusivo ADMIN según rol_jefe_soporte.md / rol_jefe_noc.md) -->
-            ${esAdminAud_ ? `
+            <!-- Bloque Selección Masiva y Acción de Lote (Autorizado para ADMIN, JEFE_SOPORTE y JEFE_NOC) -->
+            ${puedeAprobarLoteAud_ ? `
             <div class="flex items-center gap-2 flex-shrink-0">
               <label class="h-10 px-3 rounded-xl bg-slate-50 hover:bg-slate-100/80 border border-slate-200/70 text-slate-700 text-xs font-semibold cursor-pointer select-none transition-all flex items-center gap-2">
                 <input type="checkbox" id="audCheckAll" class="w-4 h-4 rounded accent-primary text-brand-600 focus:ring-brand-500 border-slate-300 bg-white cursor-pointer" onchange="toggleSelectAllAuditoria_(this.checked)">

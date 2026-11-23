@@ -379,9 +379,10 @@
 
     // Checkbox de selección
     let checkboxHtml = '';
-    if (!soloLecturaCard && rolCard_ === 'ADMIN') {
+    if (!soloLecturaCard && (rolCard_ === 'ADMIN' || (isAud && ['JEFE_SOPORTE', 'JEFE_NOC'].includes(rolCard_)))) {
       if (isAud) {
-        checkboxHtml = `<input type="checkbox" class="aud-ticket-check w-4 h-4 rounded accent-primary border-slate-300 bg-white cursor-pointer mr-0.5" data-id="${esc(t.ticket_id)}" onchange="toggleSeleccionAuditoria_('${esc(t.ticket_id)}', this.checked)">`;
+        const isAudChecked = (typeof auditoriaSeleccionados_ !== 'undefined' && auditoriaSeleccionados_.has(t.ticket_id)) || (typeof window !== 'undefined' && window.auditoriaSeleccionados_ && window.auditoriaSeleccionados_.has(t.ticket_id));
+        checkboxHtml = `<input type="checkbox" class="aud-ticket-check w-4 h-4 rounded accent-primary border-slate-300 bg-white cursor-pointer mr-0.5" data-id="${esc(t.ticket_id)}" ${isAudChecked ? 'checked' : ''} onchange="toggleSeleccionAuditoria_('${esc(t.ticket_id)}', this.checked)">`;
       } else if (contexto === 'dashboard') {
         const isSelected = opts.isSelected !== undefined ? opts.isSelected : (typeof window !== 'undefined' && window.dashboardTicketsState && window.dashboardTicketsState.seleccionados && window.dashboardTicketsState.seleccionados.has(t.ticket_id));
         checkboxHtml = `<input type="checkbox" class="w-4 h-4 rounded accent-primary cursor-pointer check-ticket-row mr-0.5" data-id="${esc(t.ticket_id)}" ${isSelected ? 'checked' : ''} onchange="toggleSelectTicket_('${esc(t.ticket_id)}', this.checked)">`;
