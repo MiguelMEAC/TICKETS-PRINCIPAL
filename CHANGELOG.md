@@ -4,6 +4,21 @@
 
 ---
 
+## [AUDITORÍA CONTINUA WAVE 19 M126–M130 - Nov 2026] - VERSIÓN 107 (@107): RESTAURACIÓN INTEGRAL DE BOTONES APROBAR Y RECHAZAR EN AUDITORÍA, SINTAXIS CANÓNICA EN UI_TICKETCARD Y PALETA 100% CORPORATIVA
+- **Restauración de Botones Aprobar y Rechazar en Auditoría (`UI_TicketCard.html` L160–L175, L235–L265, L415–L425):**
+  - Subsanada colisión de sintaxis por duplicación de `const prio` y `let prioClass` en `UI_TicketCard.html`, la cual arrojaba un `SyntaxError` que impedía la declaración global de `window.renderizarTicketCardUniversal_` y provocaba que la vista de Auditoría Técnica y Cierres renderizara 0 tarjetas.
+  - Definida canónicamente la variable `esRetiroCard` dentro de la función universal de renderizado, evitando `ReferenceError` y reconociendo automáticamente ítems de desmonte y devolución a bodega.
+  - Incorporado `event.stopPropagation()` en los disparadores onclick de `aprobarYCerrarUI(ticket_id)` y `rechazarTicketUI(ticket_id)` para asegurar la apertura directa del modal interactivo SweetAlert2 sin colisionar con la selección de la tarjeta.
+- **Resiliencia en Backend de Aprobación de Auditoría (`Tickets_Service.gs` L710–L735):**
+  - Mejorada la resolución del técnico asignado en `resolverTecnicosAsignadosTicketO1_()` con cruce por nombre y cédula en la tabla de técnicos.
+  - Agregado fallback resiliente `'SISTEMA'` en `aprobarTicketJefe` para tickets internos o sin visita de campo física, evitando excepciones no controladas y garantizando que ningún ticket quede atascado en estado `Auditar`.
+- **Erradicación de Clases Off-Brand en `CSS_Bundle.html` (L2846–L2892, L4725–L4745):**
+  - Sustituidos gradientes residuales `#9333ea`, `#7e22ce`, `#4f46e5`, `#4338ca`, `#7c3aed`, `#6b21a8` y `#3730a3` por la paleta corporativa oficial de OCA TICS (`#0B132B`, `#0F172A`, `#0284c7`, `#00A8E8`), logrando `OFFBRAND_HEX_COUNT=0` en el gatekeeper estricto.
+- **Compuertas & Certificación E2E (`M126`–`M128`):**
+  - Gatekeeper `m110_gatekeeper.mjs` (`M110_GATEKEEPER_ALL_PASSED=true`, `SYNTAX ok=54 err=0`, `OFFBRAND_HEX_COUNT=0`), suite unitaria `m123_vm_suite.mjs` **`47/47 PASS`** (incluyendo test 47 para `UI_TicketCard`), y prueba interactiva CDP `m128_test_auditoria_clicks.mjs` (aprobación y rechazo exitosos con 0 errores en consola) desplegada a **`@107`** en los 3 Deployment IDs.
+
+---
+
 ## [AUDITORÍA CONTINUA WAVE 18 M121–M125 - Nov 2026] - VERSIÓN 106 (@106): TELEMETRÍA REAL DE KPIs EN DASHBOARD, CONTADOR SMARTHUB REAL, ANTI-TRUNCADO FORMKIT Y CDP INTERACTIVO DE MODALES
 - **Telemetría Real en KPIs Bento de Mesa de Tickets (`Tickets_Service.gs` L12–L59, L82–L86, L150–L154; `Views_Dashboard.html` L112–L151, L795–L946, L2131–L2158):**
   - `resumenTickets_()` calcula en la misma pasada O(1) (0 lecturas extra a Google Sheets) los indicadores reales `hoy` (órdenes radicadas hoy hora Colombia), `cobertura_ruta` (`Math.round(programados / activas * 100)`) y `tasa_cierre` (`Math.round(cerrados / total * 100)`), exponiéndolos también con valores consistentes para `BODEGA`/`TECNICO` en `obtenerArranque()` y `obtenerDeltaSync()`.
