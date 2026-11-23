@@ -501,6 +501,12 @@
   <script>
     (function () {
       function iniciarApp() {
+        // Enlace determinístico de vistas y acciones a window
+        if (!window.vistaAuditoria && typeof vistaAuditoria === 'function') window.vistaAuditoria = vistaAuditoria;
+        if (!window.aprobarYCerrarUI && typeof aprobarYCerrarUI === 'function') window.aprobarYCerrarUI = aprobarYCerrarUI;
+        if (!window.rechazarTicketUI && typeof rechazarTicketUI === 'function') window.rechazarTicketUI = rechazarTicketUI;
+        if (!window.marcarComoAtendidoUI && typeof marcarComoAtendidoUI === 'function') window.marcarComoAtendidoUI = marcarComoAtendidoUI;
+
         if (typeof window.iniciar === 'function') {
           window.iniciar();
         } else {

@@ -2613,27 +2613,60 @@
     carga(true);
     try {
       const rutas = {
-        inicio: () => (typeof vistaConsultar === 'function' ? vistaConsultar() : (typeof vistaInicio === 'function' ? vistaInicio() : Promise.reject(new Error('La vista de Inicio no está disponible.')))),
-        consultar: () => (typeof vistaConsultar === 'function' ? vistaConsultar() : Promise.reject(new Error('La vista de Tickets no está disponible.'))),
-        programar: () => (typeof vistaProgramar === 'function' ? vistaProgramar() : Promise.reject(new Error('La vista de Programación no está disponible.'))),
-        cerrados: () => (typeof vistaConsultar === 'function' ? vistaConsultar() : Promise.reject(new Error('La vista de Tickets no está disponible.'))),
-        auditoria: () => (typeof vistaAuditoria === 'function' ? vistaAuditoria() : Promise.reject(new Error('La vista de Auditoría no está disponible.'))),
+        inicio: () => {
+          const fn = (typeof window !== 'undefined' && window.vistaConsultar) || (typeof vistaConsultar === 'function' ? vistaConsultar : null) || (typeof window !== 'undefined' && window.vistaInicio) || (typeof vistaInicio === 'function' ? vistaInicio : null);
+          return fn ? fn() : Promise.reject(new Error('La vista de Inicio no está disponible.'));
+        },
+        consultar: () => {
+          const fn = (typeof window !== 'undefined' && window.vistaConsultar) || (typeof vistaConsultar === 'function' ? vistaConsultar : null);
+          return fn ? fn() : Promise.reject(new Error('La vista de Tickets no está disponible.'));
+        },
+        programar: () => {
+          const fn = (typeof window !== 'undefined' && window.vistaProgramar) || (typeof vistaProgramar === 'function' ? vistaProgramar : null);
+          return fn ? fn() : Promise.reject(new Error('La vista de Programación no está disponible.'));
+        },
+        cerrados: () => {
+          const fn = (typeof window !== 'undefined' && window.vistaConsultar) || (typeof vistaConsultar === 'function' ? vistaConsultar : null);
+          return fn ? fn() : Promise.reject(new Error('La vista de Tickets no está disponible.'));
+        },
+        auditoria: () => {
+          const fn = (typeof window !== 'undefined' && window.vistaAuditoria) || (typeof vistaAuditoria === 'function' ? vistaAuditoria : null);
+          return fn ? fn() : Promise.reject(new Error('La vista de Auditoría no está disponible.'));
+        },
         admin: () => {
           const rol = (estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol) || '';
           const entDef = ['NOC', 'JEFE_NOC'].includes(rol) ? 'Infraestructura' : 'Clientes';
-          return (typeof vistaAdminDirecta === 'function' ? vistaAdminDirecta(entDef) : (typeof vistaAdminSeccion === 'function' ? vistaAdminSeccion(entDef) : Promise.reject(new Error('La vista de Catálogos no está disponible.'))));
+          const fnDirecta = (typeof window !== 'undefined' && window.vistaAdminDirecta) || (typeof vistaAdminDirecta === 'function' ? vistaAdminDirecta : null);
+          const fnSeccion = (typeof window !== 'undefined' && window.vistaAdminSeccion) || (typeof vistaAdminSeccion === 'function' ? vistaAdminSeccion : null);
+          return fnDirecta ? fnDirecta(entDef) : (fnSeccion ? fnSeccion(entDef) : Promise.reject(new Error('La vista de Catálogos no está disponible.')));
         },
-        reportes: () => (typeof vistaReportePuntos === 'function' ? vistaReportePuntos() : Promise.reject(new Error('La vista de Reportes no está disponible.'))),
-        smarthub: () => (typeof vistaSmartHub === 'function' ? vistaSmartHub() : Promise.reject(new Error('La vista SmartHub no está disponible.'))),
-        bodega: () => (typeof vistaBodega === 'function' ? vistaBodega() : Promise.reject(new Error('La vista Bodega no está disponible.'))),
-        combustible: () => (typeof vistaCombustible === 'function' ? vistaCombustible() : Promise.reject(new Error('La vista de Flota y Combustible no está disponible.'))),
-        usuarios: () => vistaAdminDirecta('Usuarios'),
-        clientes: () => vistaAdminDirecta('Clientes'),
-        escuelas: () => vistaAdminDirecta('Escuelas'),
-        actividades: () => vistaAdminDirecta('Actividades'),
-        materiales: () => vistaAdminDirecta('Materiales'),
-        infraestructura: () => vistaAdminDirecta('Infraestructura'),
-        tecnicos: () => (typeof vistaAdminDirecta === 'function' ? vistaAdminDirecta('Tecnicos') : vistaTecnicosGlobal('CRUD'))
+        reportes: () => {
+          const fn = (typeof window !== 'undefined' && window.vistaReportePuntos) || (typeof vistaReportePuntos === 'function' ? vistaReportePuntos : null);
+          return fn ? fn() : Promise.reject(new Error('La vista de Reportes no está disponible.'));
+        },
+        smarthub: () => {
+          const fn = (typeof window !== 'undefined' && window.vistaSmartHub) || (typeof vistaSmartHub === 'function' ? vistaSmartHub : null);
+          return fn ? fn() : Promise.reject(new Error('La vista SmartHub no está disponible.'));
+        },
+        bodega: () => {
+          const fn = (typeof window !== 'undefined' && window.vistaBodega) || (typeof vistaBodega === 'function' ? vistaBodega : null);
+          return fn ? fn() : Promise.reject(new Error('La vista Bodega no está disponible.'));
+        },
+        combustible: () => {
+          const fn = (typeof window !== 'undefined' && window.vistaCombustible) || (typeof vistaCombustible === 'function' ? vistaCombustible : null);
+          return fn ? fn() : Promise.reject(new Error('La vista de Flota y Combustible no está disponible.'));
+        },
+        usuarios: () => ((typeof window !== 'undefined' && window.vistaAdminDirecta) || vistaAdminDirecta)('Usuarios'),
+        clientes: () => ((typeof window !== 'undefined' && window.vistaAdminDirecta) || vistaAdminDirecta)('Clientes'),
+        escuelas: () => ((typeof window !== 'undefined' && window.vistaAdminDirecta) || vistaAdminDirecta)('Escuelas'),
+        actividades: () => ((typeof window !== 'undefined' && window.vistaAdminDirecta) || vistaAdminDirecta)('Actividades'),
+        materiales: () => ((typeof window !== 'undefined' && window.vistaAdminDirecta) || vistaAdminDirecta)('Materiales'),
+        infraestructura: () => ((typeof window !== 'undefined' && window.vistaAdminDirecta) || vistaAdminDirecta)('Infraestructura'),
+        tecnicos: () => {
+          const fnDirecta = (typeof window !== 'undefined' && window.vistaAdminDirecta) || (typeof vistaAdminDirecta === 'function' ? vistaAdminDirecta : null);
+          const fnGlobal = (typeof window !== 'undefined' && window.vistaTecnicosGlobal) || (typeof vistaTecnicosGlobal === 'function' ? vistaTecnicosGlobal : null);
+          return fnDirecta ? fnDirecta('Tecnicos') : (fnGlobal ? fnGlobal('CRUD') : Promise.reject(new Error('Vista de Técnicos no disponible.')));
+        }
       };
       const fn = rutas[vista] || rutas.consultar;
       await fn();

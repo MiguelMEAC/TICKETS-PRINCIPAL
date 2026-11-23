@@ -19,11 +19,6 @@
   window.auditoriaTicketActivoId_ = auditoriaTicketActivoId_;
   window.auditoriaModoVista_ = auditoriaModoVista_;
 
-  // Exportación temprana a window para resolución inmediata de eventos onclick
-  window.aprobarYCerrarUI = aprobarYCerrarUI;
-  window.rechazarTicketUI = rechazarTicketUI;
-  window.marcarComoAtendidoUI = marcarComoAtendidoUI;
-
   /**
    * Cambiar modo de vista: Split Master-Detail (60:40) / Tarjetas / Tabla
    */
@@ -992,7 +987,7 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
             renderizarWorkspaceAuditoria_();
           }
         })
-      : api('aprobarTicketJefe', ticketId, ptsOficiales, feedbackVal);
+      : (fnApi ? fnApi('aprobarTicketJefe', ticketId, ptsOficiales, feedbackVal) : ((window.api || api)('aprobarTicketJefe', ticketId, ptsOficiales, feedbackVal)));
 
     syncFn.then(() => {
       if (window._audFeedbackMemoria) { delete window._audFeedbackMemoria[ticketId]; }
@@ -1160,7 +1155,7 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
             renderizarWorkspaceAuditoria_();
           }
         })
-      : api('rechazarTicketJefe', ticketId, res.value.motivo, res.value.evidencia, res.value.tipoRechazo, res.value.archivos);
+      : (fnApi ? fnApi('rechazarTicketJefe', ticketId, res.value.motivo, res.value.evidencia, res.value.tipoRechazo, res.value.archivos) : ((window.api || api)('rechazarTicketJefe', ticketId, res.value.motivo, res.value.evidencia, res.value.tipoRechazo, res.value.archivos)));
 
     syncRech.then(() => {
       if (typeof mostrarToast_ === 'function') mostrarToast_(`Rechazo de ${ticketId} confirmado en bitácora`);
