@@ -384,7 +384,37 @@
     } else if (contexto === 'smarthub') {
       footerAccionesHtml = `<div class="flex items-center gap-1">${btnSubsanarCardHtml}${(esProgramado && !esCerrado && ['ADMIN', 'SOPORTE', 'NOC', 'JEFE_SOPORTE', 'JEFE_NOC'].includes(rolCard_)) ? `<button type="button" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-orange-50 hover:bg-orange-100 border border-orange-200 active:scale-95 text-orange-800 text-xs font-semibold transition-all cursor-pointer shadow-2xs whitespace-nowrap" onclick="marcarComoAtendidoUI('${esc(t.ticket_id)}')" title="Marcar como Atendido en Terreno"><span class="material-symbols-outlined text-[13px]">construction</span><span>Atender</span></button>` : ''}<button type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-brand-600 hover:bg-brand-700 active:scale-95 text-white text-xs font-semibold shadow-xs transition-all cursor-pointer whitespace-nowrap" onclick="abrirSmartHub('${esc(t.ticket_id)}')"><span>SmartHub →</span></button></div>`;
     } else {
-      footerAccionesHtml = `<div class="flex items-center gap-1">${btnSubsanarCardHtml}<button type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-brand-600 hover:bg-brand-700 active:scale-95 text-white text-xs font-semibold shadow-xs transition-all cursor-pointer whitespace-nowrap" onclick="abrirSmartHub('${esc(t.ticket_id)}')"><span>SmartHub →</span></button></div>`;
+      let btnBg = 'bg-brand-600 hover:bg-brand-700 text-white';
+      let btnLabel = 'SmartHub →';
+      let btnIcon = 'arrow_forward';
+
+      if (estNorm === 'AUDITAR') {
+        btnBg = 'bg-purple-600 hover:bg-purple-800 text-white';
+        btnLabel = 'Auditar →';
+        btnIcon = 'verified';
+      } else if (estNorm === 'PROGRAMADO') {
+        btnBg = 'bg-indigo-600 hover:bg-indigo-700 text-white';
+        btnLabel = 'En Ruta →';
+        btnIcon = 'event';
+      } else if (estNorm === 'CREADO') {
+        btnBg = 'bg-blue-600 hover:bg-blue-700 text-white';
+        btnLabel = 'Despachar →';
+        btnIcon = 'fiber_new';
+      } else if (estNorm === 'PENDIENTE') {
+        btnBg = 'bg-amber-600 hover:bg-amber-700 text-white';
+        btnLabel = 'Asignar →';
+        btnIcon = 'hourglass_top';
+      } else if (estNorm === 'CERRADO') {
+        btnBg = 'bg-emerald-600 hover:bg-emerald-700 text-white';
+        btnLabel = 'Cerrado ✓';
+        btnIcon = 'task_alt';
+      } else if (estNorm === 'CANCELADO' || estNorm.includes('REPROGRAMA')) {
+        btnBg = 'bg-rose-600 hover:bg-rose-700 text-white';
+        btnLabel = 'Reagendar →';
+        btnIcon = 'update';
+      }
+
+      footerAccionesHtml = `<div class="flex items-center gap-1">${btnSubsanarCardHtml}<button type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg ${btnBg} active:scale-95 text-xs font-semibold shadow-xs transition-all cursor-pointer whitespace-nowrap" onclick="abrirSmartHub('${esc(t.ticket_id)}')"><span class="material-symbols-outlined text-[13px]">${btnIcon}</span><span>${btnLabel}</span></button></div>`;
     }
 
     // Checkbox de selección
@@ -431,9 +461,9 @@
           </button>
           ${t._sincronizando ? '<span class="text-[10px] text-amber-600 font-semibold italic animate-pulse">Guardando...</span>' : (!esCerrado && antiguedad.badgeCompactoHtml ? antiguedad.badgeCompactoHtml : '')}
         </div>
-        <div class="flex items-center gap-1.5">
-          <span class="inline-flex px-1.5 py-0.2 rounded-full font-data-mono text-[10px] border ${prioClass}">${esc(prio)}</span>
-          <span class="font-data-mono text-[9px] text-slate-400 bg-slate-100 px-1.5 py-0.2 rounded uppercase">${esc(tipoEnt)}</span>
+        <div class="flex items-center gap-1.5 shrink-0">
+          ${badgeEstadoHtml}
+          <span class="font-data-mono text-[9px] text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded uppercase">${esc(tipoEnt)}</span>
           ${esRetiroCard ? '<span class="inline-flex items-center gap-0.5 font-data-mono text-[9px] font-bold text-amber-800 bg-amber-100 border border-amber-300 px-1.5 py-0.2 rounded uppercase" title="Bodega notificada: se retirarán materiales en sitio">RETIRO</span>' : ''}
           ${(tipoEnt === 'INFRA' || tipoEnt === 'INFRAESTRUCTURA') && ['ADMIN', 'NOC', 'JEFE_NOC', 'SOPORTE', 'JEFE_SOPORTE'].includes(rolCard_) ? `
             <button type="button" class="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-[10px] font-semibold cursor-pointer shadow-2xs whitespace-nowrap" onclick="event.stopPropagation(); abrirModalFrecuenciasNodo('${esc(t.entidad_nombre || '')}')" title="Ver frecuencias y espectro RF de esta torre">
@@ -496,10 +526,10 @@
         `}
       </div>
 
-      <!-- 5. Footer: Estado y Acción Contextual -->
+      <!-- 5. Footer: Prioridad y Acción Contextual -->
       <div class="mt-auto pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
         <div class="flex items-center gap-1.5">
-          ${badgeEstadoHtml}
+          <span class="inline-flex items-center px-2 py-0.5 rounded-full font-data-mono text-[10.5px] border ${prioClass}">${esc(prio)}</span>
         </div>
         ${footerAccionesHtml}
       </div>

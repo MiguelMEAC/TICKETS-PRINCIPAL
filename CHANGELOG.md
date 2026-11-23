@@ -4,6 +4,29 @@
 
 ---
 
+## [AUDITORÍA CONTINUA WAVE 32 M171–M175 - Nov 2026] - VERSIÓN 123 (@123): IDENTIDAD CROMÁTICA INMEDIATA POR ESTADO, BADGE DE ESTADO PROMINENTE EN CABECERA Y BOTÓN ADAPTATIVO CONTEXTUAL
+- **Badge de Estado Prominente en Cabecera de Tarjeta (`UI_TicketCard.html` L464–L474):**
+  - Reubicado el badge de estado `${badgeEstadoHtml}` directamente a la fila superior de la tarjeta (junto al ID del ticket), asegurando que cualquier operador identifique de un vistazo instantáneo el estado sin tener que buscar en el footer.
+  - La prioridad se trasladó al pie de la tarjeta (`Prioridad Media / Alta`), logrando balance visual limpio y jerarquía lógica.
+- **Botón de Acción Contextual por Estado (`UI_TicketCard.html` L385–L405):**
+  - Reemplazado el botón genérico naranja `SmartHub →` por botones coloreados e iconografiados específicamente según el estado del ticket:
+    - **`Auditar`**: Púrpura sólido (`bg-purple-600 hover:bg-purple-800 text-white`) con ícono `verified` y etiqueta `Auditar →`.
+    - **`Programado`**: Índigo sólido (`bg-indigo-600 hover:bg-indigo-700 text-white`) con ícono `event` y etiqueta `En Ruta →`.
+    - **`Creado`**: Azul sólido (`bg-blue-600 hover:bg-blue-700 text-white`) con ícono `fiber_new` y etiqueta `Despachar →`.
+    - **`Pendiente`**: Ámbar sólido (`bg-amber-600 hover:bg-amber-700 text-white`) con ícono `hourglass_top` y etiqueta `Asignar →`.
+    - **`Cerrado`**: Esmeralda sólido (`bg-emerald-600 hover:bg-emerald-700 text-white`) con ícono `task_alt` y etiqueta `Cerrado ✓`.
+    - **`Cancelado` / `Reprogramación`**: Rose sólido (`bg-rose-600 hover:bg-rose-700 text-white`) con ícono `update` y etiqueta `Reagendar →`.
+- **Badges de Alto Contraste y Saturación (`App_Core.js.html` L1246–L1289):**
+  - Elevada la saturación de los badges de estado a fondos `-100`, bordes `-300` y textos oscuros `-800`/`-900` con micro-punto `-600`, haciéndolos visibles a distancia.
+- **Erradicación de Falso Indicador Verde en Tickets Abiertos (`App_Core.js.html` L275–L280):**
+  - Neutralizado el badge de antigüedad SLA (`2d`, `3d`) a estilo gris pizarra con ícono de reloj `schedule`, alertando en rojo solo cuando supera los 7 días, eliminando falsos puntos verdes en tickets en proceso de auditoría o creación.
+- **Compuertas & Despliegue de Producción:**
+  - Compilador estricto `m110_gatekeeper.mjs` verificado: `M110_GATEKEEPER_ALL_PASSED=true`.
+  - Suite unitaria VM `m123_vm_suite.mjs`: **`48/48 PASS`**.
+  - Versión **`@123`** compilada y desplegada a los 3 Deployment IDs productivos de Google Apps Script.
+
+---
+
 ## [AUDITORÍA CONTINUA WAVE 31 M166–M170 - Nov 2026] - VERSIÓN 122 (@122): RESTAURACIÓN INTEGRAL DEL SEMÁFORO CROMÁTICO HISTÓRICO CANÓNICO (AUDITAR PÚRPURA, PROGRAMADO ÍNDIGO, CREADO AZUL, PENDIENTE ÁMBAR, CERRADO VERDE, CANCELADO ROJO)
 - **Restauración de Paleta Cromática Canónica e Histórica por Estado:**
   - **`Auditar` -> Púrpura / Purple:**

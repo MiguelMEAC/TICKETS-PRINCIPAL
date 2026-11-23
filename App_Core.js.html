@@ -271,10 +271,10 @@
 
     const dotCls = color === 'verde' ? 'bg-emerald-500' : (color === 'amarillo' ? 'bg-amber-500' : 'bg-rose-600');
 
-    // Badge compacto para tablas: solo "2d", "7d", "14d" con micro punto y color
+    // Badge compacto para tablas: solo "2d", "7d", "14d" con micro punto y color neutral para no confundir con estado de ticket
     const badgeCompactoHtml = `
-      <span class="inline-flex items-center gap-0.5 px-1 py-0.2 rounded font-data-mono text-[10px] font-bold border ${badgeMiniCls} whitespace-nowrap" title="${alertaTexto} · Creado: ${dCreacion.toLocaleString()}">
-        <span class="w-1.5 h-1.5 rounded-full ${dotCls}"></span><span>${dias}d</span>
+      <span class="inline-flex items-center gap-0.5 px-1 py-0.2 rounded font-data-mono text-[10px] ${color === 'rojo' ? 'font-bold bg-rose-50 text-rose-800 border border-rose-300' : 'font-medium bg-slate-100 text-slate-600 border border-slate-200'} whitespace-nowrap" title="${alertaTexto} · Creado: ${dCreacion.toLocaleString()}">
+        <span class="material-symbols-outlined text-[10px] ${color === 'rojo' ? 'text-rose-600' : 'text-slate-400'}">schedule</span><span>${dias}d</span>
       </span>
     `;
 
@@ -1244,52 +1244,52 @@
     let label = est;
 
     if (estNorm === 'CREADO') {
-      badgeClase = 'bg-blue-50 text-blue-700 border-blue-200';
-      dotClase = 'bg-blue-500';
+      badgeClase = 'bg-blue-100 text-blue-800 border-blue-300 font-bold';
+      dotClase = 'bg-blue-600';
       pulse = true;
       label = 'Creado';
     } else if (estNorm === 'PROGRAMADO') {
-      badgeClase = 'bg-indigo-50 text-indigo-700 border-indigo-200';
-      dotClase = 'bg-indigo-500';
+      badgeClase = 'bg-indigo-100 text-indigo-800 border-indigo-300 font-bold';
+      dotClase = 'bg-indigo-600';
       pulse = true;
       label = 'Programado';
     } else if (estNorm === 'PENDIENTE') {
-      badgeClase = 'bg-amber-50 text-amber-700 border-amber-200';
-      dotClase = 'bg-amber-500';
+      badgeClase = 'bg-amber-100 text-amber-800 border-amber-300 font-bold';
+      dotClase = 'bg-amber-600';
       pulse = true;
       label = 'Pendiente';
     } else if (estNorm === 'AUDITAR') {
-      badgeClase = 'bg-purple-50 text-purple-700 border-purple-200';
-      dotClase = 'bg-purple-500';
+      badgeClase = 'bg-purple-100 text-purple-800 border-purple-300 font-bold';
+      dotClase = 'bg-purple-600';
       pulse = true;
       label = 'Auditar';
     } else if (estNorm === 'CERRADO') {
-      badgeClase = 'bg-emerald-50 text-emerald-700 border-emerald-200';
-      dotClase = 'bg-emerald-500';
+      badgeClase = 'bg-emerald-100 text-emerald-800 border-emerald-300 font-bold';
+      dotClase = 'bg-emerald-600';
       label = 'Cerrado';
     } else if (estNorm === 'CANCELADO') {
-      badgeClase = 'bg-rose-50 text-rose-700 border-rose-200';
-      dotClase = 'bg-rose-500';
+      badgeClase = 'bg-rose-100 text-rose-800 border-rose-300 font-bold';
+      dotClase = 'bg-rose-600';
       label = 'Cancelado';
     } else if (estNorm.includes('REPROGRAMA')) {
-      badgeClase = 'bg-rose-50 text-rose-700 border-rose-200';
-      dotClase = 'bg-rose-500';
+      badgeClase = 'bg-rose-100 text-rose-800 border-rose-300 font-bold';
+      dotClase = 'bg-rose-600';
       pulse = true;
       label = 'Pendiente Reprogramación';
     } else if (estNorm.includes('REVISOR') || estNorm.includes('DEBUILT')) {
-      badgeClase = 'bg-blue-50 text-blue-700 border-blue-200';
-      dotClase = 'bg-blue-500';
+      badgeClase = 'bg-blue-100 text-blue-800 border-blue-300 font-bold';
+      dotClase = 'bg-blue-600';
       pulse = true;
       label = 'Revisor Soporte';
     } else if (estNorm.includes('ESPERA') || estNorm.includes('POSPONER')) {
-      badgeClase = 'bg-amber-50 text-amber-700 border-amber-200';
-      dotClase = 'bg-amber-500';
+      badgeClase = 'bg-amber-100 text-amber-800 border-amber-300 font-bold';
+      dotClase = 'bg-amber-600';
       pulse = true;
       label = 'En Espera';
     }
 
     const escFn = typeof escapeHtml === 'function' ? escapeHtml : (s => String(s || ''));
-    return '<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border ' + badgeClase + ' whitespace-nowrap"><span class="w-1.5 h-1.5 rounded-full ' + dotClase + (pulse ? ' animate-pulse' : '') + '"></span>' + escFn(label) + '</span>';
+    return '<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs border ' + badgeClase + ' whitespace-nowrap shadow-2xs"><span class="w-2 h-2 rounded-full ' + dotClase + (pulse ? ' animate-pulse' : '') + '"></span>' + escFn(label) + '</span>';
   }
   window.obtenerBadgeEstadoTicket_ = obtenerBadgeEstadoTicket_;
 
