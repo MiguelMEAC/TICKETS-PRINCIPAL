@@ -4,6 +4,22 @@
 
 ---
 
+## [AUDITORÍA CONTINUA WAVE 28 M151–M155 - Nov 2026] - VERSIÓN 119 (@119): BLINDAJE LAYOUT MULTI-TÉCNICO EN MODAL DESPACHAR, WHITESPACE-NOWRAP INVIOLABLE Y ALERTAS DINÁMICAS DE COBERTURA FUERA DE ZONA
+- **Blindaje Estructural contra Rotura de Layout en Modal de Despacho (`Views_Programacion.html` L1256–L1282, L1873–L1905):**
+  - **Contención Elástica en Footer Modal:** Asignado `min-w-0 flex-1 overflow-hidden` en el contenedor del resumen y `truncate` al elemento `#footerSummary`.
+  - **Formateo Inteligente de Cuadrilla Múltiple:** Cuando se seleccionan múltiples técnicos (+2 técnicos o dotaciones con refuerzos), el resumen formatea limpiamente el líder asignado y agrupa el excedente como pill badge compacto (`+N refuerzos`) con tooltip completo (`title`), erradicando la saturación de 200+ caracteres que estrangulaba el ancho de los botones de acción.
+  - **Inviolabilidad de Botones (`whitespace-nowrap shrink-0`):** Aplicada protección estricta a los botones `Cancelar` y `Confirmar y Notificar Cuadrilla`, imposibilitando que los botones se quiebren o compriman verticalmente en letras apiladas ante cualquier cantidad de técnicos seleccionados.
+- **Alertas Reactivas de Cobertura y Zona de Técnicos (`Views_Programacion.html` L1185–L1198, L1665–L1682, L1745–L1775):**
+  - **Alerta Táctica Stitch Global (`#alertaFueraZona`):** Implementado banner dinámico de advertencia Stitch (`bg-amber-50 border-amber-200 text-amber-900`) que se activa automáticamente cuando uno o más técnicos asignados pertenecen a una zona de cobertura distinta a la del ticket (e.g. *Bucaramanga*, *El Carmen de Chucurí* en órdenes de *Cimitarra*), detallando nombres y recomendando validar tiempos de traslado y viáticos.
+  - **Micro-Badges de Zona por Técnico:** En la lista de técnicos disponibles (`renderizarOtrosTecnicos`), cada técnico ahora exhibe claramente su estatus de cobertura con badges semánticos (`✓ En Zona` en verde esmeralda o `⚠️ Fuera de Zona (MUNICIPIO)` en ámbar contrastante).
+  - **Badge de Técnico Sugerido:** Actualizado el pill `#badgeSuggestedEnZona` para señalar visualmente si el técnico sugerido pertenece a otra zona.
+- **Compuertas & Certificación Integral:**
+  - Compilador estricto `m110_gatekeeper.mjs` verificado: `SYNTAX_CHECK ok=54 err=0`, `ALL_SCRIPTS_COMBINED_OK=true count=45`, `LINEAR_SCAN_COUNT=0`, `HIDDEN_BP_COUNT=0`, `MISSING_CSSOM_*=0`, `OFFBRAND_HEX_COUNT=0`.
+  - Suite unitaria VM `m123_vm_suite.mjs`: **`48/48 PASS`**.
+  - Versión **`@119`** compilada y desplegada a los 3 Deployment IDs productivos de Google Apps Script.
+
+---
+
 ## [AUDITORÍA CONTINUA WAVE 27 M146–M150 - Nov 2026] - VERSIÓN 117 (@117): ERRADICACIÓN TOTAL DEL PATRÓN FRÁGIL `hidden bp:` Y CONTENCIÓN NEGATIVA CANÓNICA `max-lg:hidden` EN CSSOM
 - **Resiliencia Responsiva en Shell Principal (`CSS_Bundle.html` L7516–L7530; `Index.html` L184):**
   - Incorporadas formalmente las utilidades de contención negativa canónica `@media (max-width: 1023px) { .max-lg\:hidden, .max-lg\:block, .max-lg\:flex }` en el motor de estilos compilado `CSS_Bundle.html`.

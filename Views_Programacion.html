@@ -1183,6 +1183,19 @@ function renderizarModalProgramarHtml(p) {
               <input class="w-full h-9 pl-9 pr-3 text-xs bg-white border border-slate-200 rounded-xl text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition shadow-2xs" id="progSearchTec" placeholder="Buscar por nombre o especialidad..." type="text"/>
             </div>
 
+            <!-- Alerta dinámica si se asignan técnicos fuera de la zona -->
+            <div id="alertaFueraZona" class="hidden p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-2 shadow-2xs transition-all">
+              <span class="material-symbols-outlined text-[16px] text-amber-600 shrink-0 mt-0.5">warning</span>
+              <div class="min-w-0 flex-1">
+                <div class="font-semibold text-amber-900 flex items-center gap-1">
+                  <span>Técnico fuera de zona asignado</span>
+                </div>
+                <div class="text-[11px] text-amber-800 mt-0.5 leading-relaxed" id="alertaFueraZonaDetalle">
+                  Uno o más técnicos no pertenecen a la zona ${escapeHtml(zonaSeleccionada)}. Valide tiempos de traslado y viáticos.
+                </div>
+              </div>
+            </div>
+
             <!-- Sección: Técnico sugerido en la zona (Destacado) -->
             <div class="space-y-1.5" id="suggestedTechSection">
               <div class="flex items-center justify-between text-xs text-slate-500">
@@ -1253,29 +1266,29 @@ function renderizarModalProgramarHtml(p) {
       </div>
 
       <!-- 3. FOOTER FUNCIONAL -->
-      <footer class="px-5 sm:px-6 py-4 bg-slate-50 border-t border-slate-200/80 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
-        <!-- Indicador sutil de resumen -->
-        <div class="flex items-center gap-2 text-xs text-slate-600 w-full sm:w-auto">
+      <footer class="px-5 sm:px-6 py-3.5 bg-slate-50 border-t border-slate-200/80 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
+        <!-- Indicador sutil de resumen con contención elástica para evitar rotura de layout -->
+        <div class="flex items-center gap-2 text-xs text-slate-600 min-w-0 flex-1 w-full sm:w-auto overflow-hidden">
           <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0" id="footerDot"></span>
-          <span id="footerSummary">
+          <span id="footerSummary" class="truncate min-w-0 flex-1 block" title="">
             Programado para: <strong class="text-slate-900 font-semibold">Mañana 8:00 AM</strong> con <strong class="text-slate-900 font-semibold">${escapeHtml(nomSugerido)}</strong>
           </span>
         </div>
 
-        <!-- Botones de Acción -->
-        <div class="flex items-center gap-3 w-full sm:w-auto justify-end">
-          <button class="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-200/60 transition cursor-pointer" type="button" onclick="Swal.close()">
+        <!-- Botones de Acción con shrink-0 y whitespace-nowrap inviolables -->
+        <div class="flex items-center gap-3 w-full sm:w-auto justify-end shrink-0">
+          <button class="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-200/60 transition cursor-pointer whitespace-nowrap shrink-0" type="button" onclick="Swal.close()">
             Cancelar
           </button>
           ${(String(ticket.estado || '').trim().toUpperCase() === 'AUDITAR') ? `
-            <button class="px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-amber-700 opacity-75 cursor-not-allowed flex items-center gap-2 whitespace-nowrap" id="progBtnSubmit" type="button" disabled title="Bloqueado: La orden está en Auditoría y no puede programarse.">
-              <span class="material-symbols-outlined text-[16px]">lock</span>
-              <span id="progBtnSubmitText">Bloqueado en Auditoría</span>
+            <button class="px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-amber-700 opacity-75 cursor-not-allowed flex items-center gap-2 whitespace-nowrap shrink-0" id="progBtnSubmit" type="button" disabled title="Bloqueado: La orden está en Auditoría y no puede programarse.">
+              <span class="material-symbols-outlined text-[16px] shrink-0">lock</span>
+              <span id="progBtnSubmitText" class="whitespace-nowrap">Bloqueado en Auditoría</span>
             </button>
           ` : `
-            <button class="px-6 py-2.5 rounded-xl text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 shadow-sm hover:shadow transition flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed" id="progBtnSubmit" type="button">
-              <span id="progBtnSubmitText">Confirmar y Notificar Cuadrilla</span>
-              <span class="material-symbols-outlined text-[16px] text-[#FF5E14]">arrow_forward</span>
+            <button class="px-6 py-2.5 rounded-xl text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 shadow-sm hover:shadow transition flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap shrink-0" id="progBtnSubmit" type="button">
+              <span id="progBtnSubmitText" class="whitespace-nowrap">Confirmar y Notificar Cuadrilla</span>
+              <span class="material-symbols-outlined text-[16px] text-[#FF5E14] shrink-0">arrow_forward</span>
             </button>
           `}
         </div>
@@ -1668,6 +1681,25 @@ async function abrirModalProgramar(ticketParam) {
           btnSubmit.classList.toggle('cursor-not-allowed', !canSubmit);
         }
 
+        // Alerta reactiva de técnicos fuera de zona asignados
+        const tecsAsignados = Array.from(selectedTecIds)
+          .map(id => tecs.find(t => String(t.tecnico_id) === String(id)))
+          .filter(Boolean);
+        const tecsFuera = tecsAsignados.filter(t => !esTecEnZona(t, zonaSeleccionada));
+        const alertaFueraZona = popup.querySelector('#alertaFueraZona');
+        const alertaFueraZonaDetalle = popup.querySelector('#alertaFueraZonaDetalle');
+        if (alertaFueraZona) {
+          if (tecsFuera.length > 0) {
+            alertaFueraZona.classList.remove('hidden');
+            if (alertaFueraZonaDetalle) {
+              const nombresFuera = tecsFuera.map(t => `${t.nombre} (${t.zona_cobertura || t.zona || 'Sin Zona'})`).join(', ');
+              alertaFueraZonaDetalle.textContent = `${tecsFuera.length === 1 ? 'El técnico' : 'Los técnicos'} [${nombresFuera}] no pertenece(n) a la zona ${zonaSeleccionada}. Valide disponibilidad y tiempos de traslado.`;
+            }
+          } else {
+            alertaFueraZona.classList.add('hidden');
+          }
+        }
+
         actualizarCardSugeridoUI();
         actualizarResumen();
       }
@@ -1696,8 +1728,8 @@ async function abrirModalProgramar(ticketParam) {
         if (badgeSuggestedEnZona) {
           badgeSuggestedEnZona.className = esZona
             ? 'text-[11px] text-emerald-600 font-medium bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200/80'
-            : 'text-[11px] text-amber-600 font-medium bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200/80';
-          badgeSuggestedEnZona.textContent = esZona ? 'En Zona' : (sugerido.zona_cobertura || sugerido.zona || 'Otra Zona');
+            : 'text-[11px] text-amber-700 font-semibold bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200';
+          badgeSuggestedEnZona.textContent = esZona ? 'En Zona' : `Fuera de Zona (${sugerido.zona_cobertura || sugerido.zona || 'Otra'})`;
         }
       }
 
@@ -1727,6 +1759,9 @@ async function abrirModalProgramar(ticketParam) {
           const ini = obtenerIniciales(t.nombre);
           const zt = String(t.zona_cobertura || t.zona || 'Sin Zona').trim();
           const esZona = esTecEnZona(t, zonaSeleccionada);
+          const badgeZonaHtml = esZona
+            ? `<span class="text-emerald-700 font-medium inline-flex items-center gap-0.5 shrink-0"><span class="material-symbols-outlined text-[12px]">check_circle</span> En Zona</span>`
+            : `<span class="text-amber-700 font-semibold bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200 inline-flex items-center gap-0.5 shrink-0 text-[10px]"><span class="material-symbols-outlined text-[11px] text-amber-600">location_off</span> Fuera de Zona (${escapeHtml(zt)})</span>`;
 
           return `
             <div class="tech-item-alt flex items-center justify-between p-2.5 rounded-xl border ${isSel ? 'border-blue-400 bg-blue-50/50 shadow-2xs' : 'border-slate-200 bg-white hover:border-slate-300'} transition cursor-pointer select-none text-xs" data-id="${escapeHtml(t.tecnico_id)}">
@@ -1736,10 +1771,10 @@ async function abrirModalProgramar(ticketParam) {
                 </div>
                 <div class="min-w-0 flex-1">
                   <div class="font-bold text-slate-800 truncate">${escapeHtml(t.nombre)}</div>
-                  <div class="text-[11px] text-slate-500 flex items-center gap-1 truncate">
+                  <div class="text-[11px] text-slate-500 flex items-center gap-1.5 mt-0.5 flex-wrap">
                     <span class="truncate">${escapeHtml(t.especialidad || 'Técnico')}</span>
                     <span>·</span>
-                    <span class="${esZona ? 'text-emerald-700 font-medium' : 'text-slate-400'} truncate">${escapeHtml(zt)}</span>
+                    ${badgeZonaHtml}
                   </div>
                 </div>
               </div>
@@ -1840,6 +1875,7 @@ async function abrirModalProgramar(ticketParam) {
         if (!footerSummary) return;
         if (!selectedTecIds.size) {
           footerSummary.innerHTML = `<span class="text-amber-600 font-medium">Seleccione al menos un técnico para despachar</span>`;
+          footerSummary.title = 'Sin técnicos seleccionados';
           return;
         }
 
@@ -1847,8 +1883,20 @@ async function abrirModalProgramar(ticketParam) {
           .map(id => tecs.find(t => String(t.tecnico_id) === String(id)))
           .filter(Boolean);
 
-        const nombresStr = tecsAsignados.map(t => escapeHtml(t.nombre)).join(', ');
-        footerSummary.innerHTML = `Programado para: <strong class="text-slate-900 font-semibold">${escapeHtml(selectedDayText)} ${escapeHtml(selectedSlotText)}</strong> con <strong class="text-slate-900 font-semibold">${nombresStr || 'Cuadrilla'}</strong>`;
+        const total = tecsAsignados.length;
+        const nombresFull = tecsAsignados.map(t => t.nombre).join(', ');
+        footerSummary.title = `Cuadrilla asignada (${total}): ${nombresFull}`;
+
+        let detalleCuadrilla = '';
+        if (total === 1) {
+          detalleCuadrilla = `<strong class="text-slate-900 font-semibold">${escapeHtml(tecsAsignados[0].nombre)}</strong>`;
+        } else if (total === 2) {
+          detalleCuadrilla = `<strong class="text-slate-900 font-semibold">${escapeHtml(tecsAsignados[0].nombre)}, ${escapeHtml(tecsAsignados[1].nombre)}</strong>`;
+        } else {
+          detalleCuadrilla = `<strong class="text-slate-900 font-semibold">${escapeHtml(tecsAsignados[0].nombre)}</strong> <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-semibold bg-slate-200 text-slate-700 ml-1 whitespace-nowrap" title="${escapeHtml(nombresFull)}">+${total - 1} refuerzos</span>`;
+        }
+
+        footerSummary.innerHTML = `Programado para: <strong class="text-slate-900 font-semibold">${escapeHtml(selectedDayText)} ${escapeHtml(selectedSlotText)}</strong> con ${detalleCuadrilla}`;
       }
 
       // Atajo Ctrl+Enter
