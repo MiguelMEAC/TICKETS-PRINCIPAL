@@ -6617,7 +6617,7 @@
     --z-drawer-panel: 1010;
     --z-modal-backdrop: 2000;
     --z-modal-dialog: 2010;
-    --z-swal-container: 10500;
+    --z-swal-container: 100005;
     --z-popover-tooltip: 11000;
     --z-toast-feedback: 12000;
   }
@@ -6652,8 +6652,9 @@
   /* --- CONTENEDOR MODAL SWEETALERT2 UNIVERSAL --- */
   .swal2-container {
     padding: 8px !important;
-    z-index: var(--z-swal-container) !important;
-    overflow: hidden !important;
+    z-index: 100005 !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
   }
 
   .swal2-popup.swal2-modal {
@@ -6687,7 +6688,8 @@
   .swal2-popup.teleops-modal-shell,
   .swal2-popup.fk-modal-bento,
   .swal2-popup.teleops-agenda-modal,
-  .swal2-popup.teleops-modal-unified-smarthub {
+  .swal2-popup.teleops-modal-unified-smarthub,
+  .swal2-popup.teleops-workflow-modal {
     max-width: min(1200px, 96vw) !important;
     border-radius: 1.25rem !important;
     padding: 0 !important;
@@ -7724,7 +7726,11 @@
   }
 
   .ring-purple-100 {
-    --tw-ring-color: rgb(241 245 249 / 1);
+    --tw-ring-color: rgb(243 232 255 / 1);
+  }
+
+  .ring-indigo-100 {
+    --tw-ring-color: rgb(224 231 255 / 1);
   }
 
   .tabular-nums,

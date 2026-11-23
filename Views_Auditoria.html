@@ -994,6 +994,7 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
       vistaAuditoria();
     });
   }
+  window.aprobarYCerrarUI = aprobarYCerrarUI;
 
   /**
    * Modal de rechazo de auditoría: solicita motivo obligatorio y evidencia, devolviendo el ticket a Programación
@@ -1153,6 +1154,7 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
       vistaAuditoria();
     });
   }
+  window.rechazarTicketUI = rechazarTicketUI;
 
   /**
    * Flujo técnico para marcar visita atendida y enviar ticket a auditoría con fecha/hora real
@@ -1194,6 +1196,7 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
       navegar(estado.vista);
     }
   }
+  window.marcarComoAtendidoUI = marcarComoAtendidoUI;
 
   /**
    * Aprobación directa e inline desde el Inspector Split-Screen (sin popups redundantes)

@@ -100,18 +100,18 @@
           </div>
 
           <!-- KPI 3: Programadas / En Ruta (Clicable) -->
-          <div class="p-2.5 sm:p-3 bg-white hover:bg-blue-50/40 border border-slate-200/80 hover:border-blue-300 rounded-2xl shadow-2xs flex flex-col justify-between cursor-pointer transition-all group" onclick="filtrarTabProgramacion_('programadas')" title="Clic para filtrar órdenes programadas">
+          <div class="p-2.5 sm:p-3 bg-white hover:bg-slate-50 border border-slate-200/80 hover:border-indigo-300 rounded-2xl shadow-2xs flex flex-col justify-between cursor-pointer transition-all group" onclick="filtrarTabProgramacion_('programadas')" title="Clic para filtrar órdenes programadas">
             <div class="flex items-center justify-between">
-              <span class="font-mono text-[10px] uppercase tracking-wider text-blue-700 font-bold">Programadas</span>
-              <span class="material-symbols-outlined text-blue-500 text-base group-hover:scale-110 transition-transform">local_shipping</span>
+              <span class="font-mono text-[10px] uppercase tracking-wider text-indigo-700 font-bold">Programadas</span>
+              <span class="material-symbols-outlined text-indigo-500 text-base group-hover:scale-110 transition-transform">local_shipping</span>
             </div>
             <div class="flex items-baseline gap-1.5 mt-1.5">
-              <span class="text-xl sm:text-2xl font-bold text-blue-700 [font-variant-numeric:tabular-nums]" id="progAgendadasHoy">0</span>
-              <span class="font-mono text-[9px] sm:text-[10px] font-semibold text-blue-800 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200">En ruta</span>
+              <span class="text-xl sm:text-2xl font-bold text-indigo-700 [font-variant-numeric:tabular-nums]" id="progAgendadasHoy">0</span>
+              <span class="font-mono text-[9px] sm:text-[10px] font-semibold text-indigo-800 bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-200">En ruta</span>
             </div>
             <div class="text-[10px] sm:text-[11px] text-slate-400 mt-1.5 flex items-center justify-between">
               <span>Con cuadrilla en campo</span>
-              <span class="text-blue-600 font-bold text-xs opacity-0 group-hover:opacity-100 transition-opacity">Ver →</span>
+              <span class="text-indigo-600 font-bold text-xs opacity-0 group-hover:opacity-100 transition-opacity">Ver →</span>
             </div>
           </div>
 
@@ -201,7 +201,7 @@
                 <span>Por Despachar</span>
               </button>
               <button type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-2 transition-colors tab-prog-btn text-slate-600 hover:text-slate-900 cursor-pointer whitespace-nowrap" data-tab="programadas" onclick="filtrarTabProgramacion_('programadas')">
-                <span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span>
+                <span class="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>
                 <span>Programadas</span>
               </button>
               <button type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-2 transition-colors tab-prog-btn text-slate-600 hover:text-slate-900 cursor-pointer whitespace-nowrap" data-tab="novedades" onclick="filtrarTabProgramacion_('novedades')">
@@ -209,7 +209,7 @@
                 <span>Con Novedad</span>
               </button>
               <button type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-2 transition-colors tab-prog-btn text-slate-600 hover:text-slate-900 cursor-pointer whitespace-nowrap" data-tab="atendidas" onclick="filtrarTabProgramacion_('atendidas')">
-                <span class="w-1.5 h-1.5 rounded-full bg-brand-600"></span>
+                <span class="w-1.5 h-1.5 rounded-full bg-purple-500"></span>
                 <span>Atendidas</span>
               </button>
               <button type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-2 transition-colors tab-prog-btn text-slate-600 hover:text-slate-900 cursor-pointer whitespace-nowrap" data-tab="cerradas" onclick="filtrarTabProgramacion_('cerradas')">
