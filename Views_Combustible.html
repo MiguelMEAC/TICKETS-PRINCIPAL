@@ -209,7 +209,7 @@ function renderizarShellCombustible_(container) {
           <p id="subtituloModalKmInicial" class="text-[11px] text-slate-500 font-mono"></p>
         </div>
       </div>
-      <button type="button" onclick="cerrarModalesFlota_()" class="text-slate-400 hover:text-slate-600 text-lg font-bold cursor-pointer">&times;</button>
+      <button type="button" onclick="cerrarModalesFlota_()" class="min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer text-lg font-bold" title="Cerrar modal (Esc)">&times;</button>
     </div>
     <form id="formKmInicialFlota" onsubmit="enviarKmInicialFlota_(event)" class="p-4 space-y-3">
       <input type="hidden" id="inputKmIni_vehiculoId">
@@ -228,8 +228,8 @@ function renderizarShellCombustible_(container) {
         <input type="text" id="inputKmIni_obs" placeholder="Ej: Salida a mantenimiento en Barbosa" class="no-mayus w-full text-xs px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#FF5E14]">
       </div>
       <div class="pt-2 flex justify-end gap-2">
-        <button type="button" onclick="cerrarModalesFlota_()" class="px-3 py-1.5 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer">Cancelar</button>
-        <button type="submit" id="btnGuardarKmInicial" class="px-4 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-sm cursor-pointer">Guardar Salida</button>
+        <button type="button" onclick="cerrarModalesFlota_()" class="px-3 py-1.5 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer whitespace-nowrap">Cancelar</button>
+        <button type="submit" id="btnGuardarKmInicial" class="px-4 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-sm cursor-pointer whitespace-nowrap">Guardar Salida</button>
       </div>
     </form>
   </div>
@@ -246,7 +246,7 @@ function renderizarShellCombustible_(container) {
           <p id="subtituloModalKmFinal" class="text-[11px] text-slate-500 font-mono"></p>
         </div>
       </div>
-      <button type="button" onclick="cerrarModalesFlota_()" class="text-slate-400 hover:text-slate-600 text-lg font-bold cursor-pointer">&times;</button>
+      <button type="button" onclick="cerrarModalesFlota_()" class="min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer text-lg font-bold" title="Cerrar modal (Esc)">&times;</button>
     </div>
     <form id="formKmFinalFlota" onsubmit="enviarKmFinalFlota_(event)" class="p-4 space-y-3">
       <input type="hidden" id="inputKmFin_vehiculoId">
@@ -265,8 +265,8 @@ function renderizarShellCombustible_(container) {
         <input type="text" id="inputKmFin_obs" placeholder="Ej: Regreso a base sin novedad" class="no-mayus w-full text-xs px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#FF5E14]">
       </div>
       <div class="pt-2 flex justify-end gap-2">
-        <button type="button" onclick="cerrarModalesFlota_()" class="px-3 py-1.5 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer">Cancelar</button>
-        <button type="submit" id="btnGuardarKmFinal" class="px-4 py-1.5 text-xs font-bold text-white bg-brand-600 hover:bg-brand-700 rounded-lg shadow-sm cursor-pointer">Cerrar Jornada</button>
+        <button type="button" onclick="cerrarModalesFlota_()" class="px-3 py-1.5 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer whitespace-nowrap">Cancelar</button>
+        <button type="submit" id="btnGuardarKmFinal" class="px-4 py-1.5 text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 rounded-lg shadow-sm cursor-pointer whitespace-nowrap">Cerrar Jornada</button>
       </div>
     </form>
   </div>
@@ -274,7 +274,7 @@ function renderizarShellCombustible_(container) {
 
 <!-- MODAL 3: RECIBO DE COMBUSTIBLE / TANQUEADA -->
 <div id="modalTanqueadaFlota" onclick="if(event.target===this)cerrarModalesFlota_()" class="fixed inset-0 z-[9500] flex items-center justify-center p-3 bg-slate-900/60 backdrop-blur-sm hidden overflow-hidden">
-  <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md flex flex-col overflow-hidden animate-fadeIn" style="max-height: 90vh;">
+  <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden animate-fadeIn">
     <div class="bg-slate-50 px-4 py-3 border-b border-slate-200 flex items-center justify-between shrink-0">
       <div class="flex items-center gap-2">
         <span class="material-symbols-outlined text-[20px] text-[#FF5E14]">local_gas_station</span>
@@ -283,7 +283,7 @@ function renderizarShellCombustible_(container) {
           <p id="subtituloModalTanqueo" class="text-[11px] text-slate-500 font-mono"></p>
         </div>
       </div>
-      <button type="button" onclick="cerrarModalesFlota_()" class="text-slate-400 hover:text-slate-600 text-lg font-bold cursor-pointer">&times;</button>
+      <button type="button" onclick="cerrarModalesFlota_()" class="min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer text-lg font-bold" title="Cerrar modal (Esc)">&times;</button>
     </div>
     <form id="formTanqueadaFlota" onsubmit="enviarTanqueadaFlota_(event)" class="p-4 space-y-3 overflow-y-auto flex-1">
       <input type="hidden" id="inputTanq_vehiculoId">
@@ -303,8 +303,8 @@ function renderizarShellCombustible_(container) {
       </div>
       <div id="badgePrecioGalonVivo" class="px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px] text-slate-500 font-mono text-right">Si el recibo no indica galones, déjalo vacío.</div>
       <div class="pt-2 flex justify-end gap-2">
-        <button type="button" onclick="cerrarModalesFlota_()" class="px-3 py-1.5 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer">Cancelar</button>
-        <button type="submit" id="btnGuardarTanqueada" class="px-4 py-1.5 text-xs font-bold text-white bg-[#FF5E14] hover:bg-[#e05210] rounded-lg shadow-sm cursor-pointer">Guardar Recibo</button>
+        <button type="button" onclick="cerrarModalesFlota_()" class="px-3 py-1.5 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer whitespace-nowrap">Cancelar</button>
+        <button type="submit" id="btnGuardarTanqueada" class="px-4 py-1.5 text-xs font-bold text-white bg-[#FF5E14] hover:bg-[#e05210] rounded-lg shadow-sm cursor-pointer whitespace-nowrap">Guardar Recibo</button>
       </div>
     </form>
   </div>
@@ -312,7 +312,7 @@ function renderizarShellCombustible_(container) {
 
 <!-- MODAL 4: REGISTRAR / EDITAR VEHÍCULO -->
 <div id="modalNuevoVehiculoFlota" onclick="if(event.target===this)cerrarModalesFlota_()" class="fixed inset-0 z-[9500] flex items-center justify-center p-3 bg-slate-900/60 backdrop-blur-sm hidden overflow-hidden">
-  <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md flex flex-col overflow-hidden animate-fadeIn" style="max-height: 90vh;">
+  <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden animate-fadeIn">
     <div class="bg-slate-50 px-4 py-3 border-b border-slate-200 flex items-center justify-between shrink-0">
       <div class="flex items-center gap-2">
         <span class="material-symbols-outlined text-[20px] text-primary">directions_car</span>
@@ -321,7 +321,7 @@ function renderizarShellCombustible_(container) {
           <p class="text-[11px] text-slate-500">Parque automotor oficial de OCA TICS</p>
         </div>
       </div>
-      <button type="button" onclick="cerrarModalesFlota_()" class="text-slate-400 hover:text-slate-600 text-lg font-bold cursor-pointer">&times;</button>
+      <button type="button" onclick="cerrarModalesFlota_()" class="min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer text-lg font-bold" title="Cerrar modal (Esc)">&times;</button>
     </div>
     <form id="formVehiculoFlota" onsubmit="enviarVehiculoFlota_(event)" class="p-4 space-y-3 overflow-y-auto flex-1">
       <input type="hidden" id="inputVeh_id">
@@ -411,7 +411,7 @@ function renderizarShellCombustible_(container) {
           <p id="subtituloHistorialVehiculo" class="text-[11px] text-slate-500 font-mono"></p>
         </div>
       </div>
-      <button type="button" onclick="cerrarModalesFlota_()" class="text-slate-400 hover:text-slate-600 text-lg font-bold cursor-pointer">&times;</button>
+      <button type="button" onclick="cerrarModalesFlota_()" class="min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer text-lg font-bold" title="Cerrar modal (Esc)">&times;</button>
     </div>
     <div class="p-4 overflow-y-auto space-y-4 flex-1">
       <div>
@@ -458,7 +458,7 @@ function renderizarShellCombustible_(container) {
       </div>
     </div>
     <div class="bg-slate-50 px-4 py-2.5 border-t border-slate-200 flex justify-end">
-      <button type="button" onclick="cerrarModalesFlota_()" class="px-3.5 py-1.5 text-xs font-bold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg cursor-pointer">Cerrar</button>
+      <button type="button" onclick="cerrarModalesFlota_()" class="px-3.5 py-1.5 text-xs font-bold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg cursor-pointer whitespace-nowrap">Cerrar</button>
     </div>
   </div>
 </div>
@@ -649,7 +649,7 @@ function renderizarShellCombustible_(container) {
           <p id="subtituloModalEditJornada" class="text-[11px] text-slate-500 font-mono"></p>
         </div>
       </div>
-      <button type="button" onclick="cerrarModalEdicionLogFlota_('modalEditarJornadaFlota')" class="text-slate-400 hover:text-slate-600 text-lg font-bold cursor-pointer">&times;</button>
+      <button type="button" onclick="cerrarModalEdicionLogFlota_('modalEditarJornadaFlota')" class="min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer text-lg font-bold" title="Cerrar modal (Esc)">&times;</button>
     </div>
     <form id="formEditJornadaFlota" onsubmit="enviarEditarJornadaFlota_(event)" class="p-4 space-y-3">
       <input type="hidden" id="inputEditJor_registroId">
@@ -678,8 +678,8 @@ function renderizarShellCombustible_(container) {
         <input type="text" id="inputEditJor_obs" placeholder="Detalle o corrección" class="no-mayus w-full text-xs px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#FF5E14]">
       </div>
       <div class="pt-2 flex justify-end gap-2">
-        <button type="button" onclick="cerrarModalEdicionLogFlota_('modalEditarJornadaFlota')" class="px-3 py-1.5 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer">Cancelar</button>
-        <button type="submit" id="btnGuardarEditJornada" class="px-4 py-1.5 text-xs font-bold text-white bg-brand-600 hover:bg-brand-700 rounded-lg shadow-sm cursor-pointer">Guardar Cambios</button>
+        <button type="button" onclick="cerrarModalEdicionLogFlota_('modalEditarJornadaFlota')" class="px-3 py-1.5 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer whitespace-nowrap">Cancelar</button>
+        <button type="submit" id="btnGuardarEditJornada" class="px-4 py-1.5 text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 rounded-lg shadow-sm cursor-pointer whitespace-nowrap">Guardar Cambios</button>
       </div>
     </form>
   </div>
@@ -696,7 +696,7 @@ function renderizarShellCombustible_(container) {
           <p id="subtituloModalEditTanqueada" class="text-[11px] text-slate-500 font-mono"></p>
         </div>
       </div>
-      <button type="button" onclick="cerrarModalEdicionLogFlota_('modalEditarTanqueadaFlota')" class="text-slate-400 hover:text-slate-600 text-lg font-bold cursor-pointer">&times;</button>
+      <button type="button" onclick="cerrarModalEdicionLogFlota_('modalEditarTanqueadaFlota')" class="min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer text-lg font-bold" title="Cerrar modal (Esc)">&times;</button>
     </div>
     <form id="formEditTanqueadaFlota" onsubmit="enviarEditarTanqueadaFlota_(event)" class="p-4 space-y-3 overflow-y-auto flex-1">
       <input type="hidden" id="inputEditTanq_id">
@@ -716,8 +716,8 @@ function renderizarShellCombustible_(container) {
       </div>
       <div id="badgeEditPrecioGalonVivo" class="px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px] text-slate-500 font-mono text-right">Si el recibo no indica galones, déjalo vacío.</div>
       <div class="pt-2 flex justify-end gap-2">
-        <button type="button" onclick="cerrarModalEdicionLogFlota_('modalEditarTanqueadaFlota')" class="px-3 py-1.5 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer">Cancelar</button>
-        <button type="submit" id="btnGuardarEditTanqueada" class="px-4 py-1.5 text-xs font-bold text-white bg-[#FF5E14] hover:bg-[#e05210] rounded-lg shadow-sm cursor-pointer">Guardar Cambios</button>
+        <button type="button" onclick="cerrarModalEdicionLogFlota_('modalEditarTanqueadaFlota')" class="px-3 py-1.5 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer whitespace-nowrap">Cancelar</button>
+        <button type="submit" id="btnGuardarEditTanqueada" class="px-4 py-1.5 text-xs font-bold text-white bg-[#FF5E14] hover:bg-[#e05210] rounded-lg shadow-sm cursor-pointer whitespace-nowrap">Guardar Cambios</button>
       </div>
     </form>
   </div>
@@ -1040,8 +1040,8 @@ function renderizarShellCombustible_(container) {
     grid.innerHTML = filtrados.map(v => {
       const esCamioneta = v.tipo === 'CAMIONETA';
       const tipoBadge = esCamioneta
-        ? '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full font-data-mono text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200"><span class="material-symbols-outlined text-[12px] text-amber-600">local_shipping</span><span>CAMIONETA</span></span>'
-        : '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full font-data-mono text-[10px] font-semibold bg-sky-50 text-sky-800 border border-sky-200"><span class="material-symbols-outlined text-[12px] text-brand-600">two_wheeler</span><span>MOTO</span></span>';
+        ? '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full font-data-mono text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap"><span class="material-symbols-outlined text-[12px] text-amber-600">local_shipping</span><span>CAMIONETA</span></span>'
+        : '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full font-data-mono text-[10px] font-semibold bg-sky-50 text-sky-800 border border-sky-200 whitespace-nowrap"><span class="material-symbols-outlined text-[12px] text-sky-700">two_wheeler</span><span>MOTO</span></span>';
 
       const esSinAsignar = !v.tecnico_id || v.tecnico_id === 'SIN_ASIGNAR';
       let tecBadge = '<span class="text-slate-400 italic">Sin Asignar (En Reserva)</span>';
@@ -1079,7 +1079,7 @@ function renderizarShellCombustible_(container) {
             </button>
             ${tipoBadge}
           </div>
-          <span class="font-data-mono text-[9px] text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded uppercase">${esc(v.zona_base || 'SANTANDER')}</span>
+          <span class="font-data-mono text-[9px] text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded uppercase whitespace-nowrap">${esc(v.zona_base || 'SANTANDER')}</span>
         </div>
 
         <div class="flex flex-col gap-1">
@@ -1092,7 +1092,7 @@ function renderizarShellCombustible_(container) {
                 ${esc(v.marca_modelo || 'Sin marca/modelo')}
               </p>
             </div>
-            <button type="button" onclick="abrirModalEditarVehiculo_('${esc(v.vehiculo_id)}')" class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md bg-slate-50 hover:bg-blue-50 text-slate-600 hover:text-blue-700 border border-slate-200 hover:border-blue-300 font-data-mono text-[10px] font-medium transition-all cursor-pointer shadow-2xs active:scale-95 shrink-0" title="Editar vehículo o kilometraje inicial">
+            <button type="button" onclick="abrirModalEditarVehiculo_('${esc(v.vehiculo_id)}')" class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md bg-slate-50 hover:bg-blue-50 text-slate-600 hover:text-blue-700 border border-slate-200 hover:border-blue-300 font-data-mono text-[10px] font-medium transition-all cursor-pointer shadow-2xs active:scale-95 shrink-0 whitespace-nowrap" title="Editar vehículo o kilometraje inicial">
               <span class="material-symbols-outlined text-[11px]">edit</span>
               <span>Editar</span>
             </button>
@@ -1131,19 +1131,19 @@ function renderizarShellCombustible_(container) {
         </div>
 
         <div class="mt-auto pt-2 border-t border-slate-100 grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-          <button type="button" onclick="abrirModalKmInicial_('${esc(v.vehiculo_id)}')" title="Registrar Km Inicial de Salida" class="inline-flex items-center justify-center gap-1 px-1.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 active:scale-95 text-emerald-800 text-[11px] font-semibold transition-all cursor-pointer shadow-2xs">
+          <button type="button" onclick="abrirModalKmInicial_('${esc(v.vehiculo_id)}')" title="Registrar Km Inicial de Salida" class="min-h-[36px] inline-flex items-center justify-center gap-1 px-1.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 active:scale-95 text-emerald-800 text-[11px] font-semibold transition-all cursor-pointer shadow-2xs whitespace-nowrap">
             <span class="material-symbols-outlined text-[13px] text-emerald-700">wb_twilight</span>
             <span>Salida</span>
           </button>
-          <button type="button" onclick="abrirModalKmFinal_('${esc(v.vehiculo_id)}')" title="Cerrar Jornada con Km Final" class="inline-flex items-center justify-center gap-1 px-1.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 active:scale-95 text-blue-800 text-[11px] font-semibold transition-all cursor-pointer shadow-2xs">
+          <button type="button" onclick="abrirModalKmFinal_('${esc(v.vehiculo_id)}')" title="Cerrar Jornada con Km Final" class="min-h-[36px] inline-flex items-center justify-center gap-1 px-1.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 active:scale-95 text-blue-800 text-[11px] font-semibold transition-all cursor-pointer shadow-2xs whitespace-nowrap">
             <span class="material-symbols-outlined text-[13px] text-blue-700">flag</span>
             <span>Llegada</span>
           </button>
-          <button type="button" onclick="abrirModalTanqueo_('${esc(v.vehiculo_id)}')" title="Registrar Recibo de Combustible" class="inline-flex items-center justify-center gap-1 px-1.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 active:scale-95 text-[#9f3600] text-[11px] font-semibold transition-all cursor-pointer shadow-2xs">
+          <button type="button" onclick="abrirModalTanqueo_('${esc(v.vehiculo_id)}')" title="Registrar Recibo de Combustible" class="min-h-[36px] inline-flex items-center justify-center gap-1 px-1.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 active:scale-95 text-[#9f3600] text-[11px] font-semibold transition-all cursor-pointer shadow-2xs whitespace-nowrap">
             <span class="material-symbols-outlined text-[13px] text-[#ff5e14]">local_gas_station</span>
             <span>Tanqueo</span>
           </button>
-          <button type="button" onclick="abrirModalHistorial_('${esc(v.vehiculo_id)}')" title="Ver Historial de Recorridos y Gasolina" class="inline-flex items-center justify-center gap-1 px-1.5 py-1 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 active:scale-95 text-slate-700 text-[11px] font-semibold transition-all cursor-pointer shadow-2xs">
+          <button type="button" onclick="abrirModalHistorial_('${esc(v.vehiculo_id)}')" title="Ver Historial de Recorridos y Gasolina" class="min-h-[36px] inline-flex items-center justify-center gap-1 px-1.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 active:scale-95 text-slate-700 text-[11px] font-semibold transition-all cursor-pointer shadow-2xs whitespace-nowrap">
             <span class="material-symbols-outlined text-[13px] text-slate-600">history</span>
             <span>Detalle</span>
           </button>
@@ -2230,7 +2230,7 @@ function renderizarGraficosReporteFlota_() {
           const kmVal = Number(r.km || 0);
           const pct = Math.min(100, Math.max(4, Math.round((kmVal / maxKm) * 100)));
           const esCamioneta = r.tipo === 'CAMIONETA';
-          const bgGrad = esCamioneta ? 'bg-amber-600' : 'bg-brand-600';
+          const bgGrad = esCamioneta ? 'bg-amber-600' : 'bg-sky-600';
           const icon = esCamioneta ? 'local_shipping' : 'two_wheeler';
           const badgeType = esCamioneta
             ? '<span class="text-[9px] font-mono px-1.5 py-0.2 rounded bg-amber-50 text-amber-800 border border-amber-200">AUTO</span>'
@@ -2330,7 +2330,7 @@ function renderizarGraficosReporteFlota_() {
             </span>
           </div>
           <div class="w-full h-4 rounded-full overflow-hidden flex bg-slate-100 p-0.5 border border-slate-200">
-            <div class="bg-brand-600 h-full rounded-l-full transition-all duration-700" style="width: ${pctM}%"></div>
+            <div class="bg-sky-600 h-full rounded-l-full transition-all duration-700" style="width: ${pctM}%"></div>
             <div class="bg-amber-600 h-full rounded-r-full transition-all duration-700" style="width: ${pctC}%"></div>
           </div>
         </div>

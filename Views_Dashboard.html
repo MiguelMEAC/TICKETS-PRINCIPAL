@@ -969,7 +969,7 @@
         </div>
 
         <!-- 3. BARRA DE BÚSQUEDA Y FILTROS ESTILO BOUTIQUE TELEOPS PRO -->
-        <section class="w-full bg-white rounded-2xl border border-slate-200/80 shadow-[0_4px_20px_-4px_rgba(15,23,42,0.04)] p-2.5 sm:p-3 mb-3">
+        <section class="w-full bg-white rounded-2xl border border-slate-200/80 shadow-xs p-2.5 sm:p-3 mb-3">
           <!-- Fila Superior: Buscador amplio + Ordenar + Botón Filtros Minimalista -->
           <div class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-2.5 sm:gap-3">
             <!-- Buscador Amplio con Icono Sutil y Atajo ⌘K -->
@@ -982,7 +982,7 @@
                      placeholder="Buscar por número de ticket, abonado, actividad, zona..." 
                      type="text">
               <div class="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
-                <button id="btnClearSearchDashboard" type="button" class="text-slate-400 hover:text-slate-600 w-5 h-5 rounded-full hover:bg-slate-200/60 flex items-center justify-center text-xs hidden cursor-pointer font-bold transition-colors" onclick="limpiarBusquedaDashboard_()" title="Borrar búsqueda"><span class="material-symbols-outlined text-[13px]">close</span></button>
+                <button id="btnClearSearchDashboard" type="button" class="text-slate-400 hover:text-slate-600 w-6 h-6 rounded-full hover:bg-slate-200/60 flex items-center justify-center text-xs hidden cursor-pointer font-bold transition-colors" onclick="limpiarBusquedaDashboard_()" title="Borrar búsqueda"><span class="material-symbols-outlined text-[13px]">close</span></button>
                 <kbd class="max-sm:hidden inline-block px-1.5 py-0.5 rounded-md bg-white border border-slate-200 text-slate-400 font-mono text-[9px] shadow-xs pointer-events-none">
                   ⌘K
                 </kbd>
@@ -1015,31 +1015,31 @@
           <!-- Fila Inferior: Pestañas horizontales dinámicas + Fechas + Contador -->
           <div class="mt-2.5 pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
             <div class="flex flex-wrap items-center gap-1.5">
-              <button type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors quick-view-pill active filter-tab-btn cursor-pointer whitespace-nowrap" data-tab="todos" onclick="aplicarTabFiltro_('todos')">
+              <button type="button" class="min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors quick-view-pill active filter-tab-btn cursor-pointer whitespace-nowrap" data-tab="todos" onclick="aplicarTabFiltro_('todos')">
                 <span>Órdenes Activas</span>
                 <span id="tabBadgeTodos" class="px-1.5 py-0.5 rounded bg-blue-100/70 text-blue-900 font-mono text-[10px] font-semibold">${r.activas || r.total || 0}</span>
               </button>
-              <button type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors quick-view-pill filter-tab-btn cursor-pointer whitespace-nowrap" data-tab="criticos" onclick="aplicarTabFiltro_('criticos')">
+              <button type="button" class="min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors quick-view-pill filter-tab-btn cursor-pointer whitespace-nowrap" data-tab="criticos" onclick="aplicarTabFiltro_('criticos')">
                 <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
                 <span>Críticos SLA</span>
                 <span id="tabBadgeCriticos" class="px-1.5 py-0.5 rounded bg-rose-100/70 text-rose-900 font-mono text-[10px] font-semibold">${r.criticos || 0}</span>
               </button>
-              <button type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors quick-view-pill filter-tab-btn cursor-pointer whitespace-nowrap" data-tab="asignar" onclick="aplicarTabFiltro_('asignar')">
+              <button type="button" class="min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors quick-view-pill filter-tab-btn cursor-pointer whitespace-nowrap" data-tab="asignar" onclick="aplicarTabFiltro_('asignar')">
                 <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
                 <span>Por Asignar</span>
                 <span id="tabBadgeAsignar" class="px-1.5 py-0.5 rounded bg-amber-100/70 text-amber-900 font-mono text-[10px] font-semibold">${(r.por_asignar !== undefined ? r.por_asignar : ((r.creados || 0) + (r.pendientes || 0)))}</span>
               </button>
-              <button type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors quick-view-pill filter-tab-btn cursor-pointer whitespace-nowrap" data-tab="ruta" onclick="aplicarTabFiltro_('ruta')">
+              <button type="button" class="min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors quick-view-pill filter-tab-btn cursor-pointer whitespace-nowrap" data-tab="ruta" onclick="aplicarTabFiltro_('ruta')">
                 <span class="w-1.5 h-1.5 rounded-full bg-brand-600"></span>
                 <span>En Ruta Técnico</span>
                 <span id="tabBadgeRuta" class="px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 font-mono text-[10px] font-semibold">${r.programados || 0}</span>
               </button>
-              <button type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors quick-view-pill filter-tab-btn cursor-pointer whitespace-nowrap" data-tab="auditar" onclick="aplicarTabFiltro_('auditar')">
+              <button type="button" class="min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors quick-view-pill filter-tab-btn cursor-pointer whitespace-nowrap" data-tab="auditar" onclick="aplicarTabFiltro_('auditar')">
                 <span class="w-1.5 h-1.5 rounded-full bg-amber-600"></span>
                 <span>Auditoría Técnica</span>
                 <span id="tabBadgeAuditar" class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-mono text-[10px] font-semibold">${r.auditar || 0}</span>
               </button>
-              <button type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors quick-view-pill filter-tab-btn cursor-pointer whitespace-nowrap" data-tab="cerradas" onclick="aplicarTabFiltro_('cerradas')">
+              <button type="button" class="min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors quick-view-pill filter-tab-btn cursor-pointer whitespace-nowrap" data-tab="cerradas" onclick="aplicarTabFiltro_('cerradas')">
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                 <span>Cerradas</span>
                 <span id="tabBadgeCerradas" class="px-1.5 py-0.5 rounded bg-emerald-100/70 text-emerald-800 font-mono text-[10px] font-semibold">${r.cerrados || 0}</span>
@@ -1050,10 +1050,10 @@
               <!-- Chips Rápidos de Filtro por Fecha (Hoy, 7 Días, Mes) -->
               <div class="flex flex-wrap items-center gap-1" id="groupFiltroFechaDashboard">
                 <span class="material-symbols-outlined text-slate-400 text-[15px] mr-0.5" title="Filtrar por fecha">calendar_today</span>
-                <button type="button" class="px-2.5 py-1 rounded-md text-[11px] font-medium transition-all chip-fecha-btn active bg-slate-100 text-slate-800 cursor-pointer whitespace-nowrap" data-fpreset="todas" onclick="aplicarPresetFechaDashboard_('todas')">Todas</button>
-                <button type="button" class="px-2.5 py-1 rounded-md text-[11px] font-medium transition-all chip-fecha-btn text-slate-500 hover:text-slate-800 hover:bg-slate-50 cursor-pointer whitespace-nowrap" data-fpreset="hoy" onclick="aplicarPresetFechaDashboard_('hoy')">Hoy</button>
-                <button type="button" class="px-2.5 py-1 rounded-md text-[11px] font-medium transition-all chip-fecha-btn text-slate-500 hover:text-slate-800 hover:bg-slate-50 cursor-pointer whitespace-nowrap" data-fpreset="7dias" onclick="aplicarPresetFechaDashboard_('7dias')">7 Días</button>
-                <button type="button" class="px-2.5 py-1 rounded-md text-[11px] font-medium transition-all chip-fecha-btn text-slate-500 hover:text-slate-800 hover:bg-slate-50 cursor-pointer whitespace-nowrap" data-fpreset="mes" onclick="aplicarPresetFechaDashboard_('mes')">Mes</button>
+                <button type="button" class="h-8 px-2.5 py-1 rounded-md text-[11px] font-medium transition-all chip-fecha-btn active bg-slate-100 text-slate-800 cursor-pointer whitespace-nowrap" data-fpreset="todas" onclick="aplicarPresetFechaDashboard_('todas')">Todas</button>
+                <button type="button" class="h-8 px-2.5 py-1 rounded-md text-[11px] font-medium transition-all chip-fecha-btn text-slate-500 hover:text-slate-800 hover:bg-slate-50 cursor-pointer whitespace-nowrap" data-fpreset="hoy" onclick="aplicarPresetFechaDashboard_('hoy')">Hoy</button>
+                <button type="button" class="h-8 px-2.5 py-1 rounded-md text-[11px] font-medium transition-all chip-fecha-btn text-slate-500 hover:text-slate-800 hover:bg-slate-50 cursor-pointer whitespace-nowrap" data-fpreset="7dias" onclick="aplicarPresetFechaDashboard_('7dias')">7 Días</button>
+                <button type="button" class="h-8 px-2.5 py-1 rounded-md text-[11px] font-medium transition-all chip-fecha-btn text-slate-500 hover:text-slate-800 hover:bg-slate-50 cursor-pointer whitespace-nowrap" data-fpreset="mes" onclick="aplicarPresetFechaDashboard_('mes')">Mes</button>
               </div>
 
               <!-- Contador Dinámico y Botón Restablecer -->
@@ -1345,7 +1345,7 @@
         '    </div>',
         '    <div class="flex items-center gap-1.5 shrink-0">',
         '      ' + badgePaginador,
-        '      <button type="button" onclick="cerrarVisorEvidencias_()" class="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors" title="Cerrar">',
+        '      <button type="button" onclick="cerrarVisorEvidencias_()" class="min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer" title="Cerrar (Esc)">',
         '        <span class="material-symbols-outlined text-[18px]">close</span>',
         '      </button>',
         '    </div>',
@@ -1773,7 +1773,7 @@
               <button type="button" class="text-xs text-slate-400 hover:text-slate-900 font-medium underline underline-offset-4 decoration-slate-200 hover:decoration-slate-500 transition-colors cursor-pointer" onclick="resetearTodosFiltrosDashboard_()">
                 Restablecer
               </button>
-              <button type="button" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition-colors cursor-pointer" onclick="toggleDrawerFiltrosDashboard_(false)">
+              <button type="button" class="min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition-colors cursor-pointer" onclick="toggleDrawerFiltrosDashboard_(false)" title="Cerrar (Esc)">
                 <span class="material-symbols-outlined text-[18px]">close</span>
               </button>
             </div>

@@ -7061,9 +7061,16 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
+    min-height: 40px;
     transition: all 0.15s ease-in-out;
     cursor: pointer;
     user-select: none;
+  }
+
+  @media (max-width: 640px) {
+    .chip-filter-btn {
+      min-height: 44px;
+    }
   }
 
   .chip-filter-btn:hover {
