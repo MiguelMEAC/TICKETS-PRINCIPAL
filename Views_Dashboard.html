@@ -1030,14 +1030,14 @@
                 <span id="tabBadgeAsignar" class="px-1.5 py-0.5 rounded bg-amber-100/70 text-amber-900 font-mono text-[10px] font-semibold">${(r.por_asignar !== undefined ? r.por_asignar : ((r.creados || 0) + (r.pendientes || 0)))}</span>
               </button>
               <button type="button" class="min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors quick-view-pill filter-tab-btn cursor-pointer whitespace-nowrap" data-tab="ruta" onclick="aplicarTabFiltro_('ruta')">
-                <span class="w-1.5 h-1.5 rounded-full bg-brand-600"></span>
+                <span class="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>
                 <span>En Ruta Técnico</span>
-                <span id="tabBadgeRuta" class="px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 font-mono text-[10px] font-semibold">${r.programados || 0}</span>
+                <span id="tabBadgeRuta" class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 font-mono text-[10px] font-semibold">${r.programados || 0}</span>
               </button>
               <button type="button" class="min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors quick-view-pill filter-tab-btn cursor-pointer whitespace-nowrap" data-tab="auditar" onclick="aplicarTabFiltro_('auditar')">
-                <span class="w-1.5 h-1.5 rounded-full bg-amber-600"></span>
+                <span class="w-1.5 h-1.5 rounded-full bg-purple-500"></span>
                 <span>Auditoría Técnica</span>
-                <span id="tabBadgeAuditar" class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-mono text-[10px] font-semibold">${r.auditar || 0}</span>
+                <span id="tabBadgeAuditar" class="px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 font-mono text-[10px] font-semibold">${r.auditar || 0}</span>
               </button>
               <button type="button" class="min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors quick-view-pill filter-tab-btn cursor-pointer whitespace-nowrap" data-tab="cerradas" onclick="aplicarTabFiltro_('cerradas')">
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
@@ -1850,9 +1850,9 @@
                   <span class="material-symbols-outlined text-[15px] text-slate-400">fiber_new</span>
                 </button>
                 <button type="button" data-estado="Programado" class="chip-drawer-estado chip-filter-btn w-full" onclick="seleccionarEstadoDrawer_('Programado')">
-                  <span class="w-2 h-2 rounded-full bg-brand-600"></span>
+                  <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
                   <span class="flex-1 text-left">Programado</span>
-                  <span class="material-symbols-outlined text-[15px] text-slate-400">calendar_month</span>
+                  <span class="material-symbols-outlined text-[15px] text-indigo-500">calendar_month</span>
                 </button>
                 <button type="button" data-estado="Pendiente" class="chip-drawer-estado chip-filter-btn w-full" onclick="seleccionarEstadoDrawer_('Pendiente')">
                   <span class="w-2 h-2 rounded-full bg-amber-500"></span>
@@ -1860,9 +1860,9 @@
                   <span class="material-symbols-outlined text-[15px] text-slate-400">pending_actions</span>
                 </button>
                 <button type="button" data-estado="Auditar" class="chip-drawer-estado chip-filter-btn w-full" onclick="seleccionarEstadoDrawer_('Auditar')">
-                  <span class="w-2 h-2 rounded-full bg-amber-600"></span>
+                  <span class="w-2 h-2 rounded-full bg-purple-500"></span>
                   <span class="flex-1 text-left">Auditar</span>
-                  <span class="material-symbols-outlined text-[15px] text-slate-400">fact_check</span>
+                  <span class="material-symbols-outlined text-[15px] text-purple-600">fact_check</span>
                 </button>
                 <button type="button" data-estado="Cerrado" class="chip-drawer-estado chip-filter-btn w-full" onclick="seleccionarEstadoDrawer_('Cerrado')">
                   <span class="w-2 h-2 rounded-full bg-emerald-500"></span>

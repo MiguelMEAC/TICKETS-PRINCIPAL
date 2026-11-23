@@ -4,6 +4,39 @@
 
 ---
 
+## [AUDITORÍA CONTINUA WAVE 31 M166–M170 - Nov 2026] - VERSIÓN 122 (@122): RESTAURACIÓN INTEGRAL DEL SEMÁFORO CROMÁTICO HISTÓRICO CANÓNICO (AUDITAR PÚRPURA, PROGRAMADO ÍNDIGO, CREADO AZUL, PENDIENTE ÁMBAR, CERRADO VERDE, CANCELADO ROJO)
+- **Restauración de Paleta Cromática Canónica e Histórica por Estado:**
+  - **`Auditar` -> Púrpura / Purple:**
+    - `App_Core.js.html`: `bg-purple-50 text-purple-700 border-purple-200` con micro-punto `bg-purple-500` pulsante.
+    - `UI_TicketCard.html`: `glowMap.AUDITAR` restaurado a `border-l-4 border-l-purple-500` y botón de acción en programación restaurado a `bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-700`.
+    - `Views_Dashboard.html`: Pestaña superior `tabBadgeAuditar` (`bg-purple-500` punto, `bg-purple-100 text-purple-800` badge) y filtro drawer (`bg-purple-500` punto, `text-purple-600` ícono `fact_check`).
+    - `Views_SmartHub.html`: Línea de vida / Stepper circular actualizado a `bg-purple-600 ring-purple-100` y texto `text-purple-700 font-bold`.
+    - `Views_Auditoria.html`: Banner contador y badge de órdenes pendientes por auditar homologados a `bg-purple-50 text-purple-700 border-purple-200` y punto `bg-purple-500`.
+    - `Views_Admin.html`: Borde lateral de tabla administrativa a `border-l-purple-500`.
+  - **`Programado` -> Índigo / Azul Marino:**
+    - `App_Core.js.html`: `bg-indigo-50 text-indigo-700 border-indigo-200` con micro-punto `bg-indigo-500` pulsante.
+    - `UI_TicketCard.html`: `glowMap.PROGRAMADO` a `border-l-4 border-l-indigo-500`.
+    - `Views_Dashboard.html`: Pestaña `tabBadgeRuta` (`bg-indigo-500` punto, `bg-indigo-100 text-indigo-800` badge) y filtro drawer (`bg-indigo-500` punto, `text-indigo-500` ícono `calendar_month`).
+    - `Views_Admin.html`: Borde lateral de tabla administrativa a `border-l-indigo-500`.
+  - **`Creado` -> Azul Tecnológico:**
+    - `App_Core.js.html`: `bg-blue-50 text-blue-700 border-blue-200`, dot `bg-blue-500`.
+    - `UI_TicketCard.html`: `glowMap.CREADO` a `border-l-4 border-l-blue-600`.
+  - **`Pendiente` -> Ámbar / Amarillo Operativo:**
+    - `App_Core.js.html`: `bg-amber-50 text-amber-700 border-amber-200`, dot `bg-amber-500`.
+    - `UI_TicketCard.html`: `glowMap.PENDIENTE` a `border-l-4 border-l-amber-500`.
+  - **`Cerrado` -> Verde Esmeralda:**
+    - `App_Core.js.html`: `bg-emerald-50 text-emerald-700 border-emerald-200`, dot `bg-emerald-500`.
+    - `UI_TicketCard.html`: `glowMap.CERRADO` a `border-l-4 border-l-emerald-500`.
+  - **`Cancelado` / `Pendiente Reprogramación` -> Rojo / Rose:**
+    - `App_Core.js.html`: `bg-rose-50 text-rose-700 border-rose-200`, dot `bg-rose-500`.
+    - `UI_TicketCard.html`: `glowMap.CANCELADO` a `border-l-4 border-l-rose-500`, `glowMap.PENDIENTE_REPROGRAMACION` a `border-l-4 border-l-rose-600`.
+- **Compuertas & Despliegue de Producción:**
+  - Compilador estricto `m110_gatekeeper.mjs` verificado: `SYNTAX_CHECK ok=54 err=0`, `ALL_SCRIPTS_COMBINED_OK=true count=45`, `M110_GATEKEEPER_ALL_PASSED=true`.
+  - Suite unitaria VM `m123_vm_suite.mjs`: **`48/48 PASS`**.
+  - Versión **`@122`** compilada y desplegada a los 3 Deployment IDs productivos de Google Apps Script.
+
+---
+
 ## [AUDITORÍA CONTINUA WAVE 30 M161–M165 - Nov 2026] - VERSIÓN 121 (@121): HOMOLOGACIÓN SEMÁFORO CROMÁTICO ESTRICTO POR ESTADO DE TICKET Y ERRADICACIÓN DE BADGE VERDE FALSO EN MODAL
 - **Corrección de Mapeo Cromático por Estado (`App_Core.js.html` L1245–L1255):**
   - Incorporado formalmente el estado `CREADO` (`bg-blue-50 text-blue-700 border-blue-200` con micro-punto `bg-blue-500` pulsante) dentro de `obtenerBadgeEstadoTicket_()`, el cual caía por defecto al estilo neutro gris pizarra.

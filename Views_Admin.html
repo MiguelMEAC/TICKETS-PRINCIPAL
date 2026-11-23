@@ -1673,10 +1673,11 @@ window.vistaAdminSeccion = vistaAdminSeccion;
               </thead>
               <tbody>
                 ${tickets.map(t => {
-                  let glowClass = 'border-l-brand-600';
+                  let glowClass = 'border-l-blue-600';
                   if (t.estado === 'Cerrado') glowClass = 'border-l-emerald-500';
                   else if (t.estado === 'Pendiente') glowClass = 'border-l-amber-500';
-                  else if (t.estado === 'Auditar') glowClass = 'border-l-amber-600';
+                  else if (t.estado === 'Programado') glowClass = 'border-l-indigo-500';
+                  else if (t.estado === 'Auditar') glowClass = 'border-l-purple-500';
                   else if (t.estado === 'Cancelado') glowClass = 'border-l-rose-500';
                   return `
                     <tr class="hover:bg-surface-container-low transition-colors border-l-[3px] ${glowClass}">

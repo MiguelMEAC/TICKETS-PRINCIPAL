@@ -255,7 +255,7 @@
         dot = '<span class="w-2.5 h-2.5 rounded-full bg-emerald-500 flex-shrink-0" title="' + e + ' (Completado)"></span>';
       } else if (i === idxValido) {
         const isAud = (e === 'Auditar');
-        const ringCol = isAud ? 'bg-amber-600 ring-amber-100' : 'bg-brand-600 ring-sky-100';
+        const ringCol = isAud ? 'bg-purple-600 ring-purple-100' : 'bg-brand-600 ring-sky-100';
         dot = '<span class="w-3.5 h-3.5 rounded-full ' + ringCol + ' ring-4 flex-shrink-0 animate-pulse" title="' + e + ' (Actual)"></span>';
       } else {
         dot = '<span class="w-2.5 h-2.5 rounded-full bg-slate-300 flex-shrink-0" title="' + e + ' (Pendiente)"></span>';
@@ -271,8 +271,8 @@
       let stepContent = '';
       if (i === idxValido) {
         const isAud = (e === 'Auditar');
-        const txtCol = isAud ? 'text-amber-800 font-bold' : 'text-brand-600 font-semibold';
-        const ringCol = isAud ? 'bg-amber-600 ring-amber-100' : 'bg-brand-500 ring-sky-100';
+        const txtCol = isAud ? 'text-purple-700 font-bold' : 'text-brand-600 font-semibold';
+        const ringCol = isAud ? 'bg-purple-600 ring-purple-100' : 'bg-brand-500 ring-sky-100';
         stepContent = [
           '<div class="flex items-center gap-1.5 ' + txtCol + ' shrink-0">',
           '  <span class="w-2.5 h-2.5 rounded-full ' + ringCol + ' ring-4 flex-shrink-0 animate-pulse"></span>',
@@ -310,7 +310,7 @@
       '    </div>',
       '    <div class="flex items-center justify-between text-[11px] pt-1 border-t border-slate-100">',
       '      <span class="text-slate-400 font-medium">Etapa ' + (idxValido + 1) + ' de 5:</span>',
-      '      <span class="font-bold ' + (estados[idxValido] === 'Auditar' ? 'text-amber-800' : 'text-slate-800') + ' flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full ' + (estados[idxValido] === 'Auditar' ? 'bg-amber-600' : 'bg-brand-500') + '"></span>' + estados[idxValido] + extraTagMobile + '</span>',
+      '      <span class="font-bold ' + (estados[idxValido] === 'Auditar' ? 'text-purple-700' : 'text-slate-800') + ' flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full ' + (estados[idxValido] === 'Auditar' ? 'bg-purple-600' : 'bg-brand-500') + '"></span>' + estados[idxValido] + extraTagMobile + '</span>',
       '    </div>',
       '  </div>',
       '  <!-- Vista Tablet/Desktop Expandida (max-sm:hidden previene conflictos con .hidden) -->',
