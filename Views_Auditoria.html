@@ -1431,11 +1431,11 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
 
       <!-- BOTTOM DUAL ACTION DOCK (STICKY FOOTER) -->
       <div class="shrink-0 p-3 bg-white border-t border-slate-200/80 shadow-md flex items-center gap-2">
-        <button type="button" class="flex-1 h-9 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold flex items-center justify-center gap-1 transition-all active:scale-[0.99] cursor-pointer whitespace-nowrap" onclick="rechazarTicketUI('${tId}')">
+        <button type="button" class="flex-1 h-9 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold flex items-center justify-center gap-1 transition-all active:scale-[0.99] cursor-pointer whitespace-nowrap" onclick="event.stopPropagation(); (window.rechazarTicketUI ? window.rechazarTicketUI('${tId}') : rechazarTicketUI('${tId}'))">
           <span class="material-symbols-outlined text-[16px]">cancel</span>
           <span>Rechazar</span>
         </button>
-        <button type="button" class="flex-1 h-9 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold flex items-center justify-center gap-1 shadow-sm transition-all active:scale-[0.99] cursor-pointer whitespace-nowrap" onclick="aprobarAuditoriaInlineUI_('${tId}')">
+        <button type="button" class="flex-1 h-9 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold flex items-center justify-center gap-1 shadow-sm transition-all active:scale-[0.99] cursor-pointer whitespace-nowrap" onclick="event.stopPropagation(); (window.aprobarAuditoriaInlineUI_ ? window.aprobarAuditoriaInlineUI_('${tId}') : aprobarAuditoriaInlineUI_('${tId}'))">
           <span class="material-symbols-outlined text-[16px] text-amber-300">check_circle</span>
           <span>${Number(pts) > 0 ? ('Aprobar (+' + pts + ' pts)') : 'Aprobar Cierre'}</span>
         </button>

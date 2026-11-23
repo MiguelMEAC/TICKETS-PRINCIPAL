@@ -461,6 +461,14 @@
   <script>window._INITIAL_AUTH_USER_ = '<?!= urlUser ?>';</script>
   <!-- SCRIPTS JS Y VISTAS MODULARES CONSOLIDADAS (ORDEN DE DEPENDENCIAS ESTRICTO) -->
   <?!= include('App_Core.js'); ?>
+  <script>
+    // Puente Global Unificado: asegura que las funciones del Core estén disponibles en window
+    if (!window.api && typeof api !== 'undefined') window.api = api;
+    if (!window.carga && typeof carga !== 'undefined') window.carga = carga;
+    if (!window.confirmar && typeof confirmar !== 'undefined') window.confirmar = confirmar;
+    if (!window.navegar && typeof navegar !== 'undefined') window.navegar = navegar;
+    if (!window.estado && typeof estado !== 'undefined') window.estado = estado;
+  </script>
   <?!= include('UI_MiniMapa'); ?>
   <?!= include('UI_TicketCard'); ?>
   <?!= include('Views_Auth_Perfiles'); ?>
