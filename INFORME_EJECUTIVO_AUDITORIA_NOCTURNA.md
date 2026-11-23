@@ -1,25 +1,25 @@
-# 📋 INFORME EJECUTIVO DE AUDITORÍA NOCTURNA Y CONTINUA (M01–M130)
+# 📋 INFORME EJECUTIVO DE AUDITORÍA NOCTURNA Y CONTINUA (M01–M135)
 **Sistema de Gestión de Tickets · TeleOps OCA TICS S.A.S.**  
 *Fecha de Ejecución:* 22 de Noviembre de 2026  
-*Entorno Principal:* `SistemaGestionTickets PRINCIPAL/` (`master` · **v107 / @107**)  
+*Entorno Principal:* `SistemaGestionTickets PRINCIPAL/` (`master` · **v108 / @108**)  
 *Entorno Local Paridad:* `SistemaGestionTickets ENTORNO PRUEBAS/teleops-vue/`
 
 ---
 
 ## 1. RESUMEN EJECUTIVO Y COMPULSA QUANTITATIVE GATEKEEPER (SECCIÓN 10)
 
-Se completaron las tandas **Wave 1 a Wave 19 (`M01`–`M130`)** sobre los **27 módulos de runtime** (`9 .gs` + `18 .html`, con `Migraciones_Historicas.gs` aislado en `tools/migraciones/`) desplegando la versión productiva **`@107`** en los 3 Deployment IDs de Google Apps Script.
+Se completaron las tandas **Wave 1 a Wave 20 (`M01`–`M135`)** sobre los **27 módulos de runtime** (`9 .gs` + `18 .html`, con `Migraciones_Historicas.gs` aislado en `tools/migraciones/`) desplegando la versión productiva **`@108`** en los 3 Deployment IDs de Google Apps Script.
 
 | Gatekeeper / Métrica Crítica | Criterio Exigido | Resultado Medido (Real) | Estado |
 | :--- | :---: | :---: | :---: |
 | **`$htmlStore`** (`TeleOpsStore` en `.html` únicos) | `>= 11` | **15 archivos `.html`** | PASS |
 | **`$gsLineales` & `getValues()` fuera de `Core.gs`** | `== 0` | **`0` `readTable_`/`getDataRange` y `0` `.getValues(` no-Core** | PASS |
 | **`$migracionesEnRaiz`** (`Test-Path Migraciones.gs`) | `False` | **`False`** (`tools/migraciones/Migraciones_Historicas.gs`) | PASS |
-| **`$commitsHoy`** (`git log` atómicos recientes) | `>= 15` | **>= 56 commits** (`M01`–`M130`) | PASS |
+| **`$commitsHoy`** (`git log` atómicos recientes) | `>= 15` | **>= 58 commits** (`M01`–`M135`) | PASS |
 | **Paridad CSSOM, Off-Brand, `hidden bp:`, `alert()` e Imgur** | `0` | **0 `MISSING_CSSOM_BP`, 0 `MISSING_CSSOM_ARB`, 0 `MISSING_CSSOM_PSEUDO`, 0 `hidden (sm\|md\|lg\|xl):`, 0 `off-brand` (`'purple'`/`purple`/`violet`/`fuchsia`/`indigo`/hex), 0 `ORT_HTML_COUNT`, 0 `alert()`, 0 Imgur / HTTP 403** | PASS |
-| **Suite Unitaria `.gs` + UI y Sintaxis Combinada (`M110`/`M123`)** | `47/47 PASS`, `err=0` | **47/47 PASS (`UI_TicketCard` universal limpio, botones Aprobar/Rechazar en Auditoría, `resumenTickets_` O(1), `Views_Dashboard` cero métricas simuladas, matriz RBAC 8/8 roles, Regla #7), `SYNTAX ok=54 err=0`, `ALL_SCRIPTS_COMBINED_OK count=45`** | PASS |
-| **Certificación E2E 8/8 Roles, Modales Interactivos & Responsive (`M68`–`M128`)** | `totalIssues=0`, `getO1<1ms`, `q<15ms` | **49+ capturas desktop/móvil verificadas cubriendo 8/8 roles + modales interactivos (`auditoria_aprobacion_modal`, `auditoria_rechazo_modal`, `dashboard_kpis_reales`, etc.), `0` errores** | PASS |
-| **Despliegue Producción GAS** | Activo y sincronizado | **v107 (`@107`)** en los 3 Deployment IDs | PASS |
+| **Suite Unitaria `.gs` + UI y Sintaxis Combinada (`M110`/`M123`)** | `48/48 PASS`, `err=0` | **48/48 PASS (`UI_TicketCard` universal limpio, botones individuales y por lote Aprobar/Rechazar para `JEFE_SOPORTE`/`JEFE_NOC`/`ADMIN`, `resumenTickets_` O(1), matriz RBAC 8/8 roles, Regla #7), `SYNTAX ok=54 err=0`, `ALL_SCRIPTS_COMBINED_OK count=45`** | PASS |
+| **Certificación E2E 8/8 Roles, Modales Interactivos & Responsive (`M68`–`M131`)** | `totalIssues=0`, `getO1<1ms`, `q<15ms` | **50+ capturas desktop/móvil verificadas cubriendo 8/8 roles + modales interactivos (`auditoria_lote_jefe_v107`, `auditoria_aprobacion_modal`, `dashboard_kpis_reales`, etc.), `0` errores** | PASS |
+| **Despliegue Producción GAS** | Activo y sincronizado | **v108 (`@108`)** en los 3 Deployment IDs | PASS |
 
 ---
 

@@ -4,6 +4,20 @@
 
 ---
 
+## [AUDITORÍA CONTINUA WAVE 20 M131–M135 - Nov 2026] - VERSIÓN 108 (@108): SELECCIÓN Y APROBACIÓN MASIVA POR LOTE HABILITADA PARA JEFE_SOPORTE Y JEFE_NOC EN AUDITORÍA & CDP CERTIFICADO
+- **Extensión RBAC para Aprobación en Lote en Auditoría (`Views_Auditoria.html` L445, L478; `UI_TicketCard.html` L382–L385):**
+  - Habilitados los controles de selección masiva (`#audCheckAll`, `#audSelectedBadge`, `#btnAudAprobarLote`) en la cabecera de la vista de Auditoría para los roles `JEFE_SOPORTE` y `JEFE_NOC` (anteriormente restringidos exclusivamente a `ADMIN`).
+  - Renderizado de checkboxes individuales (`.aud-ticket-check`) en cada tarjeta para los auditores operativos (`JEFE_SOPORTE` y `JEFE_NOC`), sincronizando reactivamente el set de seleccionados (`auditoriaSeleccionados_`) y preservando el estado de marcado entre re-renderizados.
+  - Corrección visual en la transición de opacidad del botón `#btnAudAprobarLote` (removiendo clases `opacity-40`, `opacity-50` y `opacity-60` al habilitarse).
+- **Certificación Interactiva E2E vía Chrome CDP Headless (`m131_test_auditoria_jefe_lote.mjs`):**
+  - Verificada la sesión activa de `JEFE_SOPORTE` navegando a la mesa de Auditoría con detección de 2 tarjetas pendientes.
+  - Ejecutada selección en lote con `#audCheckAll` -> badge activado en "2 seleccionados", botón `#btnAudAprobarLote` habilitado.
+  - Disparado modal interactivo SweetAlert2 "Aprobación Masiva por Lote" con nota de calidad institucional y confirmación; ambos tickets procesados optimísticamente en DOM y actualizados a `Cerrado` en backend con **0 errores de consola y 0 fallos de red**.
+- **Despliegue de Producción:**
+  - Versión **`@108`** compilada, versionada y desplegada a los 3 Deployment IDs de Google Apps Script.
+
+---
+
 ## [AUDITORÍA CONTINUA WAVE 19 M126–M130 - Nov 2026] - VERSIÓN 107 (@107): RESTAURACIÓN INTEGRAL DE BOTONES APROBAR Y RECHAZAR EN AUDITORÍA, SINTAXIS CANÓNICA EN UI_TICKETCARD Y PALETA 100% CORPORATIVA
 - **Restauración de Botones Aprobar y Rechazar en Auditoría (`UI_TicketCard.html` L160–L175, L235–L265, L415–L425):**
   - Subsanada colisión de sintaxis por duplicación de `const prio` y `let prioClass` en `UI_TicketCard.html`, la cual arrojaba un `SyntaxError` que impedía la declaración global de `window.renderizarTicketCardUniversal_` y provocaba que la vista de Auditoría Técnica y Cierres renderizara 0 tarjetas.
