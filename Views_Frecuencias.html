@@ -54,9 +54,9 @@
           <span class="material-symbols-outlined text-[15px]">add</span><span>AP</span>
         </button>
         <button type="button"
-          class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-500 flex items-center justify-center cursor-pointer transition-colors ml-1"
+          class="min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 rounded-lg bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-500 flex items-center justify-center cursor-pointer transition-colors ml-1"
           onclick="cerrarModalFrecuenciasNodo()" title="Cerrar modal">
-          <span class="material-symbols-outlined text-[16px]">close</span>
+          <span class="material-symbols-outlined text-[18px]">close</span>
         </button>
       </div>
     </div>
@@ -321,8 +321,8 @@
       <h3 class="text-sm font-bold font-['Space_Grotesk',sans-serif] text-slate-900 flex items-center gap-2"><span
           class="material-symbols-outlined text-[18px] text-[#FF5E14]">settings_input_antenna</span> <span
           id="lblTituloFormFrec">Nuevo Enlace de Radiofrecuencia</span></h3>
-      <button type="button" class="text-slate-400 hover:text-slate-700 text-base cursor-pointer flex items-center"
-        onclick="cerrarFormularioFrecuencia_()"><span
+      <button type="button" class="min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center cursor-pointer transition-colors"
+        onclick="cerrarFormularioFrecuencia_()" title="Cerrar"><span
           class="material-symbols-outlined text-[18px]">close</span></button>
     </div>
     <form id="formFrecuenciaNodo" class="p-4 space-y-3" onsubmit="guardarFrecuenciaNodoUI(event)">
@@ -406,8 +406,8 @@
       <h3 class="text-sm font-bold font-['Space_Grotesk',sans-serif] text-slate-900 flex items-center gap-2"><span
           class="material-symbols-outlined text-[18px] text-[#FF5E14]">domain_add</span> <span>Nueva Torre / Nodo
           Infraestructura</span></h3>
-      <button type="button" class="text-slate-400 hover:text-slate-700 text-base cursor-pointer flex items-center"
-        onclick="cerrarModalNuevaTorreRF_()"><span class="material-symbols-outlined text-[18px]">close</span></button>
+      <button type="button" class="min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center cursor-pointer transition-colors"
+        onclick="cerrarModalNuevaTorreRF_()" title="Cerrar"><span class="material-symbols-outlined text-[18px]">close</span></button>
     </div>
     <form id="formNuevaTorreInfra" class="p-4 space-y-3" onsubmit="guardarNuevaTorreInfraUI(event)">
       <div>

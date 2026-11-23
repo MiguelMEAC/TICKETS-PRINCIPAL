@@ -78,7 +78,7 @@
       </div>
 
       <!-- TOOLBAR DE FILTROS Y AGRUPACIÓN -->
-      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-[0_4px_20px_-4px_rgba(15,23,42,0.04)] p-3 sm:p-4 space-y-3">
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-3 sm:p-4 space-y-3">
         <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
           <!-- Pestañas de Modo de Bodega -->
           <div class="flex flex-wrap items-center gap-1.5 p-1 bg-slate-100/80 rounded-xl border border-slate-200/60">
@@ -189,7 +189,7 @@
             <span class="material-symbols-outlined text-rose-600 text-[22px]">warning</span>
             <h3 class="font-bold text-slate-800 text-sm sm:text-base">Reportar Falta de Material</h3>
           </div>
-          <button onclick="cerrarModalFaltaMaterial_()" class="text-slate-400 hover:text-slate-600 text-sm font-bold p-1 flex items-center"><span class="material-symbols-outlined text-[16px]">close</span></button>
+          <button onclick="cerrarModalFaltaMaterial_()" class="min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer" title="Cerrar ventana"><span class="material-symbols-outlined text-[18px]">close</span></button>
         </div>
 
         <div class="bg-rose-50 border border-rose-200 rounded-xl p-3 text-xs text-rose-800">
@@ -819,7 +819,7 @@
                 <p class="text-[11px] font-mono text-slate-500 leading-tight">Configuración de Destinatarios de Bodega</p>
               </div>
             </div>
-            <button type="button" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer" onclick="Swal.close()" title="Cerrar">
+            <button type="button" class="min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer" onclick="Swal.close()" title="Cerrar">
               <span class="material-symbols-outlined text-[20px]">close</span>
             </button>
           </div>
