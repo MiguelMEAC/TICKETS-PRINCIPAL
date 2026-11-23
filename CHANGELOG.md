@@ -4,6 +4,17 @@
 
 ---
 
+## [AUDITORÍA CONTINUA WAVE 27 M146–M150 - Nov 2026] - VERSIÓN 117 (@117): ERRADICACIÓN TOTAL DEL PATRÓN FRÁGIL `hidden bp:` Y CONTENCIÓN NEGATIVA CANÓNICA `max-lg:hidden` EN CSSOM
+- **Resiliencia Responsiva en Shell Principal (`CSS_Bundle.html` L7516–L7530; `Index.html` L184):**
+  - Incorporadas formalmente las utilidades de contención negativa canónica `@media (max-width: 1023px) { .max-lg\:hidden, .max-lg\:block, .max-lg\:flex }` en el motor de estilos compilado `CSS_Bundle.html`.
+  - Reemplazado el patrón frágil de colisión `hidden lg:hidden` en el backdrop del sidebar (`#sidebarBackdrop` en `Index.html`) por `hidden max-lg:hidden`, asegurando que `HIDDEN_BP_COUNT=0` en todo el proyecto sin colisiones con la regla legada `.hidden !important`.
+- **Compuertas & Certificación Integral:**
+  - Compilador estricto `m110_gatekeeper.mjs` verificado: `SYNTAX_CHECK ok=54 err=0`, `ALL_SCRIPTS_COMBINED_OK=true count=45`, `LINEAR_SCAN_COUNT=0`, `HIDDEN_BP_COUNT=0`, `MISSING_CSSOM_*=0`, `OFFBRAND_HEX_COUNT=0`.
+  - Suite unitaria VM `m123_vm_suite.mjs`: **`48/48 PASS`**.
+  - Versión **`@117`** compilada y desplegada a los 3 Deployment IDs productivos de Google Apps Script.
+
+---
+
 ## [AUDITORÍA CONTINUA WAVE 24–26 M141–M145 - Nov 2026] - VERSIÓN 115 (@115): UNIVERSALIZACIÓN COMPLETA STITCH EN BODEGA, FRECUENCIAS RF, CATÁLOGOS ADMIN, REPORTES Y SIMULADOR RBAC
 - **Universalización de Touch-Targets Ergonómicos (`Views_Bodega.html`, `Views_Frecuencias.html`, `Views_Admin.html`, `Views_Reportes.html`, `Views_Auth_Perfiles.html`):**
   - **Bodega Logística (`Views_Bodega.html`):** Modernizado el modal de diálogo `<dialog>` para reporte de faltante de material (`modalFaltaMaterialBodega`) y el modal SweetAlert2 de configuración de destinatarios (`abrirModalConfigDestinatariosBodega_`) implementando botones de cierre táctil canónicos `min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 rounded-lg hover:bg-slate-100`. Sustituida sombra arbitraria en la toolbar de filtros por `shadow-xs border border-slate-200/80`.
