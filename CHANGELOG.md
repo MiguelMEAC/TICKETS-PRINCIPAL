@@ -4,6 +4,20 @@
 
 ---
 
+## [AUDITORÍA CONTINUA WAVE 24–26 M141–M145 - Nov 2026] - VERSIÓN 115 (@115): UNIVERSALIZACIÓN COMPLETA STITCH EN BODEGA, FRECUENCIAS RF, CATÁLOGOS ADMIN, REPORTES Y SIMULADOR RBAC
+- **Universalización de Touch-Targets Ergonómicos (`Views_Bodega.html`, `Views_Frecuencias.html`, `Views_Admin.html`, `Views_Reportes.html`, `Views_Auth_Perfiles.html`):**
+  - **Bodega Logística (`Views_Bodega.html`):** Modernizado el modal de diálogo `<dialog>` para reporte de faltante de material (`modalFaltaMaterialBodega`) y el modal SweetAlert2 de configuración de destinatarios (`abrirModalConfigDestinatariosBodega_`) implementando botones de cierre táctil canónicos `min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 rounded-lg hover:bg-slate-100`. Sustituida sombra arbitraria en la toolbar de filtros por `shadow-xs border border-slate-200/80`.
+  - **Frecuencias & Espectro RF (`Views_Frecuencias.html`):** Optimizados los botones de cierre en la consola principal de nodo/torre (`modalFrecuenciasNodo`), en el formulario de nuevos APs de enlace (`modalFormularioFrecuencia`) y en el modal de nueva torre (`modalNuevaTorreInfra`) a `min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 rounded-lg`.
+  - **Catálogos Maestros & CRUDs (`Views_Admin.html`):** Actualizados los botones de cierre en el modal boutique de inspección de entidad (`verModalAdmin`) y en el drawer lateral de filtros estructurados (`#drawerFiltrosAdmin`) a `min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 rounded-lg`.
+  - **Reportes & Liquidación (`Views_Reportes.html`):** Estandarizado el botón de cierre táctil en la cabecera del modal de auditoría individual y planilla de bonificación (`teleops-drilldown-modal`) y ampliado el botón de limpieza de búsqueda a `w-6 h-6`.
+  - **Autenticación & RBAC (`Views_Auth_Perfiles.html`):** Modernizado el botón de cierre en el modal del Simulador de Roles de Usuario para Administrador (`abrirModalSimuladorAdmin_`) adoptando `min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 rounded-lg`.
+- **Compuertas & Despliegue de Producción:**
+  - Compilador estricto `m110_gatekeeper.mjs` verificado: `SYNTAX_CHECK ok=54 err=0`, `ALL_SCRIPTS_COMBINED_OK=true count=45`, `LINEAR_SCAN_COUNT=0`, `MISSING_CSSOM_*=0`, `OFFBRAND_HEX_COUNT=0`.
+  - Suite unitaria VM `m123_vm_suite.mjs`: **`48/48 PASS`**.
+  - Versión **`@115`** compilada y desplegada a los 3 Deployment IDs productivos de Google Apps Script.
+
+---
+
 ## [AUDITORÍA CONTINUA WAVE 21–23 M136–M140 - Nov 2026] - VERSIÓN 111 (@111): ADOPCIÓN SISTEMA DE DISEÑO GOOGLE STITCH, TOUCH-TARGETS ACCESIBLES EN MODALES Y DRAWERS, Y OPTIMIZACIÓN CSSOM
 - **Optimización de Accesibilidad y Touch-Targets Móvil (`CSS_Bundle.html`, `Views_Combustible.html`, `Views_Dashboard.html`, `Views_Programacion.html`, `Views_SmartHub.html`, `Views_Auditoria.html`):**
   - **`CSS_Bundle.html`:** Enriquecido `.chip-filter-btn` con `min-height: 40px;` en desktop y `min-height: 44px;` en viewport móvil (`max-width: 640px`), garantizando cumplimiento estricto del touch-target mínimo de 44px sin alterar el flujo visual compacto.
