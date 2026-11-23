@@ -888,6 +888,14 @@
     ? debounce(filtrarProgramacion_, 200)
     : filtrarProgramacion_;
   window.filtrarProgramacionDebounced_ = filtrarProgramacionDebounced_;
+  window.filtrarTabProgramacion_ = filtrarTabProgramacion_;
+  window.limpiarBusquedaProgramacion_ = limpiarBusquedaProgramacion_;
+  window.toggleDrawerFiltrosProgramacion_ = toggleDrawerFiltrosProgramacion_;
+  window.resetearTodosFiltrosProg_ = resetearTodosFiltrosProg_;
+  window.seleccionarZonaProgDrawer_ = seleccionarZonaProgDrawer_;
+  window.seleccionarTecnicoProgDrawer_ = seleccionarTecnicoProgDrawer_;
+  window.aplicarFiltrosDesdeDrawerProgramacion_ = aplicarFiltrosDesdeDrawerProgramacion_;
+  window.vistaProgramar = vistaProgramar;
 </script>
 
 <!-- ===== MÓDULO CONSOLIDADO: Views_Programacion_ModalMarkup.html ===== -->
@@ -1788,6 +1796,9 @@ async function abrirModalProgramar(ticketParam) {
             if (selectedTecIds.has(id)) {
               selectedTecIds.delete(id);
             } else {
+              if (personalReq === 1) {
+                selectedTecIds.clear();
+              }
               selectedTecIds.add(id);
             }
             renderizarOtrosTecnicos();
@@ -1804,8 +1815,12 @@ async function abrirModalProgramar(ticketParam) {
           if (selectedTecIds.has(id)) {
             selectedTecIds.delete(id);
           } else {
+            if (personalReq === 1) {
+              selectedTecIds.clear();
+            }
             selectedTecIds.add(id);
           }
+          renderizarOtrosTecnicos();
           actualizarDotacionYEstado();
         };
       }
@@ -1817,8 +1832,12 @@ async function abrirModalProgramar(ticketParam) {
           if (selectedTecIds.has(id)) {
             selectedTecIds.delete(id);
           } else {
+            if (personalReq === 1) {
+              selectedTecIds.clear();
+            }
             selectedTecIds.add(id);
           }
+          renderizarOtrosTecnicos();
           actualizarDotacionYEstado();
         };
       }
@@ -1928,7 +1947,8 @@ async function abrirModalProgramar(ticketParam) {
           // 1. Cierre optimista inmediato (< 10 ms)
           Swal.close();
 
-          const primerTec = otrosTecs.find(x => selectedTecIds.has(String(x.tecnico_id || x.id)));
+          const allTecs = (sugerido ? [sugerido] : []).concat(otrosTecs);
+          const primerTec = allTecs.find(x => selectedTecIds.has(String(x.tecnico_id || x.id)));
           const primerTecNom = primerTec ? (primerTec.nombre || primerTec.tecnico_nombre) : (sugerido ? sugerido.nombre : 'Cuadrilla');
 
           // 2. Mutación local optimista en memoria + TeleOpsStore
@@ -2463,4 +2483,10 @@ window.abrirModalProgramar = abrirModalProgramar;
       input.focus();
     }
   }
+  window.confirmarVisitaUI = confirmarVisitaUI;
+  window.registrarNovedadVisitaUI = registrarNovedadVisitaUI;
+  window.anularVisitaUI = anularVisitaUI;
+  window.alternarBitacoraDespacho_ = alternarBitacoraDespacho_;
+  window.filtrarBitacoraModal_ = filtrarBitacoraModal_;
+  window.limpiarSearchBitacora_ = limpiarSearchBitacora_;
 </script>

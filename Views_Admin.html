@@ -469,6 +469,15 @@
     cargarPaginaAdmin(1);
   }
 
+  function dispararFiltroEstructurado_() {
+    adminState.busqueda = typeof valorBusquedaAdmin_ === 'function' ? valorBusquedaAdmin_() : (adminState.busqueda || '');
+    adminState.pagina = 1;
+    if (typeof actualizarBadgesFiltrosAdmin_ === 'function') actualizarBadgesFiltrosAdmin_();
+    if (typeof pintarContadorLocalAdmin_ === 'function') pintarContadorLocalAdmin_(adminState.busqueda);
+    if (typeof cargarPaginaAdmin === 'function') cargarPaginaAdmin(1);
+  }
+  window.dispararFiltroEstructurado_ = dispararFiltroEstructurado_;
+
   function aplicarFiltrosDesdeDrawerAdmin_() {
     toggleDrawerFiltrosAdmin_(false);
     adminState.busqueda = valorBusquedaAdmin_();
@@ -1289,14 +1298,6 @@ window.restablecerFiltrosAdmin_ = restablecerFiltrosAdmin_;
 
     $('#btnCrearAdmin').onclick = () => abrirModalEntidad(entidad);
 
-    const dispararFiltroEstructurado_ = () => {
-      adminState.busqueda = valorBusquedaAdmin_();
-      adminState.pagina = 1;
-      actualizarBadgesFiltrosAdmin_();
-      pintarContadorLocalAdmin_(valorBusquedaAdmin_());
-      cargarPaginaAdmin(1);
-    };
-
     const selZona = $('#adminFiltroZona');
     if (selZona) {
       selZona.onchange = (e) => { adminState.zona = e.target.value; dispararFiltroEstructurado_(); };
@@ -1945,4 +1946,10 @@ window.vistaAdminSeccion = vistaAdminSeccion;
 
   window.invalidarCatalogosFrontend_ = invalidarCatalogosFrontend_;
   window.verificarCoordenadasModal_ = verificarCoordenadasModal_;
+  if (typeof abrirModalEntidad === 'function') window.abrirModalEntidad = abrirModalEntidad;
+  if (typeof bajaAdmin === 'function') window.bajaAdmin = bajaAdmin;
+  if (typeof activarAdmin === 'function') window.activarAdmin = activarAdmin;
+  if (typeof vistaTecnicosGlobal === 'function') window.vistaTecnicosGlobal = vistaTecnicosGlobal;
+  if (typeof editarTicketAdminUI === 'function') window.editarTicketAdminUI = editarTicketAdminUI;
+  if (typeof cancelarTicketAdminUI === 'function') window.cancelarTicketAdminUI = cancelarTicketAdminUI;
 </script>

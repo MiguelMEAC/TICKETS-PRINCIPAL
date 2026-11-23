@@ -9,6 +9,9 @@
        - Layout estándar responsive (Modales ágiles de despacho y cierre)
      ============================================================ */
   const FormKit = (function () {
+    const escapeHtml = (typeof window !== 'undefined' && typeof window.escapeHtml === 'function')
+      ? window.escapeHtml
+      : (str => (str == null ? '' : String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]))));
     const tipos = {};
 
     function registrarTipo(nombre, def) { tipos[nombre] = def; }

@@ -165,6 +165,20 @@
   }
   </script>
 
+  <!-- ESCAPE HTML UNIVERSAL INVIOLABLE (DISPONIBLE PARA TODOS LOS SCRIPTS) -->
+  <script>
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+    window.escapeHtml = escapeHtml;
+  </script>
+
   <!-- MODALES SWEETALERT2 -->
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 

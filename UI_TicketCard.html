@@ -359,7 +359,7 @@
     const estadoNormCard = String(t.estado || t.Estado || '').trim().toUpperCase().replace(/\s+/g, '_');
     const esRevisorSoporteCard = (estadoNormCard === 'REVISOR_SOPORTE' || t.ultimo_evento === 'RECHAZO_DOCUMENTAL' || t.ultimo_evento === 'RECHAZO_EVIDENCIAS');
     const btnSubsanarCardHtml = esRevisorSoporteCard ? `
-    <button type="button" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300 active:scale-95 text-amber-800 text-xs font-semibold shadow-2xs transition-all cursor-pointer" onclick="event.stopPropagation(); subsanarEvidenciasTicketUI('${esc(t.ticket_id)}', '${esc(t.evidencias_url || '')}')" title="Subsanar Evidencias y Reenviar a Auditoría">
+    <button type="button" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300 active:scale-95 text-amber-800 text-xs font-semibold shadow-2xs transition-all cursor-pointer" onclick="event.stopPropagation(); (window.subsanarEvidenciasTicketUI || subsanarEvidenciasTicketUI)('${esc(t.ticket_id)}', '${esc(t.evidencias_url || '')}')" title="Subsanar Evidencias y Reenviar a Auditoría">
       <span class="material-symbols-outlined text-[13px]">edit_note</span><span>Subsanar</span>
     </button>
   ` : '';
@@ -376,7 +376,7 @@
       footerAccionesHtml = `
       <div class="flex items-center gap-1">
         ${btnSubsanarCardHtml}
-        ${(esProgramado && !esCerrado && !estaConfirmada) ? `<button type="button" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 active:scale-95 text-emerald-800 text-xs font-semibold transition-all cursor-pointer shadow-2xs" onclick="confirmarVisitaUI('${esc(t.ticket_id)}')" title="Confirmar Visita"><span class="material-symbols-outlined text-[13px]">check</span></button>` : ''}
+        ${(esProgramado && !esCerrado && !estaConfirmada) ? `<button type="button" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 active:scale-95 text-emerald-800 text-xs font-semibold transition-all cursor-pointer shadow-2xs" onclick="event.stopPropagation(); (window.confirmarVisitaUI || confirmarVisitaUI)('${esc(t.ticket_id)}')" title="Confirmar Visita"><span class="material-symbols-outlined text-[13px]">check</span></button>` : ''}
         ${isAud ? `<button type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-purple-50 hover:bg-purple-100 border border-purple-200 active:scale-95 text-purple-700 text-xs font-semibold shadow-2xs transition-all cursor-pointer whitespace-nowrap" onclick="abrirSmartHub('${esc(t.ticket_id)}')"><span class="material-symbols-outlined text-[13px]">verified</span><span>En Auditoría →</span></button>` : (!esCerrado ? `<button type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-brand-600 hover:bg-brand-700 active:scale-95 text-white text-xs font-semibold shadow-xs transition-all cursor-pointer whitespace-nowrap" onclick="abrirModalProgramar('${esc(t.ticket_id)}')"><span>${btnTexto} →</span></button>` : `<button type="button" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 active:scale-95 text-slate-700 text-xs font-medium shadow-2xs transition-all cursor-pointer whitespace-nowrap" onclick="abrirSmartHub('${esc(t.ticket_id)}')"><span>Ver</span></button>`)}
       </div>`;
     } else if (contexto === 'auditoria') {

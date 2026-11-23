@@ -4,6 +4,9 @@
  * Views_Auditoria_Vista.html — Mesa de Auditoría de Calidad & Liquidación de Cuadrillas
  * Filtros interactivos, selección por lotes, exportación CSV y renderizado de tarjetas universales.
  */
+  var escapeHtml = (typeof window !== 'undefined' && typeof window.escapeHtml === 'function')
+    ? window.escapeHtml
+    : (s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'));
 
   var auditoriaTicketsCache_ = [];
   var auditoriaSeleccionados_ = new Set();
@@ -727,6 +730,10 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
  * Views_Auditoria_Acciones.html — Modales de aprobación con liquidación de baremos, rechazo y subsanación.
  * Módulo desacoplado de Views_Auditoria (SRP).
  */
+  var escapeHtml = (typeof window !== 'undefined' && typeof window.escapeHtml === 'function')
+    ? window.escapeHtml
+    : (s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'));
+
   function resolverPuntosOficialesAuditoria_(tObj) {
     if (!tObj) return 0;
     const tipoU = String(tObj.tipo_ticket || '').toUpperCase().trim();
@@ -752,7 +759,7 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
    * Modal de aprobación de auditoría con revisión exhaustiva y puntos fijos/certificados (SOLO LECTURA)
    */
   async function aprobarYCerrarUI(ticketId) {
-    let tObj = auditoriaTicketsCache_.find(x => String(x.ticket_id) === String(ticketId)) || {};
+    let tObj = (window.auditoriaTicketsCache_ || []).find(x => String(x.ticket_id) === String(ticketId)) || {};
     let hist = [];
 
     // Cargar detalle completo del ticket y su historial técnico
@@ -1001,7 +1008,7 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
    */
   async function rechazarTicketUI(ticketId) {
     const res = await Swal.fire({
-      width: Math.min(580, window.innerWidth * 0.95),
+      width: Math.min(580, (window.innerWidth || 600) * 0.95),
       customClass: {
         popup: 'teleops-workflow-modal',
         htmlContainer: 'teleops-workflow-html',
@@ -1118,9 +1125,9 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
 
     // Optimistic UI (~1ms): actualizar de inmediato en RAM y sincronizar en background
     const destEstado = res.value.tipoRechazo === 'DOCUMENTAL' ? 'REVISOR_SOPORTE' : 'PENDIENTE_REPROGRAMACION';
-    const prevListaRech = (auditoriaTicketsCache_ || []).slice();
-    auditoriaTicketsCache_ = prevListaRech.filter(x => String(x.ticket_id) !== String(ticketId));
-    window.auditoriaTicketsCache_ = auditoriaTicketsCache_;
+    const prevListaRech = (window.auditoriaTicketsCache_ || []).slice();
+    window.auditoriaTicketsCache_ = prevListaRech.filter(x => String(x.ticket_id) !== String(ticketId));
+    if (typeof auditoriaTicketsCache_ !== 'undefined') auditoriaTicketsCache_ = window.auditoriaTicketsCache_;
     if (typeof estado !== 'undefined' && estado && estado.resumen) {
       estado.resumen.auditar = Math.max(0, (estado.resumen.auditar || 1) - 1);
       estado.resumen.pendientes = (estado.resumen.pendientes || 0) + 1;
@@ -1140,8 +1147,8 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
           ticketId: ticketId,
           patch: { estado: destEstado },
           onRollback: () => {
-            auditoriaTicketsCache_ = prevListaRech;
             window.auditoriaTicketsCache_ = prevListaRech;
+            if (typeof auditoriaTicketsCache_ !== 'undefined') auditoriaTicketsCache_ = prevListaRech;
             renderizarWorkspaceAuditoria_();
           }
         })
