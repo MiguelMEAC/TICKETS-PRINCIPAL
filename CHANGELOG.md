@@ -4,6 +4,21 @@
 
 ---
 
+## [AUDITORÍA CONTINUA WAVE 21–23 M136–M140 - Nov 2026] - VERSIÓN 111 (@111): ADOPCIÓN SISTEMA DE DISEÑO GOOGLE STITCH, TOUCH-TARGETS ACCESIBLES EN MODALES Y DRAWERS, Y OPTIMIZACIÓN CSSOM
+- **Optimización de Accesibilidad y Touch-Targets Móvil (`CSS_Bundle.html`, `Views_Combustible.html`, `Views_Dashboard.html`, `Views_Programacion.html`, `Views_SmartHub.html`, `Views_Auditoria.html`):**
+  - **`CSS_Bundle.html`:** Enriquecido `.chip-filter-btn` con `min-height: 40px;` en desktop y `min-height: 44px;` en viewport móvil (`max-width: 640px`), garantizando cumplimiento estricto del touch-target mínimo de 44px sin alterar el flujo visual compacto.
+  - **`Views_Combustible.html`:** Modernizados los botones de cierre táctil en los 8 modales de control de flota (`modalKmInicialFlota`, `modalKmFinalFlota`, `modalTanqueadaFlota`, `modalNuevoVehiculoFlota`, `modalHistorialVehiculoFlota`, `modalEditarJornadaFlota`, `modalEditarTanqueadaFlota`) al estándar Stitch: `min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 rounded-lg hover:bg-slate-100 flex items-center justify-center`. Eliminados inline-styles (`max-height: 90vh` -> `max-h-[90vh]`) y sustituidos botones partidos en dos líneas con `whitespace-nowrap min-h-[36px]`.
+  - **`Views_Dashboard.html`:** Pulidos los botones de cierre en el visor de evidencias fotográficas (`#btnCerrarVisor`) y en el drawer de filtros (`#btnCerrarDrawer`) adoptando `min-h-[44px] min-w-[44px] sm:w-8 sm:h-8`. Sustituido selector de sombra no estándar por `shadow-xs border border-slate-200/80` y ampliado el botón de limpieza de búsqueda (`w-6 h-6`).
+  - **`Views_Programacion.html`:** Actualizados los botones de cierre en drawer de filtros (`#drawerFiltrosProgramacion`), modal de traza de despacho y modal de bitácora global a `min-h-[44px] min-w-[44px] sm:w-8 sm:h-8`. Ampliado botón de limpieza predictiva `#progClearSearch` (`w-6 h-6`).
+  - **`Views_SmartHub.html`:** Actualizado botón de cierre de la cabecera modal (`Swal.close()`) a `min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 rounded-lg` para manipulación ergonómica en pantallas táctiles.
+  - **`Views_Auditoria.html`:** Actualizado botón de cierre del drawer de filtros (`#drawerFiltrosAuditoria`) a `min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 rounded-lg`.
+- **Compuertas & Certificación Integral (`M136`–`M140`):**
+  - Compilador y Gatekeeper `m110_gatekeeper.mjs` verificado: `SYNTAX_CHECK ok=54 err=0`, `ALL_SCRIPTS_COMBINED_OK=true count=45`, `LINEAR_SCAN_COUNT=0`, `MISSING_CSSOM_*=0`, `OFFBRAND_HEX_COUNT=0`.
+  - Suite unitaria `m123_vm_suite.mjs`: **`48/48 PASS`**.
+  - Desplegada la versión **`@111`** a los 3 Deployment IDs de producción de Google Apps Script.
+
+---
+
 ## [AUDITORÍA CONTINUA WAVE 20 M131–M135 - Nov 2026] - VERSIÓN 108 (@108): SELECCIÓN Y APROBACIÓN MASIVA POR LOTE HABILITADA PARA JEFE_SOPORTE Y JEFE_NOC EN AUDITORÍA & CDP CERTIFICADO
 - **Extensión RBAC para Aprobación en Lote en Auditoría (`Views_Auditoria.html` L445, L478; `UI_TicketCard.html` L382–L385):**
   - Habilitados los controles de selección masiva (`#audCheckAll`, `#audSelectedBadge`, `#btnAudAprobarLote`) en la cabecera de la vista de Auditoría para los roles `JEFE_SOPORTE` y `JEFE_NOC` (anteriormente restringidos exclusivamente a `ADMIN`).
