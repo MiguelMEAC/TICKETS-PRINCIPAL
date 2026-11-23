@@ -1240,12 +1240,12 @@ window.vistaReportePuntos = vistaReportePuntos;
   };
 
 window.drilldownState_ = drilldownState_;
-window.abrirDrilldownTecnico_ = abrirDrilldownTecnico_;
+if (typeof abrirDrilldownTecnico_ === 'function') window.abrirDrilldownTecnico_ = abrirDrilldownTecnico_;
 window.formatearNombreMesAno_ = formatearNombreMesAno_;
 window.actualizarLabelPeriodoDrilldown_ = actualizarLabelPeriodoDrilldown_;
 window.renderizarSkeletonDrilldown_ = renderizarSkeletonDrilldown_;
 window.ejecutarFetchDrilldown_ = ejecutarFetchDrilldown_;
 window.renderizarDetalleDrilldown_ = renderizarDetalleDrilldown_;
 window.exportarDrilldownCSV_ = exportarDetalleDrilldownCSV_;
-window.cerrarModalDrilldown_ = cerrarModalDrilldown_;
+if (typeof cerrarModalDrilldown_ === 'function') window.cerrarModalDrilldown_ = cerrarModalDrilldown_;
 </script>

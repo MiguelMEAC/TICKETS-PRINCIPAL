@@ -177,6 +177,19 @@
         .replace(/'/g, '&#39;');
     }
     window.escapeHtml = escapeHtml;
+
+    // Diagnóstico Global Inviolable para captura de errores en consola y modales
+    window.addEventListener('unhandledrejection', function (ev) {
+      console.error('[UNHANDLED REJECTION]', ev.reason);
+      if (typeof Swal !== 'undefined' && Swal.fire && ev.reason) {
+        Swal.fire({
+          icon: 'error',
+          title: 'Error de Ejecución',
+          text: String(ev.reason && (ev.reason.message || ev.reason) || 'Error desconocido'),
+          confirmButtonColor: '#dc2626'
+        });
+      }
+    });
   </script>
 
   <!-- MODALES SWEETALERT2 -->

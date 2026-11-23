@@ -2119,13 +2119,13 @@
   window.aplicarTabFiltro_ = aplicarTabFiltro_;
   window.limpiarBusquedaDashboard_ = limpiarBusquedaDashboard_;
   window.toggleDrawerFiltrosDashboard_ = toggleDrawerFiltrosDashboard_;
-  window.poblarZonasDashboardDrawer_ = poblarZonasDashboardDrawer_;
+  if (typeof poblarZonasDashboardDrawer_ === 'function') window.poblarZonasDashboardDrawer_ = poblarZonasDashboardDrawer_;
   window.seleccionarZonaDrawer_ = seleccionarZonaDrawer_;
   window.seleccionarEstadoDrawer_ = seleccionarEstadoDrawer_;
   window.seleccionarPrioridadDrawer_ = seleccionarPrioridadDrawer_;
   window.seleccionarTipoDrawer_ = seleccionarTipoDrawer_;
   window.aplicarFiltrosDesdeDrawerDashboard_ = aplicarFiltrosDesdeDrawerDashboard_;
-  window.actualizarTotalDrawerDashboard_ = actualizarTotalDrawerDashboard_;
+  if (typeof actualizarTotalDrawerDashboard_ === 'function') window.actualizarTotalDrawerDashboard_ = actualizarTotalDrawerDashboard_;
   window.aplicarPresetFechaDashboard_ = aplicarPresetFechaDashboard_;
   window.cambiarFechaRangoDashboard_ = cambiarFechaRangoDashboard_;
   window.actualizarCardsKpiActivas_ = actualizarCardsKpiActivas_;

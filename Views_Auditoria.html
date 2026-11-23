@@ -19,6 +19,11 @@
   window.auditoriaTicketActivoId_ = auditoriaTicketActivoId_;
   window.auditoriaModoVista_ = auditoriaModoVista_;
 
+  // Exportación temprana a window para resolución inmediata de eventos onclick
+  window.aprobarYCerrarUI = aprobarYCerrarUI;
+  window.rechazarTicketUI = rechazarTicketUI;
+  window.marcarComoAtendidoUI = marcarComoAtendidoUI;
+
   /**
    * Cambiar modo de vista: Split Master-Detail (60:40) / Tarjetas / Tabla
    */
@@ -722,17 +727,8 @@ window.cambiarModoVistaAuditoria_ = cambiarModoVistaAuditoria_;
 window.insertarNotaRapidaAuditoria_ = insertarNotaRapidaAuditoria_;
 window.vistaAuditoria = vistaAuditoria;
 window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
-</script>
 
-<!-- ===== MÓDULO CONSOLIDADO: Views_Auditoria_Acciones.html ===== -->
-<script>
-/**
- * Views_Auditoria_Acciones.html — Modales de aprobación con liquidación de baremos, rechazo y subsanación.
- * Módulo desacoplado de Views_Auditoria (SRP).
- */
-  var escapeHtml = (typeof window !== 'undefined' && typeof window.escapeHtml === 'function')
-    ? window.escapeHtml
-    : (s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'));
+// ===== ACCIONES DE AUDITORÍA, RECHAZO Y ATENCIÓN (Views_Auditoria_Acciones) =====
 
   function resolverPuntosOficialesAuditoria_(tObj) {
     if (!tObj) return 0;
@@ -759,20 +755,25 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
    * Modal de aprobación de auditoría con revisión exhaustiva y puntos fijos/certificados (SOLO LECTURA)
    */
   async function aprobarYCerrarUI(ticketId) {
-    let tObj = (window.auditoriaTicketsCache_ || []).find(x => String(x.ticket_id) === String(ticketId)) || {};
-    let hist = [];
-
-    // Cargar detalle completo del ticket y su historial técnico
     try {
-      carga(true, 'Cargando datos de atención...');
-      const d = await api('detalleTicket', ticketId);
-      if (d && d.ticket) tObj = Object.assign({}, tObj, d.ticket);
-      hist = (d && d.historial) || [];
-    } catch (e) {
-      console.warn('Detalle en caché usado para auditoría:', e);
-    } finally {
-      carga(false);
-    }
+      const fnCarga = window.carga || (typeof carga === 'function' ? carga : () => {});
+      const fnApi = window.api || (typeof api === 'function' ? api : null);
+      let tObj = (window.auditoriaTicketsCache_ || []).find(x => String(x.ticket_id) === String(ticketId)) || {};
+      let hist = [];
+
+      // Cargar detalle completo del ticket y su historial técnico
+      try {
+        fnCarga(true, 'Cargando datos de atención...');
+        if (fnApi) {
+          const d = await fnApi('detalleTicket', ticketId);
+          if (d && d.ticket) tObj = Object.assign({}, tObj, d.ticket);
+          hist = (d && d.historial) || [];
+        }
+      } catch (e) {
+        console.warn('Detalle en caché usado para auditoría:', e);
+      } finally {
+        fnCarga(false);
+      }
 
     // Extraer datos del evento de atención (AUDITORIA_SOLICITADA o último evento)
     const evAud = hist.slice().reverse().find(h => h.evento === 'AUDITORIA_SOLICITADA') || hist[hist.length - 1] || {};
@@ -998,8 +999,14 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
       if (typeof mostrarToast_ === 'function') mostrarToast_(`Cierre definitivo de ${ticketId} guardado en Google Sheets`);
     }).catch(e => {
       Swal.fire('Error al sincronizar cierre', e.message, 'error');
-      vistaAuditoria();
+      if (typeof vistaAuditoria === 'function') vistaAuditoria();
     });
+    } catch (err) {
+      console.error('[aprobarYCerrarUI ERROR]', err);
+      if (typeof Swal !== 'undefined' && Swal.fire) {
+        Swal.fire('Error al Aprobar Ticket', String(err && (err.message || err.stack) || err), 'error');
+      }
+    }
   }
   window.aprobarYCerrarUI = aprobarYCerrarUI;
 
@@ -1007,7 +1014,8 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
    * Modal de rechazo de auditoría: solicita motivo obligatorio y evidencia, devolviendo el ticket a Programación
    */
   async function rechazarTicketUI(ticketId) {
-    const res = await Swal.fire({
+    try {
+      const res = await Swal.fire({
       width: Math.min(580, (window.innerWidth || 600) * 0.95),
       customClass: {
         popup: 'teleops-workflow-modal',
@@ -1158,8 +1166,14 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
       if (typeof mostrarToast_ === 'function') mostrarToast_(`Rechazo de ${ticketId} confirmado en bitácora`);
     }).catch(e => {
       Swal.fire('Error al sincronizar rechazo', e.message, 'error');
-      vistaAuditoria();
+      if (typeof vistaAuditoria === 'function') vistaAuditoria();
     });
+    } catch (err) {
+      console.error('[rechazarTicketUI ERROR]', err);
+      if (typeof Swal !== 'undefined' && Swal.fire) {
+        Swal.fire('Error al Rechazar Ticket', String(err && (err.message || err.stack) || err), 'error');
+      }
+    }
   }
   window.rechazarTicketUI = rechazarTicketUI;
 
@@ -1167,40 +1181,57 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
    * Flujo técnico para marcar visita atendida y enviar ticket a auditoría con fecha/hora real
    */
   async function marcarComoAtendidoUI(ticketId) {
-    if (typeof construirEsquemaAtendido !== 'function') {
-      Swal.fire('Error', 'El formulario de atención no está disponible.', 'error');
-      return;
-    }
-    const esquema = construirEsquemaAtendido();
-    esquema.onGuardar = async function (values) {
-      carga(true, 'Registrando atención...');
-      try {
-        if (typeof estaOffline_ === 'function' && estaOffline_()) {
-          throw new TypeError('Failed to fetch (offline)');
-        }
-        return await api('marcarComoAuditar', ticketId, values);
-      } catch (errApi) {
-        if (typeof encolarAccionOffline_ === 'function' && (typeof estaOffline_ === 'function' && estaOffline_() || errApi.message.includes('fetch') || errApi.message.includes('offline') || errApi.message.includes('Network'))) {
-          encolarAccionOffline_('marcarComoAuditar', { ticketId: ticketId, values: values });
-          if (typeof marcarTicketLocalAtendido_ === 'function') {
-            marcarTicketLocalAtendido_(ticketId, 'Auditar');
-          }
-          return { ok: true, offline: true, mensaje: 'Guardado localmente sin conexión' };
-        }
-        throw errApi;
-      } finally {
-        carga(false);
+    try {
+      const fnEsquema = window.construirEsquemaAtendido || (typeof construirEsquemaAtendido === 'function' ? construirEsquemaAtendido : null);
+      if (!fnEsquema) {
+        Swal.fire('Error', 'El formulario de atención no está disponible.', 'error');
+        return;
       }
-    };
-    const r = await FormKit.abrir(esquema, {});
-    if (r.cancelado) return;
-    if (r.resultado && r.resultado.offline) {
-      await Swal.fire('Guardado en Dispositivo (Offline)', 'La orden ' + ticketId + ' fue guardada localmente sin conexión. Se sincronizará automáticamente cuando recuperes cobertura de red.', 'info');
-    } else {
-      await Swal.fire('Ticket atendido', 'El ticket ' + ticketId + ' fue enviado a auditoría con sus datos de atención.', 'success');
-    }
-    if (typeof navegar === 'function') {
-      navegar(estado.vista);
+      const esquema = fnEsquema();
+      esquema.onGuardar = async function (values) {
+        const fnCarga = window.carga || (typeof carga === 'function' ? carga : () => {});
+        const fnApi = window.api || (typeof api === 'function' ? api : null);
+        fnCarga(true, 'Registrando atención...');
+        try {
+          if (typeof estaOffline_ === 'function' && estaOffline_()) {
+            throw new TypeError('Failed to fetch (offline)');
+          }
+          if (!fnApi) throw new Error('API no disponible para enviar orden a auditoría');
+          return await fnApi('marcarComoAuditar', ticketId, values);
+        } catch (errApi) {
+          if (typeof encolarAccionOffline_ === 'function' && ((typeof estaOffline_ === 'function' && estaOffline_()) || (errApi && errApi.message && (errApi.message.includes('fetch') || errApi.message.includes('offline') || errApi.message.includes('Network'))))) {
+            encolarAccionOffline_('marcarComoAuditar', { ticketId: ticketId, values: values });
+            if (typeof marcarTicketLocalAtendido_ === 'function') {
+              marcarTicketLocalAtendido_(ticketId, 'Auditar');
+            }
+            return { ok: true, offline: true, mensaje: 'Guardado localmente sin conexión' };
+          }
+          throw errApi;
+        } finally {
+          fnCarga(false);
+        }
+      };
+      const fk = window.FormKit || (typeof FormKit !== 'undefined' ? FormKit : null);
+      if (!fk || typeof fk.abrir !== 'function') {
+        throw new Error('El motor de modales FormKit no está disponible.');
+      }
+      const r = await fk.abrir(esquema, {});
+      if (r.cancelado) return;
+      if (r.resultado && r.resultado.offline) {
+        await Swal.fire('Guardado en Dispositivo (Offline)', 'La orden ' + ticketId + ' fue guardada localmente sin conexión. Se sincronizará automáticamente cuando recuperes cobertura de red.', 'info');
+      } else {
+        await Swal.fire('Ticket atendido', 'El ticket ' + ticketId + ' fue enviado a auditoría con sus datos de atención.', 'success');
+      }
+      const fnNav = window.navegar || (typeof navegar === 'function' ? navegar : null);
+      if (fnNav) {
+        const est = window.estado || (typeof estado !== 'undefined' ? estado : null);
+        fnNav(est && est.vista ? est.vista : 'smarthub');
+      }
+    } catch (err) {
+      console.error('[marcarComoAtendidoUI ERROR]', err);
+      if (typeof Swal !== 'undefined' && Swal.fire) {
+        Swal.fire('Error al Atender Ticket', String(err && (err.message || err.stack) || err), 'error');
+      }
     }
   }
   window.marcarComoAtendidoUI = marcarComoAtendidoUI;

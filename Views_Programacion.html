@@ -2485,7 +2485,7 @@ window.abrirModalProgramar = abrirModalProgramar;
   }
   window.confirmarVisitaUI = confirmarVisitaUI;
   window.registrarNovedadVisitaUI = registrarNovedadVisitaUI;
-  window.anularVisitaUI = anularVisitaUI;
+  if (typeof anularVisitaUI === 'function') window.anularVisitaUI = anularVisitaUI;
   window.alternarBitacoraDespacho_ = alternarBitacoraDespacho_;
   window.filtrarBitacoraModal_ = filtrarBitacoraModal_;
   window.limpiarSearchBitacora_ = limpiarSearchBitacora_;
