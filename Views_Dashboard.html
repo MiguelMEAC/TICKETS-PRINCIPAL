@@ -199,7 +199,7 @@
             actualizarEstadoVisualFiltrosDashboard_();
             return;
           }
-        } catch (_) {}
+        } catch (_) { }
       }
       if (!silencioso) carga(true, 'Filtrando tickets...');
       try {
@@ -397,8 +397,8 @@
     }
   }
 
-window.vistaConsultar = vistaConsultar;
-window.vistaInicio = vistaInicio;
+  window.vistaConsultar = vistaConsultar;
+  window.vistaInicio = vistaInicio;
 
   /* ============================================================
      RENDERIZADOR DE TARJETAS Y OPERACIONES EN LOTE (Absorbido de Views_Dashboard_Tabla)
@@ -737,7 +737,7 @@ window.vistaInicio = vistaInicio;
           localStorage.removeItem(k);
         }
       });
-    } catch (_) {}
+    } catch (_) { }
     if (typeof estado !== 'undefined' && estado) {
       estado.resumen = { total: 0, programados: 0, pendientes: 0, cerrados: 0 };
     }
@@ -788,25 +788,25 @@ window.vistaInicio = vistaInicio;
 
 <!-- ===== MÓDULO CONSOLIDADO: Views_Dashboard_Markup.html ===== -->
 <script>
-/**
- * Views_Dashboard_Markup.html — Plantilla HTML principal (Header, KPIs Bento, Toolbar, Tabla y Kanban containers).
- * Módulo desacoplado de Views_Dashboard (SRP).
- */
-function renderizarDashboardShellHtml_(p) {
-  const { r, botonCrearHtml, esAdmin } = p;
-  const res = r || {};
-  const totalNum = Number(res.total || 0);
-  const progNum = Number(res.programados || 0);
-  const porAsig = res.por_asignar !== undefined ? Number(res.por_asignar || 0) : (Number(res.creados || 0) + Number(res.pendientes || 0));
-  const cerrNum = Number(res.cerrados || 0);
-  const activasNum = res.activas !== undefined ? Number(res.activas || 0) : Math.max(0, totalNum - cerrNum - Number(res.cancelados || 0));
-  const hoyNum = Number(res.hoy || 0);
-  const critNum = Number(res.criticos || 0);
-  const audNum = Number(res.auditar || 0);
-  const cobPct = res.cobertura_ruta !== undefined ? Number(res.cobertura_ruta || 0) : (activasNum > 0 ? Math.round((progNum / activasNum) * 100) : 0);
-  const tasaCierre = res.tasa_cierre !== undefined ? Number(res.tasa_cierre || 0) : (totalNum > 0 ? Math.round((cerrNum / totalNum) * 100) : 0);
-  const esAdminReal = !!(esAdmin && typeof estado !== 'undefined' && estado.sesion && estado.sesion.usuario && (estado.sesion.usuario.esAdminReal || estado.sesion.usuario.rolReal === 'ADMIN' || estado.sesion.usuario.rol === 'ADMIN'));
-  return `      <div class="flex flex-col w-full pb-8 text-on-surface">
+  /**
+   * Views_Dashboard_Markup.html — Plantilla HTML principal (Header, KPIs Bento, Toolbar, Tabla y Kanban containers).
+   * Módulo desacoplado de Views_Dashboard (SRP).
+   */
+  function renderizarDashboardShellHtml_(p) {
+    const { r, botonCrearHtml, esAdmin } = p;
+    const res = r || {};
+    const totalNum = Number(res.total || 0);
+    const progNum = Number(res.programados || 0);
+    const porAsig = res.por_asignar !== undefined ? Number(res.por_asignar || 0) : (Number(res.creados || 0) + Number(res.pendientes || 0));
+    const cerrNum = Number(res.cerrados || 0);
+    const activasNum = res.activas !== undefined ? Number(res.activas || 0) : Math.max(0, totalNum - cerrNum - Number(res.cancelados || 0));
+    const hoyNum = Number(res.hoy || 0);
+    const critNum = Number(res.criticos || 0);
+    const audNum = Number(res.auditar || 0);
+    const cobPct = res.cobertura_ruta !== undefined ? Number(res.cobertura_ruta || 0) : (activasNum > 0 ? Math.round((progNum / activasNum) * 100) : 0);
+    const tasaCierre = res.tasa_cierre !== undefined ? Number(res.tasa_cierre || 0) : (totalNum > 0 ? Math.round((cerrNum / totalNum) * 100) : 0);
+    const esAdminReal = !!(esAdmin && typeof estado !== 'undefined' && estado.sesion && estado.sesion.usuario && (estado.sesion.usuario.esAdminReal || estado.sesion.usuario.rolReal === 'ADMIN' || estado.sesion.usuario.rol === 'ADMIN'));
+    return `      <div class="flex flex-col w-full pb-8 text-on-surface">
         
         <!-- 1. ENCABEZADO Y CONTROLES SUPERIORES (STITCH PRO) -->
         <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-1 mb-3">
@@ -1110,8 +1110,8 @@ function renderizarDashboardShellHtml_(p) {
           <div class="p-3 bg-white rounded-xl border border-slate-200/80 flex justify-between items-center flex-wrap gap-2 text-[12px]" id="ticketsCardsPagination"></div>
         </div>
 `;
-}
-window.renderizarDashboardShellHtml_ = renderizarDashboardShellHtml_;
+  }
+  window.renderizarDashboardShellHtml_ = renderizarDashboardShellHtml_;
 
   // --- Popover rápido SLA, modal de diagnóstico y visor de evidencias fotográficas ---
   function mostrarPopoverFlotanteTicket_(ev, ticketId) {
@@ -1261,9 +1261,9 @@ window.renderizarDashboardShellHtml_ = renderizarDashboardShellHtml_;
   function ejecutarRetornoVisorEvidencias_(dest) {
     if (!dest) return;
     if (dest.tipo === 'smarthub' && typeof abrirSmartHub === 'function') {
-      setTimeout(function(){ abrirSmartHub(dest.id); }, 120);
+      setTimeout(function () { abrirSmartHub(dest.id); }, 120);
     } else if (dest.tipo === 'certificar' && typeof aprobarYCerrarUI === 'function') {
-      setTimeout(function(){ aprobarYCerrarUI(dest.id); }, 120);
+      setTimeout(function () { aprobarYCerrarUI(dest.id); }, 120);
     }
   }
 
@@ -1466,16 +1466,16 @@ window.renderizarDashboardShellHtml_ = renderizarDashboardShellHtml_;
 
 <!-- ===== MÓDULO CONSOLIDADO: Views_Dashboard_Filtros.html ===== -->
 <script>
-/**
- * Views_Dashboard_Filtros.html — Motor de filtrado reactivo en RAM a 0ms, ordenamiento, tabs y switch de vista.
- * Módulo desacoplado de Views_Dashboard (SRP).
- */
+  /**
+   * Views_Dashboard_Filtros.html — Motor de filtrado reactivo en RAM a 0ms, ordenamiento, tabs y switch de vista.
+   * Módulo desacoplado de Views_Dashboard (SRP).
+   */
   /**
    * MODO DE VISTA UNIFICADO (TARJETAS)
    */
   function cambiarModoVistaTickets_(modo) {
     dashboardTicketsState.vistaModo = 'tarjetas';
-    try { localStorage.setItem('teleops_dashboard_view_mode', 'tarjetas'); } catch (_) {}
+    try { localStorage.setItem('teleops_dashboard_view_mode', 'tarjetas'); } catch (_) { }
     const esAdmin = !!(estado.sesion && estado.sesion.permisos && estado.sesion.permisos.admin);
     renderizarVistaTickets_(esAdmin);
   }
@@ -1605,7 +1605,7 @@ window.renderizarDashboardShellHtml_ = renderizarDashboardShellHtml_;
   function cambiarOrdenDashboard_(criterio) {
     dashboardTicketsState.orden = criterio;
     if (!dashboardTicketsState.ticketsActuales || !dashboardTicketsState.ticketsActuales.length) return;
-    
+
     const arr = [...dashboardTicketsState.ticketsActuales];
     if (criterio === 'recientes') {
       arr.sort((a, b) => String(b.ticket_id || '').localeCompare(String(a.ticket_id || '')));
@@ -2120,10 +2120,10 @@ window.renderizarDashboardShellHtml_ = renderizarDashboardShellHtml_;
 
 <!-- ===== MÓDULO CONSOLIDADO: Views_Dashboard_Sparklines.html ===== -->
 <script>
-/**
- * Views_Dashboard_Sparklines.html — Motor SVG de Sparklines y Tooltips Reactivos para KPIs de Mesa de Tickets.
- * Desacoplado de Views_Dashboard_Filtros.html para respetar la regla <800 líneas por archivo (AGENTS.md).
- */
+  /**
+   * Views_Dashboard_Sparklines.html — Motor SVG de Sparklines y Tooltips Reactivos para KPIs de Mesa de Tickets.
+   * Desacoplado de Views_Dashboard_Filtros.html para respetar la regla <800 líneas por archivo (AGENTS.md).
+   */
 
   function calcularSerie7DiasKpi_(tipoKpi, r) {
     const hoy = new Date();

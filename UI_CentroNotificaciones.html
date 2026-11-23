@@ -1,23 +1,32 @@
 <!-- MODAL / POPOVER FLOTANTE: CENTRO DE NOTIFICACIONES IN-APP -->
-<div id="backdropCentroNotificaciones" class="fixed inset-0 z-[99980] hidden" onclick="cerrarCentroNotificaciones_()"></div>
-<div id="panelCentroNotificaciones" class="fixed top-16 right-2 sm:right-6 z-[99990] w-[420px] max-w-[95vw] bg-white rounded-2xl shadow-2xl border border-slate-200/90 overflow-hidden hidden transition-all duration-150">
+<div id="backdropCentroNotificaciones" class="fixed inset-0 z-[99980] hidden" onclick="cerrarCentroNotificaciones_()">
+</div>
+<div id="panelCentroNotificaciones"
+  class="fixed top-16 right-2 sm:right-6 z-[99990] w-[420px] max-w-[95vw] bg-white rounded-2xl shadow-2xl border border-slate-200/90 overflow-hidden hidden transition-all duration-150">
   <!-- Cabecera -->
   <div class="px-4 py-3 bg-slate-900 text-white flex items-center justify-between gap-2">
     <div class="flex items-center gap-2 min-w-0">
       <span class="material-symbols-outlined text-[20px] text-orange-400">notifications_active</span>
       <div class="min-w-0">
-        <h3 class="font-bold text-xs sm:text-sm leading-tight truncate" title="Centro de Notificaciones">Notificaciones</h3>
+        <h3 class="font-bold text-xs sm:text-sm leading-tight truncate" title="Centro de Notificaciones">Notificaciones
+        </h3>
         <p id="subtituloCentroNotif" class="text-[10px] text-slate-300 font-mono truncate">Alertas operativas</p>
       </div>
     </div>
     <div class="flex items-center gap-1.5 shrink-0">
-      <button type="button" onclick="marcarTodasNotificacionesLeidas_()" class="px-2 py-1 rounded-lg text-[10.5px] font-semibold bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 transition-colors cursor-pointer inline-flex items-center gap-1" title="Marcar todas como leídas">
+      <button type="button" onclick="marcarTodasNotificacionesLeidas_()"
+        class="px-2 py-1 rounded-lg text-[10.5px] font-semibold bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 transition-colors cursor-pointer inline-flex items-center gap-1"
+        title="Marcar todas como leídas">
         <span class="material-symbols-outlined text-[13px]">done_all</span><span>Marcar leídas</span>
       </button>
-      <button type="button" onclick="refrescarNotificacionesInApp_(true)" class="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:p-1 flex items-center justify-center rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer" title="Actualizar notificaciones">
+      <button type="button" onclick="refrescarNotificacionesInApp_(true)"
+        class="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:p-1 flex items-center justify-center rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+        title="Actualizar notificaciones">
         <span class="material-symbols-outlined text-[16px]">refresh</span>
       </button>
-      <button type="button" onclick="cerrarCentroNotificaciones_()" class="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:p-1 flex items-center justify-center rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer" title="Cerrar">
+      <button type="button" onclick="cerrarCentroNotificaciones_()"
+        class="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:p-1 flex items-center justify-center rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+        title="Cerrar">
         <span class="material-symbols-outlined text-[16px]">close</span>
       </button>
     </div>
@@ -26,14 +35,18 @@
   <!-- Pestañas de filtro -->
   <div class="px-3 py-2 bg-slate-50 border-b border-slate-200/80 flex items-center justify-between gap-1">
     <div class="flex items-center gap-1">
-      <button type="button" id="tabNotifTodas" onclick="filtrarTabNotificaciones_('todas')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white text-slate-800 shadow-2xs border border-slate-200/90 cursor-pointer">
+      <button type="button" id="tabNotifTodas" onclick="filtrarTabNotificaciones_('todas')"
+        class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white text-slate-800 shadow-2xs border border-slate-200/90 cursor-pointer">
         Todas <span id="countNotifTodas" class="ml-0.5 font-mono text-[10px] text-slate-500">0</span>
       </button>
-      <button type="button" id="tabNotifNoLeidas" onclick="filtrarTabNotificaciones_('noleidas')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 hover:bg-white/60 cursor-pointer">
+      <button type="button" id="tabNotifNoLeidas" onclick="filtrarTabNotificaciones_('noleidas')"
+        class="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 hover:bg-white/60 cursor-pointer">
         No leídas <span id="countNotifNoLeidas" class="ml-0.5 font-mono text-[10px] text-orange-600 font-bold">0</span>
       </button>
-      <button type="button" id="tabNotifCriticas" onclick="filtrarTabNotificaciones_('criticas')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 hover:bg-white/60 cursor-pointer inline-flex items-center gap-1">
-        <span class="material-symbols-outlined text-[13px] text-rose-500">warning</span><span>Críticas</span><span id="countNotifCriticas" class="ml-0.5 font-mono text-[10px] text-rose-600 font-bold">0</span>
+      <button type="button" id="tabNotifCriticas" onclick="filtrarTabNotificaciones_('criticas')"
+        class="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 hover:bg-white/60 cursor-pointer inline-flex items-center gap-1">
+        <span class="material-symbols-outlined text-[13px] text-rose-500">warning</span><span>Críticas</span><span
+          id="countNotifCriticas" class="ml-0.5 font-mono text-[10px] text-rose-600 font-bold">0</span>
       </button>
     </div>
     <span class="text-[10px] font-mono text-slate-400">In-App V8</span>
@@ -46,357 +59,357 @@
 </div>
 
 <script>
-(function() {
-  var _notifsCache_ = [];
-  var _notifTabActual_ = 'todas';
+  (function () {
+    var _notifsCache_ = [];
+    var _notifTabActual_ = 'todas';
 
-  // Reproducción de sonido tipo Chime mediante Web Audio API (cero dependencias externas, 100% offline)
-  function reproducirChimeNotificacion_() {
-    try {
-      var AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return;
-      var ctx = new AudioCtx();
-      var now = ctx.currentTime;
+    // Reproducción de sonido tipo Chime mediante Web Audio API (cero dependencias externas, 100% offline)
+    function reproducirChimeNotificacion_() {
+      try {
+        var AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        var ctx = new AudioCtx();
+        var now = ctx.currentTime;
 
-      var osc1 = ctx.createOscillator();
-      var gain1 = ctx.createGain();
-      osc1.type = 'sine';
-      osc1.frequency.setValueAtTime(587.33, now); // D5
-      gain1.gain.setValueAtTime(0.12, now);
-      gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
-      osc1.connect(gain1);
-      gain1.connect(ctx.destination);
-      osc1.start(now);
-      osc1.stop(now + 0.35);
+        var osc1 = ctx.createOscillator();
+        var gain1 = ctx.createGain();
+        osc1.type = 'sine';
+        osc1.frequency.setValueAtTime(587.33, now); // D5
+        gain1.gain.setValueAtTime(0.12, now);
+        gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+        osc1.connect(gain1);
+        gain1.connect(ctx.destination);
+        osc1.start(now);
+        osc1.stop(now + 0.35);
 
-      var osc2 = ctx.createOscillator();
-      var gain2 = ctx.createGain();
-      osc2.type = 'sine';
-      osc2.frequency.setValueAtTime(880, now + 0.12); // A5
-      gain2.gain.setValueAtTime(0.15, now + 0.12);
-      gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
-      osc2.connect(gain2);
-      gain2.connect(ctx.destination);
-      osc2.start(now + 0.12);
-      osc2.stop(now + 0.55);
-    } catch (_) {}
-  }
-
-  // Solicitar permiso de Notificaciones Web Push del Navegador
-  function solicitarPermisoWebPush_() {
-    if (!('Notification' in window)) return;
-    if (Notification.permission === 'default') {
-      Notification.requestPermission().then(function(perm) {
-        if (perm === 'granted') {
-          reproducirChimeNotificacion_();
-          if (typeof mostrarToast_ === 'function') mostrarToast_('Notificaciones Web Push activadas correctamente');
-        }
-      });
+        var osc2 = ctx.createOscillator();
+        var gain2 = ctx.createGain();
+        osc2.type = 'sine';
+        osc2.frequency.setValueAtTime(880, now + 0.12); // A5
+        gain2.gain.setValueAtTime(0.15, now + 0.12);
+        gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+        osc2.connect(gain2);
+        gain2.connect(ctx.destination);
+        osc2.start(now + 0.12);
+        osc2.stop(now + 0.55);
+      } catch (_) { }
     }
-  }
 
-  // Disparar Notificación Nativa del Sistema Operativo / Móvil
-  function emitirNotificacionWebPush_(titulo, cuerpo, opts) {
-    opts = opts || {};
-    reproducirChimeNotificacion_();
-    if (!('Notification' in window) || Notification.permission !== 'granted') return;
-    try {
-      var n = new Notification(titulo || 'TeleOps Tickets', {
-        body: cuerpo || '',
-        icon: 'https://raw.githubusercontent.com/google/material-design-icons/master/png/action/assignment/materialicons/48dp/2x/baseline_assignment_black_48dp.png',
-        tag: opts.tag || ('notif_' + Date.now()),
-        requireInteraction: !!opts.urgente
-      });
-      n.onclick = function() {
-        window.focus();
-        if (opts.ticketId && typeof window.abrirSmartHub === 'function') {
-          window.abrirSmartHub(opts.ticketId);
+    // Solicitar permiso de Notificaciones Web Push del Navegador
+    function solicitarPermisoWebPush_() {
+      if (!('Notification' in window)) return;
+      if (Notification.permission === 'default') {
+        Notification.requestPermission().then(function (perm) {
+          if (perm === 'granted') {
+            reproducirChimeNotificacion_();
+            if (typeof mostrarToast_ === 'function') mostrarToast_('Notificaciones Web Push activadas correctamente');
+          }
+        });
+      }
+    }
+
+    // Disparar Notificación Nativa del Sistema Operativo / Móvil
+    function emitirNotificacionWebPush_(titulo, cuerpo, opts) {
+      opts = opts || {};
+      reproducirChimeNotificacion_();
+      if (!('Notification' in window) || Notification.permission !== 'granted') return;
+      try {
+        var n = new Notification(titulo || 'TeleOps Tickets', {
+          body: cuerpo || '',
+          icon: 'https://raw.githubusercontent.com/google/material-design-icons/master/png/action/assignment/materialicons/48dp/2x/baseline_assignment_black_48dp.png',
+          tag: opts.tag || ('notif_' + Date.now()),
+          requireInteraction: !!opts.urgente
+        });
+        n.onclick = function () {
+          window.focus();
+          if (opts.ticketId && typeof window.abrirSmartHub === 'function') {
+            window.abrirSmartHub(opts.ticketId);
+          }
+          n.close();
+        };
+      } catch (_) { }
+    }
+
+    function claveStorageLeidas_() {
+      var em = (typeof estado !== 'undefined' && estado.sesion && estado.sesion.usuario && estado.sesion.usuario.email) || 'anon';
+      return 'teleops_notifs_leidas_' + String(em).toLowerCase().trim();
+    }
+
+    function obtenerSetLeidas_() {
+      try {
+        var raw = localStorage.getItem(claveStorageLeidas_());
+        var arr = raw ? JSON.parse(raw) : [];
+        return new Set(Array.isArray(arr) ? arr : []);
+      } catch (_) {
+        return new Set();
+      }
+    }
+
+    function guardarSetLeidas_(setObj) {
+      try {
+        localStorage.setItem(claveStorageLeidas_(), JSON.stringify(Array.from(setObj).slice(-200)));
+      } catch (_) { }
+    }
+
+    function escNotif_(s) {
+      if (s === null || s === undefined) return '';
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function formatearTiempoRelativo_(strFecha) {
+      if (!strFecha) return '';
+      try {
+        var f = new Date(strFecha);
+        if (isNaN(f.getTime())) {
+          var partes = String(strFecha).split(/[\s-:]/);
+          if (partes.length >= 3) {
+            f = new Date(partes[0], partes[1] - 1, partes[2], partes[3] || 0, partes[4] || 0);
+          }
         }
-        n.close();
+        if (isNaN(f.getTime())) return String(strFecha);
+        var ahora = new Date();
+        var diffMs = ahora - f;
+        var diffMin = Math.floor(diffMs / 60000);
+        var diffH = Math.floor(diffMs / 3600000);
+        var diffDias = Math.floor(diffMs / 86400000);
+
+        if (diffMin < 2) return 'Justo ahora';
+        if (diffMin < 60) return 'Hace ' + diffMin + ' min';
+        if (diffH < 24 && ahora.getDate() === f.getDate()) return 'Hace ' + diffH + ' h';
+        if (diffDias === 1 || (diffDias === 0 && ahora.getDate() !== f.getDate())) return 'Ayer';
+        if (diffDias < 7) return 'Hace ' + diffDias + ' d';
+        var meses = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+        return f.getDate() + ' ' + meses[f.getMonth()];
+      } catch (_) {
+        return String(strFecha);
+      }
+    }
+
+    function actualizarBadgeHeader_() {
+      var badge = document.getElementById('badgeNotificacionesCount');
+      var leidas = obtenerSetLeidas_();
+      var noLeidas = _notifsCache_.filter(function (n) { return !leidas.has(n.id); }).length;
+      var criticas = _notifsCache_.filter(function (n) { return !!n.critica; }).length;
+
+      if (badge) {
+        if (noLeidas > 0) {
+          badge.textContent = noLeidas > 99 ? '99+' : String(noLeidas);
+          badge.classList.remove('hidden');
+        } else {
+          badge.textContent = '0';
+          badge.classList.add('hidden');
+        }
+      }
+
+      var cTodas = document.getElementById('countNotifTodas');
+      var cNoLeidas = document.getElementById('countNotifNoLeidas');
+      var cCriticas = document.getElementById('countNotifCriticas');
+      if (cTodas) cTodas.textContent = _notifsCache_.length;
+      if (cNoLeidas) cNoLeidas.textContent = noLeidas;
+      if (cCriticas) cCriticas.textContent = criticas;
+    }
+
+    function renderizarListaNotificaciones_() {
+      var cont = document.getElementById('listaCentroNotificaciones');
+      if (!cont) return;
+
+      var leidas = obtenerSetLeidas_();
+      actualizarBadgeHeader_();
+
+      var filtradas = _notifsCache_.filter(function (n) {
+        if (_notifTabActual_ === 'noleidas') return !leidas.has(n.id);
+        if (_notifTabActual_ === 'criticas') return !!n.critica;
+        return true;
+      });
+
+      if (filtradas.length === 0) {
+        cont.innerHTML = [
+          '<div class="py-12 px-4 text-center flex flex-col items-center justify-center gap-2">',
+          '  <span class="material-symbols-outlined text-[36px] text-slate-300">notifications_off</span>',
+          '  <p class="text-xs font-semibold text-slate-600">No hay notificaciones en esta bandeja</p>',
+          '  <p class="text-[11px] text-slate-400">Todas las alertas operativas están al día o archivadas.</p>',
+          '</div>'
+        ].join('');
+        return;
+      }
+
+      var colorStyles = {
+        rose: 'bg-rose-50 text-rose-700 border border-rose-200',
+        orange: 'bg-orange-50 text-orange-700 border border-orange-200',
+        amber: 'bg-amber-50 text-amber-700 border border-amber-200',
+        emerald: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
+        blue: 'bg-blue-50 text-blue-700 border border-blue-200'
       };
-    } catch (_) {}
-  }
 
-  function claveStorageLeidas_() {
-    var em = (typeof estado !== 'undefined' && estado.sesion && estado.sesion.usuario && estado.sesion.usuario.email) || 'anon';
-    return 'teleops_notifs_leidas_' + String(em).toLowerCase().trim();
-  }
+      cont.innerHTML = filtradas.map(function (n) {
+        var esLeida = leidas.has(n.id);
+        var cStyle = colorStyles[n.color] || colorStyles.blue;
+        var bgRow = esLeida ? 'bg-white hover:bg-slate-50/80 opacity-80' : 'bg-slate-50/40 hover:bg-slate-50/90 font-medium';
+        var tiempoRelativo = formatearTiempoRelativo_(n.fecha);
+        var etiqueta = n.etiqueta || n.titulo || 'Alerta';
 
-  function obtenerSetLeidas_() {
-    try {
-      var raw = localStorage.getItem(claveStorageLeidas_());
-      var arr = raw ? JSON.parse(raw) : [];
-      return new Set(Array.isArray(arr) ? arr : []);
-    } catch (_) {
-      return new Set();
+        return [
+          '<div onclick="abrirNotificacionTicket_(\'' + escNotif_(n.id) + '\', \'' + escNotif_(n.ticket_id) + '\')" class="p-3.5 transition-all cursor-pointer relative group border-b border-slate-100 last:border-b-0 ' + bgRow + '">',
+          '  <!-- Cabecera de Alerta: Icono, Ticket, Etiqueta, Tiempo y Botón Leída -->',
+          '  <div class="flex items-center justify-between gap-2 mb-1.5">',
+          '    <div class="flex items-center gap-1.5 min-w-0">',
+          '      <div class="w-6 h-6 rounded-md flex items-center justify-center shrink-0 ' + cStyle + '">',
+          '        <span class="material-symbols-outlined text-[15px]">' + escNotif_(n.icono || 'notifications') + '</span>',
+          '      </div>',
+          '      <span class="font-mono font-bold text-[11px] text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200/80 shrink-0">#' + escNotif_(n.ticket_id) + '</span>',
+          '      <span class="text-[11px] font-bold text-slate-800 truncate">' + escNotif_(etiqueta) + '</span>',
+          (n.critica ? '      <span class="px-1.5 py-0.2 rounded text-[9px] font-mono font-bold bg-rose-100 text-rose-800 border border-rose-200 shrink-0">CRÍTICA</span>' : ''),
+          '    </div>',
+          '    <div class="flex items-center gap-1 shrink-0">',
+          (!esLeida ? '      <span class="w-2 h-2 rounded-full bg-orange-500 animate-pulse" title="No leída"></span>' : ''),
+          '      <span class="text-[10px] font-mono text-slate-400">' + escNotif_(tiempoRelativo) + '</span>',
+          '      <button type="button" onclick="marcarNotificacionLeidaIndividual_(\'' + escNotif_(n.id) + '\', event)" class="w-5 h-5 rounded hover:bg-slate-200/80 text-slate-400 hover:text-slate-700 flex items-center justify-center transition-colors cursor-pointer ml-0.5" title="Marcar como leída">',
+          '        <span class="material-symbols-outlined text-[13px]">check</span>',
+          '      </button>',
+          '    </div>',
+          '  </div>',
+          '  <!-- Entidad / Destino -->',
+          '  <div class="text-xs font-semibold text-slate-800 truncate mb-1">',
+          '    ' + escNotif_(n.entidad || n.titulo || ''),
+          '  </div>',
+          '  <!-- Mensaje limpio (sin redundancia ni gritadera en mayúsculas) -->',
+          '  <div class="bg-slate-100/60 rounded-lg px-2.5 py-1.5 border border-slate-200/60 text-[11px] text-slate-600 leading-relaxed line-clamp-2 group-hover:line-clamp-none transition-all">',
+          '    ' + escNotif_(n.mensaje),
+          '  </div>',
+          (n.extra ? '  <div class="mt-1 text-[10.5px] text-orange-700 font-medium truncate">' + escNotif_(n.extra) + '</div>' : ''),
+          '  <!-- Footer interactivo -->',
+          '  <div class="mt-2 flex items-center justify-between pt-1 border-t border-slate-100/80">',
+          '    <span class="text-[10px] font-medium text-slate-400">' + (n.estado_ticket ? 'Estado: ' + escNotif_(n.estado_ticket) : '') + '</span>',
+          '    <span class="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:text-blue-800">',
+          '      <span>Gestionar Orden</span>',
+          '      <span class="material-symbols-outlined text-[13px]">arrow_forward</span>',
+          '    </span>',
+          '  </div>',
+          '</div>'
+        ].join('');
+      }).join('');
     }
-  }
 
-  function guardarSetLeidas_(setObj) {
-    try {
-      localStorage.setItem(claveStorageLeidas_(), JSON.stringify(Array.from(setObj).slice(-200)));
-    } catch (_) {}
-  }
-
-  function escNotif_(s) {
-    if (s === null || s === undefined) return '';
-    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  }
-
-  function formatearTiempoRelativo_(strFecha) {
-    if (!strFecha) return '';
-    try {
-      var f = new Date(strFecha);
-      if (isNaN(f.getTime())) {
-        var partes = String(strFecha).split(/[\s-:]/);
-        if (partes.length >= 3) {
-          f = new Date(partes[0], partes[1] - 1, partes[2], partes[3] || 0, partes[4] || 0);
+    async function refrescarNotificacionesInApp_(mostrarIndicador) {
+      try {
+        if (typeof window.api !== 'function') return;
+        if (mostrarIndicador) {
+          var cont = document.getElementById('listaCentroNotificaciones');
+          if (cont) cont.innerHTML = '<div class="p-8 text-center text-slate-400 text-xs">Sincronizando alertas...</div>';
         }
-      }
-      if (isNaN(f.getTime())) return String(strFecha);
-      var ahora = new Date();
-      var diffMs = ahora - f;
-      var diffMin = Math.floor(diffMs / 60000);
-      var diffH = Math.floor(diffMs / 3600000);
-      var diffDias = Math.floor(diffMs / 86400000);
+        var res = await window.api('obtenerNotificacionesInApp');
+        if (res && Array.isArray(res.notificaciones)) {
+          if (typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.setDomain === 'function') {
+            TeleOpsStore.setDomain('notificaciones', res, true);
+          }
+          var prevIds = new Set(_notifsCache_.map(function (x) { return x.id; }));
+          var leidas = obtenerSetLeidas_();
+          var nuevas = res.notificaciones.filter(function (x) { return !prevIds.has(x.id) && !leidas.has(x.id); });
 
-      if (diffMin < 2) return 'Justo ahora';
-      if (diffMin < 60) return 'Hace ' + diffMin + ' min';
-      if (diffH < 24 && ahora.getDate() === f.getDate()) return 'Hace ' + diffH + ' h';
-      if (diffDias === 1 || (diffDias === 0 && ahora.getDate() !== f.getDate())) return 'Ayer';
-      if (diffDias < 7) return 'Hace ' + diffDias + ' d';
-      var meses = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
-      return f.getDate() + ' ' + meses[f.getMonth()];
-    } catch (_) {
-      return String(strFecha);
-    }
-  }
+          _notifsCache_ = res.notificaciones;
+          var sub = document.getElementById('subtituloCentroNotif');
+          if (sub && res.rol) {
+            sub.textContent = 'Rol: ' + res.rol;
+          }
+          renderizarListaNotificaciones_();
 
-  function actualizarBadgeHeader_() {
-    var badge = document.getElementById('badgeNotificacionesCount');
-    var leidas = obtenerSetLeidas_();
-    var noLeidas = _notifsCache_.filter(function(n) { return !leidas.has(n.id); }).length;
-    var criticas = _notifsCache_.filter(function(n) { return !!n.critica; }).length;
-
-    if (badge) {
-      if (noLeidas > 0) {
-        badge.textContent = noLeidas > 99 ? '99+' : String(noLeidas);
-        badge.classList.remove('hidden');
-      } else {
-        badge.textContent = '0';
-        badge.classList.add('hidden');
-      }
-    }
-
-    var cTodas = document.getElementById('countNotifTodas');
-    var cNoLeidas = document.getElementById('countNotifNoLeidas');
-    var cCriticas = document.getElementById('countNotifCriticas');
-    if (cTodas) cTodas.textContent = _notifsCache_.length;
-    if (cNoLeidas) cNoLeidas.textContent = noLeidas;
-    if (cCriticas) cCriticas.textContent = criticas;
-  }
-
-  function renderizarListaNotificaciones_() {
-    var cont = document.getElementById('listaCentroNotificaciones');
-    if (!cont) return;
-
-    var leidas = obtenerSetLeidas_();
-    actualizarBadgeHeader_();
-
-    var filtradas = _notifsCache_.filter(function(n) {
-      if (_notifTabActual_ === 'noleidas') return !leidas.has(n.id);
-      if (_notifTabActual_ === 'criticas') return !!n.critica;
-      return true;
-    });
-
-    if (filtradas.length === 0) {
-      cont.innerHTML = [
-        '<div class="py-12 px-4 text-center flex flex-col items-center justify-center gap-2">',
-        '  <span class="material-symbols-outlined text-[36px] text-slate-300">notifications_off</span>',
-        '  <p class="text-xs font-semibold text-slate-600">No hay notificaciones en esta bandeja</p>',
-        '  <p class="text-[11px] text-slate-400">Todas las alertas operativas están al día o archivadas.</p>',
-        '</div>'
-      ].join('');
-      return;
-    }
-
-    var colorStyles = {
-      rose: 'bg-rose-50 text-rose-700 border border-rose-200',
-      orange: 'bg-orange-50 text-orange-700 border border-orange-200',
-      amber: 'bg-amber-50 text-amber-700 border border-amber-200',
-      emerald: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
-      blue: 'bg-blue-50 text-blue-700 border border-blue-200'
-    };
-
-    cont.innerHTML = filtradas.map(function(n) {
-      var esLeida = leidas.has(n.id);
-      var cStyle = colorStyles[n.color] || colorStyles.blue;
-      var bgRow = esLeida ? 'bg-white hover:bg-slate-50/80 opacity-80' : 'bg-slate-50/40 hover:bg-slate-50/90 font-medium';
-      var tiempoRelativo = formatearTiempoRelativo_(n.fecha);
-      var etiqueta = n.etiqueta || n.titulo || 'Alerta';
-
-      return [
-        '<div onclick="abrirNotificacionTicket_(\'' + escNotif_(n.id) + '\', \'' + escNotif_(n.ticket_id) + '\')" class="p-3.5 transition-all cursor-pointer relative group border-b border-slate-100 last:border-b-0 ' + bgRow + '">',
-        '  <!-- Cabecera de Alerta: Icono, Ticket, Etiqueta, Tiempo y Botón Leída -->',
-        '  <div class="flex items-center justify-between gap-2 mb-1.5">',
-        '    <div class="flex items-center gap-1.5 min-w-0">',
-        '      <div class="w-6 h-6 rounded-md flex items-center justify-center shrink-0 ' + cStyle + '">',
-        '        <span class="material-symbols-outlined text-[15px]">' + escNotif_(n.icono || 'notifications') + '</span>',
-        '      </div>',
-        '      <span class="font-mono font-bold text-[11px] text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200/80 shrink-0">#' + escNotif_(n.ticket_id) + '</span>',
-        '      <span class="text-[11px] font-bold text-slate-800 truncate">' + escNotif_(etiqueta) + '</span>',
-        (n.critica ? '      <span class="px-1.5 py-0.2 rounded text-[9px] font-mono font-bold bg-rose-100 text-rose-800 border border-rose-200 shrink-0">CRÍTICA</span>' : ''),
-        '    </div>',
-        '    <div class="flex items-center gap-1 shrink-0">',
-        (!esLeida ? '      <span class="w-2 h-2 rounded-full bg-orange-500 animate-pulse" title="No leída"></span>' : ''),
-        '      <span class="text-[10px] font-mono text-slate-400">' + escNotif_(tiempoRelativo) + '</span>',
-        '      <button type="button" onclick="marcarNotificacionLeidaIndividual_(\'' + escNotif_(n.id) + '\', event)" class="w-5 h-5 rounded hover:bg-slate-200/80 text-slate-400 hover:text-slate-700 flex items-center justify-center transition-colors cursor-pointer ml-0.5" title="Marcar como leída">',
-        '        <span class="material-symbols-outlined text-[13px]">check</span>',
-        '      </button>',
-        '    </div>',
-        '  </div>',
-        '  <!-- Entidad / Destino -->',
-        '  <div class="text-xs font-semibold text-slate-800 truncate mb-1">',
-        '    ' + escNotif_(n.entidad || n.titulo || ''),
-        '  </div>',
-        '  <!-- Mensaje limpio (sin redundancia ni gritadera en mayúsculas) -->',
-        '  <div class="bg-slate-100/60 rounded-lg px-2.5 py-1.5 border border-slate-200/60 text-[11px] text-slate-600 leading-relaxed line-clamp-2 group-hover:line-clamp-none transition-all">',
-        '    ' + escNotif_(n.mensaje),
-        '  </div>',
-        (n.extra ? '  <div class="mt-1 text-[10.5px] text-orange-700 font-medium truncate">' + escNotif_(n.extra) + '</div>' : ''),
-        '  <!-- Footer interactivo -->',
-        '  <div class="mt-2 flex items-center justify-between pt-1 border-t border-slate-100/80">',
-        '    <span class="text-[10px] font-medium text-slate-400">' + (n.estado_ticket ? 'Estado: ' + escNotif_(n.estado_ticket) : '') + '</span>',
-        '    <span class="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:text-blue-800">',
-        '      <span>Gestionar Orden</span>',
-        '      <span class="material-symbols-outlined text-[13px]">arrow_forward</span>',
-        '    </span>',
-        '  </div>',
-        '</div>'
-      ].join('');
-    }).join('');
-  }
-
-  async function refrescarNotificacionesInApp_(mostrarIndicador) {
-    try {
-      if (typeof window.api !== 'function') return;
-      if (mostrarIndicador) {
-        var cont = document.getElementById('listaCentroNotificaciones');
-        if (cont) cont.innerHTML = '<div class="p-8 text-center text-slate-400 text-xs">Sincronizando alertas...</div>';
-      }
-      var res = await window.api('obtenerNotificacionesInApp');
-      if (res && Array.isArray(res.notificaciones)) {
-        if (typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.setDomain === 'function') {
-          TeleOpsStore.setDomain('notificaciones', res, true);
+          if (nuevas.length > 0 && prevIds.size > 0) {
+            var primera = nuevas[0];
+            emitirNotificacionWebPush_(primera.titulo || 'Alerta de Ticket', primera.cuerpo || primera.detalle || '', {
+              ticketId: primera.ticket_id,
+              tag: 'ticket_' + (primera.ticket_id || Date.now())
+            });
+          }
         }
-        var prevIds = new Set(_notifsCache_.map(function(x) { return x.id; }));
-        var leidas = obtenerSetLeidas_();
-        var nuevas = res.notificaciones.filter(function(x) { return !prevIds.has(x.id) && !leidas.has(x.id); });
+      } catch (e) {
+        console.warn('No se pudieron cargar las notificaciones in-app:', e);
+      }
+    }
 
-        _notifsCache_ = res.notificaciones;
-        var sub = document.getElementById('subtituloCentroNotif');
-        if (sub && res.rol) {
-          sub.textContent = 'Rol: ' + res.rol;
+    function toggleCentroNotificaciones_() {
+      var panel = document.getElementById('panelCentroNotificaciones');
+      var bd = document.getElementById('backdropCentroNotificaciones');
+      if (!panel) return;
+      var estaOculto = panel.classList.contains('hidden');
+      if (estaOculto) {
+        if ((!_notifsCache_ || !_notifsCache_.length) && typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.getDomain === 'function') {
+          var storeNotif = TeleOpsStore.getDomain('notificaciones');
+          if (storeNotif && Array.isArray(storeNotif.notificaciones)) _notifsCache_ = storeNotif.notificaciones;
         }
+        panel.classList.remove('hidden');
+        if (bd) bd.classList.remove('hidden');
         renderizarListaNotificaciones_();
-
-        if (nuevas.length > 0 && prevIds.size > 0) {
-          var primera = nuevas[0];
-          emitirNotificacionWebPush_(primera.titulo || 'Alerta de Ticket', primera.cuerpo || primera.detalle || '', {
-            ticketId: primera.ticket_id,
-            tag: 'ticket_' + (primera.ticket_id || Date.now())
-          });
-        }
-      }
-    } catch (e) {
-      console.warn('No se pudieron cargar las notificaciones in-app:', e);
-    }
-  }
-
-  function toggleCentroNotificaciones_() {
-    var panel = document.getElementById('panelCentroNotificaciones');
-    var bd = document.getElementById('backdropCentroNotificaciones');
-    if (!panel) return;
-    var estaOculto = panel.classList.contains('hidden');
-    if (estaOculto) {
-      if ((!_notifsCache_ || !_notifsCache_.length) && typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.getDomain === 'function') {
-        var storeNotif = TeleOpsStore.getDomain('notificaciones');
-        if (storeNotif && Array.isArray(storeNotif.notificaciones)) _notifsCache_ = storeNotif.notificaciones;
-      }
-      panel.classList.remove('hidden');
-      if (bd) bd.classList.remove('hidden');
-      renderizarListaNotificaciones_();
-      refrescarNotificacionesInApp_(false);
-    } else {
-      cerrarCentroNotificaciones_();
-    }
-  }
-
-  function cerrarCentroNotificaciones_() {
-    var panel = document.getElementById('panelCentroNotificaciones');
-    var bd = document.getElementById('backdropCentroNotificaciones');
-    if (panel) panel.classList.add('hidden');
-    if (bd) bd.classList.add('hidden');
-  }
-
-  function filtrarTabNotificaciones_(tab) {
-    _notifTabActual_ = tab || 'todas';
-    var ids = { todas: 'tabNotifTodas', noleidas: 'tabNotifNoLeidas', criticas: 'tabNotifCriticas' };
-    Object.keys(ids).forEach(function(k) {
-      var el = document.getElementById(ids[k]);
-      if (!el) return;
-      if (k === _notifTabActual_) {
-        el.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white text-slate-800 shadow-2xs border border-slate-200/90 cursor-pointer';
+        refrescarNotificacionesInApp_(false);
       } else {
-        el.className = 'px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 hover:bg-white/60 cursor-pointer';
+        cerrarCentroNotificaciones_();
       }
-    });
-    renderizarListaNotificaciones_();
-  }
-
-  function marcarTodasNotificacionesLeidas_() {
-    var leidas = obtenerSetLeidas_();
-    _notifsCache_.forEach(function(n) { leidas.add(n.id); });
-    guardarSetLeidas_(leidas);
-    renderizarListaNotificaciones_();
-    if (typeof mostrarToast_ === 'function') {
-      mostrarToast_('Notificaciones marcadas como leídas');
     }
-  }
 
-  function marcarNotificacionLeidaIndividual_(notifId, evt) {
-    if (evt && typeof evt.stopPropagation === 'function') {
-      evt.stopPropagation();
+    function cerrarCentroNotificaciones_() {
+      var panel = document.getElementById('panelCentroNotificaciones');
+      var bd = document.getElementById('backdropCentroNotificaciones');
+      if (panel) panel.classList.add('hidden');
+      if (bd) bd.classList.add('hidden');
     }
-    if (!notifId) return;
-    var leidas = obtenerSetLeidas_();
-    leidas.add(notifId);
-    guardarSetLeidas_(leidas);
-    renderizarListaNotificaciones_();
-  }
 
-  function abrirNotificacionTicket_(notifId, ticketId) {
-    var leidas = obtenerSetLeidas_();
-    if (notifId) {
+    function filtrarTabNotificaciones_(tab) {
+      _notifTabActual_ = tab || 'todas';
+      var ids = { todas: 'tabNotifTodas', noleidas: 'tabNotifNoLeidas', criticas: 'tabNotifCriticas' };
+      Object.keys(ids).forEach(function (k) {
+        var el = document.getElementById(ids[k]);
+        if (!el) return;
+        if (k === _notifTabActual_) {
+          el.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white text-slate-800 shadow-2xs border border-slate-200/90 cursor-pointer';
+        } else {
+          el.className = 'px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 hover:bg-white/60 cursor-pointer';
+        }
+      });
+      renderizarListaNotificaciones_();
+    }
+
+    function marcarTodasNotificacionesLeidas_() {
+      var leidas = obtenerSetLeidas_();
+      _notifsCache_.forEach(function (n) { leidas.add(n.id); });
+      guardarSetLeidas_(leidas);
+      renderizarListaNotificaciones_();
+      if (typeof mostrarToast_ === 'function') {
+        mostrarToast_('Notificaciones marcadas como leídas');
+      }
+    }
+
+    function marcarNotificacionLeidaIndividual_(notifId, evt) {
+      if (evt && typeof evt.stopPropagation === 'function') {
+        evt.stopPropagation();
+      }
+      if (!notifId) return;
+      var leidas = obtenerSetLeidas_();
       leidas.add(notifId);
       guardarSetLeidas_(leidas);
+      renderizarListaNotificaciones_();
     }
-    actualizarBadgeHeader_();
-    cerrarCentroNotificaciones_();
-    if (ticketId && typeof window.abrirSmartHub === 'function') {
-      window.abrirSmartHub(ticketId);
-    }
-  }
 
-  window.refrescarNotificacionesInApp_ = refrescarNotificacionesInApp_;
-  window.toggleCentroNotificaciones_ = toggleCentroNotificaciones_;
-  window.cerrarCentroNotificaciones_ = cerrarCentroNotificaciones_;
-  window.filtrarTabNotificaciones_ = filtrarTabNotificaciones_;
-  window.marcarTodasNotificacionesLeidas_ = marcarTodasNotificacionesLeidas_;
-  window.marcarNotificacionLeidaIndividual_ = marcarNotificacionLeidaIndividual_;
-  window.abrirNotificacionTicket_ = abrirNotificacionTicket_;
-  window.solicitarPermisoWebPush_ = solicitarPermisoWebPush_;
-  window.emitirNotificacionWebPush_ = emitirNotificacionWebPush_;
-  window.reproducirChimeNotificacion_ = reproducirChimeNotificacion_;
-})();
+    function abrirNotificacionTicket_(notifId, ticketId) {
+      var leidas = obtenerSetLeidas_();
+      if (notifId) {
+        leidas.add(notifId);
+        guardarSetLeidas_(leidas);
+      }
+      actualizarBadgeHeader_();
+      cerrarCentroNotificaciones_();
+      if (ticketId && typeof window.abrirSmartHub === 'function') {
+        window.abrirSmartHub(ticketId);
+      }
+    }
+
+    window.refrescarNotificacionesInApp_ = refrescarNotificacionesInApp_;
+    window.toggleCentroNotificaciones_ = toggleCentroNotificaciones_;
+    window.cerrarCentroNotificaciones_ = cerrarCentroNotificaciones_;
+    window.filtrarTabNotificaciones_ = filtrarTabNotificaciones_;
+    window.marcarTodasNotificacionesLeidas_ = marcarTodasNotificacionesLeidas_;
+    window.marcarNotificacionLeidaIndividual_ = marcarNotificacionLeidaIndividual_;
+    window.abrirNotificacionTicket_ = abrirNotificacionTicket_;
+    window.solicitarPermisoWebPush_ = solicitarPermisoWebPush_;
+    window.emitirNotificacionWebPush_ = emitirNotificacionWebPush_;
+    window.reproducirChimeNotificacion_ = reproducirChimeNotificacion_;
+  })();
 </script>

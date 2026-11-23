@@ -1495,6 +1495,23 @@ function resolverTecnicosAsignadosTicketO1_(ticket, explicitIds) {
     if (!tecIds.length && ticket.tecnico_id) {
       tecIds = [...new Set(String(ticket.tecnico_id || '').split(/[,;\s]+/).map(s => s.trim()).filter(Boolean))];
     }
+    // Respaldo por coincidencia de nombre de técnico si el ID no vino registrado en la asignación
+    if (!tecIds.length) {
+      const tecsList = tableCachedO1_('Tecnicos', 300) || [];
+      const nomBuscado = String(ticket.tecnico_asignado || ticket.tecnico_nombre || '').trim().toLowerCase();
+      if (nomBuscado) {
+        const match = tecsList.find(tc => String(tc.nombre || '').trim().toLowerCase() === nomBuscado || String(tc.cedula || '').trim() === nomBuscado);
+        if (match && match.tecnico_id) tecIds.push(match.tecnico_id);
+      }
+      if (!tecIds.length && asigs.length > 0) {
+        const ultConNom = asigs.slice().reverse().find(a => a.tecnico_nombre);
+        if (ultConNom) {
+          const matchAsig = tecsList.find(tc => String(tc.nombre || '').trim().toLowerCase() === String(ultConNom.tecnico_nombre || '').trim().toLowerCase());
+          if (matchAsig && matchAsig.tecnico_id) tecIds.push(matchAsig.tecnico_id);
+          else if (ultConNom.tecnico_nombre) tecIds.push(ultConNom.tecnico_nombre);
+        }
+      }
+    }
   }
   return tecIds;
 }
@@ -1675,8 +1692,15 @@ function aprobarTicketJefe(ticketId, puntos, feedback) {
     validarTransicion(ticket.estado, 'Cerrado', u.rol);
 
     // 1. Técnicos asignados en O(1) (misma lógica centralizada que cerrarTicket)
-    const tecIds = resolverTecnicosAsignadosTicketO1_(ticket);
-    if (!tecIds.length) throw Error('El ticket no tiene técnicos asignados para la aprobación.');
+    let tecIds = resolverTecnicosAsignadosTicketO1_(ticket);
+    const tipoU = String(ticket.tipo_ticket || '').toUpperCase();
+    if (!tecIds.length) {
+      if (tipoU === 'INTERNO' || tipoU.startsWith('INT')) {
+        tecIds = ['SISTEMA'];
+      } else {
+        throw Error('El ticket no tiene técnicos asignados para la aprobación.');
+      }
+    }
 
     // 2. Puntos por actividad en O(1)
     const { tip, entidadObj } = resolverTipologiaYEntidadTicketO1_(ticket);
@@ -1687,18 +1711,19 @@ function aprobarTicketJefe(ticketId, puntos, feedback) {
     }
 
     // 3. Evento inmutable por cada técnico (append-only)
-    const tecs = tableCachedO1_('Tecnicos', 300);
+    const tecs = tableCachedO1_('Tecnicos', 300) || [];
     tecIds.forEach(id => {
-      const tec = tecs.find(x => x.tecnico_id === id);
-      if (!tec) throw new Error('Técnico inválido: ' + id);
+      let tec = tecs.find(x => x.tecnico_id === id || String(x.nombre || '').toLowerCase() === String(id).toLowerCase() || String(x.cedula || '') === String(id));
+      const tecIdVal = tec ? tec.tecnico_id : id;
+      const tecNomVal = tec ? tec.nombre : (id === 'SISTEMA' ? (ticket.tecnico_asignado || u.nombre || 'SISTEMA') : id);
       append_('Asignaciones', {
         asignacion_id: Utilities.getUuid(),
         ticket_id: ticket.ticket_id,
         evento: 'CIERRE_AUDITADO',
         fecha_programada: Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd'),
         hora_programada: '',
-        tecnico_id: tec.tecnico_id,
-        tecnico_nombre: tec.nombre,
+        tecnico_id: tecIdVal,
+        tecnico_nombre: tecNomVal,
         estado_visita: 'Cerrado',
         observacion: feedback || 'Cierre auditado y aprobado.',
         puntos_otorgados: pts,

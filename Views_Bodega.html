@@ -1,46 +1,46 @@
 <!-- ===== MÓDULO CONSOLIDADO: Views_Bodega_Vista.html ===== -->
 <script>
-/**
- * Views_Bodega_Vista.html — Módulo de Despachos e Inventario de Bodega
- * Sistema de Gestión de Tickets
- *
- * Implementa la interfaz operativa del rol BODEGA:
- * - Filtro principal por defecto: Tickets programados para Mañana (D+1).
- * - Historial y consulta por rango libre de fechas.
- * - Switch de modo de vista: Por Técnico (Consolidado) / Por Ticket (Trazabilidad).
- * - DTO restringido: solo técnico, actividad, fecha/hora y materiales.
- * - Acción operativa: Reportar Falta de Material -> PENDIENTE_REPROGRAMACION.
- */
+  /**
+   * Views_Bodega_Vista.html — Módulo de Despachos e Inventario de Bodega
+   * Sistema de Gestión de Tickets
+   *
+   * Implementa la interfaz operativa del rol BODEGA:
+   * - Filtro principal por defecto: Tickets programados para Mañana (D+1).
+   * - Historial y consulta por rango libre de fechas.
+   * - Switch de modo de vista: Por Técnico (Consolidado) / Por Ticket (Trazabilidad).
+   * - DTO restringido: solo técnico, actividad, fecha/hora y materiales.
+   * - Acción operativa: Reportar Falta de Material -> PENDIENTE_REPROGRAMACION.
+   */
 
-var _bodegaDespachosCache_ = [];
-var _bodegaModoFiltro_ = 'manana';
-var _bodegaModoAgrupacion_ = (function() {
-  try { return localStorage.getItem('teleops_bodega_group_mode') || 'tecnico'; } catch (e) { return 'tecnico'; }
-})();
-var _bodegaFechaInicio_ = '';
-var _bodegaFechaFin_ = '';
-var _bodegaTicketReporteActivo_ = null;
+  var _bodegaDespachosCache_ = [];
+  var _bodegaModoFiltro_ = 'manana';
+  var _bodegaModoAgrupacion_ = (function () {
+    try { return localStorage.getItem('teleops_bodega_group_mode') || 'tecnico'; } catch (e) { return 'tecnico'; }
+  })();
+  var _bodegaFechaInicio_ = '';
+  var _bodegaFechaFin_ = '';
+  var _bodegaTicketReporteActivo_ = null;
 
-window._bodegaDespachosCache_ = _bodegaDespachosCache_;
-window._bodegaModoAgrupacion_ = _bodegaModoAgrupacion_;
+  window._bodegaDespachosCache_ = _bodegaDespachosCache_;
+  window._bodegaModoAgrupacion_ = _bodegaModoAgrupacion_;
 
-/**
- * Punto de entrada invocado por el enrutador central App.js
- */
-async function vistaBodega() {
-  const container = document.getElementById('viewContainer');
-  if (!container) return;
+  /**
+   * Punto de entrada invocado por el enrutador central App.js
+   */
+  async function vistaBodega() {
+    const container = document.getElementById('viewContainer');
+    if (!container) return;
 
-  renderizarShellBodega_(container);
-  await cargarDatosBodega_();
-}
-window.vistaBodega = vistaBodega;
+    renderizarShellBodega_(container);
+    await cargarDatosBodega_();
+  }
+  window.vistaBodega = vistaBodega;
 
-/**
- * Renderiza la estructura base (shell) de la vista de Bodega
- */
-function renderizarShellBodega_(container) {
-  container.innerHTML = `
+  /**
+   * Renderiza la estructura base (shell) de la vista de Bodega
+   */
+  function renderizarShellBodega_(container) {
+    container.innerHTML = `
     <div class="space-y-6">
       <!-- HEADER CON TÍTULO Y ACCIONES RÁPIDAS -->
       <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-2 border-b border-slate-200/80">
@@ -242,79 +242,79 @@ function renderizarShellBodega_(container) {
     </dialog>
   `;
 
-  if (typeof actualizarEstadoBotonesAgrupacion_ === 'function') {
-    actualizarEstadoBotonesAgrupacion_();
+    if (typeof actualizarEstadoBotonesAgrupacion_ === 'function') {
+      actualizarEstadoBotonesAgrupacion_();
+    }
   }
-}
-window.renderizarShellBodega_ = renderizarShellBodega_;
+  window.renderizarShellBodega_ = renderizarShellBodega_;
 </script>
 
 <!-- ===== MÓDULO CONSOLIDADO: Views_Bodega_Logica.js.html ===== -->
 <script>
-/**
- * Views_Bodega_Logica.js.html — Controlador y Lógica Operativa de Bodega & Despachos
- * Sistema de Gestión de Tickets · OCA TICS
- * Manejo de estado, filtros, agrupaciones, renderizado de pods y modales.
- */
+  /**
+   * Views_Bodega_Logica.js.html — Controlador y Lógica Operativa de Bodega & Despachos
+   * Sistema de Gestión de Tickets · OCA TICS
+   * Manejo de estado, filtros, agrupaciones, renderizado de pods y modales.
+   */
 
-/**
- * Consulta los despachos desde el backend GAS
- */
-async function cargarDatosBodega_() {
-  const cont = document.getElementById('contenedorDespachosBodega');
-  let paintedSWR = false;
-  if (_bodegaModoFiltro_ === 'manana' && typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.getDomain === 'function') {
-    const swrBod = TeleOpsStore.getDomain('bodega');
-    if (swrBod && swrBod.exito && Array.isArray(swrBod.despachos)) {
-      _bodegaDespachosCache_ = swrBod.despachos;
-      window._bodegaDespachosCache_ = _bodegaDespachosCache_;
-      actualizarKpisBodega_(swrBod);
-      renderizarContenidoBodega_();
-      paintedSWR = true;
+  /**
+   * Consulta los despachos desde el backend GAS
+   */
+  async function cargarDatosBodega_() {
+    const cont = document.getElementById('contenedorDespachosBodega');
+    let paintedSWR = false;
+    if (_bodegaModoFiltro_ === 'manana' && typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.getDomain === 'function') {
+      const swrBod = TeleOpsStore.getDomain('bodega');
+      if (swrBod && swrBod.exito && Array.isArray(swrBod.despachos)) {
+        _bodegaDespachosCache_ = swrBod.despachos;
+        window._bodegaDespachosCache_ = _bodegaDespachosCache_;
+        actualizarKpisBodega_(swrBod);
+        renderizarContenidoBodega_();
+        paintedSWR = true;
+      }
     }
-  }
-  if (cont && !paintedSWR) {
-    cont.innerHTML = `
+    if (cont && !paintedSWR) {
+      cont.innerHTML = `
       <div class="py-12 text-center text-slate-400">
         <div class="spinner mx-auto mb-3"></div>
         <p class="text-xs font-medium">Consultando despachos agendados...</p>
       </div>
     `;
-  }
-
-  try {
-    const params = {
-      modo: _bodegaModoFiltro_,
-      fechaInicio: _bodegaFechaInicio_,
-      fechaFin: _bodegaFechaFin_
-    };
-    const res = await api('listarDespachosBodega', params);
-    if (!res || !res.exito) {
-      throw new Error((res && res.error) || 'Error al obtener despachos.');
     }
 
-    _bodegaDespachosCache_ = res.despachos || [];
-    window._bodegaDespachosCache_ = _bodegaDespachosCache_;
-    if (_bodegaModoFiltro_ === 'manana' && typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.setDomain === 'function') {
-      TeleOpsStore.setDomain('bodega', res, true);
-    }
+    try {
+      const params = {
+        modo: _bodegaModoFiltro_,
+        fechaInicio: _bodegaFechaInicio_,
+        fechaFin: _bodegaFechaFin_
+      };
+      const res = await api('listarDespachosBodega', params);
+      if (!res || !res.exito) {
+        throw new Error((res && res.error) || 'Error al obtener despachos.');
+      }
 
-    // Sincronizar toggle personal de correos (RF-08)
-    const chkCorreo = document.getElementById('chkPreferenciaCorreoBodega');
-    if (chkCorreo) {
-      const pref = res.alerta_material_email !== undefined
-        ? !!res.alerta_material_email
-        : !!(typeof estado !== 'undefined' && estado.sesion && estado.sesion.usuario && estado.sesion.usuario.alerta_material_email);
-      chkCorreo.checked = pref;
-    }
+      _bodegaDespachosCache_ = res.despachos || [];
+      window._bodegaDespachosCache_ = _bodegaDespachosCache_;
+      if (_bodegaModoFiltro_ === 'manana' && typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.setDomain === 'function') {
+        TeleOpsStore.setDomain('bodega', res, true);
+      }
 
-    // Actualizar KPIs
-    actualizarKpisBodega_(res);
-    renderizarContenidoBodega_();
-  } catch (err) {
-    console.error('Error cargando bodega:', err);
-    if (cont) {
-      cont.innerHTML = `
+      // Sincronizar toggle personal de correos (RF-08)
+      const chkCorreo = document.getElementById('chkPreferenciaCorreoBodega');
+      if (chkCorreo) {
+        const pref = res.alerta_material_email !== undefined
+          ? !!res.alerta_material_email
+          : !!(typeof estado !== 'undefined' && estado.sesion && estado.sesion.usuario && estado.sesion.usuario.alerta_material_email);
+        chkCorreo.checked = pref;
+      }
+
+      // Actualizar KPIs
+      actualizarKpisBodega_(res);
+      renderizarContenidoBodega_();
+    } catch (err) {
+      console.error('Error cargando bodega:', err);
+      if (cont) {
+        cont.innerHTML = `
         <div class="bg-rose-50 border border-rose-200 rounded-2xl p-6 text-center text-rose-700">
           <span class="material-symbols-outlined text-[32px] text-rose-500 mb-1">error</span>
           <p class="font-bold text-sm">No se pudieron cargar los despachos de bodega</p>
@@ -324,234 +324,234 @@ async function cargarDatosBodega_() {
           </button>
         </div>
       `;
-    }
-  }
-}
-window.cargarDatosBodega_ = cargarDatosBodega_;
-
-/**
- * Actualiza los contadores Bento en el encabezado
- */
-function actualizarKpisBodega_(data) {
-  const kpiTickets = document.getElementById('kpiBodegaTickets');
-  const kpiTecnicos = document.getElementById('kpiBodegaTecnicos');
-  const kpiUnidades = document.getElementById('kpiBodegaUnidades');
-  const kpiMetrosBadge = document.getElementById('kpiBodegaMetrosBadge');
-  const kpiBadge = document.getElementById('kpiBodegaFechaBadge');
-
-  const titTickets = document.getElementById('kpiBodegaTituloTickets');
-  const titTecnicos = document.getElementById('kpiBodegaTituloTecnicos');
-  const titUnidades = document.getElementById('kpiBodegaTituloUnidades');
-  const subTecnicos = document.getElementById('kpiBodegaSubtituloTecnicos');
-  const subUnidades = document.getElementById('kpiBodegaSubtituloUnidades');
-
-  const despachos = data.despachos || [];
-  if (kpiTickets) kpiTickets.textContent = despachos.length;
-
-  const tecnicosSet = new Set(despachos.map(d => d.tecnico_nombre).filter(n => n && n !== 'Sin Asignar' && n !== 'Sin asignar'));
-  if (kpiTecnicos) kpiTecnicos.textContent = tecnicosSet.size;
-
-  const esItemVirtualRetiro_ = (m) => !!(m && (m.es_retiro || String(m.id || '').toUpperCase() === 'RETIRO-BODEGA' || String(m.unidad || '').toUpperCase() === 'RETIRO'));
-  const esCableMetros_ = (m) => {
-    const und = String(m?.unidad || '').toUpperCase().trim();
-    const nom = String(m?.nombre || '').toUpperCase().trim();
-    return und === 'MTS' || und === 'METROS' || und === 'MT' || nom.includes('CABLE') || nom.includes('FIBRA');
-  };
-
-  let totalUnd = 0;
-  let totalMts = 0;
-  despachos.forEach(d => {
-    (d.materiales || []).forEach(m => {
-      if (!esItemVirtualRetiro_(m)) {
-        const cant = (Number(m.cantidad) || 0);
-        if (esCableMetros_(m)) {
-          totalMts += cant;
-        } else {
-          totalUnd += cant;
-        }
       }
+    }
+  }
+  window.cargarDatosBodega_ = cargarDatosBodega_;
+
+  /**
+   * Actualiza los contadores Bento en el encabezado
+   */
+  function actualizarKpisBodega_(data) {
+    const kpiTickets = document.getElementById('kpiBodegaTickets');
+    const kpiTecnicos = document.getElementById('kpiBodegaTecnicos');
+    const kpiUnidades = document.getElementById('kpiBodegaUnidades');
+    const kpiMetrosBadge = document.getElementById('kpiBodegaMetrosBadge');
+    const kpiBadge = document.getElementById('kpiBodegaFechaBadge');
+
+    const titTickets = document.getElementById('kpiBodegaTituloTickets');
+    const titTecnicos = document.getElementById('kpiBodegaTituloTecnicos');
+    const titUnidades = document.getElementById('kpiBodegaTituloUnidades');
+    const subTecnicos = document.getElementById('kpiBodegaSubtituloTecnicos');
+    const subUnidades = document.getElementById('kpiBodegaSubtituloUnidades');
+
+    const despachos = data.despachos || [];
+    if (kpiTickets) kpiTickets.textContent = despachos.length;
+
+    const tecnicosSet = new Set(despachos.map(d => d.tecnico_nombre).filter(n => n && n !== 'Sin Asignar' && n !== 'Sin asignar'));
+    if (kpiTecnicos) kpiTecnicos.textContent = tecnicosSet.size;
+
+    const esItemVirtualRetiro_ = (m) => !!(m && (m.es_retiro || String(m.id || '').toUpperCase() === 'RETIRO-BODEGA' || String(m.unidad || '').toUpperCase() === 'RETIRO'));
+    const esCableMetros_ = (m) => {
+      const und = String(m?.unidad || '').toUpperCase().trim();
+      const nom = String(m?.nombre || '').toUpperCase().trim();
+      return und === 'MTS' || und === 'METROS' || und === 'MT' || nom.includes('CABLE') || nom.includes('FIBRA');
+    };
+
+    let totalUnd = 0;
+    let totalMts = 0;
+    despachos.forEach(d => {
+      (d.materiales || []).forEach(m => {
+        if (!esItemVirtualRetiro_(m)) {
+          const cant = (Number(m.cantidad) || 0);
+          if (esCableMetros_(m)) {
+            totalMts += cant;
+          } else {
+            totalUnd += cant;
+          }
+        }
+      });
     });
-  });
 
-  if (kpiUnidades) kpiUnidades.textContent = totalUnd + ' UND';
-  if (kpiMetrosBadge) {
-    if (totalMts > 0) {
-      kpiMetrosBadge.textContent = `+ ${totalMts} mts cable`;
-      kpiMetrosBadge.classList.remove('hidden');
-    } else {
-      kpiMetrosBadge.classList.add('hidden');
+    if (kpiUnidades) kpiUnidades.textContent = totalUnd + ' UND';
+    if (kpiMetrosBadge) {
+      if (totalMts > 0) {
+        kpiMetrosBadge.textContent = `+ ${totalMts} mts cable`;
+        kpiMetrosBadge.classList.remove('hidden');
+      } else {
+        kpiMetrosBadge.classList.add('hidden');
+      }
     }
-  }
 
-  const nTec = tecnicosSet.size;
-  if (_bodegaModoFiltro_ === 'cola') {
-    if (titTickets) titTickets.textContent = 'Tickets en Cola con Material';
-    if (titTecnicos) titTecnicos.textContent = 'Cuadrillas con Asignación';
-    if (subTecnicos) subTecnicos.textContent = nTec === 1 ? 'técnico involucrado' : 'técnicos involucrados';
-    if (titUnidades) titUnidades.textContent = 'Total Unidades Demandadas';
-    if (subUnidades) subUnidades.textContent = totalUnd === 1 ? 'unidad en requerimiento' : 'unidades en requerimiento';
-    if (kpiBadge) kpiBadge.textContent = 'Todas las órdenes activas';
-  } else if (_bodegaModoFiltro_ === 'rango') {
-    if (titTickets) titTickets.textContent = 'Tickets en Periodo';
-    if (titTecnicos) titTecnicos.textContent = 'Cuadrillas en Rango';
-    if (subTecnicos) subTecnicos.textContent = nTec === 1 ? 'cuadrilla registrada' : 'cuadrillas registradas';
-    if (titUnidades) titUnidades.textContent = 'Total Unidades Históricas';
-    if (subUnidades) subUnidades.textContent = 'despachadas / consumidas';
-    if (kpiBadge) kpiBadge.textContent = `${data.fecha_filtro_inicio || 'Inicio'} al ${data.fecha_filtro_fin || 'Hoy'}`;
-  } else if (_bodegaModoFiltro_ === 'hoy') {
-    if (titTickets) titTickets.textContent = 'Tickets para Hoy';
-    if (titTecnicos) titTecnicos.textContent = 'Técnicos con Despacho';
-    if (subTecnicos) subTecnicos.textContent = nTec === 1 ? 'cuadrilla hoy' : 'cuadrillas hoy';
-    if (titUnidades) titUnidades.textContent = 'Total Unidades Material';
-    if (subUnidades) subUnidades.textContent = totalUnd === 1 ? 'unidad requerida' : 'unidades requeridas';
-    if (kpiBadge) kpiBadge.textContent = data.fecha_filtro_inicio || 'Hoy';
-  } else {
-    // manana
-    if (titTickets) titTickets.textContent = 'Tickets Programados Mañana';
-    if (titTecnicos) titTecnicos.textContent = 'Técnicos con Despacho';
-    if (subTecnicos) subTecnicos.textContent = nTec === 1 ? 'cuadrilla asignada' : 'cuadrillas asignadas';
-    if (titUnidades) titUnidades.textContent = 'Total Unidades Material';
-    if (subUnidades) subUnidades.textContent = totalUnd === 1 ? 'unidad requerida' : 'unidades requeridas';
-    if (kpiBadge) kpiBadge.textContent = data.fecha_filtro_inicio || 'Mañana (D+1)';
-  }
-
-  // Sincronizar badge de cola en todos los modos usando total_en_cola O(1)
-  const badgeCola = document.getElementById('badgeBodegaColaNum');
-  if (badgeCola) {
-    if (typeof data.total_en_cola === 'number') {
-      badgeCola.textContent = data.total_en_cola;
-    } else if (_bodegaModoFiltro_ === 'cola') {
-      badgeCola.textContent = despachos.length;
-    }
-  }
-  if (typeof data.total_en_cola === 'number' && typeof actualizarContadoresSidebar_ === 'function') {
-    actualizarContadoresSidebar_({ bodega: data.total_en_cola });
-  }
-}
-
-/**
- * Conmuta entre filtro de Hoy, Mañana, En Cola o Rango
- */
-function cambiarFiltroFechaBodega_(modo) {
-  _bodegaModoFiltro_ = modo;
-  const btnHoy = document.getElementById('btnBodegaHoy');
-  const btnManana = document.getElementById('btnBodegaManana');
-  const btnCola = document.getElementById('btnBodegaCola');
-  const btnRango = document.getElementById('btnBodegaRango');
-  const contRango = document.getElementById('contenedorRangoBodega');
-
-  const activeClasses = ['bg-white', 'text-orange-700', 'shadow-2xs', 'border', 'border-orange-200'];
-  const inactiveClasses = ['text-slate-600'];
-
-  [btnHoy, btnManana, btnCola, btnRango].forEach(b => {
-    if (!b) return;
-    b.classList.remove(...activeClasses);
-    b.classList.add(...inactiveClasses);
-  });
-
-  let activo = btnManana;
-  if (modo === 'hoy') activo = btnHoy;
-  else if (modo === 'cola') activo = btnCola;
-  else if (modo === 'rango') activo = btnRango;
-
-  if (activo) {
-    activo.classList.remove(...inactiveClasses);
-    activo.classList.add(...activeClasses);
-  }
-
-  if (contRango) {
-    contRango.classList.toggle('hidden', modo !== 'rango');
-  }
-
-  if (modo !== 'rango') {
-    _bodegaFechaInicio_ = '';
-    _bodegaFechaFin_ = '';
-    cargarDatosBodega_();
-  }
-}
-window.cambiarFiltroFechaBodega_ = cambiarFiltroFechaBodega_;
-
-function aplicarRangoFechasBodega_() {
-  const fIni = document.getElementById('bodegaFechaIni');
-  const fFin = document.getElementById('bodegaFechaFin');
-  if (fIni && fIni.value) _bodegaFechaInicio_ = fIni.value;
-  if (fFin && fFin.value) _bodegaFechaFin_ = fFin.value;
-
-  if (_bodegaFechaInicio_ && _bodegaFechaFin_) {
-    cargarDatosBodega_();
-  }
-}
-window.aplicarRangoFechasBodega_ = aplicarRangoFechasBodega_;
-
-/**
- * Conmuta el modo de visualización: Por Técnico o Por Ticket
- */
-function cambiarAgrupacionBodega_(modo) {
-  _bodegaModoAgrupacion_ = modo;
-  try { localStorage.setItem('teleops_bodega_group_mode', modo); } catch (e) {}
-  actualizarEstadoBotonesAgrupacion_();
-  renderizarContenidoBodega_();
-}
-window.cambiarAgrupacionBodega_ = cambiarAgrupacionBodega_;
-
-function actualizarEstadoBotonesAgrupacion_() {
-  const btnTec = document.getElementById('btnBodegaAgrupTecnico');
-  const btnTick = document.getElementById('btnBodegaAgrupTicket');
-  if (!btnTec || !btnTick) return;
-
-  const esTec = _bodegaModoAgrupacion_ === 'tecnico';
-  const act = ['bg-white', 'text-orange-700', 'shadow-2xs', 'border', 'border-orange-200'];
-  const inact = ['text-slate-600'];
-
-  btnTec.classList.toggle('bg-white', esTec);
-  btnTec.classList.toggle('text-orange-700', esTec);
-  btnTec.classList.toggle('shadow-2xs', esTec);
-  btnTec.classList.toggle('border', esTec);
-  btnTec.classList.toggle('border-orange-200', esTec);
-  btnTec.classList.toggle('text-slate-600', !esTec);
-
-  btnTick.classList.toggle('bg-white', !esTec);
-  btnTick.classList.toggle('text-orange-700', !esTec);
-  btnTick.classList.toggle('shadow-2xs', !esTec);
-  btnTick.classList.toggle('border', !esTec);
-  btnTick.classList.toggle('border-orange-200', !esTec);
-  btnTick.classList.toggle('text-slate-600', esTec);
-}
-window.actualizarEstadoBotonesAgrupacion_ = actualizarEstadoBotonesAgrupacion_;
-
-/**
- * Renderiza los despachos según el modo de agrupación actual
- */
-function renderizarContenidoBodega_() {
-  const cont = document.getElementById('contenedorDespachosBodega');
-  if (!cont) return;
-
-  const query = (document.getElementById('bodegaBuscador')?.value || '').toLowerCase().trim();
-  const despachos = _bodegaDespachosCache_.filter(d => {
-    if (!query) return true;
-    const tec = String(d.tecnico_nombre || '').toLowerCase();
-    const id = String(d.ticket_id || '').toLowerCase();
-    const act = String(d.actividad_nombre || '').toLowerCase();
-    const mats = (d.materiales || []).map(m => String(m.nombre || '').toLowerCase()).join(' ');
-    return tec.includes(query) || id.includes(query) || act.includes(query) || mats.includes(query);
-  });
-
-  if (despachos.length === 0) {
-    let msgVacio = 'No hay despachos de material registrados para esta fecha';
-    let subVacio = 'Verifica el filtro de fechas o comprueba que los tickets tengan materiales solicitados.';
-    let btnAccion = '';
-    if (_bodegaModoFiltro_ === 'manana') {
-      msgVacio = 'No hay despachos programados para mañana (D+1)';
-      subVacio = 'Actualmente no hay órdenes agendadas para mañana con retiro de materiales. Puedes consultar las órdenes activas en espera.';
-      btnAccion = '<div class="mt-4"><button type="button" onclick="cambiarFiltroFechaBodega_(\'cola\')" class="px-3.5 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-semibold transition-all inline-flex items-center gap-1.5 shadow-sm cursor-pointer"><span class="material-symbols-outlined text-[16px]">pending_actions</span><span>Ver Órdenes en Cola / Por Programar →</span></button></div>';
+    const nTec = tecnicosSet.size;
+    if (_bodegaModoFiltro_ === 'cola') {
+      if (titTickets) titTickets.textContent = 'Tickets en Cola con Material';
+      if (titTecnicos) titTecnicos.textContent = 'Cuadrillas con Asignación';
+      if (subTecnicos) subTecnicos.textContent = nTec === 1 ? 'técnico involucrado' : 'técnicos involucrados';
+      if (titUnidades) titUnidades.textContent = 'Total Unidades Demandadas';
+      if (subUnidades) subUnidades.textContent = totalUnd === 1 ? 'unidad en requerimiento' : 'unidades en requerimiento';
+      if (kpiBadge) kpiBadge.textContent = 'Todas las órdenes activas';
+    } else if (_bodegaModoFiltro_ === 'rango') {
+      if (titTickets) titTickets.textContent = 'Tickets en Periodo';
+      if (titTecnicos) titTecnicos.textContent = 'Cuadrillas en Rango';
+      if (subTecnicos) subTecnicos.textContent = nTec === 1 ? 'cuadrilla registrada' : 'cuadrillas registradas';
+      if (titUnidades) titUnidades.textContent = 'Total Unidades Históricas';
+      if (subUnidades) subUnidades.textContent = 'despachadas / consumidas';
+      if (kpiBadge) kpiBadge.textContent = `${data.fecha_filtro_inicio || 'Inicio'} al ${data.fecha_filtro_fin || 'Hoy'}`;
     } else if (_bodegaModoFiltro_ === 'hoy') {
-      msgVacio = 'No hay despachos programados para hoy';
-      subVacio = 'No se registran visitas de hoy con requerimiento de material.';
-    } else if (_bodegaModoFiltro_ === 'cola') {
-      msgVacio = 'No hay órdenes en espera con materiales';
-      subVacio = 'Todas las solicitudes de material han sido atendidas o programadas.';
+      if (titTickets) titTickets.textContent = 'Tickets para Hoy';
+      if (titTecnicos) titTecnicos.textContent = 'Técnicos con Despacho';
+      if (subTecnicos) subTecnicos.textContent = nTec === 1 ? 'cuadrilla hoy' : 'cuadrillas hoy';
+      if (titUnidades) titUnidades.textContent = 'Total Unidades Material';
+      if (subUnidades) subUnidades.textContent = totalUnd === 1 ? 'unidad requerida' : 'unidades requeridas';
+      if (kpiBadge) kpiBadge.textContent = data.fecha_filtro_inicio || 'Hoy';
+    } else {
+      // manana
+      if (titTickets) titTickets.textContent = 'Tickets Programados Mañana';
+      if (titTecnicos) titTecnicos.textContent = 'Técnicos con Despacho';
+      if (subTecnicos) subTecnicos.textContent = nTec === 1 ? 'cuadrilla asignada' : 'cuadrillas asignadas';
+      if (titUnidades) titUnidades.textContent = 'Total Unidades Material';
+      if (subUnidades) subUnidades.textContent = totalUnd === 1 ? 'unidad requerida' : 'unidades requeridas';
+      if (kpiBadge) kpiBadge.textContent = data.fecha_filtro_inicio || 'Mañana (D+1)';
     }
-    cont.innerHTML = `
+
+    // Sincronizar badge de cola en todos los modos usando total_en_cola O(1)
+    const badgeCola = document.getElementById('badgeBodegaColaNum');
+    if (badgeCola) {
+      if (typeof data.total_en_cola === 'number') {
+        badgeCola.textContent = data.total_en_cola;
+      } else if (_bodegaModoFiltro_ === 'cola') {
+        badgeCola.textContent = despachos.length;
+      }
+    }
+    if (typeof data.total_en_cola === 'number' && typeof actualizarContadoresSidebar_ === 'function') {
+      actualizarContadoresSidebar_({ bodega: data.total_en_cola });
+    }
+  }
+
+  /**
+   * Conmuta entre filtro de Hoy, Mañana, En Cola o Rango
+   */
+  function cambiarFiltroFechaBodega_(modo) {
+    _bodegaModoFiltro_ = modo;
+    const btnHoy = document.getElementById('btnBodegaHoy');
+    const btnManana = document.getElementById('btnBodegaManana');
+    const btnCola = document.getElementById('btnBodegaCola');
+    const btnRango = document.getElementById('btnBodegaRango');
+    const contRango = document.getElementById('contenedorRangoBodega');
+
+    const activeClasses = ['bg-white', 'text-orange-700', 'shadow-2xs', 'border', 'border-orange-200'];
+    const inactiveClasses = ['text-slate-600'];
+
+    [btnHoy, btnManana, btnCola, btnRango].forEach(b => {
+      if (!b) return;
+      b.classList.remove(...activeClasses);
+      b.classList.add(...inactiveClasses);
+    });
+
+    let activo = btnManana;
+    if (modo === 'hoy') activo = btnHoy;
+    else if (modo === 'cola') activo = btnCola;
+    else if (modo === 'rango') activo = btnRango;
+
+    if (activo) {
+      activo.classList.remove(...inactiveClasses);
+      activo.classList.add(...activeClasses);
+    }
+
+    if (contRango) {
+      contRango.classList.toggle('hidden', modo !== 'rango');
+    }
+
+    if (modo !== 'rango') {
+      _bodegaFechaInicio_ = '';
+      _bodegaFechaFin_ = '';
+      cargarDatosBodega_();
+    }
+  }
+  window.cambiarFiltroFechaBodega_ = cambiarFiltroFechaBodega_;
+
+  function aplicarRangoFechasBodega_() {
+    const fIni = document.getElementById('bodegaFechaIni');
+    const fFin = document.getElementById('bodegaFechaFin');
+    if (fIni && fIni.value) _bodegaFechaInicio_ = fIni.value;
+    if (fFin && fFin.value) _bodegaFechaFin_ = fFin.value;
+
+    if (_bodegaFechaInicio_ && _bodegaFechaFin_) {
+      cargarDatosBodega_();
+    }
+  }
+  window.aplicarRangoFechasBodega_ = aplicarRangoFechasBodega_;
+
+  /**
+   * Conmuta el modo de visualización: Por Técnico o Por Ticket
+   */
+  function cambiarAgrupacionBodega_(modo) {
+    _bodegaModoAgrupacion_ = modo;
+    try { localStorage.setItem('teleops_bodega_group_mode', modo); } catch (e) { }
+    actualizarEstadoBotonesAgrupacion_();
+    renderizarContenidoBodega_();
+  }
+  window.cambiarAgrupacionBodega_ = cambiarAgrupacionBodega_;
+
+  function actualizarEstadoBotonesAgrupacion_() {
+    const btnTec = document.getElementById('btnBodegaAgrupTecnico');
+    const btnTick = document.getElementById('btnBodegaAgrupTicket');
+    if (!btnTec || !btnTick) return;
+
+    const esTec = _bodegaModoAgrupacion_ === 'tecnico';
+    const act = ['bg-white', 'text-orange-700', 'shadow-2xs', 'border', 'border-orange-200'];
+    const inact = ['text-slate-600'];
+
+    btnTec.classList.toggle('bg-white', esTec);
+    btnTec.classList.toggle('text-orange-700', esTec);
+    btnTec.classList.toggle('shadow-2xs', esTec);
+    btnTec.classList.toggle('border', esTec);
+    btnTec.classList.toggle('border-orange-200', esTec);
+    btnTec.classList.toggle('text-slate-600', !esTec);
+
+    btnTick.classList.toggle('bg-white', !esTec);
+    btnTick.classList.toggle('text-orange-700', !esTec);
+    btnTick.classList.toggle('shadow-2xs', !esTec);
+    btnTick.classList.toggle('border', !esTec);
+    btnTick.classList.toggle('border-orange-200', !esTec);
+    btnTick.classList.toggle('text-slate-600', esTec);
+  }
+  window.actualizarEstadoBotonesAgrupacion_ = actualizarEstadoBotonesAgrupacion_;
+
+  /**
+   * Renderiza los despachos según el modo de agrupación actual
+   */
+  function renderizarContenidoBodega_() {
+    const cont = document.getElementById('contenedorDespachosBodega');
+    if (!cont) return;
+
+    const query = (document.getElementById('bodegaBuscador')?.value || '').toLowerCase().trim();
+    const despachos = _bodegaDespachosCache_.filter(d => {
+      if (!query) return true;
+      const tec = String(d.tecnico_nombre || '').toLowerCase();
+      const id = String(d.ticket_id || '').toLowerCase();
+      const act = String(d.actividad_nombre || '').toLowerCase();
+      const mats = (d.materiales || []).map(m => String(m.nombre || '').toLowerCase()).join(' ');
+      return tec.includes(query) || id.includes(query) || act.includes(query) || mats.includes(query);
+    });
+
+    if (despachos.length === 0) {
+      let msgVacio = 'No hay despachos de material registrados para esta fecha';
+      let subVacio = 'Verifica el filtro de fechas o comprueba que los tickets tengan materiales solicitados.';
+      let btnAccion = '';
+      if (_bodegaModoFiltro_ === 'manana') {
+        msgVacio = 'No hay despachos programados para mañana (D+1)';
+        subVacio = 'Actualmente no hay órdenes agendadas para mañana con retiro de materiales. Puedes consultar las órdenes activas en espera.';
+        btnAccion = '<div class="mt-4"><button type="button" onclick="cambiarFiltroFechaBodega_(\'cola\')" class="px-3.5 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-semibold transition-all inline-flex items-center gap-1.5 shadow-sm cursor-pointer"><span class="material-symbols-outlined text-[16px]">pending_actions</span><span>Ver Órdenes en Cola / Por Programar →</span></button></div>';
+      } else if (_bodegaModoFiltro_ === 'hoy') {
+        msgVacio = 'No hay despachos programados para hoy';
+        subVacio = 'No se registran visitas de hoy con requerimiento de material.';
+      } else if (_bodegaModoFiltro_ === 'cola') {
+        msgVacio = 'No hay órdenes en espera con materiales';
+        subVacio = 'Todas las solicitudes de material han sido atendidas o programadas.';
+      }
+      cont.innerHTML = `
       <div class="py-12 text-center text-slate-400 bg-white border border-slate-200 rounded-2xl p-6">
         <span class="material-symbols-outlined text-[40px] text-slate-300 mb-2">inventory</span>
         <p class="font-semibold text-slate-700 text-sm">${msgVacio}</p>
@@ -559,77 +559,77 @@ function renderizarContenidoBodega_() {
         ${btnAccion}
       </div>
     `;
-    return;
-  }
-
-  if (_bodegaModoAgrupacion_ === 'tecnico') {
-    renderizarPorTecnicoBodega_(cont, despachos);
-  } else {
-    renderizarPorTicketBodega_(cont, despachos);
-  }
-}
-window.renderizarContenidoBodega_ = renderizarContenidoBodega_;
-
-function filtrarDespachosBodegaUI_() {
-  renderizarContenidoBodega_();
-}
-window.filtrarDespachosBodegaUI_ = filtrarDespachosBodegaUI_;
-
-/**
- * Renderiza los despachos agrupados por técnico (Vista Consolidada)
- */
-function renderizarPorTecnicoBodega_(cont, despachos) {
-  const esItemVirtualRetiro_ = (m) => !!(m && (m.es_retiro || String(m.id || '').toUpperCase() === 'RETIRO-BODEGA' || String(m.unidad || '').toUpperCase() === 'RETIRO'));
-  // Agrupar por técnico
-  const grupos = {};
-  despachos.forEach(d => {
-    const k = d.tecnico_nombre || 'Sin Asignar';
-    if (!grupos[k]) {
-      grupos[k] = {
-        tecnico_nombre: k,
-        tecnico_id: d.tecnico_id || '',
-        tickets: [],
-        retirosCount: 0,
-        materialesConsolidados: {}
-      };
+      return;
     }
-    grupos[k].tickets.push(d);
-    if (d.es_retiro) grupos[k].retirosCount++;
 
-    (d.materiales || []).forEach(m => {
-      if (esItemVirtualRetiro_(m)) return;
-      const nom = m.nombre || 'Material';
-      const und = String(m.unidad || 'UND').toUpperCase().trim();
-      const cant = Number(m.cantidad) || 0;
-      const mk = nom.toLowerCase();
-      if (!grupos[k].materialesConsolidados[mk]) {
-        grupos[k].materialesConsolidados[mk] = { nombre: nom, unidad: und, cantidad: 0 };
+    if (_bodegaModoAgrupacion_ === 'tecnico') {
+      renderizarPorTecnicoBodega_(cont, despachos);
+    } else {
+      renderizarPorTicketBodega_(cont, despachos);
+    }
+  }
+  window.renderizarContenidoBodega_ = renderizarContenidoBodega_;
+
+  function filtrarDespachosBodegaUI_() {
+    renderizarContenidoBodega_();
+  }
+  window.filtrarDespachosBodegaUI_ = filtrarDespachosBodegaUI_;
+
+  /**
+   * Renderiza los despachos agrupados por técnico (Vista Consolidada)
+   */
+  function renderizarPorTecnicoBodega_(cont, despachos) {
+    const esItemVirtualRetiro_ = (m) => !!(m && (m.es_retiro || String(m.id || '').toUpperCase() === 'RETIRO-BODEGA' || String(m.unidad || '').toUpperCase() === 'RETIRO'));
+    // Agrupar por técnico
+    const grupos = {};
+    despachos.forEach(d => {
+      const k = d.tecnico_nombre || 'Sin Asignar';
+      if (!grupos[k]) {
+        grupos[k] = {
+          tecnico_nombre: k,
+          tecnico_id: d.tecnico_id || '',
+          tickets: [],
+          retirosCount: 0,
+          materialesConsolidados: {}
+        };
       }
-      grupos[k].materialesConsolidados[mk].cantidad += cant;
+      grupos[k].tickets.push(d);
+      if (d.es_retiro) grupos[k].retirosCount++;
+
+      (d.materiales || []).forEach(m => {
+        if (esItemVirtualRetiro_(m)) return;
+        const nom = m.nombre || 'Material';
+        const und = String(m.unidad || 'UND').toUpperCase().trim();
+        const cant = Number(m.cantidad) || 0;
+        const mk = nom.toLowerCase();
+        if (!grupos[k].materialesConsolidados[mk]) {
+          grupos[k].materialesConsolidados[mk] = { nombre: nom, unidad: und, cantidad: 0 };
+        }
+        grupos[k].materialesConsolidados[mk].cantidad += cant;
+      });
     });
-  });
 
-  const esCableMtsPod_ = (m) => {
-    const und = String(m?.unidad || '').toUpperCase().trim();
-    const nom = String(m?.nombre || '').toUpperCase().trim();
-    return und === 'MTS' || und === 'METROS' || und === 'MT' || nom.includes('CABLE') || nom.includes('FIBRA');
-  };
+    const esCableMtsPod_ = (m) => {
+      const und = String(m?.unidad || '').toUpperCase().trim();
+      const nom = String(m?.nombre || '').toUpperCase().trim();
+      return und === 'MTS' || und === 'METROS' || und === 'MT' || nom.includes('CABLE') || nom.includes('FIBRA');
+    };
 
-  const listaGrupos = Object.values(grupos).sort((a, b) => a.tecnico_nombre.localeCompare(b.tecnico_nombre));
+    const listaGrupos = Object.values(grupos).sort((a, b) => a.tecnico_nombre.localeCompare(b.tecnico_nombre));
 
-  cont.innerHTML = `
+    cont.innerHTML = `
     <div class="space-y-4">
       ${listaGrupos.map(g => {
-        const matList = Object.values(g.materialesConsolidados);
-        let totalUnd = 0;
-        let totalMts = 0;
-        matList.forEach(m => {
-          const cant = Number(m.cantidad) || 0;
-          if (esCableMtsPod_(m)) totalMts += cant;
-          else totalUnd += cant;
-        });
+      const matList = Object.values(g.materialesConsolidados);
+      let totalUnd = 0;
+      let totalMts = 0;
+      matList.forEach(m => {
+        const cant = Number(m.cantidad) || 0;
+        if (esCableMtsPod_(m)) totalMts += cant;
+        else totalUnd += cant;
+      });
 
-        return `
+      return `
           <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
             <!-- Header del Pod Técnico -->
             <div class="p-4 bg-slate-50/70 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
@@ -704,92 +704,92 @@ function renderizarPorTecnicoBodega_(cont, despachos) {
             </div>
           </div>
         `;
-      }).join('')}
+    }).join('')}
     </div>
   `;
-}
+  }
 
-/**
- * Renderiza los despachos en lista por ticket (Vista Trazabilidad)
- */
-function renderizarPorTicketBodega_(cont, despachos) {
-  cont.innerHTML = `
+  /**
+   * Renderiza los despachos en lista por ticket (Vista Trazabilidad)
+   */
+  function renderizarPorTicketBodega_(cont, despachos) {
+    cont.innerHTML = `
     <div class="space-y-3">
       ${despachos.map(t => renderizarCardTicketBodega_(t)).join('')}
     </div>
   `;
-}
-
-/**
- * Helper de sanitización HTML para vistas de Bodega
- */
-function escapeHtml_(str) {
-  if (str === null || str === undefined) return '';
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
-/**
- * Renderiza una tarjeta individual de despacho de Bodega delegando en la Tarjeta Universal (RF-05)
- */
-function renderizarCardTicketBodega_(t) {
-  if (typeof window.renderizarTicketCardUniversal_ === 'function') {
-    return window.renderizarTicketCardUniversal_(t, { contexto: 'bodega' });
   }
-  return '';
-}
 
-/**
- * RF-08: Actualiza la preferencia personal de recepción de correos de despacho
- */
-async function cambiarPreferenciaCorreoBodega_(checked) {
-  try {
-    const res = await api('guardarPreferenciaBodega', !!checked);
-    if (typeof estado !== 'undefined' && estado.sesion && estado.sesion.usuario) {
-      estado.sesion.usuario.alerta_material_email = !!checked;
+  /**
+   * Helper de sanitización HTML para vistas de Bodega
+   */
+  function escapeHtml_(str) {
+    if (str === null || str === undefined) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  /**
+   * Renderiza una tarjeta individual de despacho de Bodega delegando en la Tarjeta Universal (RF-05)
+   */
+  function renderizarCardTicketBodega_(t) {
+    if (typeof window.renderizarTicketCardUniversal_ === 'function') {
+      return window.renderizarTicketCardUniversal_(t, { contexto: 'bodega' });
     }
-    if (typeof mostrarToast_ === 'function') {
-      mostrarToast_(checked ? 'Correos de despacho activados (SI)' : 'Correos de despacho desactivados (NO)');
-    }
-  } catch (err) {
-    console.error('Error guardando preferencia de correo:', err);
-    const chk = document.getElementById('chkPreferenciaCorreoBodega');
-    if (chk) chk.checked = !checked;
-    if (typeof Swal !== 'undefined') {
-      Swal.fire('Error', err.message || 'No se pudo actualizar la preferencia de correo.', 'error');
+    return '';
+  }
+
+  /**
+   * RF-08: Actualiza la preferencia personal de recepción de correos de despacho
+   */
+  async function cambiarPreferenciaCorreoBodega_(checked) {
+    try {
+      const res = await api('guardarPreferenciaBodega', !!checked);
+      if (typeof estado !== 'undefined' && estado.sesion && estado.sesion.usuario) {
+        estado.sesion.usuario.alerta_material_email = !!checked;
+      }
+      if (typeof mostrarToast_ === 'function') {
+        mostrarToast_(checked ? 'Correos de despacho activados (SI)' : 'Correos de despacho desactivados (NO)');
+      }
+    } catch (err) {
+      console.error('Error guardando preferencia de correo:', err);
+      const chk = document.getElementById('chkPreferenciaCorreoBodega');
+      if (chk) chk.checked = !checked;
+      if (typeof Swal !== 'undefined') {
+        Swal.fire('Error', err.message || 'No se pudo actualizar la preferencia de correo.', 'error');
+      }
     }
   }
-}
-window.cambiarPreferenciaCorreoBodega_ = cambiarPreferenciaCorreoBodega_;
+  window.cambiarPreferenciaCorreoBodega_ = cambiarPreferenciaCorreoBodega_;
 
-/**
- * RF-10 / §7.4: Modal de Administración para delegar qué roles reciben la alerta de falta de material
- */
-async function abrirModalConfigDestinatariosBodega_() {
-  try {
-    carga(true, 'Consultando configuración de notificaciones...');
-    const cfg = await api('obtenerConfigNotificacionesBodega');
-    carga(false);
+  /**
+   * RF-10 / §7.4: Modal de Administración para delegar qué roles reciben la alerta de falta de material
+   */
+  async function abrirModalConfigDestinatariosBodega_() {
+    try {
+      carga(true, 'Consultando configuración de notificaciones...');
+      const cfg = await api('obtenerConfigNotificacionesBodega');
+      carga(false);
 
-    const rolesSeleccionados = new Set((cfg && cfg.roles) || ['PROGRAMACION', 'ADMIN', 'JEFE_SOPORTE', 'JEFE_NOC']);
-    const activa = cfg ? cfg.activa !== false : true;
-    const rolesDisponibles = [
-      { id: 'PROGRAMACION', label: 'Programación & Logística', desc: 'Reagenda la orden afectada' },
-      { id: 'ADMIN', label: 'Administración (ADMIN)', desc: 'Supervisión global del sistema' },
-      { id: 'JEFE_SOPORTE', label: 'Jefe de Soporte', desc: 'Supervisión de órdenes de clientes/escuelas' },
-      { id: 'JEFE_NOC', label: 'Jefe NOC', desc: 'Supervisión de infraestructura y nodos' },
-      { id: 'SOPORTE', label: 'Soporte 1ª Línea', desc: 'Atención y contacto con clientes' },
-      { id: 'NOC', label: 'Ingeniería NOC', desc: 'Monitoreo de red y torres' },
-      { id: 'BODEGA', label: 'Bodega (Copia)', desc: 'Confirmación de alerta emitida' }
-    ];
+      const rolesSeleccionados = new Set((cfg && cfg.roles) || ['PROGRAMACION', 'ADMIN', 'JEFE_SOPORTE', 'JEFE_NOC']);
+      const activa = cfg ? cfg.activa !== false : true;
+      const rolesDisponibles = [
+        { id: 'PROGRAMACION', label: 'Programación & Logística', desc: 'Reagenda la orden afectada' },
+        { id: 'ADMIN', label: 'Administración (ADMIN)', desc: 'Supervisión global del sistema' },
+        { id: 'JEFE_SOPORTE', label: 'Jefe de Soporte', desc: 'Supervisión de órdenes de clientes/escuelas' },
+        { id: 'JEFE_NOC', label: 'Jefe NOC', desc: 'Supervisión de infraestructura y nodos' },
+        { id: 'SOPORTE', label: 'Soporte 1ª Línea', desc: 'Atención y contacto con clientes' },
+        { id: 'NOC', label: 'Ingeniería NOC', desc: 'Monitoreo de red y torres' },
+        { id: 'BODEGA', label: 'Bodega (Copia)', desc: 'Confirmación de alerta emitida' }
+      ];
 
-    const checksHtml = rolesDisponibles.map(r => {
-      const checked = rolesSeleccionados.has(r.id) ? 'checked' : '';
-      return `
+      const checksHtml = rolesDisponibles.map(r => {
+        const checked = rolesSeleccionados.has(r.id) ? 'checked' : '';
+        return `
         <label class="flex items-start gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer transition-colors text-left">
           <input type="checkbox" class="chk-rol-notif-bodega mt-0.5 w-4 h-4 rounded accent-orange-600" value="${r.id}" ${checked}>
           <div class="text-xs">
@@ -798,15 +798,15 @@ async function abrirModalConfigDestinatariosBodega_() {
           </div>
         </label>
       `;
-    }).join('');
+      }).join('');
 
-    const { value: formValues } = await Swal.fire({
-      width: Math.min(520, window.innerWidth * 0.96),
-      showConfirmButton: false,
-      showCloseButton: false,
-      padding: 0,
-      customClass: { popup: 'fk-modal-bento' },
-      html: `
+      const { value: formValues } = await Swal.fire({
+        width: Math.min(520, window.innerWidth * 0.96),
+        showConfirmButton: false,
+        showCloseButton: false,
+        padding: 0,
+        customClass: { popup: 'fk-modal-bento' },
+        html: `
         <div class="flex flex-col text-left font-sans select-none overflow-hidden rounded-2xl">
           <!-- Topbar Boutique -->
           <div class="fk-bento-topbar flex items-center justify-between p-3.5 px-4 sm:px-5 bg-white border-b border-slate-200 sticky top-0 z-10">
@@ -869,57 +869,57 @@ async function abrirModalConfigDestinatariosBodega_() {
           </div>
         </div>
       `,
-      preConfirm: () => {
-        const seleccionados = Array.from(document.querySelectorAll('.chk-rol-notif-bodega:checked')).map(el => el.value);
-        const act = !!document.getElementById('swalNotifBodegaActiva')?.checked;
-        if (act && seleccionados.length === 0) return false;
-        return { roles: seleccionados, activa: act };
-      }
-    });
+        preConfirm: () => {
+          const seleccionados = Array.from(document.querySelectorAll('.chk-rol-notif-bodega:checked')).map(el => el.value);
+          const act = !!document.getElementById('swalNotifBodegaActiva')?.checked;
+          if (act && seleccionados.length === 0) return false;
+          return { roles: seleccionados, activa: act };
+        }
+      });
 
-    if (formValues) {
-      carga(true, 'Guardando configuración en Config_Notificaciones...', true);
-      await api('guardarConfigNotificacionesBodega', formValues);
-      carga(false);
-      if (typeof mostrarToast_ === 'function') {
-        mostrarToast_('Roles destinatarios actualizados correctamente');
+      if (formValues) {
+        carga(true, 'Guardando configuración en Config_Notificaciones...', true);
+        await api('guardarConfigNotificacionesBodega', formValues);
+        carga(false);
+        if (typeof mostrarToast_ === 'function') {
+          mostrarToast_('Roles destinatarios actualizados correctamente');
+        }
       }
-    }
-  } catch (err) {
-    carga(false);
-    if (typeof Swal !== 'undefined') {
-      Swal.fire('Error', err.message || String(err), 'error');
+    } catch (err) {
+      carga(false);
+      if (typeof Swal !== 'undefined') {
+        Swal.fire('Error', err.message || String(err), 'error');
+      }
     }
   }
-}
-window.abrirModalConfigDestinatariosBodega_ = abrirModalConfigDestinatariosBodega_;
+  window.abrirModalConfigDestinatariosBodega_ = abrirModalConfigDestinatariosBodega_;
 
-/**
- * Gestión del modal de reporte de falta de material
- */
-function abrirModalFaltaMaterial_(ticketId) {
-  const t = _bodegaDespachosCache_.find(d => String(d.ticket_id).trim() === String(ticketId).trim());
-  if (!t) return;
+  /**
+   * Gestión del modal de reporte de falta de material
+   */
+  function abrirModalFaltaMaterial_(ticketId) {
+    const t = _bodegaDespachosCache_.find(d => String(d.ticket_id).trim() === String(ticketId).trim());
+    if (!t) return;
 
-  _bodegaTicketReporteActivo_ = t;
-  const dlg = document.getElementById('modalFaltaMaterialBodega');
-  const elTid = document.getElementById('modalFaltaTicketId');
-  const elTec = document.getElementById('modalFaltaTecnico');
-  const elMats = document.getElementById('modalFaltaMaterialesLista');
-  const elMotivo = document.getElementById('modalFaltaMotivoInput');
+    _bodegaTicketReporteActivo_ = t;
+    const dlg = document.getElementById('modalFaltaMaterialBodega');
+    const elTid = document.getElementById('modalFaltaTicketId');
+    const elTec = document.getElementById('modalFaltaTecnico');
+    const elMats = document.getElementById('modalFaltaMaterialesLista');
+    const elMotivo = document.getElementById('modalFaltaMotivoInput');
 
-  if (elTid) elTid.textContent = '#' + (t.codigo || t.ticket_id);
-  if (elTec) elTec.textContent = t.tecnico_nombre || 'Sin asignar';
-  if (elMotivo) elMotivo.value = '';
-  const elErrBox = document.getElementById('modalFaltaErrorMsg');
-  if (elErrBox) { elErrBox.classList.add('hidden'); elErrBox.classList.remove('flex'); }
+    if (elTid) elTid.textContent = '#' + (t.codigo || t.ticket_id);
+    if (elTec) elTec.textContent = t.tecnico_nombre || 'Sin asignar';
+    if (elMotivo) elMotivo.value = '';
+    const elErrBox = document.getElementById('modalFaltaErrorMsg');
+    if (elErrBox) { elErrBox.classList.add('hidden'); elErrBox.classList.remove('flex'); }
 
-  if (elMats) {
-    const mats = t.materiales || [];
-    if (mats.length === 0) {
-      elMats.innerHTML = '<div class="p-2 text-center text-slate-400 italic">No hay materiales registrados en el ticket.</div>';
-    } else {
-      elMats.innerHTML = mats.map((m, idx) => `
+    if (elMats) {
+      const mats = t.materiales || [];
+      if (mats.length === 0) {
+        elMats.innerHTML = '<div class="p-2 text-center text-slate-400 italic">No hay materiales registrados en el ticket.</div>';
+      } else {
+        elMats.innerHTML = mats.map((m, idx) => `
         <label class="flex items-center justify-between gap-2 p-2 rounded-lg border border-slate-200/90 bg-white hover:bg-rose-50/40 hover:border-rose-200 cursor-pointer transition-all select-none">
           <div class="flex items-center gap-2.5 min-w-0">
             <input type="checkbox" class="falta-mat-chk accent-rose-600 rounded cursor-pointer w-4 h-4" 
@@ -930,70 +930,70 @@ function abrirModalFaltaMaterial_(ticketId) {
           <span class="font-mono font-bold text-orange-700 text-xs shrink-0">${m.cantidad} ${escapeHtml_(m.unidad || 'UND')}</span>
         </label>
       `).join('');
+      }
+    }
+
+    if (dlg && typeof dlg.showModal === 'function') {
+      dlg.showModal();
     }
   }
+  window.abrirModalFaltaMaterial_ = abrirModalFaltaMaterial_;
 
-  if (dlg && typeof dlg.showModal === 'function') {
-    dlg.showModal();
-  }
-}
-window.abrirModalFaltaMaterial_ = abrirModalFaltaMaterial_;
-
-function cerrarModalFaltaMaterial_() {
-  const dlg = document.getElementById('modalFaltaMaterialBodega');
-  if (dlg && typeof dlg.close === 'function') {
-    dlg.close();
-  }
-  _bodegaTicketReporteActivo_ = null;
-}
-window.cerrarModalFaltaMaterial_ = cerrarModalFaltaMaterial_;
-
-/**
- * Confirmación y llamada al endpoint reportarFaltaMaterial
- */
-async function confirmarFaltaMaterial_() {
-  if (!_bodegaTicketReporteActivo_) return;
-  const chks = Array.from(document.querySelectorAll('.falta-mat-chk:checked')).map(c => c.value);
-  const motivoTexto = (document.getElementById('modalFaltaMotivoInput')?.value || '').trim();
-
-  const elErrBox = document.getElementById('modalFaltaErrorMsg');
-  const elErrTxt = document.getElementById('modalFaltaErrorTxt');
-  if (chks.length === 0 && !motivoTexto) {
-    const msgErr = 'Por favor selecciona al menos un material faltante con su casilla o redacta la explicación en el campo de texto.';
-    if (elErrTxt) elErrTxt.textContent = msgErr;
-    if (elErrBox) { elErrBox.classList.remove('hidden'); elErrBox.classList.add('flex'); }
-    if (typeof mostrarToast_ === 'function') {
-      mostrarToast_(msgErr, 'warning');
+  function cerrarModalFaltaMaterial_() {
+    const dlg = document.getElementById('modalFaltaMaterialBodega');
+    if (dlg && typeof dlg.close === 'function') {
+      dlg.close();
     }
-    return;
+    _bodegaTicketReporteActivo_ = null;
   }
-  if (elErrBox) { elErrBox.classList.add('hidden'); elErrBox.classList.remove('flex'); }
+  window.cerrarModalFaltaMaterial_ = cerrarModalFaltaMaterial_;
 
-  let motivoFinal = '';
-  if (chks.length > 0) {
-    motivoFinal = 'Faltante de stock en: [' + chks.join(', ') + ']';
-    if (motivoTexto) {
-      motivoFinal += ' | Detalle: ' + motivoTexto;
+  /**
+   * Confirmación y llamada al endpoint reportarFaltaMaterial
+   */
+  async function confirmarFaltaMaterial_() {
+    if (!_bodegaTicketReporteActivo_) return;
+    const chks = Array.from(document.querySelectorAll('.falta-mat-chk:checked')).map(c => c.value);
+    const motivoTexto = (document.getElementById('modalFaltaMotivoInput')?.value || '').trim();
+
+    const elErrBox = document.getElementById('modalFaltaErrorMsg');
+    const elErrTxt = document.getElementById('modalFaltaErrorTxt');
+    if (chks.length === 0 && !motivoTexto) {
+      const msgErr = 'Por favor selecciona al menos un material faltante con su casilla o redacta la explicación en el campo de texto.';
+      if (elErrTxt) elErrTxt.textContent = msgErr;
+      if (elErrBox) { elErrBox.classList.remove('hidden'); elErrBox.classList.add('flex'); }
+      if (typeof mostrarToast_ === 'function') {
+        mostrarToast_(msgErr, 'warning');
+      }
+      return;
     }
-  } else {
-    motivoFinal = motivoTexto;
-  }
+    if (elErrBox) { elErrBox.classList.add('hidden'); elErrBox.classList.remove('flex'); }
 
-  const btn = document.getElementById('btnConfirmarFaltaMaterial');
-  if (btn) {
-    btn.disabled = true;
-    btn.innerHTML = '<div class="spinner w-4 h-4 mr-1"></div><span>Enviando...</span>';
-  }
+    let motivoFinal = '';
+    if (chks.length > 0) {
+      motivoFinal = 'Faltante de stock en: [' + chks.join(', ') + ']';
+      if (motivoTexto) {
+        motivoFinal += ' | Detalle: ' + motivoTexto;
+      }
+    } else {
+      motivoFinal = motivoTexto;
+    }
 
-  try {
-    const tkIdBod = _bodegaTicketReporteActivo_.ticket_id;
-    const itemBod = _bodegaDespachosCache_.find(x => String(x.ticket_id) === String(tkIdBod));
-    if (itemBod) itemBod.estado = 'PENDIENTE_REPROGRAMACION';
-    cerrarModalFaltaMaterial_();
-    renderizarContenidoBodega_();
+    const btn = document.getElementById('btnConfirmarFaltaMaterial');
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<div class="spinner w-4 h-4 mr-1"></div><span>Enviando...</span>';
+    }
 
-    const res = (typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.optimisticMutate === 'function')
-      ? await TeleOpsStore.optimisticMutate({
+    try {
+      const tkIdBod = _bodegaTicketReporteActivo_.ticket_id;
+      const itemBod = _bodegaDespachosCache_.find(x => String(x.ticket_id) === String(tkIdBod));
+      if (itemBod) itemBod.estado = 'PENDIENTE_REPROGRAMACION';
+      cerrarModalFaltaMaterial_();
+      renderizarContenidoBodega_();
+
+      const res = (typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.optimisticMutate === 'function')
+        ? await TeleOpsStore.optimisticMutate({
           fn: 'reportarFaltaMaterial',
           args: [tkIdBod, motivoFinal],
           ticketId: tkIdBod,
@@ -1003,36 +1003,36 @@ async function confirmarFaltaMaterial_() {
           domainId: tkIdBod,
           patch: { estado: 'PENDIENTE_REPROGRAMACION' }
         })
-      : await api('reportarFaltaMaterial', tkIdBod, motivoFinal);
-    if (!res || !res.exito) {
-      throw new Error((res && res.error) || 'No fue posible registrar la falta de material.');
-    }
+        : await api('reportarFaltaMaterial', tkIdBod, motivoFinal);
+      if (!res || !res.exito) {
+        throw new Error((res && res.error) || 'No fue posible registrar la falta de material.');
+      }
 
-    if (typeof mostrarToast_ === 'function') {
-      mostrarToast_('Falta de material reportada. El ticket pasó a PENDIENTE_REPROGRAMACION.', 'success');
-    }
+      if (typeof mostrarToast_ === 'function') {
+        mostrarToast_('Falta de material reportada. El ticket pasó a PENDIENTE_REPROGRAMACION.', 'success');
+      }
 
-    // Refrescar datos y centro de notificaciones
-    await cargarDatosBodega_();
-    if (typeof window.refrescarNotificacionesInApp_ === 'function') {
-      window.refrescarNotificacionesInApp_(false);
-    }
-  } catch (err) {
-    if (typeof mostrarToast_ === 'function') {
-      mostrarToast_('Error al reportar falta de material: ' + (err.message || String(err)), 'error');
-    }
-  } finally {
-    if (btn) {
-      btn.disabled = false;
-      btn.innerHTML = '<span class="material-symbols-outlined text-[16px]">send</span><span>Confirmar y Reportar</span>';
+      // Refrescar datos y centro de notificaciones
+      await cargarDatosBodega_();
+      if (typeof window.refrescarNotificacionesInApp_ === 'function') {
+        window.refrescarNotificacionesInApp_(false);
+      }
+    } catch (err) {
+      if (typeof mostrarToast_ === 'function') {
+        mostrarToast_('Error al reportar falta de material: ' + (err.message || String(err)), 'error');
+      }
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = '<span class="material-symbols-outlined text-[16px]">send</span><span>Confirmar y Reportar</span>';
+      }
     }
   }
-}
   // Versión debounced (200ms) para búsqueda reactiva fluida
   const filtrarDespachosBodegaDebounced_ = (typeof debounce === 'function')
     ? debounce(filtrarDespachosBodegaUI_, 200)
     : filtrarDespachosBodegaUI_;
   window.filtrarDespachosBodegaDebounced_ = filtrarDespachosBodegaDebounced_;
 
-window.confirmarFaltaMaterial_ = confirmarFaltaMaterial_;
+  window.confirmarFaltaMaterial_ = confirmarFaltaMaterial_;
 </script>
