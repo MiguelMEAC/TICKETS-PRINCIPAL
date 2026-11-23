@@ -4,6 +4,21 @@
 
 ---
 
+## [AUDITORÍA CONTINUA WAVE 29 M156–M160 - Nov 2026] - VERSIÓN 120 (@120): CORRECCIÓN ARQUITECTÓNICA DE DISTRIBUCIÓN EN MODAL DESPACHAR, ERRADICACIÓN DE COLISIÓN BADGE-BOTÓN Y BADGE DE REFUERZOS INDEPENDIENTE
+- **Corrección de Distribución y Jerarquía en Columna Derecha (`Views_Programacion.html` L1165–L1190):**
+  - Reubicada la alerta `#alertaFueraZona` al interior del contenedor de dotación bajo `Asignar Cuadrilla`, con formato ultracompacto (`text-[11px] px-2.5 py-1`) de 1 sola línea (`truncate`), erradicando el banner invasivo de 5 líneas que desplazaba el buscador y la tarjeta de técnico sugerido fuera del viewport.
+- **Erradicación de Colisión y Solapamiento en Tarjetas de Técnicos (`Views_Programacion.html` L1750–L1775):**
+  - Eliminado el `flex-wrap` y los badges sobredimensionados que causaban que el indicador de zona saltara de línea y se dibujara debajo del botón `✓ Elegido`.
+  - Implementada contención estricta en 1 línea: especialidad acotada (`max-w-[85px] truncate`), zona con ícono semántico compacto (`check_circle` en verde esmeralda o `location_off` en ámbar con `truncate` y tooltip `title`), y botón de selección con `whitespace-nowrap shrink-0 ml-2`, garantizando cero colisiones independientemente de la longitud del municipio o nombre.
+- **Badge de Refuerzos Independiente en Footer (`Views_Programacion.html` L1265–L1275, L1875–L1900):**
+  - Desacoplado `#footerRefuerzosBadge` (`shrink-0 whitespace-nowrap`) de `#footerSummary`, permitiendo que el nombre del técnico líder se trunque de forma elástica sin cortar ni ocultar el badge `+N refuerzos`.
+- **Compuertas & Despliegue de Producción:**
+  - Compilador estricto `m110_gatekeeper.mjs` verificado: `SYNTAX_CHECK ok=54 err=0`, `ALL_SCRIPTS_COMBINED_OK=true count=45`, `LINEAR_SCAN_COUNT=0`, `HIDDEN_BP_COUNT=0`, `MISSING_CSSOM_*=0`, `OFFBRAND_HEX_COUNT=0`.
+  - Suite unitaria VM `m123_vm_suite.mjs`: **`48/48 PASS`**.
+  - Versión **`@120`** compilada y desplegada a los 3 Deployment IDs productivos de Google Apps Script.
+
+---
+
 ## [AUDITORÍA CONTINUA WAVE 28 M151–M155 - Nov 2026] - VERSIÓN 119 (@119): BLINDAJE LAYOUT MULTI-TÉCNICO EN MODAL DESPACHAR, WHITESPACE-NOWRAP INVIOLABLE Y ALERTAS DINÁMICAS DE COBERTURA FUERA DE ZONA
 - **Blindaje Estructural contra Rotura de Layout en Modal de Despacho (`Views_Programacion.html` L1256–L1282, L1873–L1905):**
   - **Contención Elástica en Footer Modal:** Asignado `min-w-0 flex-1 overflow-hidden` en el contenedor del resumen y `truncate` al elemento `#footerSummary`.
