@@ -4,10 +4,6 @@
  * Views_Auditoria_Vista.html — Mesa de Auditoría de Calidad & Liquidación de Cuadrillas
  * Filtros interactivos, selección por lotes, exportación CSV y renderizado de tarjetas universales.
  */
-  var escapeHtml = (typeof window !== 'undefined' && typeof window.escapeHtml === 'function')
-    ? window.escapeHtml
-    : (s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'));
-
   var auditoriaTicketsCache_ = [];
   var auditoriaSeleccionados_ = new Set();
   var auditoriaTicketActivoId_ = null;
@@ -18,6 +14,13 @@
   window.auditoriaSeleccionados_ = auditoriaSeleccionados_;
   window.auditoriaTicketActivoId_ = auditoriaTicketActivoId_;
   window.auditoriaModoVista_ = auditoriaModoVista_;
+
+  // Vinculación determinística temprana a window (las function declarations son hoisted)
+  window.vistaAuditoria = vistaAuditoria;
+  window.aprobarYCerrarUI = aprobarYCerrarUI;
+  window.rechazarTicketUI = rechazarTicketUI;
+  window.marcarComoAtendidoUI = marcarComoAtendidoUI;
+  window.aprobarAuditoriaInlineUI_ = aprobarAuditoriaInlineUI_;
 
   /**
    * Cambiar modo de vista: Split Master-Detail (60:40) / Tarjetas / Tabla
@@ -54,8 +57,11 @@
   /**
    * Helper para renderizar contactos telefónicos sin enlaces tel: (usa copiarTelefono_)
    */
-  var renderizarContactoAuditoria_ = typeof renderizarGlobitosContacto_ === 'function' ? renderizarGlobitosContacto_ : (window.renderizarGlobitosContacto_ || (() => ''));
-  window.renderizarContactoAuditoria_ = renderizarContactoAuditoria_;
+  if (typeof window.renderizarContactoAuditoria_ !== 'function') {
+    window.renderizarContactoAuditoria_ = (typeof renderizarGlobitosContacto_ === 'function')
+      ? renderizarGlobitosContacto_
+      : (window.renderizarGlobitosContacto_ || (() => ''));
+  }
 
   /**
    * Alternar selección de un ticket en la bandeja de auditoría
@@ -618,11 +624,12 @@
       const memAud = TeleOpsStore.queryTickets(t => String(t.estado || '').trim().toUpperCase() === 'AUDITAR');
       if (memAud.length > 0) {
         auditoriaTicketsCache_ = memAud;
+        window.auditoriaTicketsCache_ = auditoriaTicketsCache_;
         const swrProgAud = typeof TeleOpsStore.getDomain === 'function' ? TeleOpsStore.getDomain('programacion') : null;
         if (swrProgAud && swrProgAud.asignaciones) window.auditoriaAsignacionesCache_ = swrProgAud.asignaciones;
         const bCont = $('#audContador'), bTxt = $('#audContadorTexto');
         if (bCont && bTxt) { bCont.style.display = 'inline-flex'; bTxt.textContent = memAud.length; }
-        if (typeof renderizarAuditoriaCards === 'function') renderizarAuditoriaCards();
+        if (typeof renderizarWorkspaceAuditoria_ === 'function') renderizarWorkspaceAuditoria_();
       }
     }
 
@@ -633,6 +640,7 @@
       ]);
       const rr = res[0] || {};
       auditoriaTicketsCache_ = rr.tickets || [];
+      window.auditoriaTicketsCache_ = auditoriaTicketsCache_;
       window.auditoriaAsignacionesCache_ = (res[1] && res[1].asignaciones) || {};
 
       const selZona = $('#audFiltroZona');
@@ -753,12 +761,17 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
     try {
       const fnCarga = window.carga || (typeof carga === 'function' ? carga : () => {});
       const fnApi = window.api || (typeof api === 'function' ? api : null);
-      let tObj = (window.auditoriaTicketsCache_ || []).find(x => String(x.ticket_id) === String(ticketId)) || {};
+      const listaCacheAud = (Array.isArray(window.auditoriaTicketsCache_) && window.auditoriaTicketsCache_.length)
+        ? window.auditoriaTicketsCache_
+        : (Array.isArray(auditoriaTicketsCache_) ? auditoriaTicketsCache_ : []);
+      let tObj = listaCacheAud.find(x => String(x.ticket_id) === String(ticketId))
+        || (typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.getTicket === 'function' ? TeleOpsStore.getTicket(ticketId) : null)
+        || {};
       let hist = [];
 
-      // Cargar detalle completo del ticket y su historial técnico
+      // Cargar detalle completo del ticket y su historial técnico (forzarModal=true para feedback 0ms)
       try {
-        fnCarga(true, 'Cargando datos de atención...');
+        fnCarga(true, 'Cargando datos de atención...', true);
         if (fnApi) {
           const d = await fnApi('detalleTicket', ticketId);
           if (d && d.ticket) tObj = Object.assign({}, tObj, d.ticket);
@@ -825,12 +838,6 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
         htmlContainer: 'teleops-workflow-html',
         actions: 'teleops-workflow-actions'
       },
-      showCancelButton: true,
-      confirmButtonText: 'Aprobar y Cerrar Definitivamente',
-      confirmButtonColor: '#059669',
-      cancelButtonText: 'Cancelar',
-      cancelButtonColor: '#64748b',
-      focusConfirm: false,
       html: `
         <!-- HEADER MODERNO ESTILO STITCH -->
         <div class="flex items-center justify-between gap-2.5 pb-3 mb-3 border-b border-slate-200">
@@ -1010,6 +1017,7 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
    */
   async function rechazarTicketUI(ticketId) {
     try {
+      const fnApi = window.api || (typeof api === 'function' ? api : null);
       const res = await Swal.fire({
       width: Math.min(580, (window.innerWidth || 600) * 0.95),
       customClass: {
@@ -1017,12 +1025,7 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
         htmlContainer: 'teleops-workflow-html',
         actions: 'teleops-workflow-actions'
       },
-      showCancelButton: true,
-      confirmButtonText: 'Confirmar Rechazo',
-      confirmButtonColor: '#dc2626',
-      cancelButtonText: 'Cancelar',
       cancelButtonColor: '#64748b',
-      focusConfirm: false,
       html: `
         <!-- HEADER MODERNO ESTILO STITCH -->
         <div class="flex items-center justify-between gap-2.5 pb-3 mb-3 border-b border-slate-200">
@@ -1081,7 +1084,7 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
               <span class="material-symbols-outlined text-slate-500 text-xl block mb-0.5">cloud_upload</span>
               <span class="text-xs font-semibold text-brand-700 hover:text-brand-800">Adjuntar archivos / fotos de soporte</span>
               <span class="text-[11px] text-slate-400 block">PNG, JPG, PDF (se subirán a Drive en la carpeta del ticket)</span>
-              <input type="file" id="rechazoArchivosInput" class="hidden" multiple accept="image/*,application/pdf" onchange="window.actualizarListaArchivosRechazoUI_(this)">
+              <input type="file" id="rechazoArchivosInput" class="hidden" multiple accept="image/png,image/jpeg,image/jpg,image/webp,application/pdf" onchange="window.actualizarListaArchivosRechazoUI_(this)">
             </label>
             <div id="rechazoArchivosPreview" class="mt-2 flex flex-wrap gap-1.5 justify-center"></div>
           </div>
@@ -1236,21 +1239,29 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
    */
   async function aprobarAuditoriaInlineUI_(ticketId) {
     if (!ticketId) return;
-    let tObj = (window.auditoriaTicketsCache_ || []).find(x => String(x.ticket_id) === String(ticketId)) || {};
+    const fnCarga = window.carga || (typeof carga === 'function' ? carga : () => {});
+    const fnApi = window.api || (typeof api === 'function' ? api : null);
+    const listaCacheAud = (Array.isArray(window.auditoriaTicketsCache_) && window.auditoriaTicketsCache_.length)
+      ? window.auditoriaTicketsCache_
+      : (Array.isArray(auditoriaTicketsCache_) ? auditoriaTicketsCache_ : []);
+    let tObj = listaCacheAud.find(x => String(x.ticket_id) === String(ticketId))
+      || (typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.getTicket === 'function' ? TeleOpsStore.getTicket(ticketId) : null)
+      || {};
     const ptsOficiales = resolverPuntosOficialesAuditoria_(tObj);
     const inputFeedback = document.getElementById('audInspectorFeedback');
     const feedback = (inputFeedback ? inputFeedback.value : '').trim();
 
     try {
-      carga(true, 'Aprobando auditoría y certificando calidad...');
-      await api('aprobarTicketJefe', ticketId, ptsOficiales, feedback || 'Certificado conforme para liquidación.');
+      fnCarga(true, 'Aprobando auditoría y certificando calidad...');
+      if (!fnApi) throw new Error('API no disponible para aprobar auditoría.');
+      await fnApi('aprobarTicketJefe', ticketId, ptsOficiales, feedback || 'Certificado conforme para liquidación.');
       if (window._audFeedbackMemoria) { delete window._audFeedbackMemoria[ticketId]; }
     } catch (e) {
-      carga(false);
+      fnCarga(false);
       await Swal.fire('Error', e.message, 'error');
       return;
     }
-    carga(false);
+    fnCarga(false);
     await Swal.fire({
       title: '¡Certificado y Liquidado!',
       html: `El ticket <strong class="data-mono text-emerald-700">#TICK-${escapeHtml(ticketId)}</strong> fue aprobado satisfactoriamente.<br><span class="text-xs text-slate-600 font-medium">${ptsOficiales === 0 ? 'Liquidado con <strong>0 pts (Regla #7)</strong>.' : `Se liquidaron <strong>+${ptsOficiales} pts</strong> a la cuadrilla.`}</span>`,
@@ -1299,7 +1310,11 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
       return;
     }
 
-    const tObj = (window.auditoriaTicketsCache_ || []).find(x => String(x.ticket_id) === String(ticketId));
+    const listaCacheAud = (Array.isArray(window.auditoriaTicketsCache_) && window.auditoriaTicketsCache_.length)
+      ? window.auditoriaTicketsCache_
+      : (Array.isArray(auditoriaTicketsCache_) ? auditoriaTicketsCache_ : []);
+    const tObj = listaCacheAud.find(x => String(x.ticket_id) === String(ticketId))
+      || (typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.getTicket === 'function' ? TeleOpsStore.getTicket(ticketId) : null);
     if (!tObj) return;
 
     const esc = typeof escapeHtml === 'function' ? escapeHtml : (s => String(s || ''));

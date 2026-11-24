@@ -365,7 +365,7 @@
   ` : '';
 
     const estRef = (typeof estado !== 'undefined' && estado) || (typeof window !== 'undefined' && window.estado) || {};
-    const rolCard_ = (estRef.sesion && estRef.sesion.usuario && estRef.sesion.usuario.rol) || '';
+    const rolCard_ = String((estRef.sesion && estRef.sesion.usuario && estRef.sesion.usuario.rol) || '').trim().toUpperCase();
     const soloLecturaCard = !!opts.soloLectura || rolCard_ === 'TECNICO';
 
     let footerAccionesHtml = '';
