@@ -1,31 +1,26 @@
 # AGENTS.md — Reglas del Sistema de Gestión de Tickets
 
-## ⚡ REGLA SUPREMA: PRUEBAS EN NAVEGADOR OBLIGATORIAS TRAS CADA CAMBIO O MODIFICACIÓN
+## ⚡ REGLA OPERATIVA SUPREMA: EFICIENCIA MÁXIMA, CERO SOBREPENSAMIENTO Y PROTOCOLO QUIRÚRGICO
 
-Ahora que se cuenta con acceso al navegador web (`chrome-devtools` / subagentes de navegación):
-**CADA CAMBIO O MODIFICACIÓN** que se realice en el código (frontend o backend) TIENE OBLIGATORIAMENTE que ingresar al navegador y realizar pruebas funcionales completas.
+1. **PROHIBIDO TOMAR EVIDENCIAS / CAPTURAS EN CHROME AUTOMÁTICAMENTE:**
+   - No generar capturas de pantalla (`take_screenshot`) ni guardar carpetas de evidencia gráfica en cada cambio.
+   - El navegador solo se abrirá bajo petición explícita del usuario para inspección visual puntual.
+   - Prohibido volcar árboles DOM masivos o imágenes Base64 al contexto del agente.
 
-### Protocolo de Ejecución Obligatorio:
-1. **Despliegue a GAS (`clasp push`):**
-   - Siempre que se edite un archivo `.gs` o `.html`, sincronizar inmediatamente con `npx @google/clasp push --force`.
-2. **Ingreso Inmediato al Navegador:**
-   - Usar `chrome-devtools` para acceder a la URL de desarrollo de la Web App:
-     `https://script.google.com/macros/s/AKfycbyBY1nud0r6oTbKxFbMqVs4EboXmFZf5nkysQT1o07m/dev`
-   - Si la página ya está abierta, recargar con `ignoreCache: true` para tomar la versión actualizada.
-3. **Smoke Test Transversal Obligatorio (Anti-Visión de Túnel):**
-   - PROHIBIDO probar únicamente el botón o componente modificado.
-   - En toda prueba de navegador tras un cambio, es OBLIGATORIO recorrer transversalmente las 4 vistas principales:
-     1. **Mesa de Tickets** (verificar carga de tarjetas por defecto).
-     2. **Programación & Agenda** (verificar vistas Bento/Tarjetas y Kanban).
-     3. **SmartHub Cuadrillas** (verificar estado y cuadrillas).
-     4. **Auditoría & Cierres** (verificar tickets atendidos).
-   - Simular el flujo real del usuario (clic en botones, modales, Mini-Mapa, copiado de teléfono).
-   - Inspeccionar los mensajes de consola (`list_console_messages`) exigiendo CERO errores (`SyntaxError`, `TypeError`, `ReferenceError`).
-4. **Captura y Registro de Evidencia Organizado por Carpetas:**
-   - Tomar captura de pantalla de la interfaz con `take_screenshot` usando rutas absolutas dentro del workspace.
-   - **OBLIGATORIO:** Las capturas NUNCA se guardan sueltas en la raíz de `capturas/`. CADA CAMBIO O TAREA DEBE TENER SU PROPIA SUBCARPETA numerada y temática dentro de `capturas/` (ej: `capturas/65_tarjetas_sencillas_unificadas/`, etc.) para auditoría visual ordenada paso a paso.
-5. **Cero Suposiciones:**
-   - Ninguna tarea se reporta como finalizada sin haber sido verificada visual y funcionalmente en el navegador en vivo.
+2. **VALIDACIÓN PRIMARIA RÁPIDA (CLI FIRST):**
+   - La verificación de integridad se hace mediante sintaxis, pruebas por consola y puertas CLI (`npm.cmd run typecheck`, etc.) que tardan segundos y consumen mínimos tokens.
+
+3. **ÚNICA IMPLEMENTACIÓN DE PRODUCCIÓN PARA USUARIOS:**
+   - **Deployment ID Oficial:** `AKfycby_X4bT2HQ1S3m6lN8Bu98tHiU7kMUgQd6Vr5i3nBBEvHX-bLPd5I7ubFpFq604Abl_BA`
+   - **URL Oficial:** `https://script.google.com/macros/s/AKfycby_X4bT2HQ1S3m6lN8Bu98tHiU7kMUgQd6Vr5i3nBBEvHX-bLPd5I7ubFpFq604Abl_BA/exec`
+   - NUNCA crear implementaciones nuevas. Toda actualización debe actualizar estrictamente este ID:
+     `npx.cmd @google/clasp deploy -i AKfycby_X4bT2HQ1S3m6lN8Bu98tHiU7kMUgQd6Vr5i3nBBEvHX-bLPd5I7ubFpFq604Abl_BA -d "<descripcion>"`
+
+4. **LECTURA Y EJECUCIÓN QUIRÚRGICA (CERO ARQUEOLOGÍA DE GIT):**
+   - **PROHIBIDA LA ARQUEOLOGÍA DE GIT:** Prohibido ejecutar `git log`, `git diff` de versiones antiguas (ej. v107..v129), `git show` o inspeccionar `CHANGELOG.md` para buscar causas o soluciones. Trabaja exclusivamente sobre el código actual del working tree.
+   - Uso de `Select-String` y lecturas acotadas (`read_file <= 60` líneas). Prohibido leer archivos enteros innecesariamente.
+   - Flujo directo y obligatorio de 5 pasos: **Localizar → Leer solo la función afectada → Editar → `node --check` → `clasp push` / `deploy`**.
+   - Resolver cambios de forma atómica y directa sin invocar subagentes innecesarios.
 
 ---
 
