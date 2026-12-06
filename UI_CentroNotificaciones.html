@@ -52,6 +52,20 @@
     <span class="text-[10px] font-mono text-slate-400">In-App V8</span>
   </div>
 
+  <!-- Banner de Permiso de Notificaciones del Navegador (Desktop / Móvil) -->
+  <div id="bannerPermisoPushNotif" class="hidden px-3 py-2 bg-orange-50/90 border-b border-orange-200/80 flex items-center justify-between gap-2">
+    <div class="flex items-center gap-2 min-w-0">
+      <span class="material-symbols-outlined text-[18px] text-[#FF5E14] shrink-0">notifications_paused</span>
+      <p id="textoPermisoPushNotif" class="text-[11px] text-slate-700 leading-snug">
+        Activa avisos del navegador para recibir alertas con sonido en tu equipo o celular mientras la app esté abierta.
+      </p>
+    </div>
+    <button type="button" id="btnActivarPermisoPushNotif" onclick="solicitarPermisoWebPush_(true)"
+      class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-[#FF5E14] hover:bg-[#e05210] text-white shadow-2xs transition-all cursor-pointer shrink-0 active:scale-95">
+      Activar
+    </button>
+  </div>
+
   <!-- Lista de notificaciones -->
   <div id="listaCentroNotificaciones" class="max-h-[440px] overflow-y-auto divide-y divide-slate-100 bg-white">
     <div class="p-8 text-center text-slate-400 text-xs">Cargando notificaciones...</div>
@@ -62,6 +76,7 @@
   (function () {
     var _notifsCache_ = [];
     var _notifTabActual_ = 'todas';
+    var _notifPollInterval_ = null;
 
     // Reproducción de sonido tipo Chime mediante Web Audio API (cero dependencias externas, 100% offline)
     function reproducirChimeNotificacion_() {
@@ -95,39 +110,108 @@
       } catch (_) { }
     }
 
-    // Solicitar permiso de Notificaciones Web Push del Navegador
-    function solicitarPermisoWebPush_() {
-      if (!('Notification' in window)) return;
-      if (Notification.permission === 'default') {
-        Notification.requestPermission().then(function (perm) {
-          if (perm === 'granted') {
-            reproducirChimeNotificacion_();
-            if (typeof mostrarToast_ === 'function') mostrarToast_('Notificaciones Web Push activadas correctamente');
-          }
-        });
+    function actualizarBannerPermisoPush_() {
+      var banner = document.getElementById('bannerPermisoPushNotif');
+      var texto = document.getElementById('textoPermisoPushNotif');
+      var btn = document.getElementById('btnActivarPermisoPushNotif');
+      if (!banner) return;
+
+      if (!('Notification' in window)) {
+        banner.classList.remove('hidden');
+        if (texto) texto.textContent = 'Tu navegador móvil no permite Web Push en este marco; las alertas aparecerán dentro de la app con sonido.';
+        if (btn) btn.classList.add('hidden');
+        return;
+      }
+
+      if (Notification.permission === 'granted') {
+        banner.classList.add('hidden');
+      } else if (Notification.permission === 'denied') {
+        banner.classList.remove('hidden');
+        if (texto) texto.textContent = 'Permiso bloqueado en el navegador. Habilítalo en el candado de la URL para recibir avisos del navegador; mientras tanto verás alertas aquí en la app.';
+        if (btn) btn.classList.add('hidden');
+      } else {
+        banner.classList.remove('hidden');
+        if (texto) texto.textContent = 'Activa avisos del navegador para recibir alertas con sonido en tu equipo o celular mientras la app esté abierta.';
+        if (btn) btn.classList.remove('hidden');
       }
     }
 
-    // Disparar Notificación Nativa del Sistema Operativo / Móvil
+    // Solicitar permiso de Notificaciones Web del Navegador (siempre desde clic del usuario)
+    function solicitarPermisoWebPush_(mostrarFeedback) {
+      if (!('Notification' in window)) {
+        actualizarBannerPermisoPush_();
+        if (mostrarFeedback && typeof mostrarToast_ === 'function') {
+          mostrarToast_('Tu navegador usará alertas In-App dentro de la aplicación', 'info');
+        }
+        return;
+      }
+      if (Notification.permission === 'granted') {
+        actualizarBannerPermisoPush_();
+        if (mostrarFeedback && typeof mostrarToast_ === 'function') {
+          mostrarToast_('Las notificaciones del navegador ya están activadas');
+        }
+        return;
+      }
+      if (Notification.permission === 'denied') {
+        actualizarBannerPermisoPush_();
+        if (mostrarFeedback && typeof mostrarToast_ === 'function') {
+          mostrarToast_('El navegador bloqueó el permiso. Actívalo en Configuración del sitio.', 'warning');
+        }
+        return;
+      }
+      try {
+        Notification.requestPermission().then(function (perm) {
+          actualizarBannerPermisoPush_();
+          if (perm === 'granted') {
+            reproducirChimeNotificacion_();
+            emitirNotificacionWebPush_('TeleOps · Alertas Activas', 'Recibirás notificaciones aquí cuando ocurran cambios en órdenes o visitas.', { tag: 'teleops_push_ok' });
+            if (typeof mostrarToast_ === 'function') mostrarToast_('Notificaciones del navegador activadas');
+          } else if (mostrarFeedback && typeof mostrarToast_ === 'function') {
+            mostrarToast_('Se mantendrán las alertas dentro de la aplicación', 'info');
+          }
+        }).catch(function () {
+          actualizarBannerPermisoPush_();
+        });
+      } catch (_) {
+        actualizarBannerPermisoPush_();
+      }
+    }
+
+    // Disparar Notificación Nativa del Sistema Operativo / Móvil (con fallback In-App)
     function emitirNotificacionWebPush_(titulo, cuerpo, opts) {
       opts = opts || {};
       reproducirChimeNotificacion_();
-      if (!('Notification' in window) || Notification.permission !== 'granted') return;
+      if (!('Notification' in window) || Notification.permission !== 'granted') {
+        if (cuerpo && typeof mostrarToast_ === 'function') {
+          mostrarToast_((titulo ? titulo + ': ' : '') + cuerpo, opts.urgente ? 'warning' : 'info');
+        }
+        return;
+      }
       try {
-        var n = new Notification(titulo || 'TeleOps Tickets', {
+        var nOpts = {
           body: cuerpo || '',
-          icon: 'https://raw.githubusercontent.com/google/material-design-icons/master/png/action/assignment/materialicons/48dp/2x/baseline_assignment_black_48dp.png',
           tag: opts.tag || ('notif_' + Date.now()),
           requireInteraction: !!opts.urgente
-        });
+        };
+        var n = new Notification(titulo || 'TeleOps Tickets', nOpts);
         n.onclick = function () {
-          window.focus();
+          try { window.focus(); } catch (_) {}
           if (opts.ticketId && typeof window.abrirSmartHub === 'function') {
             window.abrirSmartHub(opts.ticketId);
           }
           n.close();
         };
-      } catch (_) { }
+      } catch (_) {
+        if (navigator.serviceWorker && navigator.serviceWorker.ready) {
+          navigator.serviceWorker.ready.then(function (reg) {
+            if (reg && typeof reg.showNotification === 'function') {
+              reg.showNotification(titulo || 'TeleOps Tickets', { body: cuerpo || '', tag: opts.tag || ('notif_' + Date.now()) });
+            }
+          }).catch(function () {});
+        } else if (cuerpo && typeof mostrarToast_ === 'function') {
+          mostrarToast_((titulo ? titulo + ': ' : '') + cuerpo, opts.urgente ? 'warning' : 'info');
+        }
+      }
     }
 
     function claveStorageLeidas_() {
@@ -156,6 +240,11 @@
       return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
 
+    function escJsNotif_(s) {
+      if (s === null || s === undefined) return '';
+      return String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\r?\n/g, ' ');
+    }
+
     function formatearTiempoRelativo_(strFecha) {
       if (!strFecha) return '';
       try {
@@ -168,7 +257,7 @@
         }
         if (isNaN(f.getTime())) return String(strFecha);
         var ahora = new Date();
-        var diffMs = ahora - f;
+        var diffMs = Math.max(0, ahora - f);
         var diffMin = Math.floor(diffMs / 60000);
         var diffH = Math.floor(diffMs / 3600000);
         var diffDias = Math.floor(diffMs / 86400000);
@@ -249,7 +338,7 @@
         var etiqueta = n.etiqueta || n.titulo || 'Alerta';
 
         return [
-          '<div onclick="abrirNotificacionTicket_(\'' + escNotif_(n.id) + '\', \'' + escNotif_(n.ticket_id) + '\')" class="p-3.5 transition-all cursor-pointer relative group border-b border-slate-100 last:border-b-0 ' + bgRow + '">',
+          '<div onclick="abrirNotificacionTicket_(\'' + escJsNotif_(n.id) + '\', \'' + escJsNotif_(n.ticket_id) + '\')" class="p-3.5 transition-all cursor-pointer relative group border-b border-slate-100 last:border-b-0 ' + bgRow + '">',
           '  <!-- Cabecera de Alerta: Icono, Ticket, Etiqueta, Tiempo y Botón Leída -->',
           '  <div class="flex items-center justify-between gap-2 mb-1.5">',
           '    <div class="flex items-center gap-1.5 min-w-0">',
@@ -263,7 +352,7 @@
           '    <div class="flex items-center gap-1 shrink-0">',
           (!esLeida ? '      <span class="w-2 h-2 rounded-full bg-orange-500 animate-pulse" title="No leída"></span>' : ''),
           '      <span class="text-[10px] font-mono text-slate-400">' + escNotif_(tiempoRelativo) + '</span>',
-          '      <button type="button" onclick="marcarNotificacionLeidaIndividual_(\'' + escNotif_(n.id) + '\', event)" class="w-5 h-5 rounded hover:bg-slate-200/80 text-slate-400 hover:text-slate-700 flex items-center justify-center transition-colors cursor-pointer ml-0.5" title="Marcar como leída">',
+          '      <button type="button" onclick="marcarNotificacionLeidaIndividual_(\'' + escJsNotif_(n.id) + '\', event)" class="w-5 h-5 rounded hover:bg-slate-200/80 text-slate-400 hover:text-slate-700 flex items-center justify-center transition-colors cursor-pointer ml-0.5" title="Marcar como leída">',
           '        <span class="material-symbols-outlined text-[13px]">check</span>',
           '      </button>',
           '    </div>',
@@ -315,10 +404,16 @@
 
           if (nuevas.length > 0 && prevIds.size > 0) {
             var primera = nuevas[0];
-            emitirNotificacionWebPush_(primera.titulo || 'Alerta de Ticket', primera.cuerpo || primera.detalle || '', {
-              ticketId: primera.ticket_id,
-              tag: 'ticket_' + (primera.ticket_id || Date.now())
-            });
+            var cuerpoNotif = [primera.entidad, primera.mensaje, primera.extra].filter(Boolean).join(' · ');
+            emitirNotificacionWebPush_(
+              (primera.ticket_id ? '#' + primera.ticket_id + ' · ' : '') + (primera.titulo || primera.etiqueta || 'Alerta de Ticket'),
+              cuerpoNotif,
+              {
+                ticketId: primera.ticket_id,
+                urgente: !!primera.critica,
+                tag: 'ticket_' + (primera.ticket_id || Date.now())
+              }
+            );
           }
         }
       } catch (e) {
@@ -338,6 +433,7 @@
         }
         panel.classList.remove('hidden');
         if (bd) bd.classList.remove('hidden');
+        actualizarBannerPermisoPush_();
         renderizarListaNotificaciones_();
         refrescarNotificacionesInApp_(false);
       } else {
@@ -401,6 +497,15 @@
       }
     }
 
+    if (!_notifPollInterval_) {
+      _notifPollInterval_ = setInterval(function () {
+        if (document.visibilityState !== 'visible') return;
+        if (typeof estaOffline_ === 'function' && estaOffline_()) return;
+        if (typeof estado === 'undefined' || !estado.sesion || !estado.sesion.usuario) return;
+        refrescarNotificacionesInApp_(false);
+      }, 60000);
+    }
+
     window.refrescarNotificacionesInApp_ = refrescarNotificacionesInApp_;
     window.toggleCentroNotificaciones_ = toggleCentroNotificaciones_;
     window.cerrarCentroNotificaciones_ = cerrarCentroNotificaciones_;
@@ -411,5 +516,6 @@
     window.solicitarPermisoWebPush_ = solicitarPermisoWebPush_;
     window.emitirNotificacionWebPush_ = emitirNotificacionWebPush_;
     window.reproducirChimeNotificacion_ = reproducirChimeNotificacion_;
+    window.actualizarBannerPermisoPush_ = actualizarBannerPermisoPush_;
   })();
 </script>

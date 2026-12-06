@@ -2,14 +2,14 @@
     "$schema": "https://opencode.ai/config.json",
     "default_agent": "orchestrator",
     "model": "kimi-code-plan-global/kimi-for-coding",
-    "small_model": "opencode/ling-3.1-flash-free",
+    "small_model": "opencode/hy4-flash-free",
     "agent": {
         "orchestrator": {
             "description": "Orquestador maestro respaldado por Kimi.",
             "mode": "primary",
             "model": "kimi-code-plan-global/kimi-for-coding",
             "temperature": 0.2,
-            "prompt": "{file:./docs/AGENTS.md}",
+            "prompt": "{file:./AGENTS.md}",
             "permission": {
                 "edit": "deny",
                 "bash": "ask",
@@ -20,7 +20,7 @@
         },
         "architect": {
             "description": "Arquitecto encargado de la estructura y validación.",
-            "mode": "subagent",
+            "mode": "all",
             "model": "opencode/nemotron-3.5-lightning-free",
             "temperature": 0.1,
             "permission": {
@@ -33,11 +33,12 @@
         },
         "explorer": {
             "description": "Explorador de dependencias.",
-            "mode": "subagent",
-            "model": "opencode/longcat-2.5-preview-free",
+            "mode": "all",
+            "model": "opencode/deepseek-v4.1-flash-free",
             "temperature": 0.1,
             "permission": {
                 "edit": "deny",
+                "bash": "deny",
                 "read": "allow",
                 "glob": "allow",
                 "grep": "allow",
@@ -46,23 +47,24 @@
         },
         "worker": {
             "description": "Obrero encargado de escribir y modularizar el código.",
-            "mode": "subagent",
+            "mode": "all",
             "model": "opencode/mimo-v2.6-flash-free",
             "temperature": 0.25,
             "permission": {
                 "edit": "allow",
                 "write": "allow",
-                "bash": "ask",
+                "bash": "deny",
                 "read": "allow"
             }
         },
         "reviewer": {
             "description": "Revisor de sintaxis.",
-            "mode": "subagent",
-            "model": "opencode/ling-3.1-flash-free",
+            "mode": "all",
+            "model": "opencode/hy4-flash-free",
             "temperature": 0.05,
             "permission": {
                 "edit": "deny",
+                "bash": "deny",
                 "read": "allow",
                 "grep": "allow"
             }

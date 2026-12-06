@@ -50,7 +50,7 @@
     if (typeof mostrarEvidenciasModal === 'function') {
       mostrarEvidenciasModal(ticketId || 'Auditoría', [url], 0);
     } else {
-      window.open(url, '_blank');
+      window.open(url, '_blank', 'noopener,noreferrer');
     }
   }
 
@@ -72,25 +72,44 @@
     } else {
       auditoriaSeleccionados_.delete(id);
     }
-    document.querySelectorAll(`.aud-ticket-check[data-id="${id}"], .aud-row-check[data-id="${id}"]`).forEach(chk => {
+    const idCssSafe = (typeof CSS !== 'undefined' && typeof CSS.escape === 'function')
+      ? CSS.escape(String(id))
+      : String(id).replace(/"/g, '\\"');
+    document.querySelectorAll(`.aud-ticket-check[data-id="${idCssSafe}"], .aud-row-check[data-id="${idCssSafe}"]`).forEach(chk => {
       chk.checked = checked;
     });
     actualizarToolbarLoteAuditoria_();
   }
 
   /**
-   * Alternar selección de todos los tickets
+   * Alternar selección de todos los tickets (solo los visibles tras filtros activos)
    */
   function toggleSelectAllAuditoria_(checked) {
     auditoriaSeleccionados_.clear();
+    const cardsVisibles = Array.from(document.querySelectorAll('.aud-ticket-card')).filter(c => c.style.display !== 'none');
+    const visibleIds = new Set(cardsVisibles.map(c => String(c.getAttribute('data-ticket-id') || '').trim()).filter(Boolean));
     if (checked) {
-      auditoriaTicketsCache_.forEach(t => auditoriaSeleccionados_.add(t.ticket_id));
+      if (visibleIds.size > 0) {
+        visibleIds.forEach(id => auditoriaSeleccionados_.add(id));
+      } else {
+        auditoriaTicketsCache_.forEach(t => auditoriaSeleccionados_.add(t.ticket_id));
+      }
     }
     document.querySelectorAll('.aud-ticket-check, .aud-row-check').forEach(chk => {
-      chk.checked = checked;
+      const cid = String(chk.getAttribute('data-id') || '').trim();
+      chk.checked = checked ? (!visibleIds.size || visibleIds.has(cid)) : false;
     });
     actualizarToolbarLoteAuditoria_();
   }
+
+  let _audBusqDebounceTimer_ = null;
+  function filtrarTarjetasAuditoriaDebounced_() {
+    clearTimeout(_audBusqDebounceTimer_);
+    _audBusqDebounceTimer_ = setTimeout(() => {
+      if (typeof filtrarTarjetasAuditoria_ === 'function') filtrarTarjetasAuditoria_();
+    }, 150);
+  }
+  window.filtrarTarjetasAuditoriaDebounced_ = filtrarTarjetasAuditoriaDebounced_;
 
   /**
    * Inserta un preset rápido en el área de notas del inspector
@@ -148,10 +167,12 @@
     if (abrir) {
       backdrop.classList.add('active');
       drawer.classList.add('open');
+      document.body.style.overflow = 'hidden';
       actualizarTotalDrawerAuditoria_();
     } else {
       drawer.classList.remove('open');
       backdrop.classList.remove('active');
+      document.body.style.overflow = '';
     }
   }
 
@@ -168,7 +189,7 @@
     zonas.forEach(z => {
       const act = (currentZ === z) ? 'active' : '';
       html += `
-        <button type="button" data-zona="${escapeHtml(z)}" class="chip-drawer-aud-zona chip-filter-btn ${act} w-full truncate" onclick="seleccionarZonaAudDrawer_('${escapeHtml(z)}')">
+        <button type="button" data-zona="${escapeHtml(z)}" class="chip-drawer-aud-zona chip-filter-btn ${act} w-full truncate" onclick="seleccionarZonaAudDrawer_('${escapeJsAttr_(z)}')">
           <span class="material-symbols-outlined text-[15px] text-red-500">location_on</span>
           <span class="truncate text-left">${escapeHtml(z)}</span>
         </button>
@@ -307,10 +328,16 @@
     const contCards = $('#audTbody');
     const orden = audFiltroOrden_ || 'sla';
 
+    const tsCardAud_ = el => {
+      const f = el && el.dataset ? el.dataset.fecha : '';
+      if (!f) return 0;
+      const dt = (typeof parsearFechaUniversal_ === 'function') ? parsearFechaUniversal_(f) : new Date(f);
+      return (dt && !isNaN(dt.getTime())) ? dt.getTime() : 0;
+    };
     const sortFn = (a, b) => {
       if (orden === 'puntos') return Number(b.dataset.puntos || 0) - Number(a.dataset.puntos || 0);
-      if (orden === 'recientes') return String(b.dataset.fecha || '').localeCompare(String(a.dataset.fecha || ''));
-      if (orden === 'antiguos') return String(a.dataset.fecha || '').localeCompare(String(b.dataset.fecha || ''));
+      if (orden === 'recientes') return tsCardAud_(b) - tsCardAud_(a);
+      if (orden === 'antiguos') return tsCardAud_(a) - tsCardAud_(b);
       return 0; // orden natural
     };
 
@@ -325,6 +352,25 @@
     if (badgeTxtVis) badgeTxtVis.textContent = `${visibles} de ${items.length}`;
     const tabTodos = $('#tabBadgeAudTodos');
     if (tabTodos) tabTodos.textContent = items.length;
+
+    const conFotosCount = items.filter(i => i.dataset.hasfotos === '1').length;
+    const sinFotosCount = items.length - conFotosCount;
+    const altaBonifCount = items.filter(i => Number(i.dataset.puntos || 0) >= 1.0).length;
+    const totalPts = items.reduce((acc, i) => acc + (Number(i.dataset.puntos || 0) || 0), 0);
+
+    const tFotos = $('#tabBadgeAudFotos'); if (tFotos) tFotos.textContent = conFotosCount;
+    const tSinFotos = $('#tabBadgeAudSinFotos'); if (tSinFotos) tSinFotos.textContent = sinFotosCount;
+    const tAlta = $('#tabBadgeAudAlta'); if (tAlta) tAlta.textContent = altaBonifCount;
+
+    const kAud = $('#audKpiPorAuditar'); if (kAud) kAud.textContent = items.length;
+    const kPts = $('#audKpiPuntos'); if (kPts) kPts.textContent = (Number.isInteger(totalPts) ? totalPts : totalPts.toFixed(1)) + ' PTS';
+    const kEv = $('#audKpiEvidencias'); if (kEv) kEv.textContent = `${conFotosCount} / ${items.length}`;
+    const kEvPct = $('#audKpiEvidenciasPct');
+    if (kEvPct) {
+      const pct = items.length > 0 ? Math.round((conFotosCount / items.length) * 100) : 0;
+      kEvPct.textContent = `${pct}% con soporte fotográfico`;
+    }
+    const kAlta = $('#audKpiAltaBonif'); if (kAlta) kAlta.textContent = altaBonifCount;
   }
 
   /**
@@ -334,6 +380,33 @@
     const ids = Array.from(auditoriaSeleccionados_);
     if (!ids.length) return;
 
+    const listaCacheLote = (Array.isArray(window.auditoriaTicketsCache_) && window.auditoriaTicketsCache_.length)
+      ? window.auditoriaTicketsCache_
+      : (Array.isArray(auditoriaTicketsCache_) ? auditoriaTicketsCache_ : []);
+    let ptsTotalLote = 0;
+    const resumenLoteHtml = ids.slice(0, 6).map(id => {
+      const t = listaCacheLote.find(x => String(x.ticket_id) === String(id)) || {};
+      const pts = typeof resolverPuntosOficialesAuditoria_ === 'function' ? resolverPuntosOficialesAuditoria_(t) : Number(t.puntos_otorgados || 0);
+      ptsTotalLote += (Number(pts) || 0);
+      const ent = escapeHtml(typeof sanearNombreEntidad_ === 'function' ? sanearNombreEntidad_(t.entidad_nombre, t) : (t.entidad_nombre || 'Orden de trabajo'));
+      return `
+        <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="font-mono font-bold text-slate-800 shrink-0">#${escapeHtml(id)}</span>
+            <span class="text-slate-600 truncate">${ent}</span>
+          </div>
+          <span class="font-mono font-bold text-emerald-700 shrink-0">+${pts} pt</span>
+        </div>
+      `;
+    }).join('');
+    if (ids.length > 6) {
+      for (let i = 6; i < ids.length; i++) {
+        const t = listaCacheLote.find(x => String(x.ticket_id) === String(ids[i])) || {};
+        ptsTotalLote += (typeof resolverPuntosOficialesAuditoria_ === 'function' ? resolverPuntosOficialesAuditoria_(t) : Number(t.puntos_otorgados || 0)) || 0;
+      }
+    }
+    const ptsTotalStr = Number.isInteger(ptsTotalLote) ? String(ptsTotalLote) : ptsTotalLote.toFixed(1);
+
     const res = await Swal.fire({
       width: Math.min(520, window.innerWidth * 0.96),
       showConfirmButton: false,
@@ -342,24 +415,27 @@
       customClass: { popup: 'fk-modal-bento' },
       html: `
         <div class="flex flex-col text-left font-sans select-none overflow-hidden rounded-2xl">
-          <!-- Topbar Boutique -->
-          <div class="fk-bento-topbar flex items-center justify-between p-3.5 px-4 sm:px-5 bg-white border-b border-slate-200 sticky top-0 z-10">
-            <div class="flex items-center gap-2.5">
-              <div class="w-8 h-8 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 flex items-center justify-center shadow-2xs">
-                <span class="material-symbols-outlined text-[20px]">verified</span>
+          <!-- Header Oscuro TeleOps Boutique -->
+          <div class="bg-slate-900 text-white flex items-center justify-between px-4 py-3 border-b border-slate-800 sticky top-0 z-10">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-8 h-8 rounded-lg bg-white/10 text-emerald-400 border border-white/10 flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[19px]">verified</span>
               </div>
-              <div>
-                <h3 class="text-sm font-bold text-slate-900 leading-tight">Aprobación Masiva por Lote</h3>
-                <p class="text-[11px] font-mono text-slate-500 leading-tight">${ids.length} orden(es) para certificación</p>
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h3 class="text-sm font-bold text-white leading-tight">Aprobación Masiva por Lote</h3>
+                  <span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">+${ptsTotalStr} pts totales</span>
+                </div>
+                <p class="text-[11px] font-mono text-slate-400 leading-tight mt-0.5">${ids.length} orden(es) seleccionada(s) para liquidar</p>
               </div>
             </div>
-            <button type="button" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer" onclick="Swal.close()" title="Cerrar">
-              <span class="material-symbols-outlined text-[20px]">close</span>
+            <button type="button" class="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0" onclick="Swal.close()" title="Cerrar">
+              <span class="material-symbols-outlined text-[18px]">close</span>
             </button>
           </div>
 
           <!-- Body -->
-          <div class="p-4 sm:p-5 flex flex-col gap-3.5 bg-slate-50/50">
+          <div class="p-4 flex flex-col gap-3 bg-slate-50/50 max-h-[70vh] overflow-y-auto">
             <div class="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-900 text-xs flex items-start gap-2 leading-relaxed">
               <span class="material-symbols-outlined text-[18px] text-emerald-600 shrink-0 mt-0.5">check_circle</span>
               <div>
@@ -367,30 +443,39 @@
               </div>
             </div>
 
+            <div class="space-y-1.5">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Órdenes en este lote (${ids.length})</div>
+              <div class="space-y-1 max-h-36 overflow-y-auto pr-1">
+                ${resumenLoteHtml}
+                ${ids.length > 6 ? `<div class="text-[11px] text-slate-500 font-mono text-center pt-1">... y ${ids.length - 6} orden(es) más</div>` : ''}
+              </div>
+            </div>
+
             <div>
-              <label class="form-label text-[11px] font-bold text-slate-700 uppercase tracking-wider block mb-1">
+              <label class="text-[11px] font-bold text-slate-700 uppercase tracking-wider block mb-1">
                 Nota de Calidad Institucional (Opcional)
               </label>
-              <textarea id="audLoteFeedback" class="form-textarea w-full text-xs p-2.5 rounded-xl border border-slate-200 focus:bg-white" placeholder="Aprobación masiva certificada por Jefatura de Soporte..." rows="3"></textarea>
+              <textarea id="audLoteFeedback" class="w-full text-xs p-2.5 rounded-xl bg-white border border-slate-200 focus:border-emerald-500 focus:outline-none" placeholder="Aprobación masiva certificada por Jefatura..." rows="2"></textarea>
             </div>
           </div>
 
           <!-- Footer Actions -->
-          <div class="p-3 px-4 sm:px-5 bg-white border-t border-slate-200 flex items-center justify-end gap-2">
+          <div class="px-4 py-3 bg-white border-t border-slate-200 flex items-center justify-end gap-2">
             <button type="button" class="inline-flex items-center justify-center px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 transition-all cursor-pointer" onclick="Swal.close()">
               Cancelar
             </button>
-            <button type="button" class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-4 py-2 rounded-xl inline-flex items-center gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer whitespace-nowrap" onclick="Swal.clickConfirm()">
+            <button type="button" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2 rounded-xl inline-flex items-center gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer whitespace-nowrap" onclick="Swal.clickConfirm()">
               <span class="material-symbols-outlined text-[15px]">verified</span>
               <span>Aprobar ${ids.length} Tickets</span>
             </button>
           </div>
         </div>
-      `
+      `,
+      preConfirm: () => (document.getElementById('audLoteFeedback')?.value || '').trim()
     });
 
     if (!res.isConfirmed) return;
-    const feedback = (document.getElementById('audLoteFeedback')?.value || '').trim();
+    const feedback = String(res.value || '').trim();
 
     carga(true, `Aprobando ${ids.length} tickets en lote...`);
     let exitosos = 0;
@@ -442,7 +527,12 @@
       'Técnicos': t.tecnico_asignado || '',
       'Fecha Cierre': t.fecha_visita || t.fecha_creacion || ''
     }));
-    generarDescargaCSV_(datos, `Bitacora_Auditoria_OCATICS_${new Date().toISOString().slice(0, 10)}.csv`);
+    let fechaAudCsv = '';
+    try { fechaAudCsv = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date()); } catch (_) {
+      const h = new Date();
+      fechaAudCsv = `${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, '0')}-${String(h.getDate()).padStart(2, '0')}`;
+    }
+    generarDescargaCSV_(datos, `Bitacora_Auditoria_OCATICS_${fechaAudCsv}.csv`);
   }
 
   window.auditoriaAsignacionesCache_ = {};
@@ -451,50 +541,108 @@
     auditoriaSeleccionados_.clear();
     window.auditoriaTicketActivoId_ = null;
     const rolAud_ = (typeof estado !== 'undefined' && estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol) || '';
-    const puedeAprobarLoteAud_ = ['ADMIN', 'JEFE_SOPORTE', 'JEFE_NOC'].includes(rolAud_);
+    const puedeAprobarLoteAud_ = ['ADMIN', 'JEFE_SOPORTE', 'JEFE_NOC', 'PROGRAMACION'].includes(rolAud_);
 
     $('#viewContainer').innerHTML = `
-      <div class="flex flex-col w-full pb-8 text-on-surface">
+      <div class="flex flex-col w-full pb-8 text-on-surface animate-fadeIn">
         <!-- HEADER MAESTRO CON RESUMEN Y CONTADORES -->
-        <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3 mb-3 pb-3 border-b border-slate-200/80">
-          <div class="flex items-center gap-2 min-w-0">
-            <span class="p-1.5 rounded-lg bg-purple-100 text-purple-800 shrink-0">
-              <span class="material-symbols-outlined text-[20px]">verified</span>
-            </span>
-            <h2 class="section-title m-0 text-xl font-bold tracking-tight">Auditoría de Calidad &amp; Liquidación de Cuadrillas</h2>
+        <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3 mb-3 pb-2.5 border-b border-slate-200/80">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-8 h-8 rounded-xl bg-purple-100 text-purple-800 border border-purple-200 flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[19px]">verified</span>
+            </div>
+            <div class="min-w-0">
+              <h2 class="section-title m-0 text-[18px] sm:text-xl font-bold tracking-tight text-slate-900 truncate">Auditoría de Calidad &amp; Liquidación de Cuadrillas</h2>
+              <p class="text-xs text-slate-500 mt-0.5 truncate">Validación de horario en sitio, evidencias fotográficas y liquidación por baremo.</p>
+            </div>
           </div>
           <div class="flex items-center gap-2 flex-wrap shrink-0">
-            <span id="audContador" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-purple-50 text-purple-700 border border-purple-200 shadow-sm whitespace-nowrap" style="display:none;">
+            <span id="audContador" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-purple-50 text-purple-700 border border-purple-200 shadow-2xs whitespace-nowrap" style="display:none;">
               <span class="w-2 h-2 rounded-full bg-purple-500"></span> <span id="audContadorTexto" class="data-mono font-bold">0</span> por auditar
             </span>
-            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-sm whitespace-nowrap">
-              <span class="material-symbols-outlined text-[15px]">verified</span> Meta: ≥98.5%
+            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-2xs whitespace-nowrap">
+              <span class="material-symbols-outlined text-[14px]">verified</span> Meta: ≥98.5%
             </span>
-            <button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 active:scale-95 text-slate-700 text-xs font-semibold shadow-2xs transition-all cursor-pointer whitespace-nowrap" onclick="exportarBitacoraAuditoria_()" title="Descargar bitácora en CSV">
+            <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 active:scale-95 text-slate-700 text-xs font-semibold shadow-2xs transition-all cursor-pointer whitespace-nowrap" onclick="exportarBitacoraAuditoria_()" title="Descargar bitácora en CSV">
               <span class="material-symbols-outlined text-[16px]">download</span> Bitácora CSV
             </button>
-            <button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 active:scale-95 text-slate-700 text-xs font-semibold shadow-2xs transition-all cursor-pointer whitespace-nowrap" onclick="vistaAuditoria()" title="Actualizar bandeja">
+            <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 active:scale-95 text-blue-700 text-xs font-semibold shadow-2xs transition-all cursor-pointer whitespace-nowrap" onclick="recargarVistaActual()" title="Sincronizar y actualizar bandeja">
               <span class="material-symbols-outlined text-[16px]">sync</span> Refrescar
             </button>
           </div>
         </div>
 
+        <!-- PANEL COMPACTO DE KPIs REALES (2x2 EN MÓVIL, 4 COLUMNAS EN DESKTOP) -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 mb-3">
+          <div class="rounded-xl bg-white p-2.5 sm:p-3 border border-slate-200/80 shadow-xs flex flex-col justify-between">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <span class="font-mono uppercase tracking-wider text-slate-500 font-semibold text-[10px] block truncate">Por Auditar</span>
+                <span id="audKpiPorAuditar" class="text-[20px] sm:text-[22px] font-bold text-slate-900 font-mono leading-tight mt-0.5 block">0</span>
+              </div>
+              <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-purple-50 border border-purple-200 flex items-center justify-center text-purple-700 shrink-0">
+                <span class="material-symbols-outlined text-[17px]">assignment_turned_in</span>
+              </div>
+            </div>
+            <span class="text-[10px] font-mono text-slate-400 pt-1 mt-1 border-t border-slate-100 truncate">Pendientes de revisión</span>
+          </div>
+
+          <div class="rounded-xl bg-white p-2.5 sm:p-3 border border-slate-200/80 shadow-xs flex flex-col justify-between">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <span class="font-mono uppercase tracking-wider text-slate-500 font-semibold text-[10px] block truncate">Puntos en Juego</span>
+                <span id="audKpiPuntos" class="text-[20px] sm:text-[22px] font-bold text-emerald-700 font-mono leading-tight mt-0.5 block">0 PTS</span>
+              </div>
+              <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600 shrink-0">
+                <span class="material-symbols-outlined text-[17px]">stars</span>
+              </div>
+            </div>
+            <span class="text-[10px] font-mono text-slate-400 pt-1 mt-1 border-t border-slate-100 truncate">Baremo por liquidar</span>
+          </div>
+
+          <div class="rounded-xl bg-white p-2.5 sm:p-3 border border-slate-200/80 shadow-xs flex flex-col justify-between">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <span class="font-mono uppercase tracking-wider text-slate-500 font-semibold text-[10px] block truncate">Evidencias Subidas</span>
+                <span id="audKpiEvidencias" class="text-[20px] sm:text-[22px] font-bold text-sky-700 font-mono leading-tight mt-0.5 block">0 / 0</span>
+              </div>
+              <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-sky-50 border border-sky-200 flex items-center justify-center text-sky-600 shrink-0">
+                <span class="material-symbols-outlined text-[17px]">photo_library</span>
+              </div>
+            </div>
+            <span id="audKpiEvidenciasPct" class="text-[10px] font-mono text-slate-400 pt-1 mt-1 border-t border-slate-100 truncate">0% con soporte fotográfico</span>
+          </div>
+
+          <div class="rounded-xl bg-white p-2.5 sm:p-3 border border-slate-200/80 shadow-xs flex flex-col justify-between">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <span class="font-mono uppercase tracking-wider text-slate-500 font-semibold text-[10px] block truncate">Alta Bonificación</span>
+                <span id="audKpiAltaBonif" class="text-[20px] sm:text-[22px] font-bold text-amber-700 font-mono leading-tight mt-0.5 block">0</span>
+              </div>
+              <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700 shrink-0">
+                <span class="material-symbols-outlined text-[17px]">military_tech</span>
+              </div>
+            </div>
+            <span class="text-[10px] font-mono text-slate-400 pt-1 mt-1 border-t border-slate-100 truncate">Órdenes >= 1.0 pt</span>
+          </div>
+        </div>
+
         <!-- TOOLBAR DE AUDITORÍA & TRIAGE DE CALIDAD -->
-        <section class="w-full bg-white rounded-2xl border border-slate-200/80 shadow-[0_4px_20px_-4px_rgba(15,23,42,0.04)] p-3 sm:p-4 mb-4">
-          <!-- Fila Superior: Selección masiva + Buscador amplio + Ordenar + Modo de Vista + Filtros -->
-          <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
-            <!-- Bloque Selección Masiva y Acción de Lote (Autorizado para ADMIN, JEFE_SOPORTE y JEFE_NOC) -->
+        <section class="w-full bg-white rounded-xl border border-slate-200/80 shadow-xs p-2.5 sm:p-3.5 mb-3.5">
+          <!-- Fila Superior: Selección masiva + Buscador amplio + Ordenar + Filtros -->
+          <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5">
+            <!-- Bloque Selección Masiva y Acción de Lote -->
             ${puedeAprobarLoteAud_ ? `
-            <div class="flex items-center gap-2 flex-shrink-0">
+            <div class="grid grid-cols-2 sm:flex items-center gap-2 flex-shrink-0">
               <label class="h-10 px-3 rounded-xl bg-slate-50 hover:bg-slate-100/80 border border-slate-200/70 text-slate-700 text-xs font-semibold cursor-pointer select-none transition-all flex items-center gap-2">
                 <input type="checkbox" id="audCheckAll" class="w-4 h-4 rounded accent-primary text-brand-600 focus:ring-brand-500 border-slate-300 bg-white cursor-pointer" onchange="toggleSelectAllAuditoria_(this.checked)">
                 <span class="max-sm:hidden inline">Seleccionar todos</span>
                 <span class="sm:hidden">Todos</span>
               </label>
-              <span id="audSelectedBadge" class="hidden font-mono text-[11px] bg-amber-50 text-amber-800 px-2.5 py-1 rounded-xl font-bold border border-amber-200">
+              <span id="audSelectedBadge" class="hidden col-span-2 sm:col-span-1 font-mono text-[11px] bg-amber-50 text-amber-800 px-2.5 py-1 rounded-xl font-bold border border-amber-200">
                 0 seleccionados
               </span>
-              <button id="btnAudAprobarLote" class="h-10 px-3.5 rounded-xl text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 text-white flex items-center gap-1.5 opacity-50 cursor-not-allowed transition-all shadow-xs active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap" disabled onclick="aprobarSeleccionadosLoteUI_()" title="Aprobar todos los tickets seleccionados en lote">
+              <button type="button" id="btnAudAprobarLote" class="h-10 px-3.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center gap-1.5 opacity-50 cursor-not-allowed transition-all shadow-xs active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap" disabled onclick="aprobarSeleccionadosLoteUI_()" title="Aprobar todos los tickets seleccionados en lote">
                 <span class="material-symbols-outlined text-[17px] text-amber-300">bolt</span>
                 <span class="tracking-tight">Aprobar Lote</span>
               </button>
@@ -510,16 +658,16 @@
                      id="audFiltroBuscar" 
                      placeholder="Buscar por ID, abonado, actividad, técnico..." 
                      type="text"
-                     oninput="filtrarTarjetasAuditoria_()">
+                     oninput="filtrarTarjetasAuditoriaDebounced_()">
               <div class="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
                 <button id="btnAudClearSearch" type="button" class="text-slate-400 hover:text-slate-600 w-5 h-5 rounded-full hover:bg-slate-200/60 flex items-center justify-center text-xs hidden cursor-pointer font-bold transition-colors" onclick="limpiarBuscarAuditoria_()" title="Borrar búsqueda"><span class="material-symbols-outlined text-[13px]">close</span></button>
                 <kbd class="max-sm:hidden inline-block px-1.5 py-0.5 rounded-md bg-white border border-slate-200 text-slate-400 font-mono text-[9px] shadow-xs pointer-events-none">⌘K</kbd>
               </div>
             </div>
 
-            <!-- Selector de Ordenamiento, Switcher de Vista y Botón Filtros -->
-            <div class="flex items-center gap-2 shrink-0 justify-between sm:justify-end flex-wrap">
-              <select id="selectOrdenarAuditoria" onchange="cambiarOrdenAuditoria_(this.value)" class="h-10 px-3 rounded-xl bg-slate-50 hover:bg-slate-100/80 border border-slate-200/70 text-slate-700 text-xs font-medium cursor-pointer outline-none focus:ring-2 focus:ring-sky-100">
+            <!-- Selector de Ordenamiento y Botón Filtros (2 cols limpias en móvil) -->
+            <div class="grid grid-cols-2 sm:flex items-center gap-2 shrink-0">
+              <select id="selectOrdenarAuditoria" onchange="cambiarOrdenAuditoria_(this.value)" class="h-10 px-2.5 sm:px-3 rounded-xl bg-slate-50 hover:bg-slate-100/80 border border-slate-200/70 text-slate-700 text-xs font-medium cursor-pointer outline-none focus:ring-2 focus:ring-sky-100 w-full sm:w-auto">
                 <option value="sla">Ordenar: SLA Próximo</option>
                 <option value="recientes">Ordenar: Más recientes</option>
                 <option value="puntos">Ordenar: Mayor bonificación</option>
@@ -527,10 +675,10 @@
               </select>
 
               <!-- Botón Filtros Drawer -->
-              <button type="button" class="h-10 px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium flex items-center gap-2 transition-all shadow-sm active:scale-[0.98] cursor-pointer" id="btnAbrirFiltrosAuditoria" onclick="toggleDrawerFiltrosAuditoria_(true)">
+              <button type="button" class="h-10 px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium flex items-center justify-center gap-2 transition-all shadow-sm active:scale-[0.98] cursor-pointer w-full sm:w-auto" id="btnAbrirFiltrosAuditoria" onclick="toggleDrawerFiltrosAuditoria_(true)">
                 <span class="material-symbols-outlined text-[17px] text-slate-200">tune</span>
                 <span class="tracking-tight font-medium">Filtros</span>
-                <span id="badgeFiltrosActivosAuditoria" class="hidden min-w-[18px] h-4.5 px-1 rounded-full bg-brand-600 text-white font-mono text-[10px] flex items-center justify-center font-bold">
+                <span id="badgeFiltrosActivosAuditoria" class="hidden min-w-[18px] h-4.5 px-1 rounded-full bg-blue-500 text-white font-mono text-[10px] flex items-center justify-center font-bold">
                   0
                 </span>
               </button>
@@ -538,23 +686,26 @@
           </div>
 
           <!-- Fila Inferior: Pestañas rápidas + Contador -->
-          <div class="mt-3 pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <div class="mt-2.5 pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
             <div class="flex flex-wrap items-center gap-1.5">
-              <button type="button" class="px-3 py-1 rounded-lg text-xs font-medium flex items-center gap-2 transition-colors quick-view-pill active aud-tab-btn cursor-pointer whitespace-nowrap" data-tab="todos" onclick="aplicarTabFiltroAuditoria_('todos')">
-                <span>Todos en Auditoría</span>
+              <button type="button" class="px-2.5 py-1 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors quick-view-pill active aud-tab-btn cursor-pointer whitespace-nowrap" data-tab="todos" onclick="aplicarTabFiltroAuditoria_('todos')">
+                <span>Todos</span>
                 <span id="tabBadgeAudTodos" class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-mono text-[10px] font-semibold">0</span>
               </button>
-              <button type="button" class="px-3 py-1 rounded-lg text-xs font-medium flex items-center gap-2 transition-colors quick-view-pill aud-tab-btn cursor-pointer whitespace-nowrap" data-tab="fotos" onclick="aplicarTabFiltroAuditoria_('fotos')">
+              <button type="button" class="px-2.5 py-1 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors quick-view-pill aud-tab-btn cursor-pointer whitespace-nowrap" data-tab="fotos" onclick="aplicarTabFiltroAuditoria_('fotos')">
                 <span class="material-symbols-outlined text-[15px] text-emerald-600">photo_library</span>
                 <span>Con Evidencias</span>
+                <span id="tabBadgeAudFotos" class="font-mono text-[10px] opacity-75">0</span>
               </button>
-              <button type="button" class="px-3 py-1 rounded-lg text-xs font-medium flex items-center gap-2 transition-colors quick-view-pill aud-tab-btn cursor-pointer whitespace-nowrap" data-tab="sin_fotos" onclick="aplicarTabFiltroAuditoria_('sin_fotos')">
+              <button type="button" class="px-2.5 py-1 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors quick-view-pill aud-tab-btn cursor-pointer whitespace-nowrap" data-tab="sin_fotos" onclick="aplicarTabFiltroAuditoria_('sin_fotos')">
                 <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
                 <span>Sin Evidencias</span>
+                <span id="tabBadgeAudSinFotos" class="font-mono text-[10px] opacity-75">0</span>
               </button>
-              <button type="button" class="px-3 py-1 rounded-lg text-xs font-medium flex items-center gap-2 transition-colors quick-view-pill aud-tab-btn cursor-pointer whitespace-nowrap" data-tab="alta_bonif" onclick="aplicarTabFiltroAuditoria_('alta_bonif')">
+              <button type="button" class="px-2.5 py-1 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors quick-view-pill aud-tab-btn cursor-pointer whitespace-nowrap" data-tab="alta_bonif" onclick="aplicarTabFiltroAuditoria_('alta_bonif')">
                 <span class="material-symbols-outlined text-[15px] text-amber-700">military_tech</span>
-                <span>Alta Bonificación (+1 pt)</span>
+                <span>Alta Bonif. (+1 pt)</span>
+                <span id="tabBadgeAudAlta" class="font-mono text-[10px] opacity-75">0</span>
               </button>
             </div>
             <div class="flex items-center gap-3 shrink-0 ml-auto">
@@ -568,48 +719,6 @@
           </div>
         </section>
 
-        <!-- CAJÓN LATERAL DE FILTROS -->
-        <div id="backdropFiltrosAuditoria" class="filter-drawer-backdrop" onclick="toggleDrawerFiltrosAuditoria_(false)"></div>
-        <aside id="drawerFiltrosAuditoria" class="filter-drawer-panel border-l border-slate-100">
-          <div class="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/60">
-            <div>
-              <div class="flex items-center gap-2">
-                <span class="material-symbols-outlined text-amber-700 text-[20px]">tune</span>
-                <h2 class="text-base font-bold text-slate-900 tracking-tight">Filtros de Auditoría</h2>
-              </div>
-              <p class="text-xs text-slate-400 mt-0.5">Control de calidad y certificación por zonas</p>
-            </div>
-            <button type="button" class="min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center cursor-pointer transition-colors" onclick="toggleDrawerFiltrosAuditoria_(false)" title="Cerrar filtros">
-              <span class="material-symbols-outlined text-[17px]">close</span>
-            </button>
-          </div>
-          <div class="flex-1 overflow-y-auto p-5 space-y-5">
-            <select id="audFiltroZona" class="hidden"><option value="">Zona: Todas</option></select>
-            <div class="space-y-2">
-              <div class="flex items-center justify-between">
-                <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Zona Operativa</span>
-                <span id="lblDrawerAudZonaSeleccionada" class="text-[11px] text-amber-800 font-semibold font-mono">Todas</span>
-              </div>
-              <div id="drawerAudZonasContainer" class="grid grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-1"></div>
-            </div>
-            <div class="space-y-2">
-              <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Evidencias de Campo</span>
-              <div class="grid grid-cols-2 gap-2" id="drawerGroupAudFotos">
-                <button type="button" data-foto="todas" class="chip-drawer-aud-foto chip-filter-btn active w-full" onclick="seleccionarFotoAudDrawer_('todas')">Cualquiera</button>
-                <button type="button" data-foto="con_fotos" class="chip-drawer-aud-foto chip-filter-btn w-full" onclick="seleccionarFotoAudDrawer_('con_fotos')">Con Fotos</button>
-                <button type="button" data-foto="sin_fotos" class="chip-drawer-aud-foto chip-filter-btn col-span-2 w-full" onclick="seleccionarFotoAudDrawer_('sin_fotos')">Sin Evidencias</button>
-              </div>
-            </div>
-          </div>
-          <div class="p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-between gap-3">
-            <button type="button" class="h-10 px-4 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-medium cursor-pointer" onclick="toggleDrawerFiltrosAuditoria_(false)">Cancelar</button>
-            <button type="button" class="h-10 flex-1 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-sm flex items-center justify-center gap-2 cursor-pointer" onclick="aplicarFiltrosDesdeDrawerAuditoria_()">
-              <span>Aplicar Filtros</span>
-              <span id="drawerBadgeTotalFiltradoAud" class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-200">0</span>
-            </button>
-          </div>
-        </aside>
-
         <!-- ESPACIO DE TRABAJO PRINCIPAL (SPLIT-SCREEN 60:40 O TARJETAS O TABLA) -->
         <div id="audWorkspaceContainer" class="w-full">
           <div class="text-center py-12 text-slate-400">
@@ -618,6 +727,50 @@
           </div>
         </div>
       </div>
+
+      <!-- CAJÓN LATERAL DE FILTROS (FUERA DE CONTENEDORES CON TRANSFORM) -->
+      <div id="backdropFiltrosAuditoria" class="filter-drawer-backdrop" onclick="toggleDrawerFiltrosAuditoria_(false)"></div>
+      <aside id="drawerFiltrosAuditoria" class="filter-drawer-panel border-l border-slate-100">
+        <div class="px-4 py-3.5 border-b border-slate-800 flex items-center justify-between bg-slate-900 text-white">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-8 h-8 rounded-lg bg-white/10 text-amber-400 border border-white/10 flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[18px]">tune</span>
+            </div>
+            <div class="min-w-0">
+              <h2 class="text-sm font-bold text-white tracking-tight leading-tight">Filtros de Auditoría</h2>
+              <p class="text-[11px] text-slate-400 mt-0.5 truncate">Control de calidad por zonas y evidencias</p>
+            </div>
+          </div>
+          <button type="button" class="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:w-8 sm:h-8 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer transition-colors shrink-0" onclick="toggleDrawerFiltrosAuditoria_(false)" title="Cerrar filtros">
+            <span class="material-symbols-outlined text-[17px]">close</span>
+          </button>
+        </div>
+        <div class="flex-1 overflow-y-auto p-5 space-y-5">
+          <select id="audFiltroZona" class="hidden"><option value="">Zona: Todas</option></select>
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Zona Operativa</span>
+              <span id="lblDrawerAudZonaSeleccionada" class="text-[11px] text-amber-800 font-semibold font-mono">Todas</span>
+            </div>
+            <div id="drawerAudZonasContainer" class="grid grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-1"></div>
+          </div>
+          <div class="space-y-2">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Evidencias de Campo</span>
+            <div class="grid grid-cols-2 gap-2" id="drawerGroupAudFotos">
+              <button type="button" data-foto="todas" class="chip-drawer-aud-foto chip-filter-btn active w-full" onclick="seleccionarFotoAudDrawer_('todas')">Cualquiera</button>
+              <button type="button" data-foto="con_fotos" class="chip-drawer-aud-foto chip-filter-btn w-full" onclick="seleccionarFotoAudDrawer_('con_fotos')">Con Fotos</button>
+              <button type="button" data-foto="sin_fotos" class="chip-drawer-aud-foto chip-filter-btn col-span-2 w-full" onclick="seleccionarFotoAudDrawer_('sin_fotos')">Sin Evidencias</button>
+            </div>
+          </div>
+        </div>
+        <div class="p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-between gap-3">
+          <button type="button" class="h-10 px-4 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-medium cursor-pointer" onclick="toggleDrawerFiltrosAuditoria_(false)">Cancelar</button>
+          <button type="button" class="h-10 flex-1 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-sm flex items-center justify-center gap-2 cursor-pointer" onclick="aplicarFiltrosDesdeDrawerAuditoria_()">
+            <span>Aplicar Filtros</span>
+            <span id="drawerBadgeTotalFiltradoAud" class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-200">0</span>
+          </button>
+        </div>
+      </aside>
     `;
 
     if (typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.queryTickets === 'function') {
@@ -765,191 +918,250 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
         ? window.auditoriaTicketsCache_
         : (Array.isArray(auditoriaTicketsCache_) ? auditoriaTicketsCache_ : []);
       let tObj = listaCacheAud.find(x => String(x.ticket_id) === String(ticketId))
+        || (typeof dashboardTicketsState !== 'undefined' && Array.isArray(dashboardTicketsState.ticketsActuales) ? dashboardTicketsState.ticketsActuales.find(x => String(x.ticket_id) === String(ticketId)) : null)
         || (typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.getTicket === 'function' ? TeleOpsStore.getTicket(ticketId) : null)
         || {};
       let hist = [];
+      let cargoDetalleRemoto = false;
 
-      // Cargar detalle completo del ticket y su historial técnico (forzarModal=true para feedback 0ms)
-      try {
-        fnCarga(true, 'Cargando datos de atención...', true);
-        if (fnApi) {
-          const d = await fnApi('detalleTicket', ticketId);
-          if (d && d.ticket) tObj = Object.assign({}, tObj, d.ticket);
-          hist = (d && d.historial) || [];
+      if (!tObj || !tObj.ticket_id) {
+        try {
+          fnCarga(true, 'Cargando datos de atención...', true);
+          if (fnApi) {
+            const d = await fnApi('detalleTicket', ticketId);
+            if (d && d.ticket) tObj = Object.assign({}, tObj, d.ticket);
+            hist = (d && d.historial) || [];
+            cargoDetalleRemoto = true;
+          }
+        } catch (e) {
+          console.warn('Detalle en caché usado para auditoría:', e);
+        } finally {
+          fnCarga(false);
         }
-      } catch (e) {
-        console.warn('Detalle en caché usado para auditoría:', e);
-      } finally {
-        fnCarga(false);
       }
 
-    // Extraer datos del evento de atención (AUDITORIA_SOLICITADA o último evento)
-    const evAud = hist.slice().reverse().find(h => h.evento === 'AUDITORIA_SOLICITADA') || hist[hist.length - 1] || {};
-    const rangoHoras = String(evAud.hora_programada || '').trim();
-    let horaLlegada = '—';
-    let horaSalida = '—';
-    if (rangoHoras.includes(' - ')) {
-      const partes = rangoHoras.split(' - ');
-      horaLlegada = partes[0] || '—';
-      horaSalida = partes[1] || '—';
-    } else if (rangoHoras) {
-      horaLlegada = rangoHoras;
-    }
+      const estAudRef = (typeof estado !== 'undefined' && estado) || (typeof window !== 'undefined' && window.estado) || {};
+      const rolAudModal = String((estAudRef.sesion && estAudRef.sesion.usuario && estAudRef.sesion.usuario.rol) || '').trim().toUpperCase();
+      const puedeRechazarDesdeAprob = ['ADMIN', 'JEFE_SOPORTE', 'JEFE_NOC', 'PROGRAMACION'].includes(rolAudModal);
+      const tIdEsc = escapeHtml(ticketId || '');
+      const entidadTxt = escapeHtml(typeof sanearNombreEntidad_ === 'function' ? sanearNombreEntidad_(tObj?.entidad_nombre, tObj) : (tObj?.entidad_nombre || 'Sin entidad'));
+      const zonaTxt = escapeHtml(tObj?.zona || 'Sin Zona');
+      const actividadTxt = escapeHtml(tObj?.actividad_nombre || 'General');
+      let ptsOficiales = resolverPuntosOficialesAuditoria_(tObj);
+      let ptsBadgeTxt = ptsOficiales === 0 ? '0 pts (Regla #7)' : ('+' + ptsOficiales + (ptsOficiales === 1 ? ' pt' : ' pts') + ' Baremo');
 
-    const fechaAtencion = evAud.fecha_programada || tObj.fecha_actualizacion || tObj.fecha_creacion || 'Hoy';
-    const resumenLabor = evAud.observacion || tObj.descripcion || 'Sin trabajos técnicos detallados en sitio.';
-    const cuadrillaNom = evAud.tecnico_nombre || tObj.tecnico_asignado || 'Cuadrilla de campo';
-    const ptsOficiales = resolverPuntosOficialesAuditoria_(tObj);
-    const ptsBadgeTxt = ptsOficiales === 0 ? '0 pts (Regla #7)' : ('+' + ptsOficiales + ' pts');
+      const extraerVistaAtencion_ = (tkCur, histCur) => {
+        const hArr = Array.isArray(histCur) ? histCur : [];
+        const evAud = hArr.slice().reverse().find(h => h.evento === 'AUDITORIA_SOLICITADA') || hArr[hArr.length - 1] || {};
+        const rangoHoras = String(evAud.hora_programada || '').trim();
+        let horaLlegada = '—';
+        let horaSalida = '—';
+        if (rangoHoras.includes(' - ')) {
+          const partes = rangoHoras.split(' - ');
+          horaLlegada = partes[0] || '—';
+          horaSalida = partes[1] || '—';
+        } else if (rangoHoras) {
+          horaLlegada = rangoHoras;
+        }
+        const fechaAtencion = evAud.fecha_programada || tkCur.fecha_actualizacion || tkCur.fecha_creacion || 'Hoy';
+        const resumenLabor = evAud.observacion || tkCur.descripcion || 'Sin trabajos técnicos detallados en sitio.';
+        const cuadrillaNom = evAud.tecnico_nombre || tkCur.tecnico_asignado || 'Cuadrilla de campo';
 
-    // Materiales utilizados
-    const fnNormAudMats = window.normalizarMaterialesArray_ || (typeof normalizarMaterialesArray_ === 'function' ? normalizarMaterialesArray_ : null);
-    const arrMatsModal = fnNormAudMats
-      ? fnNormAudMats(tObj?.materiales)
-      : (Array.isArray(tObj?.materiales) ? tObj.materiales : []);
-    const matsModalHtml = arrMatsModal.length
-      ? arrMatsModal.map(m => `
-          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white border border-slate-200 rounded-lg text-xs font-mono shadow-2xs">
-            <span class="material-symbols-outlined text-[13px] text-amber-700">inventory_2</span><strong>${escapeHtml(m.nombre || '')}</strong> <span class="text-blue-600 font-bold">× ${escapeHtml(m.cantidad || 1)}</span>
-          </span>
-        `).join('')
-      : '<span class="text-slate-500 text-xs italic">Sin materiales registrados en esta intervención</span>';
+        let duracionHtml = '';
+        const mLl = String(horaLlegada).match(/^(\d{1,2}):(\d{2})/);
+        const mSa = String(horaSalida).match(/^(\d{1,2}):(\d{2})/);
+        if (mLl && mSa) {
+          let mins = (Number(mSa[1]) * 60 + Number(mSa[2])) - (Number(mLl[1]) * 60 + Number(mLl[2]));
+          if (mins < 0) mins += 24 * 60;
+          if (mins > 0) {
+            const txtDur = mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60 ? (mins % 60) + 'm' : ''}`.trim() : `${mins} min`;
+            duracionHtml = `<span class="text-[11px] font-medium text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded font-mono">(${txtDur})</span>`;
+          }
+        }
 
-    // Evidencias fotográficas
-    const rawEv = String(evAud.evidencias_url || tObj.evidencias_url || '').trim();
-    const urlsEv = rawEv ? rawEv.split(/[\n,]+/).map(u => u.trim()).filter(u => u.startsWith('http:') || u.startsWith('https:')) : [];
-    let evidenciasHtml = '<span class="text-slate-500 text-xs italic">Sin evidencias fotográficas adjuntas</span>';
-    if (urlsEv.length) {
-      const jsonUrls = JSON.stringify(urlsEv).replace(/"/g, '&quot;');
-      evidenciasHtml = urlsEv.map((u, i) => `
-        <button type="button" onclick="mostrarEvidenciasModal('${escapeHtml(tObj.ticket_id)}', ${jsonUrls}, ${i}, { tipo: 'certificar', id: '${escapeHtml(tObj.ticket_id)}' })" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 text-xs font-semibold cursor-pointer transition-all active:scale-95 shadow-2xs">
-          <img src="${(typeof obtenerDriveThumbnail_ === 'function') ? obtenerDriveThumbnail_(u, 60) : u}" class="w-4 h-4 rounded object-cover border border-emerald-300" onerror="this.style.display='none';"/>
-          <span>Foto ${i + 1}</span>
-          <span class="material-symbols-outlined text-[13px]">zoom_in</span>
-        </button>
-      `).join('');
-    }
+        const fnNormAudMats = window.normalizarMaterialesArray_ || (typeof normalizarMaterialesArray_ === 'function' ? normalizarMaterialesArray_ : null);
+        const arrMatsModal = fnNormAudMats
+          ? fnNormAudMats(tkCur?.materiales)
+          : (Array.isArray(tkCur?.materiales) ? tkCur.materiales : []);
+        const matsModalHtml = arrMatsModal.length
+          ? arrMatsModal.map(m => {
+              const cant = m.cantidad || 1;
+              const esMts = String(m.unidad || '').trim().toUpperCase() === 'MTS';
+              const badgeCant = esMts ? `${escapeHtml(cant)}m` : `×${escapeHtml(cant)}`;
+              return `
+                <div class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-slate-50 border border-slate-200/70 rounded-lg text-xs hover:border-slate-300 transition-colors">
+                  <span class="text-slate-700 font-medium">${escapeHtml(m.nombre || '')}</span>
+                  <span class="font-mono font-bold text-slate-900 bg-white border border-slate-200 text-[11px] px-1.5 rounded">${badgeCant}</span>
+                </div>
+              `;
+            }).join('')
+          : '<span class="text-slate-400 text-xs italic">Sin materiales registrados en esta intervención</span>';
+
+        const fnExtEvAud = window.extraerUrlsEvidencias_ || (typeof extraerUrlsEvidencias_ === 'function' ? extraerUrlsEvidencias_ : null);
+        const urlsEv = fnExtEvAud
+          ? Array.from(new Set([...fnExtEvAud(evAud), ...fnExtEvAud(tkCur)]))
+          : Array.from(new Set(String([evAud.evidencias_url, tkCur.evidencias_url].filter(Boolean).join('\n')).split(/[\n,]+/).map(u => u.trim()).filter(u => u.startsWith('http://') || u.startsWith('https://'))));
+        const tkEvId = escapeHtml(tkCur?.ticket_id || ticketId || '');
+        let evidenciasHtml = '<div class="text-xs text-slate-400 italic py-2 text-center bg-slate-50 rounded-lg border border-dashed border-slate-200">Sin evidencias fotográficas adjuntas en esta orden</div>';
+        if (urlsEv.length) {
+          const jsonUrls = JSON.stringify(urlsEv).replace(/"/g, '&quot;');
+          evidenciasHtml = `<div class="space-y-2">` + urlsEv.map((u, i) => {
+            const thumbUrl = (typeof obtenerDriveThumbnail_ === 'function') ? obtenerDriveThumbnail_(u, 180) : u;
+            return `
+              <div onclick="mostrarEvidenciasModal('${tkEvId}', ${jsonUrls}, ${i}, { tipo: 'certificar', id: '${tkEvId}' })" class="flex items-center gap-3 bg-slate-50 hover:bg-slate-100/80 p-2 rounded-lg border border-slate-100 hover:border-slate-300 cursor-pointer transition-all group">
+                <div class="h-14 rounded-lg overflow-hidden shrink-0 border border-slate-200 bg-slate-200 relative flex items-center justify-center" style="width:56px;">
+                  <span class="material-symbols-outlined text-[20px] text-slate-400">photo</span>
+                  <img alt="Evidencia ${i + 1}" class="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform" src="${thumbUrl}" onerror="if(typeof manejarErrorFotoEvidencia_==='function'){manejarErrorFotoEvidencia_(this,'${escapeJsAttr_(u)}');}else{this.style.display='none';}"/>
+                </div>
+                <div class="min-w-0 flex-1">
+                  <div class="text-xs font-semibold text-slate-800 truncate">EVIDENCIA_CAMPO_${String(i + 1).padStart(2, '0')}</div>
+                  <div class="text-[11px] text-slate-500 flex items-center gap-2 mt-0.5">
+                    <span>Clic para ampliar</span>
+                    <span>•</span>
+                    <span class="text-emerald-700 font-medium">Drive Verificado</span>
+                  </div>
+                </div>
+                <span class="material-symbols-outlined text-[18px] text-slate-400 group-hover:text-emerald-600 pr-1">zoom_in</span>
+              </div>
+            `;
+          }).join('') + `</div>`;
+        }
+        return { horaLlegada, horaSalida, duracionHtml, fechaAtencion, resumenLabor, cuadrillaNom, arrMatsModal, matsModalHtml, urlsEv, evidenciasHtml };
+      };
+
+      const vIni = extraerVistaAtencion_(tObj, hist);
 
     const textoPrevioFeedback = (window._audFeedbackMemoria && window._audFeedbackMemoria[ticketId]) || '';
     const res = await Swal.fire({
-      width: Math.min(680, window.innerWidth * 0.95),
+      width: Math.min(580, (window.innerWidth || 600) * 0.96),
+      padding: 0,
+      showConfirmButton: false,
+      showCancelButton: false,
+      showCloseButton: false,
+      focusConfirm: false,
       customClass: {
-        popup: 'teleops-workflow-modal',
-        htmlContainer: 'teleops-workflow-html',
-        actions: 'teleops-workflow-actions'
+        popup: 'fk-modal-bento'
       },
       html: `
-        <!-- HEADER MODERNO ESTILO STITCH -->
-        <div class="flex items-center justify-between gap-2.5 pb-3 mb-3 border-b border-slate-200">
-          <div class="flex items-center gap-2.5 min-w-0">
-            <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-200 flex items-center justify-center shrink-0">
-              <span class="material-symbols-outlined text-[22px]">verified</span>
-            </div>
-            <div class="flex flex-col min-w-0">
-              <h3 class="text-sm font-bold text-slate-900 m-0 leading-tight">Auditoría Técnica y Certificación</h3>
-              <span class="text-xs text-slate-500 mt-0.5">Revisión de calidad en sitio y liquidación de baremo oficial</span>
-            </div>
-          </div>
-          <button type="button" onclick="Swal.close()" class="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer" title="Cerrar (Esc)">
-            <span class="material-symbols-outlined text-[18px]">close</span>
-          </button>
-        </div>
-
-        <div class="custom-scrollbar text-left font-sans text-xs text-slate-800">
-          
-          <!-- FICHA CABECERA -->
-          <div class="bg-slate-50 border border-slate-200 p-3 rounded-xl mb-3">
-            <div class="flex justify-between items-center gap-2 flex-wrap">
-              <div>
-                <strong class="data-mono text-base text-blue-700">Ticket ${escapeHtml(ticketId)}</strong>
-                <span class="text-slate-500 text-xs ml-1.5">${escapeHtml(typeof sanearNombreEntidad_ === 'function' ? sanearNombreEntidad_(tObj?.entidad_nombre, tObj) : (tObj?.entidad_nombre || ''))}</span>
+        <div class="teleops-modal-shell-compact font-sans text-slate-800">
+          <!-- Header Oscuro TeleOps Boutique -->
+          <div class="bg-slate-900 text-white px-4 py-3 border-b border-slate-800 flex items-center justify-between gap-2.5 sticky top-0 z-10">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-8 h-8 rounded-lg bg-white/10 text-emerald-400 border border-white/10 flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[19px]">verified</span>
               </div>
-              <span class="badge bg-amber-100 text-amber-800 border border-amber-300 text-xs font-bold">AUDITORÍA DE CALIDAD</span>
-            </div>
-            <div class="mt-1 text-xs text-slate-600 flex items-center gap-1.5 flex-wrap">
-              <span><strong>Actividad:</strong> ${escapeHtml(tObj?.actividad_nombre || 'General')}</span>
-              <span>&bull;</span>
-              <span class="inline-flex items-center gap-0.5"><span class="material-symbols-outlined text-[13px] text-brand-600">location_on</span>${escapeHtml(tObj?.zona || 'Sin Zona')}</span>
-            </div>
-          </div>
-
-          <!-- BLOQUE 1: PUNTOS PREESTABLECIDOS (SOLO LECTURA, SIN INPUT) -->
-          <div class="bg-emerald-50 border border-emerald-200 border-l-4 border-l-emerald-500 p-3 rounded-lg mb-3 flex items-center justify-between">
-            <div>
-              <span class="text-[11px] font-bold uppercase text-emerald-800 block tracking-wider">Puntaje Oficial de la Actividad</span>
-              <span class="text-xs text-emerald-700">Heredado al marcar como atendido (No modificable)</span>
-            </div>
-            <div class="font-mono text-lg font-extrabold text-emerald-800 bg-emerald-100 px-3 py-1 rounded-lg border border-emerald-300">
-              ${ptsBadgeTxt}
-            </div>
-          </div>
-
-          <!-- BLOQUE 2: REGISTRO HORARIO EN SITIO -->
-          <div class="bg-slate-50 border border-slate-200 p-3 rounded-xl mb-3">
-            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5 flex items-center gap-1">
-              <span class="material-symbols-outlined text-[15px] text-blue-600">schedule</span> Registro de Horarios en Sitio
-            </div>
-            <div class="grid grid-cols-3 gap-2 text-xs">
-              <div class="bg-white p-2 rounded-lg border border-slate-200">
-                <span class="text-[10px] text-slate-500 block uppercase font-medium">Fecha de Atención</span>
-                <strong class="data-mono text-slate-900">${escapeHtml(String(fechaAtencion).slice(0, 10))}</strong>
-              </div>
-              <div class="bg-white p-2 rounded-lg border border-slate-200">
-                <span class="text-[10px] text-slate-500 block uppercase font-medium">Hora de Llegada</span>
-                <strong class="data-mono text-emerald-700">${escapeHtml(horaLlegada)}</strong>
-              </div>
-              <div class="bg-white p-2 rounded-lg border border-slate-200">
-                <span class="text-[10px] text-slate-500 block uppercase font-medium">Hora de Salida</span>
-                <strong class="data-mono text-blue-600">${escapeHtml(horaSalida)}</strong>
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="font-mono font-bold text-xs bg-white/10 text-white px-2 py-0.5 rounded-md border border-white/10">#${tIdEsc}</span>
+                  <span id="audModalPtsBadge" class="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-300 bg-emerald-500/20 border border-emerald-500/30 px-2 py-0.5 rounded-md">
+                    ${ptsBadgeTxt}
+                  </span>
+                  ${!cargoDetalleRemoto ? `<span id="audModalSyncBadge" class="inline-flex items-center gap-1 text-[10px] font-medium bg-white/10 text-slate-300 px-2 py-0.5 rounded-md">Sincronizando detalle...</span>` : ''}
+                </div>
+                <p class="text-[11px] text-slate-300 flex items-center gap-1.5 flex-wrap m-0 pt-1">
+                  <span class="font-semibold text-white truncate max-w-[200px]">${entidadTxt}</span>
+                  <span class="text-slate-500">•</span>
+                  <span>${zonaTxt}</span>
+                  <span class="text-slate-500">•</span>
+                  <span class="text-slate-300">${actividadTxt}</span>
+                </p>
               </div>
             </div>
-            <div class="mt-1.5 text-xs text-slate-500">
-              <strong>Cuadrilla:</strong> <span class="text-slate-800 font-semibold">${escapeHtml(cuadrillaNom)}</span>
+            <button class="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:w-8 sm:h-8 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 flex items-center justify-center transition-colors cursor-pointer shrink-0" onclick="Swal.close()" title="Cerrar (Esc)" type="button">
+              <span class="material-symbols-outlined text-[18px]">close</span>
+            </button>
+          </div>
+
+          <!-- Body Content -->
+          <div class="teleops-modal-body-scroll custom-scrollbar p-4 sm:p-5 space-y-3.5 bg-slate-50/50">
+            <!-- Cuadrilla y Horario de Atención -->
+            <div class="teleops-grid-2">
+              <div class="p-3 rounded-xl bg-white border border-slate-200/80 flex flex-col justify-between shadow-2xs">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Técnico Responsable</span>
+                  <span class="material-symbols-outlined text-[14px] text-orange-600">engineering</span>
+                </div>
+                <div id="audModalCuadrilla" class="text-xs font-bold text-slate-800 truncate" title="${escapeHtml(vIni.cuadrillaNom)}">${escapeHtml(vIni.cuadrillaNom)}</div>
+              </div>
+              <div class="p-3 rounded-xl bg-white border border-slate-200/80 flex flex-col justify-between shadow-2xs">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Horario de Atención</span>
+                  <span class="material-symbols-outlined text-[14px] text-emerald-600">schedule</span>
+                </div>
+                <div class="flex items-baseline gap-2 flex-wrap">
+                  <span id="audModalHorario" class="font-mono text-xs font-bold text-slate-800">${escapeHtml(vIni.horaLlegada)} → ${escapeHtml(vIni.horaSalida)}</span>
+                  <span id="audModalDuracion">${vIni.duracionHtml}</span>
+                </div>
+                <div id="audModalFecha" class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(String(vIni.fechaAtencion).slice(0, 10))} • Registro en sitio</div>
+              </div>
+            </div>
+
+            <!-- Resumen de Trabajo -->
+            <div class="p-3 rounded-xl border border-slate-200/80 bg-white shadow-2xs">
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="text-[11px] font-bold text-slate-700 flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-[15px] text-orange-600">assignment</span>
+                  Labor Ejecutada (Qué se hizo)
+                </span>
+              </div>
+              <p id="audModalLabor" class="text-xs text-slate-700 leading-relaxed bg-slate-50/80 p-2.5 rounded-lg border border-slate-100 whitespace-pre-wrap m-0">${escapeHtml(vIni.resumenLabor)}</p>
+            </div>
+
+            <!-- Materiales Instalados -->
+            <div class="p-3 rounded-xl border border-slate-200/80 bg-white shadow-2xs">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-[11px] font-bold text-slate-700 flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-[15px] text-slate-500">inventory_2</span>
+                  Materiales Liquidados
+                </span>
+                <span id="audModalMatsCount" class="text-[11px] text-slate-400 font-mono">${vIni.arrMatsModal.length} ${vIni.arrMatsModal.length === 1 ? 'ítem' : 'ítems'}</span>
+              </div>
+              <div id="audModalMatsBody" class="flex flex-wrap gap-1.5">
+                ${vIni.matsModalHtml}
+              </div>
+            </div>
+
+            <!-- Registro Fotográfico / Evidencia -->
+            <div class="p-3 rounded-xl border border-slate-200/80 bg-white shadow-2xs">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-[11px] font-bold text-slate-700 flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-[15px] text-sky-600">photo_library</span>
+                  Evidencia Fotográfica Subida
+                </span>
+                <span id="audModalEvCount" class="text-[10px] ${vIni.urlsEv.length ? 'text-emerald-600' : 'text-amber-700'} font-semibold flex items-center gap-1">
+                  <span class="material-symbols-outlined text-[12px]">${vIni.urlsEv.length ? 'check_circle' : 'info'}</span> ${vIni.urlsEv.length} ${vIni.urlsEv.length === 1 ? 'adjunto' : 'adjuntos'}
+                </span>
+              </div>
+              <div id="audModalEvBody">${vIni.evidenciasHtml}</div>
+            </div>
+
+            <!-- Observaciones Opcionales -->
+            <div class="space-y-1">
+              <label class="text-[11px] font-bold text-slate-700 block" for="audFeedback">
+                Observaciones del Auditor (Opcional)
+              </label>
+              <textarea class="w-full text-xs rounded-xl border border-slate-200 p-2.5 focus:border-emerald-500 focus:outline-none placeholder:text-slate-400 bg-white transition-all box-border" rows="2" id="audFeedback" placeholder="Comentarios sobre el horario, orden del trabajo o evidencias...">${escapeHtml(textoPrevioFeedback)}</textarea>
             </div>
           </div>
 
-          <!-- BLOQUE 3: RESUMEN DE LA ACTIVIDAD EJECUTADA -->
-          <div class="bg-slate-50 border border-slate-200 p-3 rounded-xl mb-3">
-            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5 flex items-center gap-1">
-              <span class="material-symbols-outlined text-[15px] text-blue-600">assignment</span> Resumen de Trabajos Ejecutados
-            </div>
-            <div class="bg-white p-2.5 rounded-md border border-slate-200 text-xs text-slate-800 leading-relaxed whitespace-pre-wrap">${escapeHtml(resumenLabor)}</div>
-          </div>
-
-          <!-- BLOQUE 4: MATERIALES UTILIZADOS -->
-          <div class="bg-slate-50 border border-slate-200 p-3 rounded-xl mb-3">
-            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5 flex items-center gap-1">
-              <span class="material-symbols-outlined text-[15px] text-blue-600">inventory_2</span> Materiales Registrados (${arrMatsModal.length})
-            </div>
-            <div class="flex gap-1.5 flex-wrap">
-              ${matsModalHtml}
-            </div>
-          </div>
-
-          <!-- BLOQUE 5: EVIDENCIAS FOTOGRÁFICAS -->
-          <div class="bg-slate-50 border border-slate-200 p-3 rounded-xl mb-3">
-            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5 flex items-center gap-1">
-              <span class="material-symbols-outlined text-[15px] text-blue-600">photo_camera</span> Evidencias Adjuntas (${urlsEv.length})
-            </div>
-            <div class="flex gap-1.5 flex-wrap">
-              ${evidenciasHtml}
+          <!-- Footer Acciones -->
+          <div class="teleops-modal-footer-bar justify-between">
+            ${puedeRechazarDesdeAprob ? `
+              <button class="px-3 py-2 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl transition-colors cursor-pointer" onclick="Swal.close(); setTimeout(() => (window.rechazarTicketUI ? window.rechazarTicketUI('${tIdEsc}') : null), 120);" type="button">
+                Rechazar con Nota
+              </button>
+            ` : '<span></span>'}
+            <div class="flex items-center gap-2 ml-auto">
+              <button class="px-3.5 py-2 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors cursor-pointer" onclick="Swal.close()" type="button">
+                Cerrar
+              </button>
+              <button class="px-4 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-sm transition-all flex items-center gap-1.5 cursor-pointer active:scale-95" onclick="Swal.clickConfirm()" type="button">
+                <span class="material-symbols-outlined text-[16px]">verified</span>
+                <span>Aprobar y Certificar</span>
+              </button>
             </div>
           </div>
-
-          <!-- BLOQUE 6: FEEDBACK OPCIONAL DEL JEFE DE SOPORTE -->
-          <div>
-            <label class="form-label font-semibold block mb-1 text-xs" for="audFeedback">
-              Feedback / Observaciones de Calidad del Auditor (Opcional):
-            </label>
-            <textarea id="audFeedback" class="form-textarea w-full min-h-[55px] box-border text-xs rounded-lg border border-slate-300 p-2.5" placeholder="Observaciones de calidad sobre la ejecución del servicio o felicitaciones...">${textoPrevioFeedback}</textarea>
-          </div>
-
         </div>`,
-      showCancelButton: true,
-      confirmButtonText: 'Aprobar y Cerrar Definitivamente',
-      confirmButtonColor: '#059669',
-      cancelButtonText: 'Cancelar',
-      focusConfirm: false,
       didOpen: () => {
         const txtFb = document.getElementById('audFeedback');
         if (txtFb) {
@@ -957,6 +1169,48 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
             window._audFeedbackMemoria = window._audFeedbackMemoria || {};
             window._audFeedbackMemoria[ticketId] = e.target.value;
           });
+        }
+        if (!cargoDetalleRemoto && fnApi) {
+          Promise.resolve()
+            .then(() => fnApi('detalleTicket', ticketId))
+            .then(d => {
+              const syncBadge = document.getElementById('audModalSyncBadge');
+              if (syncBadge) syncBadge.classList.add('hidden');
+              if (!document.getElementById('audModalLabor')) return;
+              if (d && d.ticket) tObj = Object.assign({}, tObj, d.ticket);
+              hist = (d && d.historial) || hist;
+              ptsOficiales = resolverPuntosOficialesAuditoria_(tObj);
+              ptsBadgeTxt = ptsOficiales === 0 ? '0 pts (Regla #7)' : ('+' + ptsOficiales + (ptsOficiales === 1 ? ' pt' : ' pts') + ' Baremo');
+              const ptsEl = document.getElementById('audModalPtsBadge');
+              if (ptsEl) ptsEl.textContent = ptsBadgeTxt;
+
+              const vFresh = extraerVistaAtencion_(tObj, hist);
+              const elCua = document.getElementById('audModalCuadrilla');
+              const elHor = document.getElementById('audModalHorario');
+              const elDur = document.getElementById('audModalDuracion');
+              const elFec = document.getElementById('audModalFecha');
+              const elLab = document.getElementById('audModalLabor');
+              const elMCnt = document.getElementById('audModalMatsCount');
+              const elMBod = document.getElementById('audModalMatsBody');
+              const elECnt = document.getElementById('audModalEvCount');
+              const elEBod = document.getElementById('audModalEvBody');
+              if (elCua) { elCua.textContent = vFresh.cuadrillaNom; elCua.title = vFresh.cuadrillaNom; }
+              if (elHor) elHor.textContent = `${vFresh.horaLlegada} → ${vFresh.horaSalida}`;
+              if (elDur) elDur.innerHTML = vFresh.duracionHtml;
+              if (elFec) elFec.textContent = `${String(vFresh.fechaAtencion).slice(0, 10)} • Registro en sitio`;
+              if (elLab) elLab.textContent = vFresh.resumenLabor;
+              if (elMCnt) elMCnt.textContent = `${vFresh.arrMatsModal.length} ${vFresh.arrMatsModal.length === 1 ? 'ítem' : 'ítems'}`;
+              if (elMBod) elMBod.innerHTML = vFresh.matsModalHtml;
+              if (elECnt) {
+                elECnt.className = `text-[10px] ${vFresh.urlsEv.length ? 'text-emerald-600' : 'text-amber-700'} font-semibold flex items-center gap-1`;
+                elECnt.innerHTML = `<span class="material-symbols-outlined text-[12px]">${vFresh.urlsEv.length ? 'check_circle' : 'info'}</span> ${vFresh.urlsEv.length} ${vFresh.urlsEv.length === 1 ? 'adjunto' : 'adjuntos'}`;
+              }
+              if (elEBod) elEBod.innerHTML = vFresh.evidenciasHtml;
+            })
+            .catch(() => {
+              const syncBadge = document.getElementById('audModalSyncBadge');
+              if (syncBadge) syncBadge.classList.add('hidden');
+            });
         }
       },
       preConfirm: () => {
@@ -971,6 +1225,24 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
     // Optimistic UI (~1ms): actualizar caché local, badges y vista de inmediato, sincronizando GAS en background
     const feedbackVal = res.value.feedback;
     const prevLista = (auditoriaTicketsCache_ || []).slice();
+    const prevResumenAud = (typeof estado !== 'undefined' && estado && estado.resumen) ? Object.assign({}, estado.resumen) : null;
+    const patchApr = { estado: 'Cerrado', puntos_otorgados: ptsOficiales };
+    const snapSyncApr = [];
+    const syncListasApr = (arr) => {
+      if (!Array.isArray(arr)) return;
+      const hit = arr.find(x => String(x && x.ticket_id || '') === String(ticketId));
+      if (hit) {
+        snapSyncApr.push({ ref: hit, snap: Object.assign({}, hit) });
+        Object.assign(hit, patchApr);
+      }
+    };
+    if (typeof dashboardTicketsState !== 'undefined') {
+      syncListasApr(dashboardTicketsState.ticketsActuales);
+      syncListasApr(dashboardTicketsState.ticketsBaseSinBusqueda);
+    }
+    if (typeof programacionState_ !== 'undefined' && programacionState_.dataCache) {
+      syncListasApr(programacionState_.dataCache.tickets);
+    }
     auditoriaTicketsCache_ = prevLista.filter(x => String(x.ticket_id) !== String(ticketId));
     window.auditoriaTicketsCache_ = auditoriaTicketsCache_;
     if (typeof estado !== 'undefined' && estado && estado.resumen) {
@@ -982,26 +1254,33 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
     renderizarWorkspaceAuditoria_();
     if (typeof mostrarToast_ === 'function') mostrarToast_(`Ticket ${ticketId} aprobado (${ptsOficiales} pts) · Sincronizando...`);
 
+    const revertirAprobAud_ = () => {
+      auditoriaTicketsCache_ = prevLista;
+      window.auditoriaTicketsCache_ = prevLista;
+      snapSyncApr.forEach(item => { Object.assign(item.ref, item.snap); });
+      if (prevResumenAud && typeof estado !== 'undefined' && estado) {
+        estado.resumen = prevResumenAud;
+        if (typeof actualizarContadoresSidebar_ === 'function') actualizarContadoresSidebar_();
+      }
+      renderizarWorkspaceAuditoria_();
+    };
+
     const syncFn = (typeof TeleOpsStore !== 'undefined' && TeleOpsStore.optimisticMutate)
       ? TeleOpsStore.optimisticMutate({
           fn: 'aprobarTicketJefe',
-          args: [ticketId, ptsOficiales, feedbackVal],
+          args: [ticketId, undefined, feedbackVal],
           ticketId: ticketId,
-          patch: { estado: 'Cerrado', puntos_otorgados: ptsOficiales },
-          onRollback: () => {
-            auditoriaTicketsCache_ = prevLista;
-            window.auditoriaTicketsCache_ = prevLista;
-            renderizarWorkspaceAuditoria_();
-          }
+          patch: patchApr,
+          onRollback: revertirAprobAud_
         })
-      : (fnApi ? fnApi('aprobarTicketJefe', ticketId, ptsOficiales, feedbackVal) : ((window.api || api)('aprobarTicketJefe', ticketId, ptsOficiales, feedbackVal)));
+      : (fnApi ? fnApi('aprobarTicketJefe', ticketId, undefined, feedbackVal) : ((window.api || api)('aprobarTicketJefe', ticketId, undefined, feedbackVal)));
 
     syncFn.then(() => {
       if (window._audFeedbackMemoria) { delete window._audFeedbackMemoria[ticketId]; }
       if (typeof mostrarToast_ === 'function') mostrarToast_(`Cierre definitivo de ${ticketId} guardado en Google Sheets`);
     }).catch(e => {
+      revertirAprobAud_();
       Swal.fire('Error al sincronizar cierre', e.message, 'error');
-      if (typeof vistaAuditoria === 'function') vistaAuditoria();
     });
     } catch (err) {
       console.error('[aprobarYCerrarUI ERROR]', err);
@@ -1012,89 +1291,180 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
   }
   window.aprobarYCerrarUI = aprobarYCerrarUI;
 
+  function seleccionarTipoRechazoUI_(tipo) {
+    const esDoc = tipo === 'DOCUMENTAL';
+    const lblDoc = document.getElementById('labelRechazoDoc');
+    const lblTerr = document.getElementById('labelRechazoTerr');
+    const circDoc = document.getElementById('radioCircleDoc');
+    const dotDoc = document.getElementById('radioDotDoc');
+    const circTerr = document.getElementById('radioCircleTerr');
+    const dotTerr = document.getElementById('radioDotTerr');
+    if (lblDoc) {
+      lblDoc.className = esDoc
+        ? 'relative flex items-center gap-3 p-3 rounded-xl border-2 border-blue-600 bg-blue-50/40 cursor-pointer transition-all group'
+        : 'relative flex items-center gap-3 p-3 rounded-xl border border-slate-200 hover:border-slate-300 bg-white hover:bg-slate-50/70 cursor-pointer transition-all group';
+    }
+    if (lblTerr) {
+      lblTerr.className = !esDoc
+        ? 'relative flex items-center gap-3 p-3 rounded-xl border-2 border-rose-500 bg-rose-50/50 cursor-pointer transition-all group'
+        : 'relative flex items-center gap-3 p-3 rounded-xl border border-slate-200 hover:border-slate-300 bg-white hover:bg-slate-50/70 cursor-pointer transition-all group';
+    }
+    if (circDoc && dotDoc) {
+      circDoc.className = esDoc
+        ? 'w-4 h-4 rounded-full border-2 border-blue-600 bg-blue-600 flex items-center justify-center transition-colors shrink-0'
+        : 'w-4 h-4 rounded-full border-2 border-slate-300 bg-white flex items-center justify-center transition-colors shrink-0';
+      dotDoc.className = esDoc ? 'w-1.5 h-1.5 rounded-full bg-white' : 'w-1.5 h-1.5 rounded-full bg-white opacity-0';
+    }
+    if (circTerr && dotTerr) {
+      circTerr.className = !esDoc
+        ? 'w-4 h-4 rounded-full border-2 border-rose-600 bg-rose-600 flex items-center justify-center transition-colors shrink-0'
+        : 'w-4 h-4 rounded-full border-2 border-slate-300 bg-white flex items-center justify-center transition-colors shrink-0';
+      dotTerr.className = !esDoc ? 'w-1.5 h-1.5 rounded-full bg-white' : 'w-1.5 h-1.5 rounded-full bg-white opacity-0';
+    }
+  }
+  window.seleccionarTipoRechazoUI_ = seleccionarTipoRechazoUI_;
+
+  function insertarMotivoRapidoRechazoUI_(texto) {
+    const el = document.getElementById('rechazoMotivo');
+    if (!el) return;
+    const actual = String(el.value || '').trim();
+    el.value = actual ? (actual.includes(texto) ? actual : actual + ' · ' + texto) : texto;
+    const c = document.getElementById('rechazoMotivoCount');
+    if (c) {
+      const n = el.value.trim().length;
+      c.textContent = n > 0 ? (n + ' caracteres') : 'Min. 20 caracteres';
+    }
+    el.focus();
+  }
+  window.insertarMotivoRapidoRechazoUI_ = insertarMotivoRapidoRechazoUI_;
+
   /**
    * Modal de rechazo de auditoría: solicita motivo obligatorio y evidencia, devolviendo el ticket a Programación
    */
   async function rechazarTicketUI(ticketId) {
     try {
       const fnApi = window.api || (typeof api === 'function' ? api : null);
+      const tIdEsc = escapeHtml(ticketId || '');
+      window._rechazoArchivosCola_ = [];
       const res = await Swal.fire({
-      width: Math.min(580, (window.innerWidth || 600) * 0.95),
+      width: Math.min(520, (window.innerWidth || 600) * 0.96),
+      padding: 0,
+      showConfirmButton: false,
+      showCancelButton: false,
+      showCloseButton: false,
+      focusConfirm: false,
       customClass: {
-        popup: 'teleops-workflow-modal',
-        htmlContainer: 'teleops-workflow-html',
-        actions: 'teleops-workflow-actions'
+        popup: 'fk-modal-bento'
       },
-      cancelButtonColor: '#64748b',
       html: `
-        <!-- HEADER MODERNO ESTILO STITCH -->
-        <div class="flex items-center justify-between gap-2.5 pb-3 mb-3 border-b border-slate-200">
-          <div class="flex items-center gap-2.5 min-w-0">
-            <div class="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 border border-rose-200 flex items-center justify-center shrink-0">
-              <span class="material-symbols-outlined text-[22px]">error</span>
-            </div>
-            <div class="flex flex-col min-w-0">
-              <h3 class="text-sm font-bold text-slate-900 m-0 leading-tight">Rechazar Auditoría Técnica</h3>
-              <span class="text-xs text-slate-500 mt-0.5">Devolución a Soporte o Reprogramación en Campo</span>
-            </div>
-          </div>
-          <button type="button" onclick="Swal.close()" class="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer" title="Cerrar (Esc)">
-            <span class="material-symbols-outlined text-[18px]">close</span>
-          </button>
-        </div>
-
-        <div class="custom-scrollbar text-left font-sans text-xs text-slate-800">
-          <div class="bg-rose-50 border border-rose-200 border-l-4 border-l-rose-500 p-3 rounded-lg mb-3.5 text-rose-900 text-xs leading-relaxed">
-            <strong>Tipificación de Rechazo:</strong> Indique si el rechazo es por falta de documentación/evidencias en plataforma (retorna a Soporte) o por actividad técnica no culminada en terreno (requiere nueva programación de cuadrilla).
-          </div>
-
-          <label class="font-bold block mb-2 text-xs text-slate-900">
-            Tipo de rechazo / Destino del ticket <span class="text-rose-600">*</span>
-          </label>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-3.5">
-            <label class="flex flex-col gap-1 p-2.5 rounded-lg border-2 border-blue-500 bg-blue-50/60 cursor-pointer transition-all" id="labelRechazoDoc">
-              <div class="flex items-center gap-1.5 font-bold text-xs text-blue-800">
-                <input type="radio" name="tipoRechazoRadio" value="DOCUMENTAL" checked onchange="document.getElementById('labelRechazoDoc').className='flex flex-col gap-1 p-2.5 rounded-lg border-2 border-blue-500 bg-blue-50/60 cursor-pointer transition-all';document.getElementById('labelRechazoTerr').className='flex flex-col gap-1 p-2.5 rounded-lg border border-slate-200 bg-white cursor-pointer transition-all';">
-                <span class="material-symbols-outlined text-[16px] text-blue-600">photo_camera</span><span>Faltantes Documentales</span>
+        <div class="teleops-modal-shell-compact font-sans">
+          <!-- Header Oscuro TeleOps Boutique -->
+          <div class="bg-slate-900 text-white px-4 py-3 border-b border-slate-800 flex items-center justify-between gap-2.5 sticky top-0 z-10">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-8 h-8 rounded-lg bg-white/10 text-orange-400 border border-white/10 flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[19px]">assignment_late</span>
               </div>
-              <span class="text-[11px] text-slate-600 leading-tight">Actividad sí se ejecutó en campo. Retorna a <strong>REVISOR_SOPORTE</strong> para subsanar sin nueva visita.</span>
-            </label>
-
-            <label class="flex flex-col gap-1 p-2.5 rounded-lg border border-slate-200 bg-white cursor-pointer transition-all" id="labelRechazoTerr">
-              <div class="flex items-center gap-1.5 font-bold text-xs text-rose-700">
-                <input type="radio" name="tipoRechazoRadio" value="TERRENO" onchange="document.getElementById('labelRechazoTerr').className='flex flex-col gap-1 p-2.5 rounded-lg border-2 border-rose-500 bg-rose-50/60 cursor-pointer transition-all';document.getElementById('labelRechazoDoc').className='flex flex-col gap-1 p-2.5 rounded-lg border border-slate-200 bg-white cursor-pointer transition-all';">
-                <span class="material-symbols-outlined text-[16px] text-rose-600">construction</span><span>Actividad Incompleta</span>
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-600 text-white">No Conformidad</span>
+                  <span class="font-mono text-[11px] font-bold text-slate-300">#${tIdEsc}</span>
+                </div>
+                <h2 class="text-sm font-bold text-white leading-tight m-0 mt-0.5">Rechazar Auditoría</h2>
               </div>
-              <span class="text-[11px] text-slate-600 leading-tight">No se culminó en campo. Retorna a <strong>PENDIENTE_REPROGRAMACION</strong> para nueva cuadrilla.</span>
-            </label>
+            </div>
+            <button type="button" onclick="Swal.close()" class="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:w-8 sm:h-8 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 flex items-center justify-center transition-colors cursor-pointer shrink-0" title="Cerrar (Esc)">
+              <span class="material-symbols-outlined text-[18px]">close</span>
+            </button>
           </div>
 
-          <label class="form-label font-bold block mb-1 text-xs" for="rechazoMotivo">
-            Motivo del rechazo / No conformidad técnica <span class="text-rose-600">*</span>
-          </label>
-          <textarea id="rechazoMotivo" class="form-textarea w-full min-h-[75px] box-border mb-3 text-xs rounded-lg border border-slate-300 p-2.5" placeholder="Indique qué fotos faltaron, qué parámetro no cumple o por qué debe ser reprogramado..."></textarea>
+          <!-- Body -->
+          <div class="teleops-modal-body-scroll p-4 sm:p-5 space-y-3.5 custom-scrollbar bg-slate-50/50">
+            <!-- Selector Tipo de Rechazo -->
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-2">
+                Destino del rechazo <span class="text-rose-600">*</span>
+              </label>
+              <div class="teleops-grid-2">
+                <!-- Opción 1: Documental -->
+                <label id="labelRechazoDoc" class="relative flex items-center gap-3 p-3 rounded-xl border border-slate-200 hover:border-slate-300 bg-white hover:bg-slate-50/70 cursor-pointer transition-all group">
+                  <input type="radio" name="tipoRechazoRadio" value="DOCUMENTAL" class="sr-only" onchange="window.seleccionarTipoRechazoUI_('DOCUMENTAL')">
+                  <div class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                    <span class="material-symbols-outlined text-[18px]">document_scanner</span>
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <div class="text-xs font-semibold text-slate-800 leading-tight">Faltante Documental</div>
+                    <div class="text-[11px] text-blue-600 font-medium mt-0.5">A Soporte Revisor</div>
+                  </div>
+                  <div id="radioCircleDoc" class="w-4 h-4 rounded-full border-2 border-slate-300 bg-white flex items-center justify-center transition-colors shrink-0">
+                    <div id="radioDotDoc" class="w-1.5 h-1.5 rounded-full bg-white opacity-0"></div>
+                  </div>
+                </label>
 
-          <label class="form-label font-semibold block mb-1 text-xs" for="rechazoEvidencia">
-            Evidencia o soporte del rechazo (URL / Drive / Nota adicional, opcional):
-          </label>
-          <input id="rechazoEvidencia" class="form-input w-full box-border text-xs rounded-lg border border-slate-300 p-2 mb-2" type="text" placeholder="https://drive.google.com/... o notas de soporte">
+                <!-- Opción 2: Terreno (Preseleccionada) -->
+                <label id="labelRechazoTerr" class="relative flex items-center gap-3 p-3 rounded-xl border-2 border-rose-500 bg-rose-50/50 cursor-pointer transition-all group">
+                  <input type="radio" name="tipoRechazoRadio" value="TERRENO" checked class="sr-only" onchange="window.seleccionarTipoRechazoUI_('TERRENO')">
+                  <div class="w-8 h-8 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                    <span class="material-symbols-outlined text-[18px]">build</span>
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <div class="text-xs font-bold text-slate-900 leading-tight">Trabajo Incompleto</div>
+                    <div class="text-[11px] text-rose-600 font-semibold mt-0.5">Reprogramar Visita</div>
+                  </div>
+                  <div id="radioCircleTerr" class="w-4 h-4 rounded-full border-2 border-rose-600 bg-rose-600 flex items-center justify-center transition-colors shrink-0">
+                    <div id="radioDotTerr" class="w-1.5 h-1.5 rounded-full bg-white"></div>
+                  </div>
+                </label>
+              </div>
+            </div>
 
-          <div class="p-2.5 rounded-lg border border-dashed border-slate-300 bg-slate-50 text-center">
-            <label class="cursor-pointer block">
-              <span class="material-symbols-outlined text-slate-500 text-xl block mb-0.5">cloud_upload</span>
-              <span class="text-xs font-semibold text-brand-700 hover:text-brand-800">Adjuntar archivos / fotos de soporte</span>
-              <span class="text-[11px] text-slate-400 block">PNG, JPG, PDF (se subirán a Drive en la carpeta del ticket)</span>
-              <input type="file" id="rechazoArchivosInput" class="hidden" multiple accept="image/png,image/jpeg,image/jpg,image/webp,application/pdf" onchange="window.actualizarListaArchivosRechazoUI_(this)">
-            </label>
-            <div id="rechazoArchivosPreview" class="mt-2 flex flex-wrap gap-1.5 justify-center"></div>
+            <!-- Chips de motivo rápido + Motivo del Rechazo -->
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between">
+                <label for="rechazoMotivo" class="text-xs font-bold text-slate-700">
+                  Motivo / No conformidad <span class="text-rose-600">*</span>
+                </label>
+                <span id="rechazoMotivoCount" class="text-[11px] font-mono text-slate-400">Min. 20 caracteres</span>
+              </div>
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <button type="button" onclick="window.insertarMotivoRapidoRechazoUI_('Faltan evidencias fotográficas claras del servicio')" class="px-2 py-1 rounded-lg text-[11px] font-medium bg-white hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-200 hover:border-rose-200 transition-colors cursor-pointer">+ Faltan evidencias</button>
+                <button type="button" onclick="window.insertarMotivoRapidoRechazoUI_('Horario de atención registrado no coincide con el soporte')" class="px-2 py-1 rounded-lg text-[11px] font-medium bg-white hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-200 hover:border-rose-200 transition-colors cursor-pointer">+ Horario no coincide</button>
+                <button type="button" onclick="window.insertarMotivoRapidoRechazoUI_('Labor ejecutada en sitio incompleta o pendiente de cierre')" class="px-2 py-1 rounded-lg text-[11px] font-medium bg-white hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-200 hover:border-rose-200 transition-colors cursor-pointer">+ Trabajo incompleto</button>
+              </div>
+              <textarea id="rechazoMotivo" rows="3" oninput="var c=document.getElementById('rechazoMotivoCount');if(c){var n=this.value.trim().length;c.textContent=n>0?(n+' caracteres'):'Min. 20 caracteres';}" class="w-full text-xs text-slate-800 bg-white border border-slate-200 rounded-xl p-3 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition-all placeholder:text-slate-400 resize-none leading-relaxed box-border" placeholder="Describe la falla técnica, horario o evidencias pendientes detectadas en la auditoría..."></textarea>
+            </div>
+
+            <!-- Dropzone ágil y limpio con chips compactos -->
+            <div>
+              <label for="rechazoArchivosInput" class="border border-dashed border-slate-300 hover:border-slate-400 rounded-xl p-3 bg-slate-50/50 hover:bg-slate-50 transition-colors flex flex-wrap items-center justify-between gap-2.5 cursor-pointer">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <div class="w-8 h-8 rounded-lg bg-white border border-slate-200 text-slate-500 flex items-center justify-center shrink-0">
+                    <span class="material-symbols-outlined text-[18px]">upload_file</span>
+                  </div>
+                  <div class="min-w-0">
+                    <p class="text-xs font-medium text-slate-700 m-0 leading-tight">
+                      <span class="text-rose-600 hover:underline font-semibold">Subir fotos o reportes</span>
+                      <span class="text-slate-400 text-[11px] font-normal"> (PNG, JPG, PDF hasta 15MB)</span>
+                    </p>
+                  </div>
+                </div>
+                <input type="file" id="rechazoArchivosInput" class="hidden" multiple accept="image/png,image/jpeg,image/jpg,image/webp,application/pdf" onchange="window.actualizarListaArchivosRechazoUI_(this)">
+              </label>
+              <div id="rechazoArchivosPreview" class="mt-2 flex flex-wrap gap-1.5"></div>
+            </div>
+          </div>
+
+          <!-- Footer Buttons -->
+          <div class="teleops-modal-footer-bar">
+            <button type="button" onclick="Swal.close()" class="px-4 py-2 text-xs font-medium text-slate-600 hover:text-slate-800 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer">
+              Cancelar
+            </button>
+            <button type="button" onclick="Swal.clickConfirm()" class="px-4 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl shadow-sm hover:shadow transition-all flex items-center gap-1.5 cursor-pointer">
+              <span class="material-symbols-outlined text-[16px]">cancel</span>
+              <span>Confirmar Rechazo</span>
+            </button>
           </div>
         </div>
       `,
-      showCancelButton: true,
-      confirmButtonText: 'Confirmar Rechazo',
-      confirmButtonColor: '#ef4444',
-      cancelButtonText: 'Cancelar',
-      focusConfirm: false,
       preConfirm: async () => {
         const inputMotivo = document.getElementById('rechazoMotivo');
         const motivo = (inputMotivo ? inputMotivo.value : '').trim();
@@ -1104,23 +1474,43 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
         }
         const radioSel = document.querySelector('input[name="tipoRechazoRadio"]:checked');
         const tipoRechazo = radioSel ? radioSel.value : 'DOCUMENTAL';
-        const inputEv = document.getElementById('rechazoEvidencia');
-        const evidencia = (inputEv ? inputEv.value : '').trim();
+        const evidencia = '';
 
         const inputFile = document.getElementById('rechazoArchivosInput');
+        const archivosCola = Array.isArray(window._rechazoArchivosCola_) && window._rechazoArchivosCola_.length > 0
+          ? window._rechazoArchivosCola_
+          : (inputFile && inputFile.files ? Array.from(inputFile.files).map(f => ({ file: f, dataUrl: '', compresionProm: null })) : []);
         const archivos = [];
-        if (inputFile && inputFile.files && inputFile.files.length > 0) {
-          for (let i = 0; i < inputFile.files.length; i++) {
-            const f = inputFile.files[i];
-            const base64 = await new Promise(resolve => {
+        for (let i = 0; i < archivosCola.length; i++) {
+          const item = archivosCola[i];
+          const f = item && item.file ? item.file : item;
+          if (item && item.compresionProm) {
+            try { await item.compresionProm; } catch (_) {}
+          }
+          if (item && item.compressed) {
+            archivos.push(item.compressed);
+            continue;
+          }
+          if (f && String(f.type || '').startsWith('image/') && typeof window.tfRedimensionarImagen === 'function') {
+            try {
+              const comp = await window.tfRedimensionarImagen(f);
+              if (comp && comp.base64) {
+                archivos.push(comp);
+                continue;
+              }
+            } catch (_) {}
+          }
+          let base64 = item && item.dataUrl ? (item.dataUrl.split(',')[1] || '') : '';
+          if (!base64 && f) {
+            base64 = await new Promise(resolve => {
               const reader = new FileReader();
               reader.onload = e => resolve((e.target.result || '').split(',')[1] || '');
               reader.onerror = () => resolve('');
               reader.readAsDataURL(f);
             });
-            if (base64) {
-              archivos.push({ nombre: f.name, mimeType: f.type || 'application/octet-stream', base64: base64 });
-            }
+          }
+          if (base64 && f) {
+            archivos.push({ nombre: f.name, mimeType: f.type || 'application/octet-stream', base64: base64 });
           }
         }
         return { motivo: motivo, evidencia: evidencia, tipoRechazo: tipoRechazo, archivos: archivos };
@@ -1132,6 +1522,23 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
     // Optimistic UI (~1ms): actualizar de inmediato en RAM y sincronizar en background
     const destEstado = res.value.tipoRechazo === 'DOCUMENTAL' ? 'REVISOR_SOPORTE' : 'PENDIENTE_REPROGRAMACION';
     const prevListaRech = (window.auditoriaTicketsCache_ || []).slice();
+    const prevResumenRech = (typeof estado !== 'undefined' && estado && estado.resumen) ? Object.assign({}, estado.resumen) : null;
+    const snapSyncRech = [];
+    const syncListasRech = (arr) => {
+      if (!Array.isArray(arr)) return;
+      const hit = arr.find(x => String(x && x.ticket_id || '') === String(ticketId));
+      if (hit) {
+        snapSyncRech.push({ ref: hit, snap: Object.assign({}, hit) });
+        hit.estado = destEstado;
+      }
+    };
+    if (typeof dashboardTicketsState !== 'undefined') {
+      syncListasRech(dashboardTicketsState.ticketsActuales);
+      syncListasRech(dashboardTicketsState.ticketsBaseSinBusqueda);
+    }
+    if (typeof programacionState_ !== 'undefined' && programacionState_.dataCache) {
+      syncListasRech(programacionState_.dataCache.tickets);
+    }
     window.auditoriaTicketsCache_ = prevListaRech.filter(x => String(x.ticket_id) !== String(ticketId));
     if (typeof auditoriaTicketsCache_ !== 'undefined') auditoriaTicketsCache_ = window.auditoriaTicketsCache_;
     if (typeof estado !== 'undefined' && estado && estado.resumen) {
@@ -1146,25 +1553,32 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
         : `Ticket ${ticketId} enviado a Reprogramación · Sincronizando...`);
     }
 
+    const revertirRechAud_ = () => {
+      window.auditoriaTicketsCache_ = prevListaRech;
+      if (typeof auditoriaTicketsCache_ !== 'undefined') auditoriaTicketsCache_ = prevListaRech;
+      snapSyncRech.forEach(item => { Object.assign(item.ref, item.snap); });
+      if (prevResumenRech && typeof estado !== 'undefined' && estado) {
+        estado.resumen = prevResumenRech;
+        if (typeof actualizarContadoresSidebar_ === 'function') actualizarContadoresSidebar_();
+      }
+      renderizarWorkspaceAuditoria_();
+    };
+
     const syncRech = (typeof TeleOpsStore !== 'undefined' && TeleOpsStore.optimisticMutate)
       ? TeleOpsStore.optimisticMutate({
           fn: 'rechazarTicketJefe',
           args: [ticketId, res.value.motivo, res.value.evidencia, res.value.tipoRechazo, res.value.archivos],
           ticketId: ticketId,
           patch: { estado: destEstado },
-          onRollback: () => {
-            window.auditoriaTicketsCache_ = prevListaRech;
-            if (typeof auditoriaTicketsCache_ !== 'undefined') auditoriaTicketsCache_ = prevListaRech;
-            renderizarWorkspaceAuditoria_();
-          }
+          onRollback: revertirRechAud_
         })
       : (fnApi ? fnApi('rechazarTicketJefe', ticketId, res.value.motivo, res.value.evidencia, res.value.tipoRechazo, res.value.archivos) : ((window.api || api)('rechazarTicketJefe', ticketId, res.value.motivo, res.value.evidencia, res.value.tipoRechazo, res.value.archivos)));
 
     syncRech.then(() => {
       if (typeof mostrarToast_ === 'function') mostrarToast_(`Rechazo de ${ticketId} confirmado en bitácora`);
     }).catch(e => {
+      revertirRechAud_();
       Swal.fire('Error al sincronizar rechazo', e.message, 'error');
-      if (typeof vistaAuditoria === 'function') vistaAuditoria();
     });
     } catch (err) {
       console.error('[rechazarTicketUI ERROR]', err);
@@ -1175,47 +1589,293 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
   }
   window.rechazarTicketUI = rechazarTicketUI;
 
+  function renderizarPreviewFotosAtendidoUI_() {
+    const prev = document.getElementById('atendidoFotosPreview');
+    const lblCount = document.getElementById('atendidoFotosCount');
+    const cola = Array.isArray(window._atendidoFotosCola_) ? window._atendidoFotosCola_ : [];
+    if (lblCount) lblCount.textContent = cola.length ? `(${cola.length}/3 seleccionadas)` : '(máx. 3)';
+    if (!prev) return;
+    if (!cola.length) {
+      prev.innerHTML = '';
+      prev.classList.add('hidden');
+      return;
+    }
+    prev.classList.remove('hidden');
+    prev.innerHTML = cola.map((item, i) => {
+      const f = item.file;
+      const nom = escapeHtml((f && f.name) || 'foto.jpg');
+      const kb = f ? Math.max(1, Math.round(f.size / 1024)) : 0;
+      return `
+        <div class="relative w-20 h-20 rounded-xl overflow-hidden border border-slate-200 bg-slate-100 shadow-2xs shrink-0 group" title="${nom} (${kb} KB) · Clic para ampliar">
+          ${item.dataUrl
+            ? `<img src="${item.dataUrl}" alt="${nom}" onclick="window.ampliarPreviewAtendidoUI_(${i})" class="w-full h-full object-cover cursor-pointer"/>`
+            : `<div class="w-full h-full flex items-center justify-center text-slate-400"><span class="material-symbols-outlined text-[20px]">image</span></div>`}
+          <button type="button" onclick="event.stopPropagation(); window.quitarFotoAtendidoUI_(${i})" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-slate-900/75 hover:bg-rose-600 text-white flex items-center justify-center cursor-pointer transition-colors" title="Quitar foto">
+            <span class="material-symbols-outlined text-[13px]">close</span>
+          </button>
+          <div onclick="window.ampliarPreviewAtendidoUI_(${i})" class="absolute inset-x-0 bottom-0 px-1 py-0.5 bg-slate-900/65 text-white text-[9px] truncate font-medium cursor-pointer">${nom}</div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function actualizarFotosAtendidoUI_(input) {
+    if (!input || !input.files) return;
+    const nuevos = Array.from(input.files);
+    if (!nuevos.length) return;
+    window._atendidoFotosCola_ = Array.isArray(window._atendidoFotosCola_) ? window._atendidoFotosCola_ : [];
+    const disponibles = 3 - window._atendidoFotosCola_.length;
+    if (disponibles <= 0 || nuevos.length > disponibles) {
+      if (typeof mostrarToast_ === 'function') {
+        mostrarToast_('Solo se permiten máximo 3 evidencias fotográficas.');
+      }
+    }
+    nuevos.slice(0, Math.max(0, disponibles)).forEach(f => {
+      const yaExiste = window._atendidoFotosCola_.some(x => x.file && x.file.name === f.name && x.file.size === f.size);
+      if (yaExiste) return;
+      const entry = { file: f, dataUrl: '', compressed: null, compresionProm: null };
+      window._atendidoFotosCola_.push(entry);
+      if (typeof window.tfRedimensionarImagen === 'function') {
+        entry.compresionProm = window.tfRedimensionarImagen(f).then(res => {
+          if (res && res.base64) {
+            entry.compressed = res;
+            entry.dataUrl = 'data:' + (res.mimeType || 'image/jpeg') + ';base64,' + res.base64;
+            renderizarPreviewFotosAtendidoUI_();
+          }
+        }).catch(() => {
+          const reader = new FileReader();
+          reader.onload = e => {
+            entry.dataUrl = (e && e.target && e.target.result) || '';
+            renderizarPreviewFotosAtendidoUI_();
+          };
+          reader.readAsDataURL(f);
+        });
+      } else {
+        const reader = new FileReader();
+        reader.onload = e => {
+          entry.dataUrl = (e && e.target && e.target.result) || '';
+          renderizarPreviewFotosAtendidoUI_();
+        };
+        reader.readAsDataURL(f);
+      }
+    });
+    input.value = '';
+    renderizarPreviewFotosAtendidoUI_();
+  }
+
+  function quitarFotoAtendidoUI_(idx) {
+    if (!Array.isArray(window._atendidoFotosCola_)) return;
+    window._atendidoFotosCola_.splice(idx, 1);
+    renderizarPreviewFotosAtendidoUI_();
+  }
+
+  function abrirLightboxImagenAuditoria_(dataUrl, titulo) {
+    if (!dataUrl) return;
+    const prev = document.getElementById('rechazoLightboxOverlay');
+    if (prev) prev.remove();
+    const ov = document.createElement('div');
+    ov.id = 'rechazoLightboxOverlay';
+    ov.className = 'fixed inset-0 bg-slate-900/80 flex items-center justify-center p-4';
+    ov.style.zIndex = '999999';
+    ov.onclick = () => ov.remove();
+    ov.innerHTML = `
+      <div class="relative max-w-[90vw] max-h-[88vh] bg-white rounded-2xl p-2 shadow-2xl" onclick="event.stopPropagation()">
+        <button type="button" onclick="document.getElementById('rechazoLightboxOverlay')?.remove()" class="absolute -top-3 -right-3 w-8 h-8 rounded-full bg-slate-900 text-white flex items-center justify-center shadow-md cursor-pointer" title="Cerrar vista previa">
+          <span class="material-symbols-outlined text-[18px]">close</span>
+        </button>
+        <img src="${dataUrl}" alt="${escapeHtml(titulo || 'Vista previa')}" class="max-w-[85vw] max-h-[80vh] rounded-xl object-contain"/>
+      </div>
+    `;
+    document.body.appendChild(ov);
+  }
+
+  function ampliarPreviewAtendidoUI_(idx) {
+    const cola = Array.isArray(window._atendidoFotosCola_) ? window._atendidoFotosCola_ : [];
+    const item = cola[idx];
+    if (!item || !item.dataUrl) return;
+    abrirLightboxImagenAuditoria_(item.dataUrl, (item.file && item.file.name) || 'Evidencia');
+  }
+  window.actualizarFotosAtendidoUI_ = actualizarFotosAtendidoUI_;
+  window.quitarFotoAtendidoUI_ = quitarFotoAtendidoUI_;
+  window.ampliarPreviewAtendidoUI_ = ampliarPreviewAtendidoUI_;
+
   /**
    * Flujo técnico para marcar visita atendida y enviar ticket a auditoría con fecha/hora real
    */
   async function marcarComoAtendidoUI(ticketId) {
     try {
-      const fnEsquema = window.construirEsquemaAtendido || (typeof construirEsquemaAtendido === 'function' ? construirEsquemaAtendido : null);
-      if (!fnEsquema) {
-        Swal.fire('Error', 'El formulario de atención no está disponible.', 'error');
-        return;
-      }
-      const esquema = fnEsquema();
-      esquema.onGuardar = async function (values) {
-        const fnCarga = window.carga || (typeof carga === 'function' ? carga : () => {});
-        const fnApi = window.api || (typeof api === 'function' ? api : null);
-        fnCarga(true, 'Registrando atención...');
-        try {
-          if (typeof estaOffline_ === 'function' && estaOffline_()) {
-            throw new TypeError('Failed to fetch (offline)');
+      const fnCarga = window.carga || (typeof carga === 'function' ? carga : () => {});
+      const fnApi = window.api || (typeof api === 'function' ? api : null);
+      const tIdEsc = escapeHtml(ticketId || '');
+      const hoyDate = new Date();
+      const hoyIso = new Date(hoyDate.getTime() - (hoyDate.getTimezoneOffset() * 60000)).toISOString().slice(0, 10);
+      window._atendidoFotosCola_ = [];
+
+      const resModal = await Swal.fire({
+        width: Math.min(680, (window.innerWidth || 600) * 0.96),
+        padding: 0,
+        showConfirmButton: false,
+        showCancelButton: false,
+        showCloseButton: false,
+        focusConfirm: false,
+        customClass: { popup: 'fk-modal-bento' },
+        html: `
+          <div class="teleops-modal-shell-compact font-sans text-slate-800">
+            <!-- Header -->
+            <div class="teleops-modal-header-compact">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-9 h-9 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-600 flex items-center justify-center shrink-0 shadow-sm">
+                  <span class="material-symbols-outlined text-[20px]">assignment_turned_in</span>
+                </div>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <h3 class="text-base font-bold text-slate-900 tracking-tight leading-snug m-0">Atención en Sitio</h3>
+                    <span class="text-xs font-semibold text-slate-500 font-mono bg-slate-100 px-2 py-0.5 rounded">#${tIdEsc}</span>
+                  </div>
+                </div>
+              </div>
+              <button onclick="Swal.close()" class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer shrink-0" title="Cerrar (Esc)" type="button">
+                <span class="material-symbols-outlined text-[20px]">close</span>
+              </button>
+            </div>
+
+            <!-- Form Body -->
+            <div class="teleops-modal-body-scroll flex flex-col text-left bg-slate-50/50 p-4 sm:p-5 gap-3 custom-scrollbar">
+              <!-- Bloque 1: Horarios y Fecha compacto -->
+              <div class="bg-white rounded-xl p-3 border border-slate-200/80 shadow-sm">
+                <div class="teleops-grid-3">
+                  <div>
+                    <label for="atendidoFecha" class="block text-xs font-medium text-slate-600 mb-1">Fecha <span class="text-rose-500">*</span></label>
+                    <div class="relative flex items-center">
+                      <span class="material-symbols-outlined absolute left-2.5 text-slate-400 text-[16px] pointer-events-none">calendar_today</span>
+                      <input id="atendidoFecha" class="w-full pl-8 pr-2 py-2 text-xs text-slate-800 bg-slate-50 border border-slate-200 rounded-lg focus:bg-white outline-none transition-all box-border" name="fechaActividad" required type="date" value="${hoyIso}"/>
+                    </div>
+                  </div>
+                  <div>
+                    <label for="atendidoHoraLlegada" class="block text-xs font-medium text-slate-600 mb-1">Llegada <span class="text-rose-500">*</span></label>
+                    <div class="relative flex items-center">
+                      <span class="material-symbols-outlined absolute left-2.5 text-slate-400 text-[16px] pointer-events-none">alarm</span>
+                      <input id="atendidoHoraLlegada" class="w-full pl-8 pr-2 py-2 text-xs text-slate-800 bg-slate-50 border border-slate-200 rounded-lg focus:bg-white outline-none transition-all box-border" name="horaLlegada" required type="time"/>
+                    </div>
+                  </div>
+                  <div>
+                    <label for="atendidoHoraFin" class="block text-xs font-medium text-slate-600 mb-1">Salida <span class="text-rose-500">*</span></label>
+                    <div class="relative flex items-center">
+                      <span class="material-symbols-outlined absolute left-2.5 text-slate-400 text-[16px] pointer-events-none">timer_off</span>
+                      <input id="atendidoHoraFin" class="w-full pl-8 pr-2 py-2 text-xs text-slate-800 bg-slate-50 border border-slate-200 rounded-lg focus:bg-white outline-none transition-all box-border" name="horaFin" required type="time"/>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Bloque 2: Trabajos realizados simplificado -->
+              <div class="bg-white rounded-xl p-3 border border-slate-200/80 shadow-sm">
+                <label for="atendidoObservacion" class="block text-xs font-bold text-slate-800 uppercase tracking-wider mb-2">Trabajos realizados <span class="text-rose-500">*</span></label>
+                <textarea id="atendidoObservacion" class="w-full p-2.5 text-xs leading-relaxed text-slate-800 bg-slate-50 border border-slate-200 rounded-lg focus:bg-white outline-none transition-all resize-y min-h-[75px] box-border" name="observacionCierre" placeholder="Detalla las actividades y pruebas de validación realizadas..." required rows="3"></textarea>
+              </div>
+
+              <!-- Bloque 3: Evidencias Fotográficas compacto -->
+              <div class="bg-white rounded-xl p-3 border border-slate-200/80 shadow-sm">
+                <label for="atendidoFotosInput" class="border border-dashed border-slate-200 hover:border-indigo-300 bg-slate-50/70 hover:bg-indigo-50/20 rounded-lg p-3 text-center cursor-pointer transition-all flex items-center justify-center gap-2.5 group">
+                  <input id="atendidoFotosInput" accept="image/jpeg,image/png,image/webp,image/jpg" class="hidden" multiple type="file" onchange="window.actualizarFotosAtendidoUI_(this)"/>
+                  <span class="material-symbols-outlined text-[20px] text-slate-400 group-hover:text-indigo-600 transition-colors">add_photo_alternate</span>
+                  <p class="text-xs font-medium text-slate-700 group-hover:text-indigo-600 transition-colors m-0">Subir evidencias fotográficas <span id="atendidoFotosCount" class="text-slate-400 font-normal">(máx. 3)</span></p>
+                </label>
+                <div id="atendidoFotosPreview" class="hidden mt-2.5 flex flex-wrap gap-2"></div>
+              </div>
+            </div>
+
+            <!-- Footer -->
+            <div class="teleops-modal-footer-bar justify-between">
+              <button onclick="Swal.close()" class="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer" type="button">
+                Cancelar
+              </button>
+              <button onclick="Swal.clickConfirm()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-indigo-600 text-white text-xs font-semibold tracking-wide transition-all shadow-md cursor-pointer" type="button">
+                <span class="material-symbols-outlined text-[17px]">check_circle</span>
+                <span>Enviar a Auditoría</span>
+              </button>
+            </div>
+          </div>
+        `,
+        preConfirm: async () => {
+          const fechaActividad = (document.getElementById('atendidoFecha')?.value || '').trim();
+          const horaLlegada = (document.getElementById('atendidoHoraLlegada')?.value || '').trim();
+          const horaFin = (document.getElementById('atendidoHoraFin')?.value || '').trim();
+          const observacionCierre = (document.getElementById('atendidoObservacion')?.value || '').trim();
+
+          if (!fechaActividad || !horaLlegada || !horaFin) {
+            Swal.showValidationMessage('La fecha, hora de llegada y hora de salida son obligatorias.');
+            return false;
           }
-          if (!fnApi) throw new Error('API no disponible para enviar orden a auditoría');
-          return await fnApi('marcarComoAuditar', ticketId, values);
-        } catch (errApi) {
-          if (typeof encolarAccionOffline_ === 'function' && ((typeof estaOffline_ === 'function' && estaOffline_()) || (errApi && errApi.message && (errApi.message.includes('fetch') || errApi.message.includes('offline') || errApi.message.includes('Network'))))) {
-            encolarAccionOffline_('marcarComoAuditar', { ticketId: ticketId, values: values });
-            if (typeof marcarTicketLocalAtendido_ === 'function') {
-              marcarTicketLocalAtendido_(ticketId, 'Auditar');
+          if (!/^\d{2}:\d{2}$/.test(horaLlegada) || !/^\d{2}:\d{2}$/.test(horaFin)) {
+            Swal.showValidationMessage('Formato de hora inválido (use HH:MM).');
+            return false;
+          }
+          if (horaFin < horaLlegada) {
+            Swal.showValidationMessage('La hora de salida no puede ser anterior a la hora de llegada.');
+            return false;
+          }
+          if (!observacionCierre) {
+            Swal.showValidationMessage('Debe detallar los trabajos realizados en sitio.');
+            return false;
+          }
+
+          const cola = Array.isArray(window._atendidoFotosCola_) ? window._atendidoFotosCola_ : [];
+          const evidencias = [];
+          for (let i = 0; i < cola.length; i++) {
+            const item = cola[i];
+            if (item && item.compresionProm) {
+              try { await item.compresionProm; } catch (_) {}
             }
-            return { ok: true, offline: true, mensaje: 'Guardado localmente sin conexión' };
+            if (item && item.compressed && item.compressed.base64) {
+              evidencias.push(item.compressed);
+              continue;
+            }
+            const f = item && item.file ? item.file : null;
+            if (f && typeof window.tfRedimensionarImagen === 'function') {
+              try {
+                const comp = await window.tfRedimensionarImagen(f);
+                if (comp && comp.base64) {
+                  evidencias.push(comp);
+                  continue;
+                }
+              } catch (_) {}
+            }
+            const b64 = item && item.dataUrl ? (item.dataUrl.split(',')[1] || '') : '';
+            if (b64 && f) {
+              evidencias.push({ nombre: f.name, mimeType: f.type || 'image/jpeg', base64: b64 });
+            }
           }
-          throw errApi;
-        } finally {
-          fnCarga(false);
+          return { fechaActividad, horaLlegada, horaFin, observacionCierre, evidencias };
         }
-      };
-      const fk = window.FormKit || (typeof FormKit !== 'undefined' ? FormKit : null);
-      if (!fk || typeof fk.abrir !== 'function') {
-        throw new Error('El motor de modales FormKit no está disponible.');
+      });
+
+      if (!resModal.isConfirmed || !resModal.value) return;
+
+      const values = resModal.value;
+      let resultado = null;
+      fnCarga(true, 'Registrando atención...', true);
+      try {
+        if (typeof estaOffline_ === 'function' && estaOffline_()) {
+          throw new TypeError('Failed to fetch (offline)');
+        }
+        if (!fnApi) throw new Error('API no disponible para enviar orden a auditoría');
+        resultado = await fnApi('marcarComoAuditar', ticketId, values);
+      } catch (errApi) {
+        if (typeof encolarAccionOffline_ === 'function' && ((typeof estaOffline_ === 'function' && estaOffline_()) || (errApi && errApi.message && (errApi.message.includes('fetch') || errApi.message.includes('offline') || errApi.message.includes('Network'))))) {
+          encolarAccionOffline_('marcarComoAuditar', { ticketId: ticketId, values: values });
+          if (typeof marcarTicketLocalAtendido_ === 'function') {
+            marcarTicketLocalAtendido_(ticketId, 'Auditar');
+          }
+          resultado = { ok: true, offline: true, mensaje: 'Guardado localmente sin conexión' };
+        } else {
+          throw errApi;
+        }
+      } finally {
+        fnCarga(false);
       }
-      const r = await fk.abrir(esquema, {});
-      if (r.cancelado) return;
-      if (r.resultado && r.resultado.offline) {
+
+      if (resultado && resultado.offline) {
         await Swal.fire('Guardado en Dispositivo (Offline)', 'La orden ' + ticketId + ' fue guardada localmente sin conexión. Se sincronizará automáticamente cuando recuperes cobertura de red.', 'info');
       } else {
         await Swal.fire('Ticket atendido', 'El ticket ' + ticketId + ' fue enviado a auditoría con sus datos de atención.', 'success');
@@ -1254,7 +1914,7 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
     try {
       fnCarga(true, 'Aprobando auditoría y certificando calidad...');
       if (!fnApi) throw new Error('API no disponible para aprobar auditoría.');
-      await fnApi('aprobarTicketJefe', ticketId, ptsOficiales, feedback || 'Certificado conforme para liquidación.');
+      await fnApi('aprobarTicketJefe', ticketId, undefined, feedback || 'Certificado conforme para liquidación.');
       if (window._audFeedbackMemoria) { delete window._audFeedbackMemoria[ticketId]; }
     } catch (e) {
       fnCarga(false);
@@ -1264,7 +1924,7 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
     fnCarga(false);
     await Swal.fire({
       title: '¡Certificado y Liquidado!',
-      html: `El ticket <strong class="data-mono text-emerald-700">#TICK-${escapeHtml(ticketId)}</strong> fue aprobado satisfactoriamente.<br><span class="text-xs text-slate-600 font-medium">${ptsOficiales === 0 ? 'Liquidado con <strong>0 pts (Regla #7)</strong>.' : `Se liquidaron <strong>+${ptsOficiales} pts</strong> a la cuadrilla.`}</span>`,
+      html: `El ticket <strong class="data-mono text-emerald-700">#${escapeHtml(ticketId)}</strong> fue aprobado satisfactoriamente.<br><span class="text-xs text-slate-600 font-medium">${ptsOficiales === 0 ? 'Liquidado con <strong>0 pts (Regla #7)</strong>.' : `Se liquidaron <strong>+${ptsOficiales} pts</strong> a la cuadrilla.`}</span>`,
       icon: 'success',
       timer: 2000,
       showConfirmButton: false
@@ -1321,8 +1981,9 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
     const tId = esc(tObj.ticket_id);
     const tech = esc(tObj.tecnico_asignado || 'Cuadrilla de campo');
     const initials = tech.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase() || 'TQ';
-    const pts = Number(tObj.puntos_otorgados && Number(tObj.puntos_otorgados) > 0 ? tObj.puntos_otorgados : 0.5);
-    const montoEst = (pts * 12000).toLocaleString('es-CO');
+    const pts = (typeof resolverPuntosOficialesAuditoria_ === 'function')
+      ? resolverPuntosOficialesAuditoria_(tObj)
+      : Number(tObj.puntos_otorgados || 0);
     const cli = esc(typeof sanearNombreEntidad_ === 'function' ? sanearNombreEntidad_(tObj.entidad_nombre, tObj) : (tObj.entidad_nombre || 'Cliente'));
     const act = esc(tObj.actividad_nombre || 'General');
     const zona = esc(tObj.zona || 'Sin Zona');
@@ -1355,12 +2016,12 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
             </div>
             <div class="flex flex-col min-w-0">
               <span class="font-bold text-slate-900 text-xs sm:text-sm truncate leading-tight">${tech}</span>
-              <span class="text-[11px] text-slate-500 truncate mt-0.5">Cuadrilla de Campo • Cel: ${tel ? `<button type="button" onclick="copiarTelefono_(event, '${esc(tel)}')" class="inline-flex items-center gap-1 font-mono text-brand-700 bg-sky-50 hover:bg-sky-100 px-1.5 py-0.2 rounded cursor-pointer border border-sky-200"><span class="material-symbols-outlined text-[12px]">call</span>${esc(tel)}</button>` : '—'}</span>
+              <span class="text-[11px] text-slate-500 truncate mt-0.5">Cuadrilla de Campo • Cel: ${tel ? `<button type="button" onclick="copiarTelefono_(event, '${escapeJsAttr_(tel)}')" class="inline-flex items-center gap-1 font-mono text-brand-700 bg-sky-50 hover:bg-sky-100 px-1.5 py-0.2 rounded cursor-pointer border border-sky-200"><span class="material-symbols-outlined text-[12px]">call</span>${esc(tel)}</button>` : '—'}</span>
             </div>
           </div>
           <div class="flex flex-col items-end shrink-0">
-            <span class="px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-mono text-xs font-bold">
-              +${pts} Pts ($${montoEst})
+            <span class="px-2 py-0.5 rounded-lg ${pts === 0 ? 'bg-slate-100 text-slate-700 border-slate-200' : 'bg-emerald-50 text-emerald-800 border-emerald-200'} border font-mono text-xs font-bold">
+              ${pts === 0 ? '0 Pts (Regla #7)' : `+${pts} Pts`}
             </span>
             <span class="text-[10px] text-slate-400 mt-0.5 font-mono">Baremo Certificado</span>
           </div>
@@ -1369,7 +2030,7 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
         <div class="p-2 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between text-xs font-mono">
           <div class="flex items-center gap-1.5 truncate text-slate-800">
             <span class="material-symbols-outlined text-[15px] text-brand-600">router</span>
-            <strong class="font-bold">#TICK-${tId}</strong>
+            <strong class="font-bold">#${tId}</strong>
             <span class="text-slate-400">•</span>
             <span class="truncate text-slate-600">${cli} (${dir})</span>
           </div>
@@ -1476,7 +2137,7 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
           <span class="material-symbols-outlined text-[16px]">cancel</span>
           <span>Rechazar</span>
         </button>
-        <button type="button" class="flex-1 h-9 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold flex items-center justify-center gap-1 shadow-sm transition-all active:scale-[0.99] cursor-pointer whitespace-nowrap" onclick="event.stopPropagation(); (window.aprobarAuditoriaInlineUI_ ? window.aprobarAuditoriaInlineUI_('${tId}') : aprobarAuditoriaInlineUI_('${tId}'))">
+        <button type="button" class="flex-1 h-9 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center justify-center gap-1 shadow-sm transition-all active:scale-[0.99] cursor-pointer whitespace-nowrap" onclick="event.stopPropagation(); (window.aprobarAuditoriaInlineUI_ ? window.aprobarAuditoriaInlineUI_('${tId}') : aprobarAuditoriaInlineUI_('${tId}'))">
           <span class="material-symbols-outlined text-[16px] text-amber-300">check_circle</span>
           <span>${Number(pts) > 0 ? ('Aprobar (+' + pts + ' pts)') : 'Aprobar Cierre'}</span>
         </button>
@@ -1484,22 +2145,99 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
     `;
   }
 
-  function actualizarListaArchivosRechazoUI_(input) {
+  function renderizarPreviewArchivosRechazoUI_() {
     const prev = document.getElementById('rechazoArchivosPreview');
-    if (!prev || !input || !input.files) return;
-    if (input.files.length === 0) {
+    if (!prev) return;
+    const cola = Array.isArray(window._rechazoArchivosCola_) ? window._rechazoArchivosCola_ : [];
+    if (cola.length === 0) {
       prev.innerHTML = '';
       return;
     }
-    let html = '';
-    for (let i = 0; i < input.files.length; i++) {
-      const f = input.files[i];
-      const kb = Math.round(f.size / 1024);
-      html += `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 text-[10.5px] font-mono"><span class="material-symbols-outlined text-[12px]">attach_file</span>${escapeHtml(f.name)} (${kb} KB)</span>`;
-    }
-    prev.innerHTML = html;
+    prev.innerHTML = cola.map((item, i) => {
+      const f = item.file;
+      const esImg = f && String(f.type || '').startsWith('image/');
+      const nom = escapeHtml((f && f.name) || 'archivo');
+      const kb = f ? Math.max(1, Math.round(f.size / 1024)) : 0;
+      if (esImg) {
+        return `
+          <div class="relative w-20 h-20 rounded-xl overflow-hidden border border-slate-200 bg-slate-100 shadow-2xs shrink-0 group" title="${nom} (${kb} KB) · Clic para ampliar">
+            ${item.dataUrl
+              ? `<img src="${item.dataUrl}" alt="${nom}" onclick="window.ampliarPreviewRechazoUI_(${i})" class="w-full h-full object-cover cursor-pointer"/>`
+              : `<div class="w-full h-full flex items-center justify-center text-slate-400"><span class="material-symbols-outlined text-[20px]">image</span></div>`}
+            <button type="button" onclick="event.stopPropagation(); window.quitarArchivoRechazoUI_(${i})" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-slate-900/75 hover:bg-rose-600 text-white flex items-center justify-center cursor-pointer transition-colors" title="Quitar imagen">
+              <span class="material-symbols-outlined text-[13px]">close</span>
+            </button>
+            <div onclick="window.ampliarPreviewRechazoUI_(${i})" class="absolute inset-x-0 bottom-0 px-1 py-0.5 bg-slate-900/65 text-white text-[9px] truncate font-medium cursor-pointer">${nom}</div>
+          </div>
+        `;
+      }
+      return `
+        <div class="flex items-center gap-1.5 px-2.5 py-1.5 bg-white border border-slate-200 rounded-xl text-[11px] text-slate-700 shadow-2xs shrink-0" title="${nom} (${kb} KB)">
+          <span class="material-symbols-outlined text-rose-600 text-[16px]">picture_as_pdf</span>
+          <span class="font-medium truncate" style="max-width:120px;">${nom}</span>
+          <button type="button" onclick="window.quitarArchivoRechazoUI_(${i})" class="text-slate-400 hover:text-rose-600 ml-0.5 cursor-pointer flex items-center" title="Eliminar">
+            <span class="material-symbols-outlined text-[13px]">close</span>
+          </button>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function actualizarListaArchivosRechazoUI_(input) {
+    if (!input || !input.files) return;
+    const nuevos = Array.from(input.files);
+    if (!nuevos.length) return;
+    window._rechazoArchivosCola_ = Array.isArray(window._rechazoArchivosCola_) ? window._rechazoArchivosCola_ : [];
+    nuevos.forEach(f => {
+      const yaExiste = window._rechazoArchivosCola_.some(x => x.file && x.file.name === f.name && x.file.size === f.size);
+      if (yaExiste) return;
+      const entry = { file: f, dataUrl: '', compressed: null, compresionProm: null };
+      window._rechazoArchivosCola_.push(entry);
+      if (String(f.type || '').startsWith('image/')) {
+        if (typeof window.tfRedimensionarImagen === 'function') {
+          entry.compresionProm = window.tfRedimensionarImagen(f).then(res => {
+            if (res && res.base64) {
+              entry.compressed = res;
+              entry.dataUrl = 'data:' + (res.mimeType || 'image/jpeg') + ';base64,' + res.base64;
+              renderizarPreviewArchivosRechazoUI_();
+            }
+          }).catch(() => {
+            const reader = new FileReader();
+            reader.onload = e => {
+              entry.dataUrl = (e && e.target && e.target.result) || '';
+              renderizarPreviewArchivosRechazoUI_();
+            };
+            reader.readAsDataURL(f);
+          });
+        } else {
+          const reader = new FileReader();
+          reader.onload = e => {
+            entry.dataUrl = (e && e.target && e.target.result) || '';
+            renderizarPreviewArchivosRechazoUI_();
+          };
+          reader.readAsDataURL(f);
+        }
+      }
+    });
+    input.value = '';
+    renderizarPreviewArchivosRechazoUI_();
+  }
+
+  function ampliarPreviewRechazoUI_(idx) {
+    const cola = Array.isArray(window._rechazoArchivosCola_) ? window._rechazoArchivosCola_ : [];
+    const item = cola[idx];
+    if (!item || !item.dataUrl) return;
+    abrirLightboxImagenAuditoria_(item.dataUrl, (item.file && item.file.name) || 'Vista previa');
+  }
+
+  function quitarArchivoRechazoUI_(idx) {
+    if (!Array.isArray(window._rechazoArchivosCola_)) return;
+    window._rechazoArchivosCola_.splice(idx, 1);
+    renderizarPreviewArchivosRechazoUI_();
   }
   window.actualizarListaArchivosRechazoUI_ = actualizarListaArchivosRechazoUI_;
+  window.quitarArchivoRechazoUI_ = quitarArchivoRechazoUI_;
+  window.ampliarPreviewRechazoUI_ = ampliarPreviewRechazoUI_;
 
 window.aprobarYCerrarUI = aprobarYCerrarUI;
 window.rechazarTicketUI = rechazarTicketUI;

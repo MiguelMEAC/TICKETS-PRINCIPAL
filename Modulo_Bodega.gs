@@ -23,8 +23,7 @@
  * @return {Object} DTO serializado para cliente
  */
 function listarDespachosBodega(filtros) {
-  permitir_(['BODEGA', 'ADMIN', 'PROGRAMACION', 'JEFE_SOPORTE', 'JEFE_NOC', 'SOPORTE', 'NOC']);
-  const u = usuario_();
+  const u = permitir_(['BODEGA', 'ADMIN', 'PROGRAMACION', 'JEFE_SOPORTE', 'JEFE_NOC', 'SOPORTE', 'NOC']);
   filtros = filtros || {};
 
   const hoy = new Date();
@@ -33,6 +32,7 @@ function listarDespachosBodega(filtros) {
   const strHoy = Utilities.formatDate(hoy, timeZone, 'yyyy-MM-dd');
   const strManana = Utilities.formatDate(manana, timeZone, 'yyyy-MM-dd');
 
+  const esYmdBod = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s || '').trim());
   const modo = String(filtros.modo || 'manana').toLowerCase().trim();
   let fechaInicio = strManana;
   let fechaFin = strManana;
@@ -41,28 +41,77 @@ function listarDespachosBodega(filtros) {
     fechaInicio = strHoy;
     fechaFin = strHoy;
   } else if (modo === 'rango' || modo === 'historial') {
-    fechaInicio = filtros.fechaInicio ? String(filtros.fechaInicio).trim() : '2020-01-01';
-    fechaFin = filtros.fechaFin ? String(filtros.fechaFin).trim() : strHoy;
+    fechaInicio = esYmdBod(filtros.fechaInicio) ? String(filtros.fechaInicio).trim() : '2020-01-01';
+    fechaFin = esYmdBod(filtros.fechaFin) ? String(filtros.fechaFin).trim() : strHoy;
   } else if (modo === 'cola' || modo === 'todos') {
     fechaInicio = '';
     fechaFin = '';
-  } else if (filtros.fechaInicio) {
+  } else if (esYmdBod(filtros.fechaInicio)) {
     fechaInicio = String(filtros.fechaInicio).trim();
-    fechaFin = filtros.fechaFin ? String(filtros.fechaFin).trim() : fechaInicio;
+    fechaFin = esYmdBod(filtros.fechaFin) ? String(filtros.fechaFin).trim() : fechaInicio;
+  }
+
+  let verBod = '';
+  try {
+    const cacheV = CacheService.getScriptCache();
+    verBod = (typeof obtenerVersionEstadoSegura_ === 'function')
+      ? obtenerVersionEstadoSegura_(cacheV)
+      : ((cacheV && cacheV.get('version_estado')) || (typeof invalidarVersionEstado_ === 'function' ? invalidarVersionEstado_() : ''));
+  } catch (_) {}
+  const bodCacheKey = verBod ? ('bod_desp_v1_' + verBod + '_' + modo + '_' + fechaInicio + '_' + fechaFin).slice(0, 220) : '';
+  if (!filtros.forceRefresh && bodCacheKey && typeof cacheGetGrandes_ === 'function') {
+    const hitBod = cacheGetGrandes_(bodCacheKey);
+    if (hitBod && Array.isArray(hitBod.despachos)) {
+      return Object.assign({}, hitBod, { alerta_material_email: !!u.alerta_material_email });
+    }
   }
 
   const asignaciones = tableCachedO1_('Asignaciones', 120) || [];
   const ultimaAsignacionPorTicket = {};
-  asignaciones.forEach(function(a) {
-    if (!a.ticket_id) return;
+  const ultimaTsPorTicket = {};
+  for (let i = 0; i < asignaciones.length; i++) {
+    const a = asignaciones[i];
+    if (!a || !a.ticket_id) continue;
     const tid = String(a.ticket_id).trim();
-    const prev = ultimaAsignacionPorTicket[tid];
-    if (!prev || new Date(a.fecha_registro || 0) > new Date(prev.fecha_registro || 0)) {
-      ultimaAsignacionPorTicket[tid] = a;
+    const tsA = a.fecha_registro ? (new Date(a.fecha_registro).getTime() || 0) : 0;
+    const fA = sanearFechaProgramadaBackend_(a.fecha_programada);
+    const hA = sanearHoraProgramadaBackend_(a.hora_programada);
+    const evtA = String(a.evento || '').trim();
+    const evtAU = evtA.toUpperCase();
+    if (['EVIDENCIAS_REEMPLAZADAS', 'CAMBIO_ESTADO_ADMIN', 'CANCELACION_ADMIN', 'SUBSANACION_EVIDENCIAS'].includes(evtAU) && !fA && !String(a.tecnico_id || '').trim()) {
+      continue;
     }
-  });
+    const prev = ultimaAsignacionPorTicket[tid];
+    const esMismoLote = prev && Math.abs(tsA - ultimaTsPorTicket[tid]) <= 2000 && evtA === String(prev.evento || '') && fA === sanearFechaProgramadaBackend_(prev.fecha_programada) && hA === sanearHoraProgramadaBackend_(prev.hora_programada);
+    if (ultimaTsPorTicket[tid] === undefined || (!esMismoLote && tsA >= ultimaTsPorTicket[tid])) {
+      ultimaTsPorTicket[tid] = tsA;
+      ultimaAsignacionPorTicket[tid] = {
+        evento: evtA,
+        fecha_programada: fA,
+        hora_programada: hA,
+        tecnicosNom: a.tecnico_nombre ? String(a.tecnico_nombre).split(',').map(s => s.trim()).filter(Boolean) : [],
+        tecnicosId: a.tecnico_id ? String(a.tecnico_id).split(/[,;\s]+/).map(s => s.trim()).filter(Boolean) : [],
+        tecnico_nombre: a.tecnico_nombre || '',
+        tecnico_id: a.tecnico_id || ''
+      };
+    } else if (esMismoLote) {
+      if (a.tecnico_nombre) {
+        String(a.tecnico_nombre).split(',').map(s => s.trim()).filter(Boolean).forEach(n => {
+          if (!prev.tecnicosNom.includes(n)) prev.tecnicosNom.push(n);
+        });
+      }
+      if (a.tecnico_id) {
+        String(a.tecnico_id).split(/[,;\s]+/).map(s => s.trim()).filter(Boolean).forEach(id => {
+          if (!prev.tecnicosId.includes(id)) prev.tecnicosId.push(id);
+        });
+      }
+      prev.tecnico_nombre = prev.tecnicosNom.join(', ');
+      prev.tecnico_id = prev.tecnicosId.join(', ');
+    }
+  }
 
   const tickets = tableCachedO1_('Tickets', 120) || [];
+  const mapaZ = typeof mapaZonasEntidades_ === 'function' ? mapaZonasEntidades_() : null;
   let catalogoMateriales = [];
   try {
     catalogoMateriales = (typeof catalogoActivo_ === 'function' ? catalogoActivo_('Materiales') : null) || tableCachedO1_('Materiales', 300) || [];
@@ -119,13 +168,14 @@ function listarDespachosBodega(filtros) {
     if (modo === 'cola' || modo === 'todos') {
       if (['CERRADO', 'CANCELADO'].includes(estUpper)) return;
     } else if (modo === 'rango' || modo === 'historial') {
+      if (estUpper === 'CANCELADO') return;
       const fCheck = fProg || sanearFechaProgramadaBackend_(t.fecha_creacion);
-      if (fechaInicio && fCheck && (fCheck < fechaInicio || fCheck > fechaFin)) return;
+      if (fechaInicio && (!fCheck || fCheck < fechaInicio || fCheck > fechaFin)) return;
     } else {
       if (!fProg) return;
       if (!esRetiro && (fProg < fechaInicio || fProg > fechaFin)) return;
       if (esRetiro && fProgRaw && (fProg < fechaInicio || fProg > fechaFin)) return;
-      if (estUpper !== 'PROGRAMADO' && estUpper !== 'PENDIENTE_REPROGRAMACION' && !esRetiro) return;
+      if (estUpper !== 'PROGRAMADO' && !(esRetiro && ['CREADO', 'PENDIENTE'].includes(estUpper))) return;
     }
 
     if (esRetiro && listaMateriales.length === 0) {
@@ -139,7 +189,8 @@ function listarDespachosBodega(filtros) {
       const mid = m.id ? String(m.id).trim().toUpperCase() : '';
       const mnom = m.nombre ? String(m.nombre).trim().toLowerCase() : '';
       const cat = mapCatMat[mid] || mapCatMat[mnom];
-      const rawUnd = String(m.unidad || (cat ? (cat.unidad || cat.unidad_medida || 'UND') : 'UND')).toUpperCase().trim();
+      const rawOrigUnd = String(m.unidad || (cat ? (cat.unidad || cat.unidad_medida || '') : '')).toUpperCase().trim();
+      const rawUnd = rawOrigUnd || (/cable|fibra/i.test(m.nombre || (cat && cat.nombre) || '') ? 'MTS' : 'UND');
       const canonUnd = (rawUnd === 'M' || rawUnd === 'MT' || rawUnd === 'METROS' || rawUnd === 'METRO') ? 'MTS'
         : ((rawUnd === 'U' || rawUnd === 'UN' || rawUnd === 'UNID' || rawUnd === 'UNIDAD' || rawUnd === 'UNIDADES' || rawUnd === 'UND.') ? 'UND'
         : ((rawUnd === 'KITS' || rawUnd === 'JUEGO') ? 'KIT' : (rawUnd || 'UND')));
@@ -157,6 +208,7 @@ function listarDespachosBodega(filtros) {
     const hProg = sanearHoraProgramadaBackend_((asig && asig.hora_programada) || t.hora_programada) || (esRetiro ? 'Por agendar' : '');
     const actNom = t.actividad_nombre || t.tipo_solicitud || 'Actividad Técnica';
     const desc = t.descripcion || '';
+    const zonaEnr = (mapaZ && typeof asignarZonaTicket_ === 'function') ? asignarZonaTicket_(t, mapaZ) : (t.zona || t.zona_sede || '');
 
     // DTO Despacho con metadatos para visualización completa y tarjeta global
     despachos.push({
@@ -169,7 +221,7 @@ function listarDespachosBodega(filtros) {
       tipo_entidad: t.tipo_entidad || '',
       tipo_ticket: t.tipo_ticket || '',
       prioridad: t.prioridad || 'Media',
-      zona: t.zona || t.zona_sede || '',
+      zona: zonaEnr || t.zona || t.zona_sede || '',
       municipio: t.municipio || '',
       fecha_creacion: t.fecha_creacion || '',
       actividad_nombre: actNom,
@@ -194,19 +246,25 @@ function listarDespachosBodega(filtros) {
       if (!m.es_retiro) {
         const cant = Number(m.cantidad) || 0;
         const und = String(m.unidad || '').toUpperCase().trim();
-        if (und === 'MTS' || und === 'METROS' || und === 'M' || /cable|fibra/i.test(m.nombre || '')) {
+        if (und === 'MTS' || und === 'METROS' || und === 'M') {
           totalMetrosCable += cant;
         } else {
           totalEquiposUnd += cant;
         }
       }
     });
-    if (d.tecnico_id || (d.tecnico_nombre && d.tecnico_nombre !== 'Sin asignar')) {
-      setTecnicos[d.tecnico_id || d.tecnico_nombre] = true;
+    if (d.tecnico_id) {
+      String(d.tecnico_id).split(/[,;\s]+/).map(function(s) { return s.trim(); }).filter(Boolean).forEach(function(id) {
+        setTecnicos[id] = true;
+      });
+    } else if (d.tecnico_nombre && d.tecnico_nombre !== 'Sin asignar' && d.tecnico_nombre !== 'PENDIENTE ASIGNAR CUADRILLA') {
+      String(d.tecnico_nombre).split(',').map(function(s) { return s.trim(); }).filter(Boolean).forEach(function(n) {
+        setTecnicos[n] = true;
+      });
     }
   });
 
-  return serializarParaCliente_({
+  const resBaseBod = serializarParaCliente_({
     exito: true,
     modo: modo,
     fecha_filtro_inicio: fechaInicio,
@@ -217,9 +275,12 @@ function listarDespachosBodega(filtros) {
     total_en_cola: totalEnCola,
     total_unidades: totalEquiposUnd,
     total_metros: totalMetrosCable,
-    total_tecnicos: Object.keys(setTecnicos).length,
-    alerta_material_email: !!u.alerta_material_email
+    total_tecnicos: Object.keys(setTecnicos).length
   });
+  try {
+    if (bodCacheKey && typeof cachePutGrandes_ === 'function') cachePutGrandes_(bodCacheKey, resBaseBod, 300);
+  } catch (_) {}
+  return Object.assign({}, resBaseBod, { alerta_material_email: !!u.alerta_material_email });
 }
 
 /**
@@ -244,30 +305,27 @@ function reportarFaltaMaterial(ticketId, motivo) {
     if (!t) throw new Error('Ticket ' + ticketId + ' no encontrado.');
 
     const estActual = String(t.estado || '').trim();
-    const estValidos = ['Programado', 'Pendiente', 'Creado'];
+    const estValidos = ['Programado', 'Pendiente', 'Creado', 'POSPONER', 'EN_ESPERA'];
     if (estValidos.indexOf(estActual) === -1) {
       throw new Error('Solo se puede reportar falta de material en tickets activos (actual: ' + estActual + ').');
     }
 
     validarTransicion(estActual, 'PENDIENTE_REPROGRAMACION', u.rol);
 
-    // Localizar la última programación para preservar técnico y fecha/hora en el registro append-only
-    const asigs = (tableCachedO1_('Asignaciones', 120) || []).filter(function(a) { return String(a.ticket_id).trim() === ticketId; });
-    let ultProg = null;
-    if (asigs.length > 0) {
-      asigs.sort(function(a, b) { return new Date(b.fecha_registro || 0) - new Date(a.fecha_registro || 0); });
-      ultProg = asigs[0];
-    }
+    // Localizar la última programación completa para preservar cuadrilla y fecha/hora en el registro append-only
+    const ultInfoBod = (typeof obtenerUltimaProgramacionTicketO1_ === 'function')
+      ? obtenerUltimaProgramacionTicketO1_(ticketId)
+      : { ultFechaProg: '', ultHoraProg: '', tecIds: [], tecNombres: [] };
 
     // 1. Append-only en Asignaciones con UUID
     append_('Asignaciones', {
       asignacion_id: Utilities.getUuid(),
       ticket_id: ticketId,
       evento: 'FALTA_MATERIAL',
-      fecha_programada: (ultProg && ultProg.fecha_programada) || t.fecha_programada || '',
-      hora_programada: (ultProg && ultProg.hora_programada) || t.hora_programada || '',
-      tecnico_id: (ultProg && ultProg.tecnico_id) || t.tecnico_id || '',
-      tecnico_nombre: (ultProg && ultProg.tecnico_nombre) || t.tecnico_nombre || '',
+      fecha_programada: ultInfoBod.ultFechaProg || t.fecha_programada || '',
+      hora_programada: ultInfoBod.ultHoraProg || t.hora_programada || '',
+      tecnico_id: (ultInfoBod.tecIds && ultInfoBod.tecIds.join(', ')) || t.tecnico_id || '',
+      tecnico_nombre: (ultInfoBod.tecNombres && ultInfoBod.tecNombres.join(', ')) || t.tecnico_nombre || '',
       estado_visita: 'Falta Material',
       observacion: '[FALTA DE MATERIAL BODEGA]: ' + motivo,
       puntos_otorgados: 0,
@@ -286,8 +344,10 @@ function reportarFaltaMaterial(ticketId, motivo) {
     // 3. Trazabilidad en Registro_Cambios
     audit_(u, 'Tickets', ticketId, 'FALTA_MATERIAL', 'estado', estActual, 'PENDIENTE_REPROGRAMACION', motivo);
 
-    // 4. Invalidar caché de programación
-    if (typeof invalidarCacheProgramacion_ === 'function') {
+    // 4. Invalidar caché de programación y tablas operativas
+    if (typeof sincronizarCacheTicketsMutacion_ === 'function') {
+      sincronizarCacheTicketsMutacion_(true);
+    } else if (typeof invalidarCacheProgramacion_ === 'function') {
       invalidarCacheProgramacion_();
     }
 
@@ -315,7 +375,7 @@ function reportarFaltaMaterial(ticketId, motivo) {
  * RF-08 / §7.3 — Obtiene la preferencia personal de recepción de correos de despacho del usuario actual.
  */
 function obtenerPreferenciaBodega() {
-  const u = usuario_();
+  const u = permitir_(['BODEGA', 'ADMIN', 'JEFE_SOPORTE', 'JEFE_NOC', 'PROGRAMACION', 'SOPORTE', 'NOC', 'TECNICO']);
   return {
     exito: true,
     email: u.email,
@@ -330,7 +390,7 @@ function obtenerPreferenciaBodega() {
  */
 function guardarPreferenciaBodega(alerta) {
   return conLock_(function() {
-    const u = usuario_();
+    const u = permitir_(['BODEGA', 'ADMIN', 'JEFE_SOPORTE', 'JEFE_NOC', 'PROGRAMACION', 'SOPORTE', 'NOC', 'TECNICO']);
     const valBool = (typeof alerta === 'object' && alerta !== null) ? !!alerta.alerta : !!alerta;
     const nuevoValor = valBool ? 'SI' : 'NO';
 
@@ -341,10 +401,13 @@ function guardarPreferenciaBodega(alerta) {
 
     const valorAnterior = String(reg.alerta_material_email || 'NO').trim().toUpperCase() || 'NO';
     update_('Usuarios', reg._row, { alerta_material_email: nuevoValor });
-    audit_(u, 'Usuarios', u.email, 'PREFERENCIA_CORREO_BODEGA', 'alerta_material_email', valorAnterior, nuevoValor, 'Cambio de preferencia personal de correos de despacho');
+    audit_(u, 'Usuarios', u.email, 'PREFERENCIA_ALERTAS_INAPP', 'alerta_material_email', valorAnterior, nuevoValor, 'Cambio de preferencia personal de alertas In-App y navegador');
 
     if (typeof invalidarCacheUsuario_ === 'function') {
       invalidarCacheUsuario_(u.email);
+    }
+    if (typeof invalidarCacheGrandes_ === 'function') {
+      invalidarCacheGrandes_('rows_admin_v1_Usuarios');
     }
 
     return {
@@ -365,8 +428,8 @@ function obtenerConfigNotificacionesBodega() {
     const filas = tableCachedO1_('Config_Notificaciones', 300) || [];
     const rRoles = filas.find(function(x) { return String(x.clave || '').trim() === 'notif_falta_material_roles'; });
     const rActiva = filas.find(function(x) { return String(x.clave || '').trim() === 'notif_falta_material_activa'; });
-    const roles = rRoles && rRoles.valor
-      ? String(rRoles.valor).split(',').map(function(s) { return s.trim().toUpperCase(); }).filter(Boolean)
+    const roles = rRoles
+      ? (String(rRoles.valor || '').split(',').map(function(s) { return s.trim().toUpperCase(); }).filter(Boolean))
       : rolesDefault;
     const activa = rActiva ? String(rActiva.valor || 'SI').trim().toUpperCase() !== 'NO' : true;
     return { exito: true, roles: roles, activa: activa };
@@ -386,7 +449,7 @@ function guardarConfigNotificacionesBodega(cfg) {
     const u = permitir_(['ADMIN']);
     cfg = cfg || {};
     const rolesArr = Array.isArray(cfg.roles)
-      ? cfg.roles.map(function(r) { return String(r || '').trim().toUpperCase(); }).filter(function(r) { return ROLES.includes(r); })
+      ? [...new Set(cfg.roles.map(function(r) { return String(r || '').trim().toUpperCase(); }).filter(function(r) { return ROLES.includes(r); }))]
       : ['PROGRAMACION', 'ADMIN', 'JEFE_SOPORTE', 'JEFE_NOC'];
     const rolesStr = rolesArr.join(',');
     const activaStr = cfg.activa === false ? 'NO' : 'SI';
@@ -400,14 +463,13 @@ function guardarConfigNotificacionesBodega(cfg) {
       sh.appendRow(cols);
       try { sh.setFrozenRows(1); } catch (_) {}
       sh.getRange(1, 1, 1, cols.length).setFontWeight('bold').setBackground('#0d6efd').setFontColor('#ffffff');
+      limpiarMemRowsCache_('Config_Notificaciones', true, true);
     }
 
-    const filas = tableCachedO1_('Config_Notificaciones', 300) || [];
     const ahora = new Date();
-
     const upsertClave = function(clave, valor) {
-      const ex = filas.find(function(x) { return String(x.clave || '').trim() === clave; });
-      if (ex) {
+      const ex = leerFilaPorIdO1_('Config_Notificaciones', 'clave', clave);
+      if (ex && ex._row) {
         update_('Config_Notificaciones', ex._row, {
           valor: valor,
           fecha_actualizacion: ahora,
@@ -425,6 +487,8 @@ function guardarConfigNotificacionesBodega(cfg) {
 
     upsertClave('notif_falta_material_roles', rolesStr);
     upsertClave('notif_falta_material_activa', activaStr);
+    limpiarMemRowsCache_('Config_Notificaciones', false, true);
+    invalidarVersionEstado_();
     audit_(u, 'Config_Notificaciones', 'notif_falta_material_roles', 'ACTUALIZACION_CONFIG', 'valor', '', rolesStr + ' (activa=' + activaStr + ')', 'Delegación de destinatarios de alerta de Bodega');
 
     return {

@@ -59,132 +59,154 @@ function renderizarShellCombustible_(container) {
 
   <!-- 1. ENCABEZADO Y CONTROLES SUPERIORES -->
   <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-1 mb-3">
-    <div>
-      <h1 class="font-headline-lg text-[18px] sm:text-[22px] font-bold text-on-surface tracking-tight flex items-center gap-2 flex-wrap">
-        <span>Control de Flota &amp; Combustible</span>
-        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
-          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-          Operaciones
-        </span>
-        <span id="pillSyncFlota" class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-blue-50 text-blue-700 border border-blue-200">
-          <span class="material-symbols-outlined text-[12px] animate-spin">sync</span>
-          <span>Actualizando</span>
-        </span>
-      </h1>
-      <p class="text-xs text-outline mt-0.5">Gestión de odómetros diarios, tanqueadas a conveniencia y rendimiento por vehículo</p>
+    <div class="flex items-center gap-3 min-w-0">
+      <div class="w-10 h-10 rounded-xl bg-[#0B132B] text-white flex items-center justify-center shadow-xs shrink-0 relative">
+        <span class="material-symbols-outlined text-[20px]">local_shipping</span>
+        <span class="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#FF5E14] border-2 border-white"></span>
+      </div>
+      <div class="min-w-0">
+        <h1 class="font-headline-lg text-[18px] sm:text-[22px] font-bold text-on-surface tracking-tight flex items-center gap-2 flex-wrap">
+          <span>Control de Flota &amp; Combustible</span>
+          <span id="badgeResumenFlotaHeader" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+            <span>0 vehículos</span>
+          </span>
+          <span id="pillSyncFlota" class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+            <span class="material-symbols-outlined text-[12px] animate-spin">sync</span>
+            <span>Actualizando</span>
+          </span>
+        </h1>
+        <p class="text-xs text-outline mt-0.5 truncate">Telemetría de odómetros diarios, consumo por vehículo y control de jornadas</p>
+      </div>
     </div>
 
-    <div class="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
-      <button type="button" id="btnReporteGlobalCombustible" onclick="abrirReporteGlobalCombustible()" class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 active:scale-95 text-slate-700 text-xs font-semibold shadow-2xs transition-all cursor-pointer truncate" title="Ver análisis consolidado de la flota">
+    <div class="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto shrink-0">
+      <button type="button" id="btnReporteGlobalCombustible" onclick="abrirReporteGlobalCombustible()" class="inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 active:scale-95 text-slate-700 text-xs font-semibold shadow-2xs transition-all cursor-pointer truncate" title="Ver análisis consolidado de la flota">
         <span class="material-symbols-outlined text-[16px] text-primary">bar_chart</span>
         <span>Reporte &amp; Gráficos</span>
       </button>
 
-      <button type="button" id="btnNuevoVehiculoFlota" onclick="abrirModalNuevoVehiculo()" class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-bold text-white bg-[#FF5E14] hover:bg-[#e05210] rounded-lg shadow-xs active:scale-95 transition-all cursor-pointer truncate">
+      <button type="button" id="btnNuevoVehiculoFlota" onclick="abrirModalNuevoVehiculo()" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 sm:py-1.5 text-xs font-bold text-white bg-[#FF5E14] hover:bg-[#e05210] rounded-xl shadow-xs active:scale-95 transition-all cursor-pointer truncate">
         <span class="material-symbols-outlined text-[16px]">add</span>
         <span>Nuevo Vehículo</span>
       </button>
     </div>
   </header>
 
-  <!-- 2. PANEL EJECUTIVO DE MÉTRICAS (KPIS COMPACTOS) -->
+  <!-- 2. PANEL EJECUTIVO DE MÉTRICAS (KPIS ACCIONABLES) -->
   <section class="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 mb-3">
-    <div class="relative overflow-hidden rounded-xl bg-surface-container-lowest p-2.5 sm:p-3 border border-slate-200/80 shadow-xs hover:border-primary/50 hover:shadow-md transition-all flex flex-col justify-between">
+    <div class="relative overflow-hidden rounded-xl bg-surface-container-lowest p-2.5 sm:p-3 border border-slate-200/80 shadow-xs hover:border-amber-300 hover:shadow-md transition-all flex flex-col justify-between">
       <div class="flex items-start justify-between mb-1">
-        <div>
+        <div class="min-w-0">
           <span class="font-data-mono uppercase tracking-wider text-outline font-medium text-[10px] sm:text-[11px] block">Gasto Combustible</span>
-          <div class="flex items-baseline gap-1 sm:gap-1.5 mt-0.5">
+          <div class="flex items-baseline gap-1 mt-0.5">
             <span class="font-headline-xl text-[18px] sm:text-[22px] font-bold text-on-surface [font-variant-numeric:tabular-nums]" id="kpiGastoCombustibleMes">$ 0</span>
           </div>
         </div>
-        <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-surface-container-low flex items-center justify-center text-amber-600 border border-outline-variant/20 flex-shrink-0">
-          <span class="material-symbols-outlined text-[16px] sm:text-[18px]">local_gas_station</span>
+        <div class="w-8 h-8 rounded-lg bg-amber-50 flex items-center justify-center text-amber-600 border border-amber-200/70 shrink-0">
+          <span class="material-symbols-outlined text-[17px]">local_gas_station</span>
         </div>
       </div>
-      <div class="text-[9px] sm:text-[10px] font-data-mono text-outline pt-1 border-t border-slate-100 flex justify-between">
-        <span>Mes actual</span>
-        <span class="text-amber-800 bg-amber-50 px-1 py-0.5 rounded border border-amber-200 font-semibold font-data-mono">Inversión</span>
+      <div class="text-[10px] font-data-mono text-slate-500 pt-1.5 border-t border-slate-100 flex justify-between items-center gap-1">
+        <span id="kpiCostoKmSub" class="truncate">$ 0 / Km promedio</span>
       </div>
     </div>
 
-    <div class="relative overflow-hidden rounded-xl bg-surface-container-lowest p-2.5 sm:p-3 border border-slate-200/80 shadow-xs hover:border-primary/50 hover:shadow-md transition-all flex flex-col justify-between" title="Sumatoria de kilómetros recorridos por todos los vehículos en el mes actual">
+    <div class="relative overflow-hidden rounded-xl bg-surface-container-lowest p-2.5 sm:p-3 border border-slate-200/80 shadow-xs hover:border-blue-300 hover:shadow-md transition-all flex flex-col justify-between" title="Sumatoria de kilómetros recorridos por todos los vehículos en el mes actual">
       <div class="flex items-start justify-between mb-1">
-        <div>
+        <div class="min-w-0">
           <span class="font-data-mono uppercase tracking-wider text-outline font-medium text-[10px] sm:text-[11px] block">Recorrido Total Mes</span>
-          <div class="flex items-baseline gap-1 sm:gap-1.5 mt-0.5">
+          <div class="flex items-baseline gap-1 mt-0.5">
             <span class="font-headline-xl text-[18px] sm:text-[22px] font-bold text-on-surface [font-variant-numeric:tabular-nums]" id="kpiKmRecorridosMes">0 Km</span>
           </div>
         </div>
-        <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-surface-container-low flex items-center justify-center text-blue-600 border border-outline-variant/20 flex-shrink-0">
-          <span class="material-symbols-outlined text-[16px] sm:text-[18px]">route</span>
+        <div class="w-8 h-8 rounded-lg bg-blue-50 flex items-center justify-center text-blue-600 border border-blue-200/70 shrink-0">
+          <span class="material-symbols-outlined text-[17px]">route</span>
         </div>
       </div>
-      <div class="text-[9px] sm:text-[10px] font-data-mono text-outline pt-1 border-t border-slate-100 flex justify-between">
-        <span>Mes actual</span>
-        <span class="text-blue-800 bg-blue-50 px-1 py-0.5 rounded border border-blue-200 font-semibold font-data-mono">Σ(Km Mes)</span>
+      <div class="text-[10px] font-data-mono text-slate-500 pt-1.5 border-t border-slate-100 flex justify-between items-center gap-1">
+        <span id="kpiKmPromSub" class="truncate">0 Km promedio / veh.</span>
       </div>
     </div>
 
-    <div class="relative overflow-hidden rounded-xl bg-surface-container-lowest p-2.5 sm:p-3 border border-slate-200/80 shadow-xs hover:border-primary/50 hover:shadow-md transition-all flex flex-col justify-between">
+    <div class="relative overflow-hidden rounded-xl bg-surface-container-lowest p-2.5 sm:p-3 border border-slate-200/80 shadow-xs hover:border-emerald-300 hover:shadow-md transition-all flex flex-col justify-between">
       <div class="flex items-start justify-between mb-1">
-        <div>
+        <div class="min-w-0">
           <span class="font-data-mono uppercase tracking-wider text-outline font-medium text-[10px] sm:text-[11px] block">Rendimiento Flota</span>
-          <div class="flex items-baseline gap-1 sm:gap-1.5 mt-0.5">
+          <div class="flex items-baseline gap-1 mt-0.5">
             <span class="font-headline-xl text-[18px] sm:text-[22px] font-bold text-on-surface [font-variant-numeric:tabular-nums]" id="kpiRendimientoFlota">0 Km/Gal</span>
           </div>
         </div>
-        <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-surface-container-low flex items-center justify-center text-emerald-600 border border-outline-variant/20 flex-shrink-0">
-          <span class="material-symbols-outlined text-[16px] sm:text-[18px]">speed</span>
+        <div class="w-8 h-8 rounded-lg bg-emerald-50 flex items-center justify-center text-emerald-600 border border-emerald-200/70 shrink-0">
+          <span class="material-symbols-outlined text-[17px]">speed</span>
         </div>
       </div>
-      <div class="text-[9px] sm:text-[10px] font-data-mono text-outline pt-1 border-t border-slate-100 flex justify-between gap-1">
+      <div class="text-[10px] font-data-mono text-emerald-700 font-medium pt-1.5 border-t border-slate-100 flex justify-between items-center gap-1">
         <span id="kpiRendimientoSub" class="truncate">Con tanqueo</span>
-        <span class="text-emerald-800 bg-emerald-50 px-1 py-0.5 rounded border border-emerald-200 font-semibold font-data-mono shrink-0">Eficiencia</span>
       </div>
     </div>
 
     <div class="relative overflow-hidden rounded-xl bg-surface-container-lowest p-2.5 sm:p-3 border border-slate-200/80 shadow-xs hover:border-primary/50 hover:shadow-md transition-all flex flex-col justify-between">
       <div class="flex items-start justify-between mb-1">
-        <div>
+        <div class="min-w-0">
           <span class="font-data-mono uppercase tracking-wider text-outline font-medium text-[10px] sm:text-[11px] block">Parque Automotor</span>
-          <div class="flex items-baseline gap-1 sm:gap-1.5 mt-0.5">
+          <div class="flex items-center gap-2 mt-0.5">
             <span class="font-headline-xl text-[18px] sm:text-[22px] font-bold text-on-surface [font-variant-numeric:tabular-nums]" id="kpiTotalVehiculos">0</span>
+            <button type="button" id="btnKpiAbiertasFlota" onclick="cambiarFiltroTipoVehiculo_('ABIERTAS')" class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 cursor-pointer transition-colors" title="Filtrar vehículos con jornada abierta">
+              <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+              <span id="kpiAbiertasTxt">0 abiertas</span>
+            </button>
           </div>
         </div>
-        <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-surface-container-low flex items-center justify-center text-primary border border-outline-variant/20 flex-shrink-0">
-          <span class="material-symbols-outlined text-[16px] sm:text-[18px]">two_wheeler</span>
+        <div class="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center text-primary border border-slate-200 shrink-0">
+          <span class="material-symbols-outlined text-[17px]">two_wheeler</span>
         </div>
       </div>
-      <div class="text-[9px] sm:text-[10px] font-data-mono text-outline pt-1 border-t border-slate-100 flex justify-between items-center gap-1">
-        <span class="truncate">Activos</span>
-        <span class="text-slate-700 bg-slate-100 px-1 py-0.5 rounded border border-slate-200 font-semibold font-data-mono whitespace-nowrap shrink-0">Motos/Autos</span>
+      <div class="text-[10px] font-data-mono text-slate-500 pt-1.5 border-t border-slate-100 flex justify-between items-center gap-1">
+        <span id="kpiParqueDesglose" class="truncate">0 Motos • 0 Camionetas</span>
       </div>
     </div>
   </section>
 
-  <!-- 3. BARRA DE FILTROS Y BÚSQUEDA -->
-  <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 p-2 bg-white rounded-xl border border-slate-200/80 shadow-2xs mb-3">
-    <div class="relative flex-1 max-w-md">
-      <label for="filtroBuscarVehiculo" class="sr-only">Buscar vehículo</label>
-      <span class="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-[16px] text-slate-400">search</span>
-      <input type="text" id="filtroBuscarVehiculo" oninput="filtrarTarjetasVehiculosDebounced_()" placeholder="Buscar placa, modelo, técnico..." class="no-mayus w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#FF5E14] focus:bg-white text-slate-700 font-sans">
+  <!-- 3. BARRA RESPONSIVE DE BÚSQUEDA, ZONA Y CHIPS CON CONTADORES -->
+  <div class="p-2.5 bg-white rounded-xl border border-slate-200/80 shadow-2xs mb-3 space-y-2">
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+      <div class="relative sm:col-span-2 min-w-0">
+        <label for="filtroBuscarVehiculo" class="sr-only">Buscar vehículo</label>
+        <span class="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-[16px] text-slate-400">search</span>
+        <input type="text" id="filtroBuscarVehiculo" oninput="filtrarTarjetasVehiculosDebounced_()" placeholder="Buscar placa, modelo, técnico..." class="no-mayus w-full pl-8 pr-3 py-2 sm:py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#FF5E14] focus:bg-white text-slate-700 font-sans">
+      </div>
+      <div class="relative min-w-0">
+        <select id="filtroZonaVehiculo" onchange="cambiarFiltroZonaVehiculo_(this.value)" class="w-full px-2.5 py-2 sm:py-1.5 text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:ring-1 focus:ring-[#FF5E14] cursor-pointer">
+          <option value="">Todas las zonas</option>
+        </select>
+      </div>
     </div>
 
     <div class="flex flex-wrap items-center gap-1.5">
-      <button type="button" onclick="cambiarFiltroTipoVehiculo_('TODOS')" id="btnFiltroTipo_TODOS" class="filtro-tipo-btn inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold rounded-lg bg-slate-800 text-white transition-all cursor-pointer shadow-2xs whitespace-nowrap shrink-0">
+      <button type="button" onclick="cambiarFiltroTipoVehiculo_('TODOS')" id="btnFiltroTipo_TODOS" class="filtro-tipo-btn min-h-[36px] inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-800 text-white transition-all cursor-pointer shadow-2xs whitespace-nowrap shrink-0">
         <span>Todos</span>
+        <span id="cntFiltroFlota_TODOS" class="px-1.5 py-0.2 rounded text-[10px] font-mono bg-black/20">0</span>
       </button>
-      <button type="button" onclick="cambiarFiltroTipoVehiculo_('MOTO')" id="btnFiltroTipo_MOTO" class="filtro-tipo-btn inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/80 transition-all cursor-pointer whitespace-nowrap shrink-0">
+      <button type="button" onclick="cambiarFiltroTipoVehiculo_('MOTO')" id="btnFiltroTipo_MOTO" class="filtro-tipo-btn min-h-[36px] inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/80 transition-all cursor-pointer whitespace-nowrap shrink-0">
         <span class="material-symbols-outlined text-[14px]">two_wheeler</span>
         <span>Motos</span>
+        <span id="cntFiltroFlota_MOTO" class="text-[10px] font-mono opacity-80">0</span>
       </button>
-      <button type="button" onclick="cambiarFiltroTipoVehiculo_('CAMIONETA')" id="btnFiltroTipo_CAMIONETA" class="filtro-tipo-btn inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/80 transition-all cursor-pointer whitespace-nowrap shrink-0">
+      <button type="button" onclick="cambiarFiltroTipoVehiculo_('CAMIONETA')" id="btnFiltroTipo_CAMIONETA" class="filtro-tipo-btn min-h-[36px] inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/80 transition-all cursor-pointer whitespace-nowrap shrink-0">
         <span class="material-symbols-outlined text-[14px]">local_shipping</span>
         <span>Camionetas</span>
+        <span id="cntFiltroFlota_CAMIONETA" class="text-[10px] font-mono opacity-80">0</span>
       </button>
-      <button type="button" onclick="cambiarFiltroTipoVehiculo_('SIN_ASIGNAR')" id="btnFiltroTipo_SIN_ASIGNAR" class="filtro-tipo-btn inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/80 transition-all cursor-pointer whitespace-nowrap shrink-0">
+      <button type="button" onclick="cambiarFiltroTipoVehiculo_('ABIERTAS')" id="btnFiltroTipo_ABIERTAS" class="filtro-tipo-btn min-h-[36px] inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition-all cursor-pointer whitespace-nowrap shrink-0">
+        <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+        <span>Abiertas</span>
+        <span id="cntFiltroFlota_ABIERTAS" class="text-[10px] font-mono font-bold">0</span>
+      </button>
+      <button type="button" onclick="cambiarFiltroTipoVehiculo_('SIN_ASIGNAR')" id="btnFiltroTipo_SIN_ASIGNAR" class="filtro-tipo-btn min-h-[36px] inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/80 transition-all cursor-pointer whitespace-nowrap shrink-0">
         <span class="material-symbols-outlined text-[14px]">inventory_2</span>
-        <span>En Reserva</span>
+        <span>Reserva</span>
+        <span id="cntFiltroFlota_SIN_ASIGNAR" class="text-[10px] font-mono opacity-80">0</span>
       </button>
     </div>
   </div>
@@ -201,15 +223,19 @@ function renderizarShellCombustible_(container) {
 <!-- MODAL 1: KM INICIAL (SALIDA) -->
 <div id="modalKmInicialFlota" onclick="if(event.target===this)cerrarModalesFlota_()" class="fixed inset-0 z-[9500] flex items-center justify-center p-3 bg-slate-900/60 backdrop-blur-sm hidden">
   <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md overflow-hidden animate-fadeIn">
-    <div class="bg-slate-50 px-4 py-3 border-b border-slate-200 flex items-center justify-between">
-      <div class="flex items-center gap-2">
-        <span class="material-symbols-outlined text-[20px] text-emerald-600">wb_twilight</span>
-        <div>
-          <h3 class="text-xs sm:text-sm font-bold text-slate-800">Registrar Km Inicial (Salida)</h3>
-          <p id="subtituloModalKmInicial" class="text-[11px] text-slate-500 font-mono"></p>
+    <div class="fk-top-accent-bar"></div>
+    <div class="bg-white px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-[#0B132B] text-white flex items-center justify-center shadow-2xs shrink-0 relative">
+          <span class="material-symbols-outlined text-[18px] text-emerald-400">wb_twilight</span>
+          <span class="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#FF5E14] border-2 border-white"></span>
+        </div>
+        <div class="min-w-0">
+          <h3 class="text-xs sm:text-sm font-bold text-slate-900 leading-tight">Registrar Km Inicial (Salida)</h3>
+          <p id="subtituloModalKmInicial" class="text-[11px] text-slate-500 font-mono truncate"></p>
         </div>
       </div>
-      <button type="button" onclick="cerrarModalesFlota_()" class="min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer text-lg font-bold" title="Cerrar modal (Esc)">&times;</button>
+      <button type="button" onclick="cerrarModalesFlota_()" class="min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer shrink-0" title="Cerrar modal (Esc)"><span class="material-symbols-outlined text-[18px]">close</span></button>
     </div>
     <form id="formKmInicialFlota" onsubmit="enviarKmInicialFlota_(event)" class="p-4 space-y-3">
       <input type="hidden" id="inputKmIni_vehiculoId">
@@ -219,9 +245,13 @@ function renderizarShellCombustible_(container) {
         <div id="alertaSalidaRetro" class="hidden mt-1.5 px-2.5 py-1 text-[10.5px] font-medium rounded-lg bg-amber-50 text-amber-800 border border-amber-200"></div>
       </div>
       <div>
-        <label for="inputKmIni_km" class="block text-[11px] font-semibold text-slate-600 mb-1">Kilometraje Inicial (Odómetro Salida)</label>
-        <input type="number" id="inputKmIni_km" min="1" step="1" required placeholder="Ej: 12500" oninput="this.dataset.userEdited='1'" class="w-full text-sm font-mono font-bold px-3 py-2 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#FF5E14]">
+        <div class="flex items-center justify-between gap-2 mb-1">
+          <label for="inputKmIni_km" class="block text-[11px] font-semibold text-slate-600">Kilometraje Inicial (Odómetro Salida)</label>
+          <button type="button" id="btnUsarUltimoKmIni" onclick="usarUltimoKmSalidaFlota_()" class="hidden px-2 py-0.5 rounded-md bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[10px] font-semibold cursor-pointer transition-colors">Usar último</button>
+        </div>
+        <input type="number" id="inputKmIni_km" min="1" step="1" required placeholder="Ej: 12500" oninput="this.dataset.userEdited='1';validarKmInicialVivo_()" class="w-full text-sm font-mono font-bold px-3 py-2 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#FF5E14]">
         <div id="ayudaKmAnterior" class="text-[10px] text-slate-400 mt-0.5"></div>
+        <div id="badgeValidacionKmIniVivo" class="hidden mt-1.5 px-2.5 py-1 text-[11px] font-medium rounded-lg border flex items-center justify-between gap-2"></div>
       </div>
       <div>
         <label for="inputKmIni_obs" class="block text-[11px] font-semibold text-slate-600 mb-1">Observaciones (Opcional)</label>
@@ -238,15 +268,19 @@ function renderizarShellCombustible_(container) {
 <!-- MODAL 2: KM FINAL (LLEGADA / CIERRE DE JORNADA) -->
 <div id="modalKmFinalFlota" onclick="if(event.target===this)cerrarModalesFlota_()" class="fixed inset-0 z-[9500] flex items-center justify-center p-3 bg-slate-900/60 backdrop-blur-sm hidden">
   <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md overflow-hidden animate-fadeIn">
-    <div class="bg-slate-50 px-4 py-3 border-b border-slate-200 flex items-center justify-between">
-      <div class="flex items-center gap-2">
-        <span class="material-symbols-outlined text-[20px] text-blue-600">flag</span>
-        <div>
-          <h3 class="text-xs sm:text-sm font-bold text-slate-800">Registrar Km Final (Cierre Jornada)</h3>
-          <p id="subtituloModalKmFinal" class="text-[11px] text-slate-500 font-mono"></p>
+    <div class="fk-top-accent-bar"></div>
+    <div class="bg-white px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-[#0B132B] text-white flex items-center justify-center shadow-2xs shrink-0 relative">
+          <span class="material-symbols-outlined text-[18px] text-blue-400">flag</span>
+          <span class="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#FF5E14] border-2 border-white"></span>
+        </div>
+        <div class="min-w-0">
+          <h3 class="text-xs sm:text-sm font-bold text-slate-900 leading-tight">Registrar Km Final (Cierre Jornada)</h3>
+          <p id="subtituloModalKmFinal" class="text-[11px] text-slate-500 font-mono truncate"></p>
         </div>
       </div>
-      <button type="button" onclick="cerrarModalesFlota_()" class="min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer text-lg font-bold" title="Cerrar modal (Esc)">&times;</button>
+      <button type="button" onclick="cerrarModalesFlota_()" class="min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer shrink-0" title="Cerrar modal (Esc)"><span class="material-symbols-outlined text-[18px]">close</span></button>
     </div>
     <form id="formKmFinalFlota" onsubmit="enviarKmFinalFlota_(event)" class="p-4 space-y-3">
       <input type="hidden" id="inputKmFin_vehiculoId">
@@ -275,15 +309,19 @@ function renderizarShellCombustible_(container) {
 <!-- MODAL 3: RECIBO DE COMBUSTIBLE / TANQUEADA -->
 <div id="modalTanqueadaFlota" onclick="if(event.target===this)cerrarModalesFlota_()" class="fixed inset-0 z-[9500] flex items-center justify-center p-3 bg-slate-900/60 backdrop-blur-sm hidden overflow-hidden">
   <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden animate-fadeIn">
-    <div class="bg-slate-50 px-4 py-3 border-b border-slate-200 flex items-center justify-between shrink-0">
-      <div class="flex items-center gap-2">
-        <span class="material-symbols-outlined text-[20px] text-[#FF5E14]">local_gas_station</span>
-        <div>
-          <h3 class="text-xs sm:text-sm font-bold text-slate-800">Registrar Recibo de Combustible</h3>
-          <p id="subtituloModalTanqueo" class="text-[11px] text-slate-500 font-mono"></p>
+    <div class="fk-top-accent-bar shrink-0"></div>
+    <div class="bg-white px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-[#0B132B] text-white flex items-center justify-center shadow-2xs shrink-0 relative">
+          <span class="material-symbols-outlined text-[18px] text-[#FF5E14]">local_gas_station</span>
+          <span class="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#FF5E14] border-2 border-white"></span>
+        </div>
+        <div class="min-w-0">
+          <h3 class="text-xs sm:text-sm font-bold text-slate-900 leading-tight">Registrar Recibo de Combustible</h3>
+          <p id="subtituloModalTanqueo" class="text-[11px] text-slate-500 font-mono truncate"></p>
         </div>
       </div>
-      <button type="button" onclick="cerrarModalesFlota_()" class="min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer text-lg font-bold" title="Cerrar modal (Esc)">&times;</button>
+      <button type="button" onclick="cerrarModalesFlota_()" class="min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer shrink-0" title="Cerrar modal (Esc)"><span class="material-symbols-outlined text-[18px]">close</span></button>
     </div>
     <form id="formTanqueadaFlota" onsubmit="enviarTanqueadaFlota_(event)" class="p-4 space-y-3 overflow-y-auto flex-1">
       <input type="hidden" id="inputTanq_vehiculoId">
@@ -313,15 +351,19 @@ function renderizarShellCombustible_(container) {
 <!-- MODAL 4: REGISTRAR / EDITAR VEHÍCULO -->
 <div id="modalNuevoVehiculoFlota" onclick="if(event.target===this)cerrarModalesFlota_()" class="fixed inset-0 z-[9500] flex items-center justify-center p-3 bg-slate-900/60 backdrop-blur-sm hidden overflow-hidden">
   <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden animate-fadeIn">
-    <div class="bg-slate-50 px-4 py-3 border-b border-slate-200 flex items-center justify-between shrink-0">
-      <div class="flex items-center gap-2">
-        <span class="material-symbols-outlined text-[20px] text-primary">directions_car</span>
-        <div>
-          <h3 id="tituloModalVehiculo" class="text-xs sm:text-sm font-bold text-slate-800">Registrar Nuevo Vehículo</h3>
-          <p class="text-[11px] text-slate-500">Parque automotor oficial de OCA TICS</p>
+    <div class="fk-top-accent-bar shrink-0"></div>
+    <div class="bg-white px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-[#0B132B] text-white flex items-center justify-center shadow-2xs shrink-0 relative">
+          <span class="material-symbols-outlined text-[18px]">directions_car</span>
+          <span class="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#FF5E14] border-2 border-white"></span>
+        </div>
+        <div class="min-w-0">
+          <h3 id="tituloModalVehiculo" class="text-xs sm:text-sm font-bold text-slate-900 leading-tight">Registrar Nuevo Vehículo</h3>
+          <p class="text-[11px] text-slate-500 truncate">Parque automotor oficial de OCA TICS</p>
         </div>
       </div>
-      <button type="button" onclick="cerrarModalesFlota_()" class="min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer text-lg font-bold" title="Cerrar modal (Esc)">&times;</button>
+      <button type="button" onclick="cerrarModalesFlota_()" class="min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer shrink-0" title="Cerrar modal (Esc)"><span class="material-symbols-outlined text-[18px]">close</span></button>
     </div>
     <form id="formVehiculoFlota" onsubmit="enviarVehiculoFlota_(event)" class="p-4 space-y-3 overflow-y-auto flex-1">
       <input type="hidden" id="inputVeh_id">
@@ -335,7 +377,8 @@ function renderizarShellCombustible_(container) {
         </div>
         <div>
           <label for="inputVeh_placa" class="block text-[11px] font-semibold text-slate-600 mb-1">Placa</label>
-          <input type="text" id="inputVeh_placa" required placeholder="Ej: ABC-12D" class="w-full text-xs uppercase font-mono font-bold px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#FF5E14]">
+          <input type="text" id="inputVeh_placa" required placeholder="Ej: ABC-12D" oninput="validarPlacaVehiculoVivo_()" class="w-full text-xs uppercase font-mono font-bold px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#FF5E14]">
+          <div id="badgePlacaVehiculoVivo" class="hidden mt-1 px-2 py-0.5 rounded-lg border text-[10px] font-medium"></div>
         </div>
       </div>
       <div>
@@ -401,27 +444,67 @@ function renderizarShellCombustible_(container) {
 </div>
 
 <!-- MODAL 5: HISTORIAL / TELEMETRÍA DEL VEHÍCULO -->
-<div id="modalHistorialVehiculoFlota" onclick="if(event.target===this)cerrarModalesFlota_()" class="fixed inset-0 z-[9500] flex items-center justify-center p-3 bg-slate-900/60 backdrop-blur-sm hidden overflow-hidden">
+<div id="modalHistorialVehiculoFlota" onclick="if(event.target===this)cerrarModalHistorialFlota_()" class="fixed inset-0 flex items-center justify-center p-2.5 sm:p-4 bg-slate-900/60 backdrop-blur-sm hidden overflow-hidden" style="z-index: 9550;">
   <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-2xl flex flex-col overflow-hidden animate-fadeIn" style="height: 88vh; max-height: calc(100vh - 36px);">
-    <div class="bg-slate-50 px-4 py-3 border-b border-slate-200 flex items-center justify-between">
-      <div class="flex items-center gap-2">
-        <span class="material-symbols-outlined text-[20px] text-primary">history</span>
-        <div>
-          <h3 id="tituloHistorialVehiculo" class="text-sm font-bold text-slate-800">Historial de Odómetros y Tanqueadas</h3>
-          <p id="subtituloHistorialVehiculo" class="text-[11px] text-slate-500 font-mono"></p>
+    <div class="fk-top-accent-bar shrink-0"></div>
+    <div class="bg-white px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-[#0B132B] text-white flex items-center justify-center shadow-2xs shrink-0 relative">
+          <span class="material-symbols-outlined text-[18px]">history</span>
+          <span class="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#FF5E14] border-2 border-white"></span>
+        </div>
+        <div class="min-w-0">
+          <h3 id="tituloHistorialVehiculo" class="text-sm font-bold text-slate-900 truncate leading-tight">Historial de Odómetros y Tanqueadas</h3>
+          <p id="subtituloHistorialVehiculo" class="text-[11px] text-slate-500 font-mono truncate"></p>
         </div>
       </div>
-      <button type="button" onclick="cerrarModalesFlota_()" class="min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer text-lg font-bold" title="Cerrar modal (Esc)">&times;</button>
+      <button type="button" onclick="cerrarModalHistorialFlota_()" class="min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer shrink-0" title="Cerrar modal (Esc)"><span class="material-symbols-outlined text-[18px]">close</span></button>
     </div>
-    <div class="p-4 overflow-y-auto space-y-4 flex-1">
-      <div>
-        <h4 class="text-xs font-bold text-slate-700 mb-2 flex items-center gap-1.5">
-          <span class="material-symbols-outlined text-[15px] text-blue-600">route</span>
-          <span>Bitácora de Kilómetros Diarios</span>
-        </h4>
-        <div class="overflow-x-auto border border-slate-200 rounded-lg">
+    <div class="p-3.5 sm:p-4 flex flex-col gap-3 flex-1 min-h-0 overflow-hidden bg-slate-50/50">
+      <!-- Mini Resumen Histórico del Vehículo -->
+      <div class="grid grid-cols-3 gap-2 font-mono text-center shrink-0">
+        <div class="bg-white rounded-xl border border-slate-200 p-2 shadow-2xs">
+          <span id="histStatKmLabel" class="text-[9px] uppercase font-bold text-slate-400 block">Km Periodo</span>
+          <span id="histStatKmTotal" class="text-xs sm:text-sm font-bold text-blue-700">0 Km</span>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-2 shadow-2xs">
+          <span class="text-[9px] uppercase font-bold text-slate-400 block">Gasto Total</span>
+          <span id="histStatGastoTotal" class="text-xs sm:text-sm font-bold text-amber-800">$ 0</span>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-2 shadow-2xs">
+          <span class="text-[9px] uppercase font-bold text-slate-400 block">Rendimiento</span>
+          <span id="histStatRendimiento" class="text-xs sm:text-sm font-bold text-emerald-700">—</span>
+        </div>
+      </div>
+
+      <!-- Barra de Pestañas + Filtro de Mes/Periodo -->
+      <div class="shrink-0 flex flex-wrap items-center justify-between gap-2">
+        <div class="inline-flex items-center gap-1 p-1 bg-slate-200/70 rounded-xl w-full sm:w-auto">
+          <button type="button" id="btnHistTab_jornadas" onclick="cambiarTabHistorialFlota_('jornadas')" class="flex-1 sm:flex-initial justify-center px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-white text-slate-900 shadow-2xs cursor-pointer flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-[15px] text-blue-600">route</span>
+            <span>Bitácora Km</span>
+            <span id="cntHistTab_jornadas" class="px-1.5 py-0.2 rounded-full text-[10px] font-data-mono bg-blue-50 text-blue-700 border border-blue-200">0</span>
+          </button>
+          <button type="button" id="btnHistTab_tanqueadas" onclick="cambiarTabHistorialFlota_('tanqueadas')" class="flex-1 sm:flex-initial justify-center px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all cursor-pointer flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-[15px] text-amber-600">local_gas_station</span>
+            <span>Tanqueadas</span>
+            <span id="cntHistTab_tanqueadas" class="px-1.5 py-0.2 rounded-full text-[10px] font-data-mono bg-slate-100 text-slate-600 border border-slate-200">0</span>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-1.5 w-full sm:w-auto">
+          <span class="material-symbols-outlined text-[15px] text-slate-400 shrink-0">calendar_month</span>
+          <select id="filtroPeriodoHistorialFlota" onchange="cambiarPeriodoHistorialFlota_(this.value)" class="w-full sm:w-auto px-2.5 py-1.5 text-xs font-medium bg-white border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:ring-1 focus:ring-[#FF5E14] cursor-pointer">
+            <option value="TODOS">Todo el histórico</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Contenedor Único Scrollable con Header Sticky y Paginación -->
+      <div class="flex-1 min-h-0 flex flex-col bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+        <div id="panelHistJornadas" class="flex-1 min-h-0 overflow-auto">
           <table class="w-full text-[11px] text-left">
-            <thead class="bg-slate-100 text-slate-600 font-bold border-b border-slate-200">
+            <thead class="bg-slate-100 text-slate-600 font-bold border-b border-slate-200 sticky top-0 z-10">
               <tr>
                 <th class="p-2">Fecha</th>
                 <th class="p-2">Técnico</th>
@@ -434,16 +517,10 @@ function renderizarShellCombustible_(container) {
             <tbody id="tablaHistorialJornadasBody" class="divide-y divide-slate-100"></tbody>
           </table>
         </div>
-      </div>
 
-      <div>
-        <h4 class="text-xs font-bold text-slate-700 mb-2 flex items-center gap-1.5">
-          <span class="material-symbols-outlined text-[15px] text-amber-600">local_gas_station</span>
-          <span>Historial de Tanqueadas de Combustible</span>
-        </h4>
-        <div class="overflow-x-auto border border-slate-200 rounded-lg">
+        <div id="panelHistTanqueadas" class="hidden flex-1 min-h-0 overflow-auto">
           <table class="w-full text-[11px] text-left">
-            <thead class="bg-slate-100 text-slate-600 font-bold border-b border-slate-200">
+            <thead class="bg-slate-100 text-slate-600 font-bold border-b border-slate-200 sticky top-0 z-10">
               <tr>
                 <th class="p-2">Fecha</th>
                 <th class="p-2">Valor Pagado</th>
@@ -455,116 +532,127 @@ function renderizarShellCombustible_(container) {
             <tbody id="tablaHistorialTanqueadasBody" class="divide-y divide-slate-100"></tbody>
           </table>
         </div>
+
+        <div id="barPaginacionHistorialFlota" class="hidden shrink-0 px-3 py-2 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2 text-[11px] font-data-mono text-slate-600">
+          <span id="lblPaginacionHistorialFlota">Mostrando 1-15 de 0</span>
+          <div class="flex items-center gap-1.5">
+            <button type="button" id="btnHistPagPrev" onclick="cambiarPaginaHistorialFlota_(-1)" class="px-2.5 py-1 rounded-md bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer font-semibold">Anterior</button>
+            <button type="button" id="btnHistPagNext" onclick="cambiarPaginaHistorialFlota_(1)" class="px-2.5 py-1 rounded-md bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer font-semibold">Siguiente</button>
+          </div>
+        </div>
       </div>
     </div>
     <div class="bg-slate-50 px-4 py-2.5 border-t border-slate-200 flex justify-end">
-      <button type="button" onclick="cerrarModalesFlota_()" class="px-3.5 py-1.5 text-xs font-bold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg cursor-pointer whitespace-nowrap">Cerrar</button>
+      <button type="button" onclick="cerrarModalHistorialFlota_()" class="px-3.5 py-1.5 text-xs font-bold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg cursor-pointer whitespace-nowrap">Cerrar</button>
     </div>
   </div>
 </div>
 
-<!-- MODAL 6: REPORTE GLOBAL Y GRÁFICOS (STITCH EXECUTIVE ANALYTICS) -->
+<!-- MODAL 6: REPORTE GLOBAL Y GRÁFICOS -->
 <div id="modalReporteGlobalCombustible" onclick="if(event.target===this)cerrarModalesFlota_()" class="fixed inset-0 z-[9500] flex items-center justify-center p-2.5 sm:p-5 bg-slate-900/60 backdrop-blur-sm hidden overflow-hidden">
   <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-4xl flex flex-col overflow-hidden animate-fadeIn" style="height: 90vh; max-height: calc(100vh - 36px);">
-    <!-- Header Stitch Boutique -->
-    <div class="bg-slate-900 text-white px-4 py-3 border-b border-slate-800 flex items-center justify-between gap-3 shrink-0">
+    <div class="fk-top-accent-bar shrink-0"></div>
+    <!-- Header TeleOps Boutique -->
+    <div class="bg-white px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2.5 shrink-0">
       <div class="flex items-center gap-2.5 min-w-0">
-        <div class="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center text-[#FF5E14] border border-white/10 shrink-0">
-          <span class="material-symbols-outlined text-[20px]">insights</span>
+        <div class="w-9 h-9 rounded-xl bg-[#0B132B] text-white flex items-center justify-center shadow-2xs shrink-0 relative">
+          <span class="material-symbols-outlined text-[18px]">insights</span>
+          <span class="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#FF5E14] border-2 border-white"></span>
         </div>
         <div class="min-w-0">
-          <div class="flex items-center gap-2 flex-wrap">
-            <h3 class="text-sm font-bold text-white tracking-tight truncate">Centro de Analítica &amp; Reportes de Flota</h3>
-            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">TeleOps Live</span>
-          </div>
-          <p id="subtituloReporteGlobal" class="text-[11px] text-slate-400 font-data-mono truncate mt-0.5">Cargando métricas consolidadas...</p>
+          <h3 class="text-sm font-bold text-slate-900 tracking-tight truncate leading-tight">Centro de Analítica &amp; Reportes de Flota</h3>
+          <p id="subtituloReporteGlobal" class="text-[11px] text-slate-500 font-data-mono truncate mt-0.5">Cargando métricas consolidadas...</p>
         </div>
       </div>
       <div class="flex items-center gap-2 shrink-0">
-        <button type="button" id="btnExportarCsvFlota" onclick="exportarCsvFlota_()" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 active:scale-95 rounded-lg shadow-sm transition-all cursor-pointer" title="Descargar datos en formato CSV para Excel">
+        <button type="button" id="btnExportarCsvFlota" onclick="exportarCsvFlota_()" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 active:scale-95 rounded-lg shadow-2xs transition-all cursor-pointer" title="Descargar datos en formato CSV para Excel">
           <span class="material-symbols-outlined text-[15px]">download</span>
           <span class="max-sm:hidden inline">Exportar CSV</span>
           <span class="sm:hidden">CSV</span>
         </button>
-        <button type="button" onclick="cerrarModalesFlota_()" class="min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white flex items-center justify-center transition-colors cursor-pointer text-lg font-bold" title="Cerrar modal (Esc)">&times;</button>
+        <button type="button" onclick="cerrarModalesFlota_()" class="min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer shrink-0" title="Cerrar modal (Esc)"><span class="material-symbols-outlined text-[18px]">close</span></button>
       </div>
     </div>
 
-    <!-- Barra de Filtros y Rango de Fechas -->
-    <div class="px-4 py-2 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2.5 shrink-0 text-xs">
-      <div class="flex items-center gap-2 flex-wrap">
-        <div class="flex items-center gap-1 bg-white px-2 py-1 rounded-lg border border-slate-200 shadow-2xs">
-          <label for="inputRepFlota_desde" class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Desde</label>
-          <input type="date" id="inputRepFlota_desde" class="text-xs bg-transparent border-0 focus:outline-none focus:ring-0 text-slate-800 font-data-mono">
+    <!-- Contenido Scrollable con Filtros Responsivos, Bento Grid y Gráficos -->
+    <div class="p-3 sm:p-4 overflow-y-auto space-y-3.5 flex-1 min-h-0 bg-slate-50/60">
+      <!-- Barra de Filtros Cruzados: Fechas, Zona y Tipo (fluid inside scroll on mobile so zero crushing!) -->
+      <div class="bg-white rounded-xl border border-slate-200 p-2.5 sm:p-3 space-y-2 shadow-2xs text-xs">
+        <div class="grid grid-cols-2 sm:flex sm:items-center gap-2">
+          <div class="min-w-0 bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200 flex items-center gap-1.5">
+            <label for="inputRepFlota_desde" class="text-[10px] font-bold text-slate-500 uppercase tracking-wider shrink-0">Desde</label>
+            <input type="date" id="inputRepFlota_desde" class="w-full min-w-0 text-xs bg-transparent border-0 focus:outline-none focus:ring-0 text-slate-800 font-data-mono">
+          </div>
+          <div class="min-w-0 bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200 flex items-center gap-1.5">
+            <label for="inputRepFlota_hasta" class="text-[10px] font-bold text-slate-500 uppercase tracking-wider shrink-0">Hasta</label>
+            <input type="date" id="inputRepFlota_hasta" class="w-full min-w-0 text-xs bg-transparent border-0 focus:outline-none focus:ring-0 text-slate-800 font-data-mono">
+          </div>
+          <button type="button" id="btnAplicarFiltroRepFlota" onclick="aplicarFiltroReporteFlota_()" class="col-span-2 sm:w-auto w-full inline-flex items-center justify-center gap-1 px-3 py-2 sm:py-1.5 font-bold text-white bg-slate-800 hover:bg-slate-900 active:scale-95 rounded-lg cursor-pointer transition-all shadow-2xs shrink-0">
+            <span class="material-symbols-outlined text-[15px]">filter_alt</span>
+            <span>Aplicar Fechas</span>
+          </button>
         </div>
-        <div class="flex items-center gap-1 bg-white px-2 py-1 rounded-lg border border-slate-200 shadow-2xs">
-          <label for="inputRepFlota_hasta" class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Hasta</label>
-          <input type="date" id="inputRepFlota_hasta" class="text-xs bg-transparent border-0 focus:outline-none focus:ring-0 text-slate-800 font-data-mono">
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <div class="grid grid-cols-3 gap-1 bg-slate-50 p-1 rounded-lg border border-slate-200">
+            <button type="button" id="btnPresetRep_hoy" onclick="setPresetReporteFlota_('hoy')" class="btn-preset-rep py-1.5 px-1 text-[11px] font-medium text-slate-600 hover:text-slate-900 hover:bg-white rounded-md transition-colors cursor-pointer text-center">Hoy</button>
+            <button type="button" id="btnPresetRep_mes_actual" onclick="setPresetReporteFlota_('mes_actual')" class="btn-preset-rep py-1.5 px-1 text-[11px] font-bold text-blue-700 bg-blue-50 rounded-md transition-colors cursor-pointer text-center">Este Mes</button>
+            <button type="button" id="btnPresetRep_mes_anterior" onclick="setPresetReporteFlota_('mes_anterior')" class="btn-preset-rep py-1.5 px-1 text-[11px] font-medium text-slate-600 hover:text-slate-900 hover:bg-white rounded-md transition-colors cursor-pointer text-center">Mes Ant.</button>
+          </div>
+          <select id="filtroRepZona" onchange="cambiarFiltroReporteFlota_(undefined, this.value)" class="w-full px-2.5 py-2 sm:py-1.5 text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:ring-1 focus:ring-[#FF5E14] cursor-pointer">
+            <option value="">Todas las zonas</option>
+          </select>
+          <div class="grid grid-cols-3 gap-1 bg-slate-50 p-1 rounded-lg border border-slate-200">
+            <button type="button" id="btnRepTipo_TODOS" onclick="cambiarFiltroReporteFlota_('TODOS', undefined)" class="btn-rep-tipo py-1.5 px-1 text-[11px] font-bold bg-slate-800 text-white rounded-md cursor-pointer transition-colors text-center">Todos (<span id="cntRepTipo_TODOS">0</span>)</button>
+            <button type="button" id="btnRepTipo_MOTO" onclick="cambiarFiltroReporteFlota_('MOTO', undefined)" class="btn-rep-tipo py-1.5 px-1 text-[11px] font-medium text-slate-600 hover:bg-white rounded-md cursor-pointer transition-colors text-center">Motos (<span id="cntRepTipo_MOTO">0</span>)</button>
+            <button type="button" id="btnRepTipo_CAMIONETA" onclick="cambiarFiltroReporteFlota_('CAMIONETA', undefined)" class="btn-rep-tipo py-1.5 px-1 text-[11px] font-medium text-slate-600 hover:bg-white rounded-md cursor-pointer transition-colors text-center">Autos (<span id="cntRepTipo_CAMIONETA">0</span>)</button>
+          </div>
         </div>
-        <button type="button" id="btnAplicarFiltroRepFlota" onclick="aplicarFiltroReporteFlota_()" class="inline-flex items-center gap-1 px-3 py-1 font-bold text-white bg-slate-800 hover:bg-slate-900 active:scale-95 rounded-lg cursor-pointer transition-all shadow-2xs">
-          <span class="material-symbols-outlined text-[14px]">filter_alt</span>
-          <span>Filtrar</span>
-        </button>
       </div>
-
-      <!-- Presets de Fechas Rápidas -->
-      <div class="flex items-center gap-1 bg-white p-0.5 rounded-lg border border-slate-200 shadow-2xs">
-        <button type="button" onclick="setPresetReporteFlota_('hoy')" class="px-2 py-1 text-[11px] font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-md transition-colors cursor-pointer">Hoy</button>
-        <button type="button" onclick="setPresetReporteFlota_('mes_actual')" class="px-2 py-1 text-[11px] font-bold text-blue-700 bg-blue-50 rounded-md transition-colors cursor-pointer">Este Mes</button>
-        <button type="button" onclick="setPresetReporteFlota_('mes_anterior')" class="px-2 py-1 text-[11px] font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-md transition-colors cursor-pointer">Mes Anterior</button>
-      </div>
-    </div>
-
-    <!-- Contenido Scrollable con Bento Grid y Gráficos Visuales -->
-    <div class="p-4 overflow-y-auto space-y-4 flex-1 min-h-0 bg-slate-50/50">
       <!-- 1. BENTO STATS EJECUTIVOS -->
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-        <!-- Stat 1: Km Totales -->
         <div class="p-3 bg-white rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between">
-          <div class="flex items-center justify-between text-outline text-[11px] font-semibold mb-1">
+          <div class="flex items-center justify-between text-outline text-[10.5px] font-semibold mb-1">
             <span class="uppercase tracking-wider font-data-mono">Recorrido Flota</span>
             <span class="material-symbols-outlined text-[16px] text-blue-600">route</span>
           </div>
           <div class="font-headline-xl text-[20px] font-bold text-slate-900 font-data-mono [font-variant-numeric:tabular-nums]" id="repStatTotalKm">0 Km</div>
-          <div class="text-[10.5px] text-slate-500 font-data-mono pt-1 mt-1 border-t border-slate-100 flex justify-between" id="repStatDesgloseKm">
+          <div class="text-[10px] text-slate-500 font-data-mono pt-1 mt-1 border-t border-slate-100 flex justify-between gap-1" id="repStatDesgloseKm">
             <span>Motos: 0 Km</span>
             <span>Autos: 0 Km</span>
           </div>
         </div>
 
-        <!-- Stat 2: Inversión Combustible -->
         <div class="p-3 bg-white rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between">
-          <div class="flex items-center justify-between text-outline text-[11px] font-semibold mb-1">
+          <div class="flex items-center justify-between text-outline text-[10.5px] font-semibold mb-1">
             <span class="uppercase tracking-wider font-data-mono">Gasto Gasolina</span>
             <span class="material-symbols-outlined text-[16px] text-amber-600">local_gas_station</span>
           </div>
           <div class="font-headline-xl text-[20px] font-bold text-slate-900 font-data-mono [font-variant-numeric:tabular-nums]" id="repStatTotalGasto">$ 0</div>
-          <div class="text-[10.5px] text-slate-500 font-data-mono pt-1 mt-1 border-t border-slate-100 flex justify-between" id="repStatGalones">
+          <div class="text-[10px] text-slate-500 font-data-mono pt-1 mt-1 border-t border-slate-100 flex justify-between gap-1" id="repStatGalones">
             <span>0 galones</span>
             <span class="text-amber-700 font-semibold" id="repStatEstadoGasto">Sin recibos</span>
           </div>
         </div>
 
-        <!-- Stat 3: Eficiencia de Flota -->
         <div class="p-3 bg-white rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between">
-          <div class="flex items-center justify-between text-outline text-[11px] font-semibold mb-1">
+          <div class="flex items-center justify-between text-outline text-[10.5px] font-semibold mb-1">
             <span class="uppercase tracking-wider font-data-mono">Rendimiento</span>
             <span class="material-symbols-outlined text-[16px] text-emerald-600">speed</span>
           </div>
           <div class="font-headline-xl text-[20px] font-bold text-slate-900 font-data-mono [font-variant-numeric:tabular-nums]" id="repStatRendimiento">0 Km/Gal</div>
-          <div class="text-[10.5px] text-slate-500 font-data-mono pt-1 mt-1 border-t border-slate-100 truncate" id="repStatCostoKm">
-            <span>Costo Prom: $ 0 / Km</span>
+          <div class="text-[10px] text-slate-500 font-data-mono pt-1 mt-1 border-t border-slate-100 truncate" id="repStatCostoKm">
+            Costo Prom: $ 0 / Km
           </div>
         </div>
 
-        <!-- Stat 4: Top Recorrido -->
-        <div class="p-3 bg-white rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between">
-          <div class="flex items-center justify-between text-outline text-[11px] font-semibold mb-1">
-            <span class="uppercase tracking-wider font-data-mono">Top Conductor</span>
-            <span class="material-symbols-outlined text-[16px] text-[#FF5E14]">emoji_events</span>
+        <div id="repStatTopCard" class="p-3 bg-amber-50/70 rounded-xl border border-amber-200/80 shadow-xs flex flex-col justify-between transition-all">
+          <div class="flex items-center justify-between text-amber-800 text-[10.5px] font-semibold mb-1">
+            <span class="uppercase tracking-wider font-data-mono flex items-center gap-1"><span class="material-symbols-outlined text-[15px] text-[#FF5E14]">emoji_events</span>Top Conductor</span>
+            <span class="px-1.5 py-0.2 rounded bg-amber-100 text-amber-900 text-[9px] font-bold font-mono">#1</span>
           </div>
-          <div class="font-semibold text-[13px] text-slate-900 truncate leading-snug" id="repStatTopConductor">—</div>
-          <div class="text-[10.5px] text-blue-700 font-data-mono font-bold pt-1 mt-1 border-t border-slate-100 truncate" id="repStatTopKm">
+          <div class="font-semibold text-xs text-slate-900 truncate leading-snug" id="repStatTopConductor">—</div>
+          <div class="text-[10px] text-blue-700 font-data-mono font-bold pt-1 mt-1 border-t border-amber-200/60 truncate" id="repStatTopKm">
             0 Km en periodo
           </div>
         </div>
@@ -572,67 +660,75 @@ function renderizarShellCombustible_(container) {
 
       <!-- 2. SELECTOR DE VISTA DE GRÁFICO (SEGMENTED TABS) -->
       <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-        <div class="px-4 py-2.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/60">
-          <div class="flex items-center gap-1.5 p-1 bg-slate-200/70 rounded-xl">
-            <button type="button" id="tabBtnRep_km" onclick="cambiarTabReporteFlota_('km')" class="tab-btn-rep px-3 py-1 rounded-lg text-xs font-bold transition-all bg-white text-slate-900 shadow-2xs cursor-pointer flex items-center gap-1.5">
+        <div class="px-3.5 sm:px-4 py-2.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/60">
+          <div class="flex items-center gap-1 p-1 bg-slate-200/70 rounded-xl w-full sm:w-auto justify-between sm:justify-start">
+            <button type="button" id="tabBtnRep_km" onclick="cambiarTabReporteFlota_('km')" class="tab-btn-rep flex-1 sm:flex-initial justify-center px-2.5 sm:px-3 py-1 rounded-lg text-xs font-bold transition-all bg-white text-slate-900 shadow-2xs cursor-pointer flex items-center gap-1">
               <span class="material-symbols-outlined text-[15px] text-blue-600">stacked_bar_chart</span>
-              <span>Kilometraje por Vehículo</span>
+              <span class="max-sm:hidden inline">Kilometraje por Vehículo</span>
+              <span class="sm:hidden">Km</span>
             </button>
-            <button type="button" id="tabBtnRep_rend" onclick="cambiarTabReporteFlota_('rend')" class="tab-btn-rep px-3 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all cursor-pointer flex items-center gap-1.5">
+            <button type="button" id="tabBtnRep_rend" onclick="cambiarTabReporteFlota_('rend')" class="tab-btn-rep flex-1 sm:flex-initial justify-center px-2.5 sm:px-3 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all cursor-pointer flex items-center gap-1">
               <span class="material-symbols-outlined text-[15px] text-emerald-600">speed</span>
-              <span>Eficiencia (Km/Gal)</span>
+              <span class="max-sm:hidden inline">Eficiencia (Km/Gal)</span>
+              <span class="sm:hidden">Eficiencia</span>
             </button>
-            <button type="button" id="tabBtnRep_tipo" onclick="cambiarTabReporteFlota_('tipo')" class="tab-btn-rep px-3 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all cursor-pointer flex items-center gap-1.5">
+            <button type="button" id="tabBtnRep_tipo" onclick="cambiarTabReporteFlota_('tipo')" class="tab-btn-rep flex-1 sm:flex-initial justify-center px-2.5 sm:px-3 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all cursor-pointer flex items-center gap-1">
               <span class="material-symbols-outlined text-[15px] text-amber-700">pie_chart</span>
-              <span>Motos vs Camionetas</span>
+              <span class="max-sm:hidden inline">Motos vs Camionetas</span>
+              <span class="sm:hidden">M vs C</span>
             </button>
           </div>
           <div class="text-[11px] text-slate-500 font-data-mono max-sm:hidden block" id="indicadorContextoGrafico">Visualizando distancia recorrida proporcional</div>
         </div>
 
-        <!-- Contenedor dinámico de gráficos visuales -->
-        <div class="p-4" id="contenedorDinamicoGraficosFlota">
-          <!-- Renderizado dinámico desde Views_Combustible_Export.html -->
-        </div>
+        <div class="p-3.5 sm:p-4" id="contenedorDinamicoGraficosFlota"></div>
       </div>
 
-      <!-- 3. TABLA CONSOLIDADA CON FILTRO EN VIVO -->
+      <!-- 3. DESGLOSE DETALLADO CON DETECTOR DE ANOMALÍAS (SIN DOBLE SCROLL) -->
       <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-        <div class="px-4 py-3 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          <div class="flex items-center gap-2">
+        <div class="px-3.5 sm:px-4 py-2.5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div class="flex items-center gap-2 flex-wrap">
             <span class="material-symbols-outlined text-[18px] text-primary">table_chart</span>
-            <h4 class="text-xs sm:text-sm font-bold text-slate-800">Desglose Detallado del Periodo</h4>
-            <span id="badgeConteoFilasReporte" class="font-data-mono text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">15 registros</span>
+            <h4 class="text-xs sm:text-sm font-bold text-slate-800">Desglose Detallado</h4>
+            <span id="badgeConteoFilasReporte" class="font-data-mono text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">0 registros</span>
+            <button type="button" id="btnRepSoloAlertas" onclick="toggleSoloAlertasReporteFlota_()" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-mono font-bold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 cursor-pointer transition-colors" title="Filtrar solo vehículos con sobrecosto $/Km, bajo rendimiento o falta de recibos">
+              <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
+              <span id="lblSoloAlertasRep">Alertas (0)</span>
+            </button>
           </div>
           <div class="relative w-full sm:w-64">
-            <span class="material-symbols-outlined text-[15px] text-slate-400 absolute left-2.5 top-2 pointer-events-none">search</span>
+            <span class="material-symbols-outlined text-[15px] text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none">search</span>
             <input type="text" id="filtroTablaReporteFlota" oninput="filtrarTablaReporteFlotaVivo_(this.value)" placeholder="Buscar placa, conductor, zona..." class="no-mayus w-full text-xs pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#FF5E14]">
           </div>
         </div>
 
-        <div class="overflow-x-auto max-h-64">
+        <!-- Tabla Ordenable Desktop (>= sm) sin max-h-64 -->
+        <div class="max-sm:hidden overflow-x-auto">
           <table class="w-full text-[11px] text-left">
-            <thead class="bg-slate-50 text-slate-600 font-bold border-b border-slate-200 sticky top-0 z-10 shadow-2xs">
+            <thead class="bg-slate-50 text-slate-600 font-bold border-b border-slate-200">
               <tr>
-                <th class="p-2.5">Vehículo &amp; Conductor</th>
+                <th class="p-2.5 cursor-pointer hover:text-slate-900 select-none" onclick="ordenarTablaReporteFlota_('nombre')">Vehículo &amp; Conductor</th>
                 <th class="p-2.5 text-center">Tipo</th>
                 <th class="p-2.5 text-center">Zona</th>
-                <th class="p-2.5 text-right font-data-mono">Km Recorridos</th>
-                <th class="p-2.5 text-right font-data-mono">Galones</th>
-                <th class="p-2.5 text-right font-data-mono">Gasto Gasolina</th>
-                <th class="p-2.5 text-right font-data-mono">Rendimiento</th>
-                <th class="p-2.5 text-right font-data-mono">Costo / Km</th>
+                <th class="p-2.5 text-right font-data-mono cursor-pointer hover:text-blue-700 select-none" onclick="ordenarTablaReporteFlota_('km')">Km &#8597;</th>
+                <th class="p-2.5 text-right font-data-mono cursor-pointer hover:text-slate-900 select-none" onclick="ordenarTablaReporteFlota_('galones')">Galones &#8597;</th>
+                <th class="p-2.5 text-right font-data-mono cursor-pointer hover:text-slate-900 select-none" onclick="ordenarTablaReporteFlota_('gasto')">Gasto &#8597;</th>
+                <th class="p-2.5 text-right font-data-mono cursor-pointer hover:text-slate-900 select-none" onclick="ordenarTablaReporteFlota_('rend')">Rendimiento &#8597;</th>
+                <th class="p-2.5 text-right font-data-mono cursor-pointer hover:text-rose-700 select-none" onclick="ordenarTablaReporteFlota_('costo_km')">Costo / Km &#8597;</th>
               </tr>
             </thead>
             <tbody id="tablaConsolidadaFlotaBody" class="divide-y divide-slate-100"></tbody>
           </table>
         </div>
+
+        <!-- Tarjetas Apilables Móvil (390px, 0 scroll horizontal) -->
+        <div id="listaTarjetasReporteFlotaMovil" class="sm:hidden divide-y divide-slate-100"></div>
       </div>
     </div>
 
     <!-- Footer Modal -->
     <div class="bg-white px-4 py-2.5 border-t border-slate-200 flex items-center justify-between gap-2 shrink-0">
-      <span class="text-[11px] text-slate-400 font-data-mono">TeleOps Command Interface · Stitch Analytics</span>
+      <span class="text-[11px] text-slate-400 font-data-mono">TeleOps Flota &bull; Analítica Operativa</span>
       <button type="button" onclick="cerrarModalesFlota_()" class="px-4 py-1.5 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 active:scale-95 border border-slate-200 rounded-lg cursor-pointer transition-all">Cerrar</button>
     </div>
   </div>
@@ -641,15 +737,19 @@ function renderizarShellCombustible_(container) {
 <!-- MODAL 7: EDITAR JORNADA DE KILOMETRAJE -->
 <div id="modalEditarJornadaFlota" onclick="if(event.target===this)cerrarModalEdicionLogFlota_('modalEditarJornadaFlota')" class="fixed inset-0 z-[9600] flex items-center justify-center p-3 bg-slate-900/60 backdrop-blur-sm hidden">
   <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md overflow-hidden animate-fadeIn">
-    <div class="bg-slate-50 px-4 py-3 border-b border-slate-200 flex items-center justify-between">
-      <div class="flex items-center gap-2">
-        <span class="material-symbols-outlined text-[20px] text-blue-600">edit_calendar</span>
-        <div>
-          <h3 class="text-xs sm:text-sm font-bold text-slate-800">Editar Jornada de Kilometraje</h3>
-          <p id="subtituloModalEditJornada" class="text-[11px] text-slate-500 font-mono"></p>
+    <div class="fk-top-accent-bar"></div>
+    <div class="bg-white px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-[#0B132B] text-white flex items-center justify-center shadow-2xs shrink-0 relative">
+          <span class="material-symbols-outlined text-[18px] text-blue-400">edit_calendar</span>
+          <span class="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#FF5E14] border-2 border-white"></span>
+        </div>
+        <div class="min-w-0">
+          <h3 class="text-xs sm:text-sm font-bold text-slate-900 leading-tight">Editar Jornada de Kilometraje</h3>
+          <p id="subtituloModalEditJornada" class="text-[11px] text-slate-500 font-mono truncate"></p>
         </div>
       </div>
-      <button type="button" onclick="cerrarModalEdicionLogFlota_('modalEditarJornadaFlota')" class="min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer text-lg font-bold" title="Cerrar modal (Esc)">&times;</button>
+      <button type="button" onclick="cerrarModalEdicionLogFlota_('modalEditarJornadaFlota')" class="min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer shrink-0" title="Cerrar modal (Esc)"><span class="material-symbols-outlined text-[18px]">close</span></button>
     </div>
     <form id="formEditJornadaFlota" onsubmit="enviarEditarJornadaFlota_(event)" class="p-4 space-y-3">
       <input type="hidden" id="inputEditJor_registroId">
@@ -666,13 +766,14 @@ function renderizarShellCombustible_(container) {
       <div class="grid grid-cols-2 gap-2">
         <div>
           <label for="inputEditJor_kmIni" class="block text-[11px] font-semibold text-slate-600 mb-1">Km Inicial</label>
-          <input type="number" id="inputEditJor_kmIni" min="1" step="1" required class="w-full text-xs font-mono font-bold px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#FF5E14]">
+          <input type="number" id="inputEditJor_kmIni" min="1" step="1" required oninput="calcularEdicionJornadaVivo_()" class="w-full text-xs font-mono font-bold px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#FF5E14]">
         </div>
         <div>
           <label for="inputEditJor_kmFin" class="block text-[11px] font-semibold text-slate-600 mb-1">Km Final (0 si abierta)</label>
-          <input type="number" id="inputEditJor_kmFin" min="0" step="1" class="w-full text-xs font-mono font-bold px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#FF5E14]">
+          <input type="number" id="inputEditJor_kmFin" min="0" step="1" oninput="calcularEdicionJornadaVivo_()" class="w-full text-xs font-mono font-bold px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#FF5E14]">
         </div>
       </div>
+      <div id="badgeEditJornadaVivo" class="hidden px-2.5 py-1 text-[11px] font-medium rounded-lg border"></div>
       <div>
         <label for="inputEditJor_obs" class="block text-[11px] font-semibold text-slate-600 mb-1">Observaciones</label>
         <input type="text" id="inputEditJor_obs" placeholder="Detalle o corrección" class="no-mayus w-full text-xs px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#FF5E14]">
@@ -688,15 +789,19 @@ function renderizarShellCombustible_(container) {
 <!-- MODAL 8: EDITAR RECIBO DE COMBUSTIBLE -->
 <div id="modalEditarTanqueadaFlota" onclick="if(event.target===this)cerrarModalEdicionLogFlota_('modalEditarTanqueadaFlota')" class="fixed inset-0 z-[9600] flex items-center justify-center p-3 bg-slate-900/60 backdrop-blur-sm hidden">
   <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md max-h-[92vh] flex flex-col overflow-hidden animate-fadeIn">
-    <div class="bg-slate-50 px-4 py-3 border-b border-slate-200 flex items-center justify-between shrink-0">
-      <div class="flex items-center gap-2">
-        <span class="material-symbols-outlined text-[20px] text-[#FF5E14]">receipt_long</span>
-        <div>
-          <h3 class="text-xs sm:text-sm font-bold text-slate-800">Editar Recibo de Combustible</h3>
-          <p id="subtituloModalEditTanqueada" class="text-[11px] text-slate-500 font-mono"></p>
+    <div class="fk-top-accent-bar shrink-0"></div>
+    <div class="bg-white px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-[#0B132B] text-white flex items-center justify-center shadow-2xs shrink-0 relative">
+          <span class="material-symbols-outlined text-[18px] text-[#FF5E14]">receipt_long</span>
+          <span class="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#FF5E14] border-2 border-white"></span>
+        </div>
+        <div class="min-w-0">
+          <h3 class="text-xs sm:text-sm font-bold text-slate-900 leading-tight">Editar Recibo de Combustible</h3>
+          <p id="subtituloModalEditTanqueada" class="text-[11px] text-slate-500 font-mono truncate"></p>
         </div>
       </div>
-      <button type="button" onclick="cerrarModalEdicionLogFlota_('modalEditarTanqueadaFlota')" class="min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer text-lg font-bold" title="Cerrar modal (Esc)">&times;</button>
+      <button type="button" onclick="cerrarModalEdicionLogFlota_('modalEditarTanqueadaFlota')" class="min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer shrink-0" title="Cerrar modal (Esc)"><span class="material-symbols-outlined text-[18px]">close</span></button>
     </div>
     <form id="formEditTanqueadaFlota" onsubmit="enviarEditarTanqueadaFlota_(event)" class="p-4 space-y-3 overflow-y-auto flex-1">
       <input type="hidden" id="inputEditTanq_id">
@@ -740,6 +845,7 @@ function renderizarShellCombustible_(container) {
     tecnicos: [],
     tecnicosSincronizados: false,
     filtroTipo: 'TODOS',
+    filtroZona: '',
     filtroTexto: '',
     vehiculoActivo: null,
     jornadaFechaActiva: null,
@@ -772,6 +878,12 @@ function renderizarShellCombustible_(container) {
   }
   window.cerrarModalEdicionLogFlota_ = cerrarModalEdicionLogFlota_;
 
+  function cerrarModalHistorialFlota_() {
+    const el = document.getElementById('modalHistorialVehiculoFlota');
+    if (el) el.classList.add('hidden');
+  }
+  window.cerrarModalHistorialFlota_ = cerrarModalHistorialFlota_;
+
   function cerrarModalesFlota_() {
     [
       'modalKmInicialFlota',
@@ -796,12 +908,17 @@ function renderizarShellCombustible_(container) {
       if (document.querySelector('.swal2-container')) return;
       const subEditJor = document.getElementById('modalEditarJornadaFlota');
       const subEditTanq = document.getElementById('modalEditarTanqueadaFlota');
+      const modHist = document.getElementById('modalHistorialVehiculoFlota');
       if (subEditJor && !subEditJor.classList.contains('hidden')) {
         subEditJor.classList.add('hidden');
         return;
       }
       if (subEditTanq && !subEditTanq.classList.contains('hidden')) {
         subEditTanq.classList.add('hidden');
+        return;
+      }
+      if (modHist && !modHist.classList.contains('hidden')) {
+        modHist.classList.add('hidden');
         return;
       }
       cerrarModalesFlota_();
@@ -829,6 +946,13 @@ function renderizarShellCombustible_(container) {
       aplicarListaVehiculosFlota_(res.vehiculos);
       if (window.apiCache) {
         window.apiCache.set('obtenerDatosInicialesFlota:[true]', { vehiculos: res.vehiculos }, 20);
+        if (typeof window.apiCache.invalidate === 'function') {
+          window.apiCache.invalidate('obtenerHistorialVehiculoFlota');
+          window.apiCache.invalidate('obtenerResumenFlotaCombustible');
+        }
+      }
+      if (typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.setDomain === 'function') {
+        TeleOpsStore.setDomain('combustible', { vehiculos: res.vehiculos }, true);
       }
       return true;
     }
@@ -839,15 +963,26 @@ function renderizarShellCombustible_(container) {
   function aplicarFiltrosVisualesFlotaRestaurados_() {
     const inp = document.getElementById('filtroBuscarVehiculo');
     if (inp) inp.value = flotaState.filtroTexto || '';
+    const selZ = document.getElementById('filtroZonaVehiculo');
+    if (selZ) selZ.value = flotaState.filtroZona || '';
     const tipo = flotaState.filtroTipo || 'TODOS';
     document.querySelectorAll('.filtro-tipo-btn').forEach(b => {
-      b.classList.remove('bg-slate-800', 'text-white');
-      b.classList.add('bg-slate-100', 'text-slate-700');
+      b.classList.remove('bg-slate-800', 'text-white', 'bg-amber-600', 'border-amber-600');
+      if (b.id === 'btnFiltroTipo_ABIERTAS') {
+        b.classList.add('bg-amber-50', 'text-amber-800', 'border-amber-200');
+      } else {
+        b.classList.add('bg-slate-100', 'text-slate-700');
+      }
     });
     const activo = document.getElementById('btnFiltroTipo_' + tipo);
     if (activo) {
-      activo.classList.remove('bg-slate-100', 'text-slate-700');
-      activo.classList.add('bg-slate-800', 'text-white');
+      if (tipo === 'ABIERTAS') {
+        activo.classList.remove('bg-amber-50', 'text-amber-800', 'border-amber-200');
+        activo.classList.add('bg-amber-600', 'text-white', 'border-amber-600');
+      } else {
+        activo.classList.remove('bg-slate-100', 'text-slate-700');
+        activo.classList.add('bg-slate-800', 'text-white');
+      }
     }
   }
   window.aplicarFiltrosVisualesFlotaRestaurados_ = aplicarFiltrosVisualesFlotaRestaurados_;
@@ -910,6 +1045,7 @@ function renderizarShellCombustible_(container) {
 
   function poblarSelectoresTecnicosFlota_() {
     const esc = typeof escapeHtml === 'function' ? escapeHtml : (s => String(s || ''));
+    const escJs = typeof escapeJsAttr_ === 'function' ? escapeJsAttr_ : esc;
     let opts = '<option value="SIN_ASIGNAR">[Sin Asignar / En Reserva / Bodega]</option>';
     let optsSec = '<option value="">[Sin Segundo Técnico]</option>';
 
@@ -971,12 +1107,21 @@ function renderizarShellCombustible_(container) {
   // 2. RENDERIZADO DE KPIS Y TARJETAS DE FLOTA
   // ============================================================
 
+  function esVehiculoJornadaAbierta_(v) {
+    return v && (v.estado_jornada_hoy === 'EN_RUTA' || !!v.jornada_abierta_previa);
+  }
+
   function renderizarKpisFlota_() {
-    const vList = flotaState.vehiculos;
+    const vList = flotaState.vehiculos || [];
     let totalGasto = 0;
     let totalKm = 0;
     let kmConTanqueo = 0;
     let totalGal = 0;
+    let cantMotos = 0;
+    let cantCamionetas = 0;
+    let cantAbiertas = 0;
+    let cantReserva = 0;
+    const zonasSet = new Set();
 
     vList.forEach(v => {
       const km = Number(v.km_mes || 0);
@@ -985,26 +1130,72 @@ function renderizarShellCombustible_(container) {
       totalKm += km;
       totalGal += gal;
       if (gal > 0 && km > 0) kmConTanqueo += km;
+      if (v.tipo === 'CAMIONETA') cantCamionetas++;
+      else cantMotos++;
+      if (esVehiculoJornadaAbierta_(v)) cantAbiertas++;
+      if (!v.tecnico_id || v.tecnico_id === 'SIN_ASIGNAR') cantReserva++;
+      if (v.zona_base) zonasSet.add(String(v.zona_base).trim());
     });
 
     const rendimientoProm = (totalGal > 0 && kmConTanqueo > 0) ? (kmConTanqueo / totalGal).toFixed(1) : '0';
     const kmSinTanqueo = Math.max(0, totalKm - kmConTanqueo);
+    const costoKmProm = totalKm > 0 ? Math.round(totalGasto / totalKm) : 0;
+    const kmPromVeh = vList.length > 0 ? Math.round(totalKm / vList.length) : 0;
 
     const elGasto = document.getElementById('kpiGastoCombustibleMes');
+    const elCostoKm = document.getElementById('kpiCostoKmSub');
     const elKm = document.getElementById('kpiKmRecorridosMes');
+    const elKmProm = document.getElementById('kpiKmPromSub');
     const elRend = document.getElementById('kpiRendimientoFlota');
     const elRendSub = document.getElementById('kpiRendimientoSub');
     const elTotal = document.getElementById('kpiTotalVehiculos');
+    const elParqueDes = document.getElementById('kpiParqueDesglose');
+    const btnAbiertasKpi = document.getElementById('btnKpiAbiertasFlota');
+    const txtAbiertasKpi = document.getElementById('kpiAbiertasTxt');
+    const badgeHdr = document.getElementById('badgeResumenFlotaHeader');
 
     if (elGasto) elGasto.innerText = '$ ' + totalGasto.toLocaleString('es-CO');
+    if (elCostoKm) elCostoKm.innerText = costoKmProm > 0 ? `$ ${costoKmProm.toLocaleString('es-CO')} / Km promedio` : 'Sin consumo en el mes';
     if (elKm) elKm.innerText = totalKm.toLocaleString('es-CO') + ' Km';
+    if (elKmProm) elKmProm.innerText = `${kmPromVeh.toLocaleString('es-CO')} Km promedio / veh.`;
     if (elRend) elRend.innerText = rendimientoProm + ' Km/Gal';
     if (elRendSub) {
       elRendSub.innerText = kmSinTanqueo > 0
         ? `${kmSinTanqueo.toLocaleString('es-CO')} Km sin galones`
-        : (totalGal > 0 ? 'Con tanqueo' : (totalGasto > 0 ? 'Sin galones aún' : 'Sin recibos aún'));
+        : (totalGal > 0 ? 'Con tanqueo registrado' : (totalGasto > 0 ? 'Sin galones aún' : 'Sin recibos aún'));
     }
     if (elTotal) elTotal.innerText = String(vList.length);
+    if (elParqueDes) elParqueDes.innerText = `${cantMotos} Motos • ${cantCamionetas} Camionetas`;
+    if (btnAbiertasKpi && txtAbiertasKpi) {
+      txtAbiertasKpi.innerText = `${cantAbiertas} abierta${cantAbiertas === 1 ? '' : 's'}`;
+      btnAbiertasKpi.classList.toggle('hidden', cantAbiertas === 0);
+    }
+    if (badgeHdr) {
+      const dotCls = cantAbiertas > 0 ? 'bg-amber-500' : 'bg-emerald-500';
+      const txtAbi = cantAbiertas > 0 ? `${cantAbiertas} abiertas` : 'Al día';
+      badgeHdr.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${dotCls}"></span><span>${vList.length} vehículos &bull; ${txtAbi}</span>`;
+    }
+
+    const setCnt = (id, n) => { const el = document.getElementById(id); if (el) el.innerText = String(n); };
+    setCnt('cntFiltroFlota_TODOS', vList.length);
+    setCnt('cntFiltroFlota_MOTO', cantMotos);
+    setCnt('cntFiltroFlota_CAMIONETA', cantCamionetas);
+    setCnt('cntFiltroFlota_ABIERTAS', cantAbiertas);
+    setCnt('cntFiltroFlota_SIN_ASIGNAR', cantReserva);
+
+    const selZ = document.getElementById('filtroZonaVehiculo');
+    if (selZ) {
+      const actualZ = flotaState.filtroZona || '';
+      const esc = typeof escapeHtml === 'function' ? escapeHtml : (s => String(s || ''));
+    const escJs = typeof escapeJsAttr_ === 'function' ? escapeJsAttr_ : esc;
+      const zonasOrd = Array.from(zonasSet).sort((a, b) => a.localeCompare(b));
+      selZ.innerHTML = '<option value="">Todas las zonas</option>' +
+        zonasOrd.map(z => `<option value="${esc(z)}"${z === actualZ ? ' selected' : ''}>${esc(z)}</option>`).join('');
+    }
+  }
+
+  function normTextoFlota_(s) {
+    return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
   }
 
   function renderizarTarjetasVehiculos_() {
@@ -1012,15 +1203,19 @@ function renderizarShellCombustible_(container) {
     if (!grid) return;
 
     const esc = typeof escapeHtml === 'function' ? escapeHtml : (s => String(s || ''));
+    const escJs = typeof escapeJsAttr_ === 'function' ? escapeJsAttr_ : esc;
     const texto = (flotaState.filtroTexto || '').toLowerCase().trim();
     const tipoFiltro = flotaState.filtroTipo;
+    const zonaFiltro = flotaState.filtroZona || '';
 
     const filtrados = flotaState.vehiculos.filter(v => {
       if (tipoFiltro === 'MOTO' && v.tipo !== 'MOTO') return false;
       if (tipoFiltro === 'CAMIONETA' && v.tipo !== 'CAMIONETA') return false;
-      if (tipoFiltro === 'SIN_ASIGNAR' && v.tecnico_id !== 'SIN_ASIGNAR') return false;
+      if (tipoFiltro === 'ABIERTAS' && !esVehiculoJornadaAbierta_(v)) return false;
+      if (tipoFiltro === 'SIN_ASIGNAR' && String(v.tecnico_id || '').trim() !== '' && v.tecnico_id !== 'SIN_ASIGNAR') return false;
+      if (zonaFiltro && String(v.zona_base || '').trim() !== zonaFiltro) return false;
       if (texto) {
-        const cad = `${v.placa} ${v.nombre_identificador} ${v.tecnico_nombre} ${v.tecnico_secundario_nombre || ''} ${v.marca_modelo}`.toLowerCase();
+        const cad = `${v.placa} ${v.nombre_identificador} ${v.tecnico_nombre} ${v.tecnico_secundario_nombre || ''} ${v.marca_modelo} ${v.zona_base}`.toLowerCase();
         if (!cad.includes(texto)) return false;
       }
       return true;
@@ -1044,23 +1239,41 @@ function renderizarShellCombustible_(container) {
         : '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full font-data-mono text-[10px] font-semibold bg-sky-50 text-sky-800 border border-sky-200 whitespace-nowrap"><span class="material-symbols-outlined text-[12px] text-sky-700">two_wheeler</span><span>MOTO</span></span>';
 
       const esSinAsignar = !v.tecnico_id || v.tecnico_id === 'SIN_ASIGNAR';
-      let tecBadge = '<span class="text-slate-400 italic">Sin Asignar (En Reserva)</span>';
-      if (!esSinAsignar) {
-        tecBadge = (esCamioneta && v.tecnico_secundario_nombre)
-          ? `<strong class="text-slate-800">${esc(v.tecnico_nombre)}</strong> <span class="text-slate-400 font-normal">•</span> <strong class="text-slate-800">${esc(v.tecnico_secundario_nombre)}</strong>`
-          : `<strong class="text-slate-800">${esc(v.tecnico_nombre)}</strong>`;
+      const tituloId = String(v.nombre_identificador || v.placa || '').trim();
+      const modeloLimpio = (v.marca_modelo && !/^sin\s+marca/i.test(String(v.marca_modelo).trim())) ? String(v.marca_modelo).trim() : '';
+      const zonaTxt = String(v.zona_base || 'SANTANDER').trim();
+      const subLineaTxt = modeloLimpio ? `${modeloLimpio} • ${zonaTxt}` : zonaTxt;
+
+      // Evita duplicar el nombre del técnico cuando el título de la moto es el mismo técnico
+      const nombreEsIgualAlTecnico = !esSinAsignar && !esCamioneta && normTextoFlota_(tituloId) === normTextoFlota_(v.tecnico_nombre);
+      let htmlResponsable = '';
+      if (esSinAsignar) {
+        htmlResponsable = `
+          <div class="flex items-center gap-1.5 text-[10.5px] text-slate-400 italic font-mono">
+            <span class="material-symbols-outlined text-[13px] shrink-0">inventory_2</span>
+            <span>Sin asignar (En reserva / bodega)</span>
+          </div>`;
+      } else if (!nombreEsIgualAlTecnico) {
+        const tecBadge = (esCamioneta && v.tecnico_secundario_nombre)
+          ? `<strong class="text-slate-700">${esc(v.tecnico_nombre)}</strong> <span class="text-slate-400 font-normal">&bull;</span> <strong class="text-slate-700">${esc(v.tecnico_secundario_nombre)}</strong>`
+          : `<strong class="text-slate-700">${esc(v.tecnico_nombre)}</strong>`;
+        htmlResponsable = `
+          <div class="flex items-start gap-1.5 text-[10.5px] text-slate-600 font-mono">
+            <span class="material-symbols-outlined text-[13px] text-slate-500 shrink-0 mt-0.5">engineering</span>
+            <span class="inline-flex items-center gap-1 flex-wrap leading-tight text-[11px]" title="Responsable: ${esc(v.tecnico_nombre || '')}">${tecBadge}</span>
+          </div>`;
       }
 
       let glowClass = 'border-l-4 border-l-slate-300';
-      let estadoBadge = '<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10.5px] font-semibold border bg-slate-50 text-slate-600 border-slate-200 whitespace-nowrap"><span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>Sin Iniciar Hoy</span>';
+      let estadoBadge = '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border bg-slate-50 text-slate-600 border-slate-200 whitespace-nowrap"><span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>Sin Iniciar</span>';
 
       if (v.estado_jornada_hoy === 'EN_RUTA') {
-        glowClass = 'border-l-4 border-l-amber-500';
-        estadoBadge = `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10.5px] font-semibold border bg-amber-50 text-amber-800 border-amber-200 whitespace-nowrap"><span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>En Ruta (${Number(v.jornada_hoy_inicial || 0).toLocaleString('es-CO')} Km)</span>`;
-      } else if (v.estado_jornada_hoy === 'CERRADA') {
         glowClass = 'border-l-4 border-l-emerald-500';
+        estadoBadge = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border bg-emerald-50 text-emerald-800 border-emerald-200 whitespace-nowrap" title="Salida hoy: ${Number(v.jornada_hoy_inicial || 0).toLocaleString('es-CO')} Km"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>En Ruta</span>`;
+      } else if (v.estado_jornada_hoy === 'CERRADA') {
+        glowClass = 'border-l-4 border-l-blue-500';
         const recHoy = Number((v.jornada_hoy_final || 0) - (v.jornada_hoy_inicial || 0));
-        estadoBadge = `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10.5px] font-semibold border bg-emerald-50 text-emerald-800 border-emerald-200 whitespace-nowrap"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Cerrada (${recHoy.toLocaleString('es-CO')} Km)</span>`;
+        estadoBadge = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border bg-blue-50 text-blue-800 border-blue-200 whitespace-nowrap"><span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span>Cerrada (${recHoy.toLocaleString('es-CO')} Km)</span>`;
       } else if (v.jornada_abierta_previa) {
         glowClass = 'border-l-4 border-l-amber-500';
         estadoBadge = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border bg-amber-50 text-amber-800 border-amber-200 whitespace-nowrap" title="Jornada previa pendiente de cierre"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>Abierta ${esc(v.jornada_abierta_previa.fecha)}</span>`;
@@ -1071,79 +1284,72 @@ function renderizarShellCombustible_(container) {
       const rendTexto = v.rendimiento_km_galon > 0 ? `${v.rendimiento_km_galon} Km/Gal` : '—';
 
       return `
-      <div class="bg-white rounded-xl border border-slate-200/80 shadow-xs hover:border-blue-400 hover:shadow-md transition-all p-3.5 flex flex-col justify-between gap-2.5 h-full ${glowClass}">
+      <div class="bg-white rounded-xl border border-slate-200/80 shadow-xs hover:border-blue-400 hover:shadow-md transition-all p-3 flex flex-col justify-between gap-2.5 h-full ${glowClass}">
+        <!-- Cabecera limpia: Placa + Tipo + Estado de jornada -->
         <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
-          <div class="flex items-center gap-1.5">
-            <button type="button" class="font-data-mono text-[12px] font-bold text-primary hover:underline whitespace-nowrap bg-blue-50/80 hover:bg-blue-100 px-2 py-0.5 rounded border border-blue-200 transition-colors cursor-pointer" onclick="abrirModalHistorial_('${esc(v.vehiculo_id)}')">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <button type="button" class="font-data-mono text-[12px] font-bold text-primary hover:underline whitespace-nowrap bg-blue-50/80 hover:bg-blue-100 px-2 py-0.5 rounded border border-blue-200 transition-colors cursor-pointer" onclick="abrirModalHistorial_('${escJs(v.vehiculo_id)}')">
               #${esc(v.placa)}
             </button>
             ${tipoBadge}
           </div>
-          <span class="font-data-mono text-[9px] text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded uppercase whitespace-nowrap">${esc(v.zona_base || 'SANTANDER')}</span>
-        </div>
-
-        <div class="flex flex-col gap-1">
-          <div class="flex items-start justify-between gap-2">
-            <div class="min-w-0">
-              <h3 class="font-semibold text-[13px] text-slate-900 leading-snug break-words hover:text-blue-600 transition-colors line-clamp-1 cursor-pointer" onclick="abrirModalHistorial_('${esc(v.vehiculo_id)}')" title="${esc(v.nombre_identificador)}">
-                ${esc(v.nombre_identificador)}
-              </h3>
-              <p class="text-xs text-slate-500 leading-tight line-clamp-1" title="${esc(v.marca_modelo || 'Sin marca/modelo')}">
-                ${esc(v.marca_modelo || 'Sin marca/modelo')}
-              </p>
-            </div>
-            <button type="button" onclick="abrirModalEditarVehiculo_('${esc(v.vehiculo_id)}')" class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md bg-slate-50 hover:bg-blue-50 text-slate-600 hover:text-blue-700 border border-slate-200 hover:border-blue-300 font-data-mono text-[10px] font-medium transition-all cursor-pointer shadow-2xs active:scale-95 shrink-0 whitespace-nowrap" title="Editar vehículo o kilometraje inicial">
-              <span class="material-symbols-outlined text-[11px]">edit</span>
-              <span>Editar</span>
-            </button>
-          </div>
-
-          <div class="min-h-[20px] flex items-start gap-1.5 text-[10.5px] text-slate-600 font-mono mt-0.5">
-            <span class="material-symbols-outlined text-[14px] text-slate-500 shrink-0 mt-0.5">engineering</span>
-            <span class="inline-flex items-center gap-1 flex-wrap leading-tight text-[11px]" title="Responsable: ${esc(v.tecnico_nombre || 'Sin Asignar')}">
-              ${tecBadge}
-            </span>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-2 gap-1.5 py-1 text-center border-t border-slate-100">
-          <div class="bg-surface-container-lowest p-1.5 rounded-lg border border-slate-200/80 cursor-help" title="Odómetro actual en tablero: ${odometroFmt} Km (Kilometraje inicial base: ${Number(v.kilometraje_inicial || 0).toLocaleString('es-CO')} Km)">
-            <span class="text-[9px] font-data-mono uppercase tracking-wider text-outline block truncate">Odómetro Total</span>
-            <span class="font-data-mono text-[11.5px] font-bold text-on-surface [font-variant-numeric:tabular-nums] block truncate">${odometroFmt} Km</span>
-          </div>
-          <div class="bg-surface-container-lowest p-1.5 rounded-lg border border-slate-200/80 cursor-help" title="Kilómetros recorridos por este vehículo en el mes en curso: ${kmMesFmt} Km">
-            <span class="text-[9px] font-data-mono uppercase tracking-wider text-outline block truncate">Km Mes Actual</span>
-            <span class="font-data-mono text-[11.5px] font-bold text-blue-700 [font-variant-numeric:tabular-nums] block truncate">${kmMesFmt} Km</span>
-          </div>
-          <div class="bg-surface-container-lowest p-1.5 rounded-lg border border-slate-200/80">
-            <span class="text-[9px] font-data-mono uppercase tracking-wider text-outline block truncate">Gasto Mes</span>
-            <span class="font-data-mono text-[11.5px] font-bold text-amber-800 [font-variant-numeric:tabular-nums] block truncate">$ ${Number(v.gasto_mes || 0).toLocaleString('es-CO')}</span>
-          </div>
-          <div class="bg-surface-container-lowest p-1.5 rounded-lg border border-slate-200/80">
-            <span class="text-[9px] font-data-mono uppercase tracking-wider text-outline block truncate">Rendimiento</span>
-            <span class="font-data-mono text-[11.5px] font-bold text-emerald-700 [font-variant-numeric:tabular-nums] block truncate">${rendTexto}</span>
-          </div>
-        </div>
-
-        <div class="flex items-center justify-between text-xs pt-1.5 border-t border-slate-100">
-          <span class="text-[10.5px] text-slate-500 font-mono">Jornada de hoy:</span>
           ${estadoBadge}
         </div>
 
-        <div class="mt-auto pt-2 border-t border-slate-100 grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-          <button type="button" onclick="abrirModalKmInicial_('${esc(v.vehiculo_id)}')" title="Registrar Km Inicial de Salida" class="min-h-[36px] inline-flex items-center justify-center gap-1 px-1.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 active:scale-95 text-emerald-800 text-[11px] font-semibold transition-all cursor-pointer shadow-2xs whitespace-nowrap">
+        <!-- Identidad sin duplicación + Editar -->
+        <div class="flex flex-col gap-1">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <h3 class="font-semibold text-[13px] text-slate-900 leading-snug break-words hover:text-blue-600 transition-colors line-clamp-1 cursor-pointer" onclick="abrirModalHistorial_('${escJs(v.vehiculo_id)}')" title="${esc(tituloId)}">
+                ${esc(tituloId)}
+              </h3>
+              <p class="text-[11px] text-slate-500 font-data-mono leading-tight truncate" title="${esc(subLineaTxt)}">
+                ${esc(subLineaTxt)}
+              </p>
+            </div>
+            <button type="button" onclick="abrirModalEditarVehiculo_('${escJs(v.vehiculo_id)}')" class="inline-flex items-center gap-0.5 px-2 py-1 rounded-lg bg-slate-50 hover:bg-blue-50 text-slate-600 hover:text-blue-700 border border-slate-200 hover:border-blue-300 font-data-mono text-[10px] font-medium transition-all cursor-pointer active:scale-95 shrink-0 whitespace-nowrap" title="Editar vehículo o kilometraje inicial">
+              <span class="material-symbols-outlined text-[12px]">edit</span>
+              <span>Editar</span>
+            </button>
+          </div>
+          ${htmlResponsable}
+        </div>
+
+        <!-- Bloque métrico compacto unificado -->
+        <div class="grid grid-cols-2 gap-x-3 gap-y-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200/70 font-data-mono">
+          <div class="cursor-help min-w-0" title="Odómetro actual en tablero: ${odometroFmt} Km (Base: ${Number(v.kilometraje_inicial || 0).toLocaleString('es-CO')} Km)">
+            <span class="text-[9px] uppercase tracking-wider text-slate-400 block truncate">Odómetro</span>
+            <span class="text-xs font-bold text-slate-900 [font-variant-numeric:tabular-nums] block truncate">${odometroFmt} Km</span>
+          </div>
+          <div class="cursor-help min-w-0" title="Kilómetros recorridos este mes: ${kmMesFmt} Km">
+            <span class="text-[9px] uppercase tracking-wider text-slate-400 block truncate">Km Mes</span>
+            <span class="text-xs font-bold text-blue-700 [font-variant-numeric:tabular-nums] block truncate">${kmMesFmt} Km</span>
+          </div>
+          <div class="min-w-0">
+            <span class="text-[9px] uppercase tracking-wider text-slate-400 block truncate">Gasto Mes</span>
+            <span class="text-xs font-bold text-amber-800 [font-variant-numeric:tabular-nums] block truncate">$ ${Number(v.gasto_mes || 0).toLocaleString('es-CO')}</span>
+          </div>
+          <div class="min-w-0">
+            <span class="text-[9px] uppercase tracking-wider text-slate-400 block truncate">Rendimiento</span>
+            <span class="text-xs font-bold text-emerald-700 [font-variant-numeric:tabular-nums] block truncate">${rendTexto}</span>
+          </div>
+        </div>
+
+        <!-- Acciones -->
+        <div class="mt-auto pt-1 grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+          <button type="button" onclick="abrirModalKmInicial_('${escJs(v.vehiculo_id)}')" title="Registrar Km Inicial de Salida" class="min-h-[36px] inline-flex items-center justify-center gap-1 px-1.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 active:scale-95 text-emerald-800 text-[11px] font-semibold transition-all cursor-pointer shadow-2xs whitespace-nowrap">
             <span class="material-symbols-outlined text-[13px] text-emerald-700">wb_twilight</span>
             <span>Salida</span>
           </button>
-          <button type="button" onclick="abrirModalKmFinal_('${esc(v.vehiculo_id)}')" title="Cerrar Jornada con Km Final" class="min-h-[36px] inline-flex items-center justify-center gap-1 px-1.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 active:scale-95 text-blue-800 text-[11px] font-semibold transition-all cursor-pointer shadow-2xs whitespace-nowrap">
+          <button type="button" onclick="abrirModalKmFinal_('${escJs(v.vehiculo_id)}')" title="Cerrar Jornada con Km Final" class="min-h-[36px] inline-flex items-center justify-center gap-1 px-1.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 active:scale-95 text-blue-800 text-[11px] font-semibold transition-all cursor-pointer shadow-2xs whitespace-nowrap">
             <span class="material-symbols-outlined text-[13px] text-blue-700">flag</span>
             <span>Llegada</span>
           </button>
-          <button type="button" onclick="abrirModalTanqueo_('${esc(v.vehiculo_id)}')" title="Registrar Recibo de Combustible" class="min-h-[36px] inline-flex items-center justify-center gap-1 px-1.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 active:scale-95 text-[#9f3600] text-[11px] font-semibold transition-all cursor-pointer shadow-2xs whitespace-nowrap">
+          <button type="button" onclick="abrirModalTanqueo_('${escJs(v.vehiculo_id)}')" title="Registrar Recibo de Combustible" class="min-h-[36px] inline-flex items-center justify-center gap-1 px-1.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 active:scale-95 text-[#9f3600] text-[11px] font-semibold transition-all cursor-pointer shadow-2xs whitespace-nowrap">
             <span class="material-symbols-outlined text-[13px] text-[#ff5e14]">local_gas_station</span>
             <span>Tanqueo</span>
           </button>
-          <button type="button" onclick="abrirModalHistorial_('${esc(v.vehiculo_id)}')" title="Ver Historial de Recorridos y Gasolina" class="min-h-[36px] inline-flex items-center justify-center gap-1 px-1.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 active:scale-95 text-slate-700 text-[11px] font-semibold transition-all cursor-pointer shadow-2xs whitespace-nowrap">
+          <button type="button" onclick="abrirModalHistorial_('${escJs(v.vehiculo_id)}')" title="Ver Historial de Recorridos y Gasolina" class="min-h-[36px] inline-flex items-center justify-center gap-1 px-1.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 active:scale-95 text-slate-700 text-[11px] font-semibold transition-all cursor-pointer shadow-2xs whitespace-nowrap">
             <span class="material-symbols-outlined text-[13px] text-slate-600">history</span>
             <span>Detalle</span>
           </button>
@@ -1165,17 +1371,15 @@ function renderizarShellCombustible_(container) {
     : filtrarTarjetasVehiculos_;
   window.filtrarTarjetasVehiculosDebounced_ = filtrarTarjetasVehiculosDebounced_;
 
+  function cambiarFiltroZonaVehiculo_(zona) {
+    flotaState.filtroZona = String(zona || '');
+    renderizarTarjetasVehiculos_();
+  }
+  window.cambiarFiltroZonaVehiculo_ = cambiarFiltroZonaVehiculo_;
+
   function cambiarFiltroTipoVehiculo_(tipo) {
     flotaState.filtroTipo = tipo;
-    document.querySelectorAll('.filtro-tipo-btn').forEach(b => {
-      b.classList.remove('bg-slate-800', 'text-white');
-      b.classList.add('bg-slate-100', 'text-slate-700');
-    });
-    const activo = document.getElementById('btnFiltroTipo_' + tipo);
-    if (activo) {
-      activo.classList.remove('bg-slate-100', 'text-slate-700');
-      activo.classList.add('bg-slate-800', 'text-white');
-    }
+    aplicarFiltrosVisualesFlotaRestaurados_();
     renderizarTarjetasVehiculos_();
   }
   window.cambiarFiltroTipoVehiculo_ = cambiarFiltroTipoVehiculo_;
@@ -1214,9 +1418,34 @@ function renderizarShellCombustible_(container) {
     if (ayudaOdo) ayudaOdo.innerText = 'Define el odómetro de partida del vehículo antes de iniciar jornadas.';
 
     toggleCamposTipoVehiculo_();
+    validarPlacaVehiculoVivo_();
     document.getElementById('modalNuevoVehiculoFlota').classList.remove('hidden');
   }
   window.abrirModalNuevoVehiculo = abrirModalNuevoVehiculo;
+
+  function validarPlacaVehiculoVivo_() {
+    const inp = document.getElementById('inputVeh_placa');
+    const badge = document.getElementById('badgePlacaVehiculoVivo');
+    if (!inp || !badge) return;
+    const norm = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').trim();
+    const val = norm(inp.value);
+    const editId = String(document.getElementById('inputVeh_id')?.value || '').trim();
+    if (!val || val.length < 4) {
+      badge.classList.add('hidden');
+      badge.innerHTML = '';
+      return;
+    }
+    const dup = (flotaState.vehiculos || []).find(v => String(v.vehiculo_id) !== editId && norm(v.placa) === val);
+    if (dup) {
+      badge.className = 'mt-1 px-2 py-0.5 rounded-lg border text-[10px] font-semibold bg-rose-50 text-rose-700 border-rose-200';
+      badge.innerText = `Placa repetida: ya pertenece a ${dup.nombre_identificador || dup.placa}`;
+    } else {
+      badge.className = 'mt-1 px-2 py-0.5 rounded-lg border text-[10px] font-semibold bg-emerald-50 text-emerald-700 border-emerald-200';
+      badge.innerText = 'Placa disponible en flota';
+    }
+    badge.classList.remove('hidden');
+  }
+  window.validarPlacaVehiculoVivo_ = validarPlacaVehiculoVivo_;
 
   function abrirModalEditarVehiculo_(vehiculoId) {
     poblarSelectoresTecnicosFlota_();
@@ -1250,10 +1479,13 @@ function renderizarShellCombustible_(container) {
     if (lblBase) lblBase.innerText = 'Km Inicial Base';
     if (grpActual) grpActual.classList.remove('hidden');
     if (gridOdo) { gridOdo.classList.remove('grid-cols-1'); gridOdo.classList.add('grid-cols-2'); }
-    if (btnBaja) btnBaja.classList.remove('hidden');
+    const rolEdFlota = String(window.estado?.sesion?.usuario?.rol || '').trim().toUpperCase();
+    const puedeBajaFlota = ['ADMIN', 'JEFE_SOPORTE'].includes(rolEdFlota);
+    if (btnBaja) btnBaja.classList.toggle('hidden', !puedeBajaFlota);
     if (ayudaOdo) ayudaOdo.innerText = 'Puedes corregir el Km Inicial Base y ajustar el Odómetro Actual directamente.';
 
     toggleCamposTipoVehiculo_();
+    validarPlacaVehiculoVivo_();
     document.getElementById('modalNuevoVehiculoFlota').classList.remove('hidden');
   }
   window.abrirModalEditarVehiculo_ = abrirModalEditarVehiculo_;
@@ -1422,6 +1654,17 @@ function aplicarUISalidaFechaLocal_(v, fechaStr) {
   const alerta = document.getElementById('alertaSalidaRetro');
   const elAyuda = document.getElementById('ayudaKmAnterior');
   const odoPrev = v.odometro_previo_hoy !== undefined ? Number(v.odometro_previo_hoy || 0) : Number(v.kilometraje_actual || 0);
+  flotaState.odoPrevSalidaActual = odoPrev;
+
+  const btnUltimo = document.getElementById('btnUsarUltimoKmIni');
+  if (btnUltimo) {
+    if (odoPrev > 0) {
+      btnUltimo.innerText = `Usar último (${odoPrev.toLocaleString('es-CO')})`;
+      btnUltimo.classList.remove('hidden');
+    } else {
+      btnUltimo.classList.add('hidden');
+    }
+  }
 
   if (elAyuda) elAyuda.innerText = `Odómetro previo al ${fechaStr}: ${odoPrev.toLocaleString('es-CO')} Km`;
 
@@ -1448,6 +1691,7 @@ function aplicarUISalidaFechaLocal_(v, fechaStr) {
       }
     }
   }
+  validarKmInicialVivo_();
 }
 
 function abrirModalKmInicial_(vehiculoId) {
@@ -1498,6 +1742,16 @@ async function consultarFechaSalidaFlota_() {
     if (seq !== _flotaSalidaLookupSeq_) return;
 
     const odoPrev = Number(res?.odometro_previo || 0);
+    flotaState.odoPrevSalidaActual = odoPrev;
+    const btnUltimo = document.getElementById('btnUsarUltimoKmIni');
+    if (btnUltimo) {
+      if (odoPrev > 0) {
+        btnUltimo.innerText = `Usar último (${odoPrev.toLocaleString('es-CO')})`;
+        btnUltimo.classList.remove('hidden');
+      } else {
+        btnUltimo.classList.add('hidden');
+      }
+    }
     if (elAyuda) elAyuda.innerText = `Odómetro previo al ${res.fecha}: ${odoPrev.toLocaleString('es-CO')} Km`;
 
     if (res?.jornada_fecha) {
@@ -1524,11 +1778,48 @@ async function consultarFechaSalidaFlota_() {
         }
       }
     }
+    validarKmInicialVivo_();
   } catch (err) {
     console.warn('Error consultando fecha salida:', err);
   }
 }
 window.consultarFechaSalidaFlota_ = consultarFechaSalidaFlota_;
+
+function usarUltimoKmSalidaFlota_() {
+  const odoPrev = Number(flotaState.odoPrevSalidaActual || 0);
+  const inputKm = document.getElementById('inputKmIni_km');
+  if (!inputKm || odoPrev <= 0) return;
+  inputKm.value = odoPrev;
+  inputKm.dataset.userEdited = '1';
+  validarKmInicialVivo_();
+}
+window.usarUltimoKmSalidaFlota_ = usarUltimoKmSalidaFlota_;
+
+function validarKmInicialVivo_() {
+  const inputKm = document.getElementById('inputKmIni_km');
+  const badge = document.getElementById('badgeValidacionKmIniVivo');
+  if (!inputKm || !badge) return;
+  const km = Number(inputKm.value || 0);
+  const odoPrev = Number(flotaState.odoPrevSalidaActual || 0);
+  if (km <= 0 || odoPrev <= 0) {
+    badge.classList.add('hidden');
+    badge.innerHTML = '';
+    return;
+  }
+  const diff = km - odoPrev;
+  if (diff < 0) {
+    badge.className = 'mt-1.5 px-2.5 py-1 text-[11px] font-semibold rounded-lg border bg-rose-50 text-rose-700 border-rose-200 flex items-center justify-between gap-2';
+    badge.innerHTML = `<span>Menor al último cierre (${odoPrev.toLocaleString('es-CO')} Km)</span><button type="button" onclick="usarUltimoKmSalidaFlota_()" class="px-2 py-0.5 rounded bg-white border border-rose-200 text-rose-700 text-[10px] font-bold cursor-pointer shrink-0">Corregir</button>`;
+  } else if (diff > 800) {
+    badge.className = 'mt-1.5 px-2.5 py-1 text-[11px] font-semibold rounded-lg border bg-amber-50 text-amber-800 border-amber-200 flex items-center justify-between gap-2';
+    badge.innerHTML = `<span>Salto inusual (+${diff.toLocaleString('es-CO')} Km vs. cierre previo). Verifica dígitos.</span>`;
+  } else {
+    badge.className = 'mt-1.5 px-2.5 py-1 text-[11px] font-semibold rounded-lg border bg-emerald-50 text-emerald-700 border-emerald-200 flex items-center justify-between gap-2';
+    badge.innerHTML = `<span>Coherente con último cierre (+${diff.toLocaleString('es-CO')} Km)</span>`;
+  }
+  badge.classList.remove('hidden');
+}
+window.validarKmInicialVivo_ = validarKmInicialVivo_;
 
 function aplicarUILlegadaFechaLocal_(v, fechaStr) {
   const inputKm = document.getElementById('inputKmFin_km');
@@ -1677,12 +1968,20 @@ function calcularRecorridoEnVivo_() {
 
   if (kmFin > 0 && kmIni > 0 && kmFin >= kmIni) {
     const diff = kmFin - kmIni;
-    badge.className = 'mt-1 px-2.5 py-1 text-xs font-bold rounded-lg bg-blue-50 text-blue-700';
-    badge.innerHTML = `<span class="material-symbols-outlined text-[13px] align-middle mr-1 text-blue-700">route</span>Recorrido calculado: ${diff.toLocaleString('es-CO')} Km (Base: ${kmIni.toLocaleString('es-CO')} Km)`;
+    if (diff > 450) {
+      badge.className = 'mt-1 px-2.5 py-1 text-xs font-bold rounded-lg bg-amber-50 text-amber-800 border border-amber-200';
+      badge.innerHTML = `<span class="material-symbols-outlined text-[13px] align-middle mr-1 text-amber-700">warning</span>Recorrido atípico (+${diff.toLocaleString('es-CO')} Km hoy). Revisa si hay un dígito extra.`;
+    } else if (diff === 0) {
+      badge.className = 'mt-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-slate-50 text-slate-600 border border-slate-200';
+      badge.innerHTML = `<span class="material-symbols-outlined text-[13px] align-middle mr-1 text-slate-500">route</span>Jornada en 0 Km (sin recorrido adicional desde ${kmIni.toLocaleString('es-CO')} Km)`;
+    } else {
+      badge.className = 'mt-1 px-2.5 py-1 text-xs font-bold rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200';
+      badge.innerHTML = `<span class="material-symbols-outlined text-[13px] align-middle mr-1 text-emerald-700">route</span>Recorrido calculado: ${diff.toLocaleString('es-CO')} Km (Base: ${kmIni.toLocaleString('es-CO')} Km)`;
+    }
     badge.classList.remove('hidden');
   } else if (kmFin > 0 && kmIni > 0 && kmFin < kmIni) {
-    badge.className = 'mt-1 px-2.5 py-1 text-xs font-bold rounded-lg bg-rose-50 text-rose-700 border border-rose-200';
-    badge.innerText = `El Km Final (${kmFin.toLocaleString('es-CO')}) no puede ser menor a ${kmIni.toLocaleString('es-CO')} Km.`;
+    badge.className = 'mt-1 px-2.5 py-1 text-xs font-bold rounded-lg bg-rose-50 text-rose-700 border border-rose-200 flex items-center justify-between gap-2';
+    badge.innerHTML = `<span>Menor a la salida (${kmIni.toLocaleString('es-CO')} Km)</span><button type="button" onclick="document.getElementById('inputKmFin_km').value=${kmIni};document.getElementById('inputKmFin_km').dataset.userEdited='1';calcularRecorridoEnVivo_()" class="px-2 py-0.5 rounded bg-white border border-rose-200 text-rose-700 text-[10px] font-bold cursor-pointer shrink-0">Igualar base</button>`;
     badge.classList.remove('hidden');
   } else {
     badge.classList.add('hidden');
@@ -1698,10 +1997,20 @@ function actualizarBadgePrecioGalon_(valRaw, galRaw, badgeEl) {
   if (!badgeEl) return;
   const val = Number(valRaw || 0);
   const gal = Number(galRaw || 0);
+  const tipoVeh = String(flotaState.vehiculoActivo?.tipo || '').toUpperCase();
   const baseCls = 'px-2.5 py-1.5 rounded-lg border text-[11px] font-mono text-right ';
   if (gal > 0 && val > 0) {
-    badgeEl.className = baseCls + 'bg-emerald-50 border-emerald-200 text-emerald-700 font-bold';
-    badgeEl.innerText = `Precio calculado: $${Math.round(val / gal).toLocaleString('es-CO')} / Galón`;
+    const ppg = Math.round(val / gal);
+    if (ppg < 8000 || ppg > 28000) {
+      badgeEl.className = baseCls + 'bg-amber-50 border-amber-200 text-amber-800 font-bold';
+      badgeEl.innerText = `Precio atípico ($${ppg.toLocaleString('es-CO')}/Gal) — verifica valor o galones.`;
+    } else if ((tipoVeh === 'MOTO' && gal > 5.5) || (tipoVeh === 'CAMIONETA' && gal > 25)) {
+      badgeEl.className = baseCls + 'bg-amber-50 border-amber-200 text-amber-800 font-bold';
+      badgeEl.innerText = `Volumen alto para ${tipoVeh} (${gal} Gal) • $${ppg.toLocaleString('es-CO')}/Gal`;
+    } else {
+      badgeEl.className = baseCls + 'bg-emerald-50 border-emerald-200 text-emerald-700 font-bold';
+      badgeEl.innerText = `$${ppg.toLocaleString('es-CO')} / Galón • Rango normal`;
+    }
   } else if (val > 0) {
     badgeEl.className = baseCls + 'bg-amber-50 border-amber-200 text-amber-800';
     badgeEl.innerText = `Se guardará solo el gasto total ($${Math.round(val).toLocaleString('es-CO')}) sin galones.`;
@@ -1838,10 +2147,191 @@ window.enviarTanqueadaFlota_ = enviarTanqueadaFlota_;
 // 3. HISTORIAL (DETALLE) + EDICIÓN Y ELIMINACIÓN AUDITADA
 // ============================================================
 
-function renderizarHistorialVehiculoDOM_(vehiculoId, res) {
+window.flotaHistorialUI = window.flotaHistorialUI || {
+  vehiculoId: '',
+  tab: 'jornadas',
+  periodo: '',
+  pagina: 1,
+  pageSize: 15,
+  rangoReporte: null
+};
+
+function formatearMesHistorialFlota_(ym) {
+  const m = String(ym || '').match(/^(\d{4})-(\d{2})$/);
+  if (!m) return ym || '';
+  const meses = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+  const idx = Math.max(0, Math.min(11, Number(m[2]) - 1));
+  return `${meses[idx]} ${m[1]}`;
+}
+
+function renderizarVistaHistorialFlota_() {
   const esc = typeof escapeHtml === 'function' ? escapeHtml : (s => String(s || ''));
+  const escJs = typeof escapeJsAttr_ === 'function' ? escapeJsAttr_ : (s => String(s || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
+  const ui = window.flotaHistorialUI;
+  const hist = (window.flotaState && window.flotaState.historialActual) || { jornadas: [], tanqueadas: [] };
+  const todasJornadas = Array.isArray(hist.jornadas) ? hist.jornadas : [];
+  const todasTanqueadas = Array.isArray(hist.tanqueadas) ? hist.tanqueadas : [];
+
+  const cumplePeriodo_ = (fechaRaw) => {
+    const f = String(fechaRaw || '').substring(0, 10);
+    if (!ui.periodo || ui.periodo === 'TODOS') return true;
+    if (ui.periodo === 'RANGO' && ui.rangoReporte) {
+      const d = ui.rangoReporte.desde || '';
+      const h = ui.rangoReporte.hasta || '';
+      if (d && f < d) return false;
+      if (h && f > h) return false;
+      return true;
+    }
+    return f.substring(0, 7) === ui.periodo;
+  };
+
+  const jornadasFilt = todasJornadas.filter(j => cumplePeriodo_(j.fecha));
+  const tanqFilt = todasTanqueadas.filter(t => cumplePeriodo_(t.fecha));
+
+  const elHistLbl = document.getElementById('histStatKmLabel');
+  const elHistKm = document.getElementById('histStatKmTotal');
+  const elHistGasto = document.getElementById('histStatGastoTotal');
+  const elHistRend = document.getElementById('histStatRendimiento');
+  let histKm = 0, histKmConGal = 0, histGasto = 0, histGal = 0;
+  jornadasFilt.forEach(j => { histKm += Number(j.km_recorridos || 0); });
+  tanqFilt.forEach(t => {
+    histGasto += Number(t.valor_total || 0);
+    histGal += Number(t.galones || 0);
+  });
+  if (histGal > 0 && histKm > 0) histKmConGal = (histKm / histGal).toFixed(1);
+  if (elHistLbl) elHistLbl.innerText = ui.periodo === 'TODOS' ? 'Km Histórico' : 'Km Periodo';
+  if (elHistKm) elHistKm.innerText = `${histKm.toLocaleString('es-CO')} Km`;
+  if (elHistGasto) elHistGasto.innerText = `$ ${histGasto.toLocaleString('es-CO')}`;
+  if (elHistRend) elHistRend.innerText = histKmConGal ? `${histKmConGal} Km/Gal` : '—';
+
+  const tab = ui.tab === 'tanqueadas' ? 'tanqueadas' : 'jornadas';
+  const btnJ = document.getElementById('btnHistTab_jornadas');
+  const btnT = document.getElementById('btnHistTab_tanqueadas');
+  const cntJ = document.getElementById('cntHistTab_jornadas');
+  const cntT = document.getElementById('cntHistTab_tanqueadas');
+  const panelJ = document.getElementById('panelHistJornadas');
+  const panelT = document.getElementById('panelHistTanqueadas');
+  if (cntJ) cntJ.innerText = String(jornadasFilt.length);
+  if (cntT) cntT.innerText = String(tanqFilt.length);
+
+  const clsAct = 'flex-1 sm:flex-initial justify-center px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-white text-slate-900 shadow-2xs cursor-pointer flex items-center gap-1.5';
+  const clsInact = 'flex-1 sm:flex-initial justify-center px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all cursor-pointer flex items-center gap-1.5';
+  if (btnJ) btnJ.className = tab === 'jornadas' ? clsAct : clsInact;
+  if (btnT) btnT.className = tab === 'tanqueadas' ? clsAct : clsInact;
+  if (panelJ) panelJ.classList.toggle('hidden', tab !== 'jornadas');
+  if (panelT) panelT.classList.toggle('hidden', tab !== 'tanqueadas');
+
+  const listaActiva = tab === 'tanqueadas' ? tanqFilt : jornadasFilt;
+  const pageSize = ui.pageSize || 15;
+  const totalRegs = listaActiva.length;
+  const totalPags = Math.max(1, Math.ceil(totalRegs / pageSize));
+  ui.pagina = Math.max(1, Math.min(totalPags, ui.pagina || 1));
+  const ini = (ui.pagina - 1) * pageSize;
+  const fin = Math.min(totalRegs, ini + pageSize);
+  const paginaItems = listaActiva.slice(ini, fin);
+
   const tbodyJornadas = document.getElementById('tablaHistorialJornadasBody');
   const tbodyTanq = document.getElementById('tablaHistorialTanqueadasBody');
+
+  const rolDelFlota = String(window.estado?.sesion?.usuario?.rol || '').trim().toUpperCase();
+  const puedeEliminarFlota = ['ADMIN', 'JEFE_SOPORTE'].includes(rolDelFlota);
+
+  if (tab === 'jornadas' && tbodyJornadas) {
+    tbodyJornadas.innerHTML = !paginaItems.length
+      ? '<tr><td colspan="6" class="p-3 text-center text-slate-400 font-data-mono">No hay jornadas registradas en este periodo.</td></tr>'
+      : paginaItems.map(j => {
+          const rid = escJs(j.registro_id);
+          const obsHtml = j.observaciones ? `<div class="text-[10px] text-slate-400 truncate max-w-[140px]" title="${esc(j.observaciones)}">${esc(j.observaciones)}</div>` : '';
+          return `
+            <tr class="hover:bg-slate-50 transition-colors">
+              <td class="p-2 font-data-mono text-slate-700 whitespace-nowrap">${esc(String(j.fecha).substring(0, 10))}</td>
+              <td class="p-2 text-slate-800 font-medium"><div class="truncate max-w-[130px]">${esc(j.tecnico_nombre)}</div>${obsHtml}</td>
+              <td class="p-2 font-data-mono text-slate-600">${Number(j.km_inicial || 0).toLocaleString('es-CO')}</td>
+              <td class="p-2 font-data-mono text-slate-600">${Number(j.km_final || 0) > 0 ? Number(j.km_final).toLocaleString('es-CO') : '<span class="text-amber-600 italic">En ruta...</span>'}</td>
+              <td class="p-2 font-data-mono font-bold text-blue-700">${Number(j.km_recorridos || 0) > 0 ? Number(j.km_recorridos).toLocaleString('es-CO') + ' Km' : '—'}</td>
+              <td class="p-2 text-right whitespace-nowrap">
+                <button type="button" onclick="abrirEditarJornadaFlota_('${rid}')" class="p-1 text-slate-500 hover:text-blue-700 hover:bg-blue-50 rounded cursor-pointer" title="Editar jornada"><span class="material-symbols-outlined text-[15px]">edit</span></button>
+                ${puedeEliminarFlota ? `<button type="button" onclick="confirmarEliminarJornadaFlota_('${rid}')" class="p-1 text-slate-500 hover:text-rose-700 hover:bg-rose-50 rounded cursor-pointer" title="Eliminar jornada"><span class="material-symbols-outlined text-[15px]">delete</span></button>` : ''}
+              </td>
+            </tr>
+          `;
+        }).join('');
+  }
+
+  if (tab === 'tanqueadas' && tbodyTanq) {
+    tbodyTanq.innerHTML = !paginaItems.length
+      ? '<tr><td colspan="5" class="p-3 text-center text-slate-400 font-data-mono">No hay recibos de combustible en este periodo.</td></tr>'
+      : paginaItems.map(t => {
+          const tid = escJs(t.tanqueada_id);
+          const galNum = Number(t.galones || 0);
+          const tieneGal = isFinite(galNum) && galNum > 0;
+          const galHtml = tieneGal
+            ? `<span class="font-bold text-amber-700">${esc(galNum)} gal</span>`
+            : '<span class="text-slate-400 italic">Sin gal.</span>';
+          const precioGalHtml = (tieneGal && Number(t.valor_galon || 0) > 0)
+            ? `$ ${Math.round(Number(t.valor_galon)).toLocaleString('es-CO')}`
+            : '—';
+          return `
+            <tr class="hover:bg-slate-50 transition-colors">
+              <td class="p-2 font-data-mono text-slate-700 whitespace-nowrap">${esc(String(t.fecha).substring(0, 10))}</td>
+              <td class="p-2 font-data-mono font-bold text-slate-800 whitespace-nowrap">$ ${Number(t.valor_total || 0).toLocaleString('es-CO')}</td>
+              <td class="p-2 font-data-mono whitespace-nowrap">${galHtml}</td>
+              <td class="p-2 font-data-mono text-slate-500 whitespace-nowrap">${precioGalHtml}</td>
+              <td class="p-2 text-right whitespace-nowrap">
+                <button type="button" onclick="abrirEditarTanqueadaFlota_('${tid}')" class="p-1 text-slate-500 hover:text-blue-700 hover:bg-blue-50 rounded cursor-pointer" title="Editar recibo"><span class="material-symbols-outlined text-[15px]">edit</span></button>
+                ${puedeEliminarFlota ? `<button type="button" onclick="confirmarEliminarTanqueadaFlota_('${tid}')" class="p-1 text-slate-500 hover:text-rose-700 hover:bg-rose-50 rounded cursor-pointer" title="Eliminar recibo"><span class="material-symbols-outlined text-[15px]">delete</span></button>` : ''}
+              </td>
+            </tr>
+          `;
+        }).join('');
+  }
+
+  const barPag = document.getElementById('barPaginacionHistorialFlota');
+  const lblPag = document.getElementById('lblPaginacionHistorialFlota');
+  const btnPrev = document.getElementById('btnHistPagPrev');
+  const btnNext = document.getElementById('btnHistPagNext');
+  if (barPag) {
+    if (totalRegs > pageSize) {
+      barPag.classList.remove('hidden');
+      if (lblPag) lblPag.innerText = `Mostrando ${ini + 1}-${fin} de ${totalRegs} (Pág. ${ui.pagina}/${totalPags})`;
+      if (btnPrev) {
+        btnPrev.disabled = ui.pagina <= 1;
+        btnPrev.style.opacity = ui.pagina <= 1 ? '0.45' : '1';
+      }
+      if (btnNext) {
+        btnNext.disabled = ui.pagina >= totalPags;
+        btnNext.style.opacity = ui.pagina >= totalPags ? '0.45' : '1';
+      }
+    } else {
+      barPag.classList.add('hidden');
+    }
+  }
+}
+
+function cambiarTabHistorialFlota_(tab) {
+  window.flotaHistorialUI.tab = tab === 'tanqueadas' ? 'tanqueadas' : 'jornadas';
+  window.flotaHistorialUI.pagina = 1;
+  renderizarVistaHistorialFlota_();
+}
+window.cambiarTabHistorialFlota_ = cambiarTabHistorialFlota_;
+
+function cambiarPeriodoHistorialFlota_(periodo) {
+  window.flotaHistorialUI.periodo = String(periodo || 'TODOS');
+  window.flotaHistorialUI.pagina = 1;
+  renderizarVistaHistorialFlota_();
+}
+window.cambiarPeriodoHistorialFlota_ = cambiarPeriodoHistorialFlota_;
+
+function cambiarPaginaHistorialFlota_(delta) {
+  window.flotaHistorialUI.pagina = Math.max(1, (window.flotaHistorialUI.pagina || 1) + Number(delta || 0));
+  renderizarVistaHistorialFlota_();
+  const panel = document.getElementById(window.flotaHistorialUI.tab === 'tanqueadas' ? 'panelHistTanqueadas' : 'panelHistJornadas');
+  if (panel) panel.scrollTop = 0;
+}
+window.cambiarPaginaHistorialFlota_ = cambiarPaginaHistorialFlota_;
+
+function renderizarHistorialVehiculoDOM_(vehiculoId, res) {
+  const esc = typeof escapeHtml === 'function' ? escapeHtml : (s => String(s || ''));
   const jornadas = res?.jornadas || [];
   const tanqueadas = res?.tanqueadas || [];
   flotaState.historialActual = { vehiculoId, jornadas, tanqueadas };
@@ -1859,61 +2349,57 @@ function renderizarHistorialVehiculoDOM_(vehiculoId, res) {
     }
   }
 
-  if (tbodyJornadas) {
-    tbodyJornadas.innerHTML = !jornadas.length
-      ? '<tr><td colspan="6" class="p-3 text-center text-slate-400 font-data-mono">No hay jornadas registradas para este vehículo.</td></tr>'
-      : jornadas.map(j => {
-          const rid = esc(j.registro_id);
-          const obsHtml = j.observaciones ? `<div class="text-[10px] text-slate-400 truncate max-w-[140px]" title="${esc(j.observaciones)}">${esc(j.observaciones)}</div>` : '';
-          return `
-            <tr class="hover:bg-slate-50 transition-colors">
-              <td class="p-2 font-data-mono text-slate-700 whitespace-nowrap">${esc(String(j.fecha).substring(0, 10))}</td>
-              <td class="p-2 text-slate-800 font-medium"><div class="truncate max-w-[130px]">${esc(j.tecnico_nombre)}</div>${obsHtml}</td>
-              <td class="p-2 font-data-mono text-slate-600">${Number(j.km_inicial || 0).toLocaleString('es-CO')}</td>
-              <td class="p-2 font-data-mono text-slate-600">${Number(j.km_final || 0) > 0 ? Number(j.km_final).toLocaleString('es-CO') : '<span class="text-amber-600 italic">En ruta...</span>'}</td>
-              <td class="p-2 font-data-mono font-bold text-blue-700">${Number(j.km_recorridos || 0) > 0 ? Number(j.km_recorridos).toLocaleString('es-CO') + ' Km' : '—'}</td>
-              <td class="p-2 text-right whitespace-nowrap">
-                <button type="button" onclick="abrirEditarJornadaFlota_('${rid}')" class="p-1 text-slate-500 hover:text-blue-700 hover:bg-blue-50 rounded cursor-pointer" title="Editar jornada"><span class="material-symbols-outlined text-[15px]">edit</span></button>
-                <button type="button" onclick="confirmarEliminarJornadaFlota_('${rid}')" class="p-1 text-slate-500 hover:text-rose-700 hover:bg-rose-50 rounded cursor-pointer" title="Eliminar jornada"><span class="material-symbols-outlined text-[15px]">delete</span></button>
-              </td>
-            </tr>
-          `;
-        }).join('');
+  // Poblar selector de meses/periodo con 0ms en memoria
+  const mesesSet = new Set();
+  jornadas.forEach(j => { const ym = String(j.fecha || '').substring(0, 7); if (/^\d{4}-\d{2}$/.test(ym)) mesesSet.add(ym); });
+  tanqueadas.forEach(t => { const ym = String(t.fecha || '').substring(0, 7); if (/^\d{4}-\d{2}$/.test(ym)) mesesSet.add(ym); });
+  const mesesOrd = Array.from(mesesSet).sort().reverse();
+
+  const ui = window.flotaHistorialUI;
+  const selPer = document.getElementById('filtroPeriodoHistorialFlota');
+  const opcionesVal = [];
+  if (selPer) {
+    let optsHtml = '';
+    if (ui.rangoReporte && (ui.rangoReporte.desde || ui.rangoReporte.hasta)) {
+      const lblRango = `Periodo (${ui.rangoReporte.desde || '...'} → ${ui.rangoReporte.hasta || '...'})`;
+      optsHtml += `<option value="RANGO">${esc(lblRango)}</option>`;
+      opcionesVal.push('RANGO');
+    }
+    mesesOrd.forEach(ym => {
+      optsHtml += `<option value="${esc(ym)}">${esc(formatearMesHistorialFlota_(ym))}</option>`;
+      opcionesVal.push(ym);
+    });
+    optsHtml += `<option value="TODOS">Todo el histórico (${jornadas.length + tanqueadas.length})</option>`;
+    opcionesVal.push('TODOS');
+    selPer.innerHTML = optsHtml;
+
+    if (!ui.periodo || !opcionesVal.includes(ui.periodo)) {
+      ui.periodo = opcionesVal.includes('RANGO') ? 'RANGO' : (mesesOrd[0] || 'TODOS');
+    }
+    selPer.value = ui.periodo;
   }
 
-  if (tbodyTanq) {
-    tbodyTanq.innerHTML = !tanqueadas.length
-      ? '<tr><td colspan="5" class="p-3 text-center text-slate-400 font-data-mono">No hay recibos de combustible registrados.</td></tr>'
-      : tanqueadas.map(t => {
-          const tid = esc(t.tanqueada_id);
-          const galNum = Number(t.galones || 0);
-          const tieneGal = isFinite(galNum) && galNum > 0;
-          const galHtml = tieneGal
-            ? `<span class="font-bold text-amber-700">${esc(galNum)} gal</span>`
-            : '<span class="text-slate-400 italic">Sin gal.</span>';
-          const precioGalHtml = (tieneGal && Number(t.valor_galon || 0) > 0)
-            ? `$ ${Math.round(Number(t.valor_galon)).toLocaleString('es-CO')}`
-            : '—';
-          return `
-            <tr class="hover:bg-slate-50 transition-colors">
-              <td class="p-2 font-data-mono text-slate-700 whitespace-nowrap">${esc(String(t.fecha).substring(0, 10))}</td>
-              <td class="p-2 font-data-mono font-bold text-slate-800 whitespace-nowrap">$ ${Number(t.valor_total || 0).toLocaleString('es-CO')}</td>
-              <td class="p-2 font-data-mono whitespace-nowrap">${galHtml}</td>
-              <td class="p-2 font-data-mono text-slate-500 whitespace-nowrap">${precioGalHtml}</td>
-              <td class="p-2 text-right whitespace-nowrap">
-                <button type="button" onclick="abrirEditarTanqueadaFlota_('${tid}')" class="p-1 text-slate-500 hover:text-blue-700 hover:bg-blue-50 rounded cursor-pointer" title="Editar recibo"><span class="material-symbols-outlined text-[15px]">edit</span></button>
-                <button type="button" onclick="confirmarEliminarTanqueadaFlota_('${tid}')" class="p-1 text-slate-500 hover:text-rose-700 hover:bg-rose-50 rounded cursor-pointer" title="Eliminar recibo"><span class="material-symbols-outlined text-[15px]">delete</span></button>
-              </td>
-            </tr>
-          `;
-        }).join('');
-  }
+  renderizarVistaHistorialFlota_();
 }
 
-async function abrirModalHistorial_(vehiculoId) {
-  const v = flotaState.vehiculos.find(item => String(item.vehiculo_id) === String(vehiculoId));
+async function abrirModalHistorial_(vehiculoId, vehFallback = null, rangoReporte = null) {
+  let v = (flotaState.vehiculos || []).find(item => String(item.vehiculo_id) === String(vehiculoId));
+  if (!v && vehFallback && vehFallback.placa) {
+    const pBusq = String(vehFallback.placa).trim().toUpperCase();
+    v = (flotaState.vehiculos || []).find(item => String(item.placa || '').trim().toUpperCase() === pBusq);
+  }
+  if (!v && vehFallback && typeof vehFallback === 'object') {
+    v = vehFallback;
+  }
   if (!v) return;
   flotaState.vehiculoActivo = v;
+
+  const ui = window.flotaHistorialUI;
+  ui.vehiculoId = String(v.vehiculo_id || '');
+  ui.tab = 'jornadas';
+  ui.pagina = 1;
+  ui.rangoReporte = rangoReporte;
+  ui.periodo = rangoReporte ? 'RANGO' : '';
 
   document.getElementById('tituloHistorialVehiculo').innerText = `Historial: ${v.placa} • ${v.nombre_identificador}`;
   const tecHistTxt = (v.tipo === 'CAMIONETA' && v.tecnico_secundario_nombre)
@@ -1926,27 +2412,75 @@ async function abrirModalHistorial_(vehiculoId) {
   if (cacheHit) {
     renderizarHistorialVehiculoDOM_(v.vehiculo_id, cacheHit);
     document.getElementById('modalHistorialVehiculoFlota').classList.remove('hidden');
+    cargarHistorialVehiculoFlota_(v.vehiculo_id, true);
     return;
   }
 
   const tbodyJornadas = document.getElementById('tablaHistorialJornadasBody');
   const tbodyTanq = document.getElementById('tablaHistorialTanqueadasBody');
+  const barPag = document.getElementById('barPaginacionHistorialFlota');
+  const panelJ = document.getElementById('panelHistJornadas');
+  const panelT = document.getElementById('panelHistTanqueadas');
+  if (barPag) barPag.classList.add('hidden');
+  if (panelJ) panelJ.classList.remove('hidden');
+  if (panelT) panelT.classList.add('hidden');
   tbodyJornadas.innerHTML = '<tr><td colspan="6" class="p-3 text-center text-slate-400">Consultando bitácora...</td></tr>';
   tbodyTanq.innerHTML = '<tr><td colspan="5" class="p-3 text-center text-slate-400">Consultando recibos...</td></tr>';
 
   document.getElementById('modalHistorialVehiculoFlota').classList.remove('hidden');
-  await cargarHistorialVehiculoFlota_(v.vehiculo_id);
+  await cargarHistorialVehiculoFlota_(v.vehiculo_id, false);
 }
 window.abrirModalHistorial_ = abrirModalHistorial_;
 
-async function cargarHistorialVehiculoFlota_(vehiculoId) {
+function abrirDetalleVehiculoDesdeReporte_(vehiculoId, placa) {
+  const idNorm = String(vehiculoId || '').trim();
+  const placaNorm = String(placa || '').trim().toUpperCase();
+  const vehs = (window.flotaState && Array.isArray(window.flotaState.vehiculos)) ? window.flotaState.vehiculos : [];
+  let v = (idNorm && vehs.find(item => String(item.vehiculo_id || '').trim() === idNorm))
+    || (placaNorm && vehs.find(item => String(item.placa || '').trim().toUpperCase() === placaNorm))
+    || null;
+
+  if (!v) {
+    const repGlob = window.flotaState && window.flotaState.ultimoReporteGlobal;
+    const ranking = (repGlob && Array.isArray(repGlob.ranking_vehiculos))
+      ? repGlob.ranking_vehiculos
+      : ((repGlob && Array.isArray(repGlob.ranking)) ? repGlob.ranking : []);
+    const rMatch = (idNorm && ranking.find(r => String(r.vehiculo_id || '').trim() === idNorm))
+      || (placaNorm && ranking.find(r => String(r.placa || '').trim().toUpperCase() === placaNorm))
+      || null;
+    if (rMatch) {
+      v = {
+        vehiculo_id: String(rMatch.vehiculo_id || idNorm || placaNorm),
+        placa: String(rMatch.placa || placaNorm || 'N/A'),
+        nombre_identificador: String(rMatch.nombre || 'Vehículo'),
+        tipo: String(rMatch.tipo || 'MOTO'),
+        tecnico_nombre: String(rMatch.nombre || ''),
+        kilometraje_inicial: 0,
+        kilometraje_actual: 0
+      };
+    }
+  }
+  if (!v) return;
+  const desde = document.getElementById('inputRepFlota_desde')?.value || '';
+  const hasta = document.getElementById('inputRepFlota_hasta')?.value || '';
+  const rangoReporte = (desde || hasta) ? { desde, hasta } : null;
+  abrirModalHistorial_(v.vehiculo_id, v, rangoReporte);
+}
+window.abrirDetalleVehiculoDesdeReporte_ = abrirDetalleVehiculoDesdeReporte_;
+
+let _histReqSeqFlota_ = 0;
+async function cargarHistorialVehiculoFlota_(vehiculoId, silentSwr) {
+  const reqSeq = ++_histReqSeqFlota_;
   const tbodyJornadas = document.getElementById('tablaHistorialJornadasBody');
   const tbodyTanq = document.getElementById('tablaHistorialTanqueadasBody');
   try {
     const res = await window.api('obtenerHistorialVehiculoFlota', vehiculoId);
+    if (reqSeq !== _histReqSeqFlota_) return;
     renderizarHistorialVehiculoDOM_(vehiculoId, res);
   } catch (e) {
+    if (reqSeq !== _histReqSeqFlota_) return;
     console.error(e);
+    if (silentSwr) return;
     if (tbodyJornadas) {
       tbodyJornadas.innerHTML = '<tr><td colspan="6" class="p-3 text-center text-red-500 font-data-mono">Error cargando historial</td></tr>';
     }
@@ -1982,9 +2516,36 @@ function abrirEditarJornadaFlota_(registroId) {
   document.getElementById('inputEditJor_kmIni').value = Number(j.km_inicial || 0);
   document.getElementById('inputEditJor_kmFin').value = Number(j.km_final || 0);
   document.getElementById('inputEditJor_obs').value = j.observaciones || '';
+  calcularEdicionJornadaVivo_();
   document.getElementById('modalEditarJornadaFlota').classList.remove('hidden');
 }
 window.abrirEditarJornadaFlota_ = abrirEditarJornadaFlota_;
+
+function calcularEdicionJornadaVivo_() {
+  const kmIni = Number(document.getElementById('inputEditJor_kmIni')?.value || 0);
+  const kmFin = Number(document.getElementById('inputEditJor_kmFin')?.value || 0);
+  const badge = document.getElementById('badgeEditJornadaVivo');
+  if (!badge) return;
+  if (kmFin === 0) {
+    badge.className = 'px-2.5 py-1 text-[11px] font-medium rounded-lg border bg-amber-50 text-amber-800 border-amber-200';
+    badge.innerText = 'Km Final en 0: quedará registrada como jornada abierta.';
+    badge.classList.remove('hidden');
+    return;
+  }
+  const diff = kmFin - kmIni;
+  if (diff < 0) {
+    badge.className = 'px-2.5 py-1 text-[11px] font-semibold rounded-lg border bg-rose-50 text-rose-700 border-rose-200';
+    badge.innerText = `El Km Final (${kmFin.toLocaleString('es-CO')}) no puede ser menor al inicial (${kmIni.toLocaleString('es-CO')}).`;
+  } else if (diff > 450) {
+    badge.className = 'px-2.5 py-1 text-[11px] font-semibold rounded-lg border bg-amber-50 text-amber-800 border-amber-200';
+    badge.innerText = `Recorrido atípico: +${diff.toLocaleString('es-CO')} Km en esta jornada. Verifica dígitos.`;
+  } else {
+    badge.className = 'px-2.5 py-1 text-[11px] font-semibold rounded-lg border bg-emerald-50 text-emerald-700 border-emerald-200';
+    badge.innerText = `Recorrido resultante: ${diff.toLocaleString('es-CO')} Km`;
+  }
+  badge.classList.remove('hidden');
+}
+window.calcularEdicionJornadaVivo_ = calcularEdicionJornadaVivo_;
 
 async function enviarEditarJornadaFlota_(e) {
   e.preventDefault();
@@ -2119,7 +2680,12 @@ window.confirmarEliminarTanqueadaFlota_ = confirmarEliminarTanqueadaFlota_;
 
 window.flotaReporteState = {
   tabActiva: 'km',
-  textoFiltro: ''
+  textoFiltro: '',
+  filtroTipo: 'TODOS',
+  filtroZona: '',
+  soloAlertas: false,
+  sortCol: 'km',
+  sortDir: 'desc'
 };
 
 function cambiarTabReporteFlota_(tab) {
@@ -2128,9 +2694,9 @@ function cambiarTabReporteFlota_(tab) {
     const btn = document.getElementById('tabBtnRep_' + t);
     if (!btn) return;
     if (t === tab) {
-      btn.className = 'tab-btn-rep px-3 py-1 rounded-lg text-xs font-bold transition-all bg-white text-slate-900 shadow-2xs cursor-pointer flex items-center gap-1.5';
+      btn.className = 'tab-btn-rep flex-1 sm:flex-initial justify-center px-2.5 sm:px-3 py-1 rounded-lg text-xs font-bold transition-all bg-white text-slate-900 shadow-2xs cursor-pointer flex items-center gap-1';
     } else {
-      btn.className = 'tab-btn-rep px-3 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all cursor-pointer flex items-center gap-1.5';
+      btn.className = 'tab-btn-rep flex-1 sm:flex-initial justify-center px-2.5 sm:px-3 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all cursor-pointer flex items-center gap-1';
     }
   });
 
@@ -2144,11 +2710,67 @@ function cambiarTabReporteFlota_(tab) {
 }
 window.cambiarTabReporteFlota_ = cambiarTabReporteFlota_;
 
+function evaluarAnomaliaReporteFlota_(r, costoPromFlota) {
+  const km = Number(r.km || 0);
+  const gal = Number(r.galones || 0);
+  const rend = Number(r.rendimiento_km_galon || 0);
+  const cpk = Number(r.costo_por_km || 0);
+  const limiteCosto = r.tipo === 'CAMIONETA' ? Math.max(950, costoPromFlota * 3.5) : Math.max(400, costoPromFlota * 2.4);
+  if (gal > 0 && km > 0 && (cpk > limiteCosto || (r.tipo === 'MOTO' && rend > 0 && rend < 20))) {
+    return { nivel: 'critica', etiqueta: `⚠ $${cpk.toLocaleString('es-CO')}/Km · ${rend} Km/Gal` };
+  }
+  if (km >= 250 && gal === 0) {
+    return { nivel: 'aviso', etiqueta: 'Sin recibos registrados' };
+  }
+  return null;
+}
+
+function obtenerRankingFiltradoReporte_() {
+  const res = window.flotaState.ultimoReporteGlobal;
+  const all = Array.isArray(res?.ranking_vehiculos) ? res.ranking_vehiculos : [];
+  const st = window.flotaReporteState;
+  const tipo = st.filtroTipo || 'TODOS';
+  const zona = st.filtroZona || '';
+  return all.filter(r => {
+    if (tipo === 'MOTO' && r.tipo !== 'MOTO') return false;
+    if (tipo === 'CAMIONETA' && r.tipo !== 'CAMIONETA') return false;
+    if (zona && String(r.zona_base || '').trim() !== zona) return false;
+    return true;
+  });
+}
+
+function cambiarFiltroReporteFlota_(tipo, zona) {
+  const st = window.flotaReporteState;
+  if (tipo !== undefined) st.filtroTipo = tipo;
+  if (zona !== undefined) st.filtroZona = String(zona || '');
+  document.querySelectorAll('.btn-rep-tipo').forEach(b => {
+    b.className = 'btn-rep-tipo py-1.5 px-1 text-[11px] font-medium text-slate-600 hover:bg-white rounded-md cursor-pointer transition-colors text-center';
+  });
+  const btnAct = document.getElementById('btnRepTipo_' + (st.filtroTipo || 'TODOS'));
+  if (btnAct) btnAct.className = 'btn-rep-tipo py-1.5 px-1 text-[11px] font-bold bg-slate-800 text-white rounded-md cursor-pointer transition-colors text-center';
+  actualizarResumenYContenidoReporteFlota_();
+}
+window.cambiarFiltroReporteFlota_ = cambiarFiltroReporteFlota_;
+
+function toggleSoloAlertasReporteFlota_() {
+  window.flotaReporteState.soloAlertas = !window.flotaReporteState.soloAlertas;
+  renderizarTablaReporteFlota_();
+}
+window.toggleSoloAlertasReporteFlota_ = toggleSoloAlertasReporteFlota_;
+
+function ordenarTablaReporteFlota_(col) {
+  const st = window.flotaReporteState;
+  if (st.sortCol === col) st.sortDir = st.sortDir === 'desc' ? 'asc' : 'desc';
+  else { st.sortCol = col; st.sortDir = col === 'nombre' ? 'asc' : 'desc'; }
+  renderizarTablaReporteFlota_();
+}
+window.ordenarTablaReporteFlota_ = ordenarTablaReporteFlota_;
+
 function renderizarReporteFlotaStitch_(res) {
   if (!res) return;
   const esc = typeof escapeHtml === 'function' ? escapeHtml : (s => String(s || ''));
+  const allRanking = Array.isArray(res.ranking_vehiculos) ? res.ranking_vehiculos : [];
 
-  // 1. Subtítulo y Fechas
   const elSub = document.getElementById('subtituloReporteGlobal');
   if (elSub) {
     elSub.innerText = `Periodo: ${res.periodo.inicio} al ${res.periodo.fin} | ${res.total_vehiculos_activos} vehículos analizados`;
@@ -2158,63 +2780,118 @@ function renderizarReporteFlotaStitch_(res) {
   if (elDesde) elDesde.value = res.periodo.inicio;
   if (elHasta) elHasta.value = res.periodo.fin;
 
-  // 2. Bento Stats Ejecutivos
-  const totalKm = Number(res.total_km || 0);
-  const totalGasto = Number(res.total_gasto || 0);
-  const totalGalones = Number(res.total_galones || 0);
-  const ranking = Array.isArray(res.ranking_vehiculos) ? res.ranking_vehiculos : [];
+  // Poblar selector de zonas del reporte y contadores de tipo
+  const zonasSet = new Set();
+  let cTodos = allRanking.length, cMotos = 0, cAutos = 0;
+  allRanking.forEach(r => {
+    if (r.tipo === 'CAMIONETA') cAutos++; else cMotos++;
+    if (r.zona_base) zonasSet.add(String(r.zona_base).trim());
+  });
+  const setTxt = (id, v) => { const e = document.getElementById(id); if (e) e.innerText = String(v); };
+  setTxt('cntRepTipo_TODOS', cTodos);
+  setTxt('cntRepTipo_MOTO', cMotos);
+  setTxt('cntRepTipo_CAMIONETA', cAutos);
 
-  const mData = res.resumen_por_tipo?.MOTO || {};
-  const cData = res.resumen_por_tipo?.CAMIONETA || {};
+  const selZ = document.getElementById('filtroRepZona');
+  if (selZ) {
+    const actZ = window.flotaReporteState.filtroZona || '';
+    const zOrd = Array.from(zonasSet).sort((a, b) => a.localeCompare(b));
+    selZ.innerHTML = '<option value="">Todas las zonas</option>' +
+      zOrd.map(z => `<option value="${esc(z)}"${z === actZ ? ' selected' : ''}>${esc(z)}</option>`).join('');
+  }
+
+  actualizarResumenYContenidoReporteFlota_();
+}
+window.renderizarReporteFlotaStitch_ = renderizarReporteFlotaStitch_;
+
+function actualizarResumenYContenidoReporteFlota_() {
+  const res = window.flotaState.ultimoReporteGlobal;
+  if (!res) return;
+  const ranking = obtenerRankingFiltradoReporte_();
+  const hayFiltroCruzado = (window.flotaReporteState.filtroTipo !== 'TODOS') || !!window.flotaReporteState.filtroZona;
+
+  let totalKm = 0, totalGasto = 0, totalGalones = 0, kmConGal = 0;
+  let kmM = 0, kmC = 0;
+  ranking.forEach(r => {
+    const km = Number(r.km || 0), gal = Number(r.galones || 0), g = Number(r.gasto || 0);
+    totalKm += km;
+    totalGasto += g;
+    totalGalones += gal;
+    if (gal > 0 && km > 0) kmConGal += km;
+    if (r.tipo === 'CAMIONETA') kmC += km; else kmM += km;
+  });
+  totalGalones = Math.round(totalGalones * 100) / 100;
+
+  if (!hayFiltroCruzado && res.total_km !== undefined) {
+    totalKm = Number(res.total_km || 0);
+    totalGasto = Number(res.total_gasto || 0);
+    totalGalones = Number(res.total_galones || 0);
+    kmM = Number(res.resumen_por_tipo?.MOTO?.km || kmM);
+    kmC = Number(res.resumen_por_tipo?.CAMIONETA?.km || kmC);
+  }
+
+  const rendProm = (totalGalones > 0 && kmConGal > 0) ? Math.round((kmConGal / totalGalones) * 10) / 10 : Number(!hayFiltroCruzado ? (res.rendimiento_km_galon || 0) : 0);
+  const costoKm = totalKm > 0 ? Math.round((totalGasto / totalKm) * 10) / 10 : 0;
+  const precioGalProm = totalGalones > 0 && totalGasto > 0 ? Math.round(totalGasto / totalGalones) : 0;
 
   const elStatKm = document.getElementById('repStatTotalKm');
   const elStatDesgloseKm = document.getElementById('repStatDesgloseKm');
   if (elStatKm) elStatKm.innerText = `${totalKm.toLocaleString('es-CO')} Km`;
   if (elStatDesgloseKm) {
-    elStatDesgloseKm.innerHTML = `<span>Motos: ${Number(mData.km || 0).toLocaleString('es-CO')} Km</span><span>Autos: ${Number(cData.km || 0).toLocaleString('es-CO')} Km</span>`;
+    elStatDesgloseKm.innerHTML = `<span>Motos: ${kmM.toLocaleString('es-CO')} Km</span><span>Autos: ${kmC.toLocaleString('es-CO')} Km</span>`;
   }
 
   const elStatGasto = document.getElementById('repStatTotalGasto');
   const elStatGal = document.getElementById('repStatGalones');
   if (elStatGasto) elStatGasto.innerText = `$ ${totalGasto.toLocaleString('es-CO')}`;
   if (elStatGal) {
-    const estadoGastoTxt = totalGasto > 0 ? (totalGalones > 0 ? 'Con tanqueadas' : 'Sin galones') : 'Sin facturas aún';
-    elStatGal.innerHTML = `<span>${totalGalones} Galones</span><span class="${totalGasto > 0 ? 'text-emerald-700' : 'text-slate-400'} font-semibold">${estadoGastoTxt}</span>`;
+    const rightTxt = precioGalProm > 0
+      ? `$ ${precioGalProm.toLocaleString('es-CO')}/Gal`
+      : (totalGasto > 0 ? 'Sin galones' : 'Sin facturas aún');
+    elStatGal.innerHTML = `<span>${totalGalones} Galones</span><span class="${totalGasto > 0 ? 'text-emerald-700' : 'text-slate-400'} font-semibold">${rightTxt}</span>`;
   }
 
   const elStatRend = document.getElementById('repStatRendimiento');
   const elStatCostoKm = document.getElementById('repStatCostoKm');
-  if (elStatRend) {
-    elStatRend.innerText = res.rendimiento_km_galon > 0 ? `${res.rendimiento_km_galon} Km/Gal` : '0 Km/Gal';
-  }
-  if (elStatCostoKm) {
-    elStatCostoKm.innerText = res.costo_por_km > 0 ? `Costo Prom: $ ${res.costo_por_km} / Km` : 'Costo Prom: $ 0 / Km';
-  }
+  if (elStatRend) elStatRend.innerText = rendProm > 0 ? `${rendProm} Km/Gal` : '0 Km/Gal';
+  if (elStatCostoKm) elStatCostoKm.innerText = costoKm > 0 ? `Costo Prom: $ ${costoKm} / Km` : 'Costo Prom: $ 0 / Km';
 
-  const topVeh = ranking.length ? ranking[0] : null;
+  const topOrden = [...ranking].sort((a, b) => Number(b.km || 0) - Number(a.km || 0));
+  const topVeh = topOrden.length ? topOrden[0] : null;
+  const elTopCard = document.getElementById('repStatTopCard');
   const elTopCond = document.getElementById('repStatTopConductor');
   const elTopKm = document.getElementById('repStatTopKm');
   if (elTopCond) elTopCond.innerText = topVeh ? `${topVeh.nombre} (${topVeh.placa})` : '—';
-  if (elTopKm) elTopKm.innerText = topVeh ? `${Number(topVeh.km || 0).toLocaleString('es-CO')} Km en el periodo` : '0 Km';
+  if (elTopKm) elTopKm.innerText = topVeh ? `${Number(topVeh.km || 0).toLocaleString('es-CO')} Km en periodo` : '0 Km';
+  if (elTopCard) {
+    if (topVeh && (topVeh.vehiculo_id || topVeh.placa)) {
+      elTopCard.classList.add('cursor-pointer', 'hover:border-amber-400', 'hover:shadow-sm');
+      elTopCard.title = 'Ver historial y detalle del vehículo';
+      elTopCard.onclick = () => abrirDetalleVehiculoDesdeReporte_(topVeh.vehiculo_id || '', topVeh.placa || '');
+    } else {
+      elTopCard.classList.remove('cursor-pointer', 'hover:border-amber-400', 'hover:shadow-sm');
+      elTopCard.removeAttribute('title');
+      elTopCard.onclick = null;
+    }
+  }
 
-  // 3. Renderizar Gráficos y Tabla
   renderizarGraficosReporteFlota_();
   renderizarTablaReporteFlota_();
 }
-window.renderizarReporteFlotaStitch_ = renderizarReporteFlotaStitch_;
 
 function renderizarGraficosReporteFlota_() {
   const contenedor = document.getElementById('contenedorDinamicoGraficosFlota');
   if (!contenedor) return;
   const res = window.flotaState.ultimoReporteGlobal;
-  const ranking = Array.isArray(res?.ranking_vehiculos) ? res.ranking_vehiculos : [];
+  const ranking = obtenerRankingFiltradoReporte_();
   const esc = typeof escapeHtml === 'function' ? escapeHtml : (s => String(s || ''));
+  const escJs = typeof escapeJsAttr_ === 'function' ? escapeJsAttr_ : (s => String(s || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
 
   if (!ranking.length) {
     contenedor.innerHTML = `
       <div class="py-10 text-center text-slate-400 font-data-mono">
         <span class="material-symbols-outlined text-[36px] text-slate-300 mb-1">bar_chart</span>
-        <p class="text-xs">No se encontraron movimientos de odómetro en el periodo seleccionado.</p>
+        <p class="text-xs">No se encontraron movimientos para el filtro seleccionado.</p>
       </div>`;
     return;
   }
@@ -2223,33 +2900,36 @@ function renderizarGraficosReporteFlota_() {
 
   // VISTA 1: KILOMETRAJE PROPORCIONAL POR VEHÍCULO
   if (tab === 'km') {
-    const maxKm = Math.max(...ranking.map(r => Number(r.km || 0)), 1);
+    const porKm = [...ranking].sort((a, b) => Number(b.km || 0) - Number(a.km || 0));
+    const maxKm = Math.max(...porKm.map(r => Number(r.km || 0)), 1);
     contenedor.innerHTML = `
-      <div class="space-y-3">
-        ${ranking.map((r, idx) => {
+      <div class="space-y-2.5">
+        ${porKm.map((r, idx) => {
           const kmVal = Number(r.km || 0);
           const pct = Math.min(100, Math.max(4, Math.round((kmVal / maxKm) * 100)));
           const esCamioneta = r.tipo === 'CAMIONETA';
           const bgGrad = esCamioneta ? 'bg-amber-600' : 'bg-sky-600';
-          const icon = esCamioneta ? 'local_shipping' : 'two_wheeler';
           const badgeType = esCamioneta
             ? '<span class="text-[9px] font-mono px-1.5 py-0.2 rounded bg-amber-50 text-amber-800 border border-amber-200">AUTO</span>'
             : '<span class="text-[9px] font-mono px-1.5 py-0.2 rounded bg-sky-50 text-sky-800 border border-sky-200">MOTO</span>';
           const medal = idx === 0 ? '<span class="text-amber-500 font-bold mr-1">🥇</span>' : (idx === 1 ? '<span class="text-slate-400 font-bold mr-1">🥈</span>' : (idx === 2 ? '<span class="text-amber-700 font-bold mr-1">🥉</span>' : `<span class="text-slate-400 font-mono text-[10px] w-4 inline-block mr-1">${idx + 1}.</span>`));
+          const vIdJs = escJs(r.vehiculo_id || '');
+          const placaJs = escJs(r.placa || '');
 
           return `
-          <div class="p-2.5 rounded-xl bg-slate-50/70 border border-slate-200/80 hover:bg-white hover:border-blue-300 hover:shadow-xs transition-all space-y-1.5">
+          <div onclick="abrirDetalleVehiculoDesdeReporte_('${vIdJs}', '${placaJs}')" title="Ver historial y detalle del vehículo" class="p-2.5 rounded-xl bg-slate-50/70 border border-slate-200/80 hover:bg-white hover:border-blue-300 hover:shadow-xs transition-all space-y-1.5 cursor-pointer group">
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 text-[11.5px]">
               <div class="flex items-center gap-1.5 flex-wrap min-w-0">
                 ${medal}
-                <strong class="text-slate-900 font-semibold truncate max-w-[220px] sm:max-w-[320px]">${esc(r.nombre)}</strong>
+                <strong class="text-slate-900 font-semibold truncate max-w-[220px] sm:max-w-[320px] transition-colors">${esc(r.nombre)}</strong>
                 <span class="font-data-mono text-[10.5px] font-bold text-primary bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200">#${esc(r.placa)}</span>
                 ${badgeType}
-                <span class="text-[10px] text-slate-400 font-mono max-md:hidden inline">• ${esc(r.zona_base || 'General')}</span>
+                <span class="text-[10px] text-slate-400 font-mono max-md:hidden inline">&bull; ${esc(r.zona_base || 'General')}</span>
               </div>
-              <div class="flex items-center gap-2 self-end sm:self-auto shrink-0 font-data-mono">
+              <div class="flex items-center gap-1.5 self-end sm:self-auto shrink-0 font-data-mono">
                 <span class="text-xs font-bold text-slate-900 [font-variant-numeric:tabular-nums]">${kmVal.toLocaleString('es-CO')} Km</span>
                 <span class="text-[10px] text-slate-400 font-semibold">(${pct}%)</span>
+                <span class="material-symbols-outlined text-[15px] text-slate-400 transition-colors">chevron_right</span>
               </div>
             </div>
             <div class="w-full bg-slate-200/80 h-3 rounded-full overflow-hidden p-0.5">
@@ -2262,41 +2942,44 @@ function renderizarGraficosReporteFlota_() {
 
   // VISTA 2: RENDIMIENTO Y EFICIENCIA (KM / GALÓN)
   else if (tab === 'rend') {
-    const conTanqueo = ranking.filter(r => Number(r.galones || 0) > 0);
-    const sinTanqueo = ranking.filter(r => !(Number(r.galones || 0) > 0));
-    const maxRend = Math.max(...ranking.map(r => Number(r.rendimiento_km_galon || 0)), 100);
+    const porRend = [...ranking].sort((a, b) => Number(b.rendimiento_km_galon || 0) - Number(a.rendimiento_km_galon || 0));
+    const conTanqueo = porRend.filter(r => Number(r.galones || 0) > 0);
+    const maxRend = Math.max(...porRend.map(r => Number(r.rendimiento_km_galon || 0)), 100);
 
     const avisoSinRecibos = !conTanqueo.length
       ? `<div class="p-3.5 rounded-xl bg-amber-50/90 border border-amber-200 text-xs text-amber-900 flex items-start gap-2.5 mb-3">
           <span class="material-symbols-outlined text-[20px] text-amber-600 shrink-0 mt-0.5">info</span>
           <div>
-            <strong>Sin registros de combustible en este periodo</strong>
-            <p class="text-[11px] text-amber-800 mt-0.5">Los vehículos registran odómetros y kilometraje activo, pero aún no se han subido facturas ni galones en la hoja <code>Control_Combustible</code>. Tan pronto se registren tanqueos, aquí se graficará la eficiencia y costo por kilómetro.</p>
+            <strong>Sin registros de combustible en este filtro</strong>
+            <p class="text-[11px] text-amber-800 mt-0.5">Los vehículos registran odómetros, pero aún no tienen galones registrados en el periodo.</p>
           </div>
         </div>`
       : '';
 
     contenedor.innerHTML = `
-      <div class="space-y-3">
+      <div class="space-y-2.5">
         ${avisoSinRecibos}
-        ${ranking.map(r => {
+        ${porRend.map(r => {
           const tieneGal = Number(r.galones || 0) > 0;
           const rendVal = Number(r.rendimiento_km_galon || 0);
           const pct = tieneGal ? Math.min(100, Math.max(5, Math.round((rendVal / maxRend) * 100))) : 0;
           const colorBar = tieneGal ? 'bg-gradient-to-r from-emerald-500 to-teal-600' : 'bg-slate-200';
           const infoTxt = tieneGal
-            ? `<strong class="text-emerald-700">${rendVal} Km/Gal</strong> • <span class="text-slate-500 font-mono">$ ${r.costo_por_km}/Km</span>`
-            : `<span class="text-amber-700 font-mono text-[10.5px]">0 galones • ${Number(r.km || 0).toLocaleString('es-CO')} Km rodados</span>`;
+            ? `<strong class="text-emerald-700">${rendVal} Km/Gal</strong> &bull; <span class="text-slate-500 font-mono">$ ${r.costo_por_km}/Km</span>`
+            : `<span class="text-amber-700 font-mono text-[10.5px]">0 galones &bull; ${Number(r.km || 0).toLocaleString('es-CO')} Km rodados</span>`;
+          const vIdJs = escJs(r.vehiculo_id || '');
+          const placaJs = escJs(r.placa || '');
 
           return `
-          <div class="p-2.5 rounded-xl bg-slate-50/70 border border-slate-200/80 hover:bg-white hover:border-emerald-300 hover:shadow-xs transition-all space-y-1.5">
+          <div onclick="abrirDetalleVehiculoDesdeReporte_('${vIdJs}', '${placaJs}')" title="Ver historial y detalle del vehículo" class="p-2.5 rounded-xl bg-slate-50/70 border border-slate-200/80 hover:bg-white hover:border-emerald-300 hover:shadow-xs transition-all space-y-1.5 cursor-pointer group">
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 text-[11.5px]">
               <div class="flex items-center gap-1.5 flex-wrap min-w-0">
-                <strong class="text-slate-900 font-semibold truncate max-w-[240px]">${esc(r.nombre)}</strong>
+                <strong class="text-slate-900 font-semibold truncate max-w-[240px] group-hover:text-emerald-700 transition-colors">${esc(r.nombre)}</strong>
                 <span class="font-data-mono text-[10.5px] font-bold text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">#${esc(r.placa)}</span>
               </div>
-              <div class="self-end sm:self-auto shrink-0 font-data-mono text-xs">
-                ${infoTxt}
+              <div class="flex items-center gap-1.5 self-end sm:self-auto shrink-0 font-data-mono text-xs">
+                <span>${infoTxt}</span>
+                <span class="material-symbols-outlined text-[15px] text-slate-400 group-hover:text-emerald-600 transition-colors">chevron_right</span>
               </div>
             </div>
             <div class="w-full bg-slate-200/80 h-3 rounded-full overflow-hidden p-0.5">
@@ -2307,18 +2990,33 @@ function renderizarGraficosReporteFlota_() {
       </div>`;
   }
 
-  // VISTA 3: COMPARATIVA MOTOS VS CAMIONETAS
+  // VISTA 3: COMPARATIVA MOTOS VS CAMIONETAS (ENRIQUECIDA CON RENDIMIENTO Y $/KM)
   else if (tab === 'tipo') {
-    const m = res.resumen_por_tipo?.MOTO || { cantidad: 0, km: 0, gasto: 0, galones: 0, rendimiento_km_galon: 0 };
-    const c = res.resumen_por_tipo?.CAMIONETA || { cantidad: 0, km: 0, gasto: 0, galones: 0, rendimiento_km_galon: 0 };
-    const totalKmCat = Math.max(1, (m.km || 0) + (c.km || 0));
-    const pctM = Math.round(((m.km || 0) / totalKmCat) * 100);
+    const sumarGrupo = (lista) => {
+      let km = 0, gasto = 0, gal = 0, kmConGal = 0;
+      lista.forEach(r => {
+        const k = Number(r.km || 0), g = Number(r.galones || 0), ga = Number(r.gasto || 0);
+        km += k; gal += g; gasto += ga;
+        if (g > 0 && k > 0) kmConGal += k;
+      });
+      return {
+        cantidad: lista.length,
+        km,
+        gasto,
+        galones: gal,
+        rendimiento: gal > 0 && kmConGal > 0 ? Math.round((kmConGal / gal) * 10) / 10 : 0,
+        costoKm: km > 0 ? Math.round(gasto / km) : 0
+      };
+    };
+    const m = sumarGrupo(ranking.filter(r => r.tipo !== 'CAMIONETA'));
+    const c = sumarGrupo(ranking.filter(r => r.tipo === 'CAMIONETA'));
+    const totalKmCat = Math.max(1, m.km + c.km);
+    const pctM = Math.round((m.km / totalKmCat) * 100);
     const pctC = 100 - pctM;
 
     contenedor.innerHTML = `
-      <div class="space-y-4">
-        <!-- Visual Comparison Gauge -->
-        <div class="p-4 rounded-xl bg-white border border-slate-200 shadow-xs space-y-2">
+      <div class="space-y-3.5">
+        <div class="p-3.5 rounded-xl bg-white border border-slate-200 shadow-xs space-y-2">
           <div class="flex items-center justify-between text-xs font-bold text-slate-800">
             <span class="flex items-center gap-1.5 text-blue-700">
               <span class="material-symbols-outlined text-[16px]">two_wheeler</span>
@@ -2335,19 +3033,20 @@ function renderizarGraficosReporteFlota_() {
           </div>
         </div>
 
-        <!-- Detail Cards -->
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div class="p-3.5 rounded-xl bg-blue-50/60 border border-blue-200 space-y-2">
             <div class="flex items-center justify-between">
               <strong class="text-sm font-bold text-blue-900 flex items-center gap-1.5">
                 <span class="material-symbols-outlined text-[18px]">two_wheeler</span>
-                <span>Motos (${m.cantidad || 0} Activas)</span>
+                <span>Motos (${m.cantidad})</span>
               </strong>
-              <span class="font-data-mono text-xs font-bold text-blue-800 bg-white px-2 py-0.5 rounded-full border border-blue-200">${Number(m.km || 0).toLocaleString('es-CO')} Km</span>
+              <span class="font-data-mono text-xs font-bold text-blue-800 bg-white px-2 py-0.5 rounded-full border border-blue-200">${m.km.toLocaleString('es-CO')} Km</span>
             </div>
             <div class="grid grid-cols-2 gap-2 text-xs font-mono pt-2 border-t border-blue-200/60">
-              <div><span class="text-slate-500 block text-[10px]">Promedio por Moto:</span><strong>${m.cantidad > 0 ? Math.round((m.km || 0) / m.cantidad).toLocaleString('es-CO') : 0} Km</strong></div>
-              <div><span class="text-slate-500 block text-[10px]">Gasto Combustible:</span><strong>$ ${Number(m.gasto || 0).toLocaleString('es-CO')}</strong></div>
+              <div><span class="text-slate-500 block text-[10px]">Prom / Moto:</span><strong>${m.cantidad > 0 ? Math.round(m.km / m.cantidad).toLocaleString('es-CO') : 0} Km</strong></div>
+              <div><span class="text-slate-500 block text-[10px]">Gasto Total:</span><strong>$ ${m.gasto.toLocaleString('es-CO')}</strong></div>
+              <div><span class="text-slate-500 block text-[10px]">Rendimiento:</span><strong class="text-emerald-700">${m.rendimiento > 0 ? m.rendimiento + ' Km/G' : '—'}</strong></div>
+              <div><span class="text-slate-500 block text-[10px]">Costo / Km:</span><strong>${m.costoKm > 0 ? '$ ' + m.costoKm + '/Km' : '—'}</strong></div>
             </div>
           </div>
 
@@ -2355,13 +3054,15 @@ function renderizarGraficosReporteFlota_() {
             <div class="flex items-center justify-between">
               <strong class="text-sm font-bold text-amber-800 flex items-center gap-1.5">
                 <span class="material-symbols-outlined text-[18px]">local_shipping</span>
-                <span>Camionetas (${c.cantidad || 0} Activas)</span>
+                <span>Camionetas (${c.cantidad})</span>
               </strong>
-              <span class="font-data-mono text-xs font-bold text-amber-800 bg-white px-2 py-0.5 rounded-full border border-amber-200">${Number(c.km || 0).toLocaleString('es-CO')} Km</span>
+              <span class="font-data-mono text-xs font-bold text-amber-800 bg-white px-2 py-0.5 rounded-full border border-amber-200">${c.km.toLocaleString('es-CO')} Km</span>
             </div>
             <div class="grid grid-cols-2 gap-2 text-xs font-mono pt-2 border-t border-amber-200/60">
-              <div><span class="text-slate-500 block text-[10px]">Promedio por Camioneta:</span><strong>${c.cantidad > 0 ? Math.round((c.km || 0) / c.cantidad).toLocaleString('es-CO') : 0} Km</strong></div>
-              <div><span class="text-slate-500 block text-[10px]">Gasto Combustible:</span><strong>$ ${Number(c.gasto || 0).toLocaleString('es-CO')}</strong></div>
+              <div><span class="text-slate-500 block text-[10px]">Prom / Auto:</span><strong>${c.cantidad > 0 ? Math.round(c.km / c.cantidad).toLocaleString('es-CO') : 0} Km</strong></div>
+              <div><span class="text-slate-500 block text-[10px]">Gasto Total:</span><strong>$ ${c.gasto.toLocaleString('es-CO')}</strong></div>
+              <div><span class="text-slate-500 block text-[10px]">Rendimiento:</span><strong class="text-emerald-700">${c.rendimiento > 0 ? c.rendimiento + ' Km/G' : '—'}</strong></div>
+              <div><span class="text-slate-500 block text-[10px]">Costo / Km:</span><strong>${c.costoKm > 0 ? '$ ' + c.costoKm + '/Km' : '—'}</strong></div>
             </div>
           </div>
         </div>
@@ -2372,49 +3073,134 @@ window.renderizarGraficosReporteFlota_ = renderizarGraficosReporteFlota_;
 
 function renderizarTablaReporteFlota_() {
   const tbody = document.getElementById('tablaConsolidadaFlotaBody');
-  if (!tbody) return;
+  const mobCont = document.getElementById('listaTarjetasReporteFlotaMovil');
+  if (!tbody && !mobCont) return;
   const res = window.flotaState.ultimoReporteGlobal;
-  const ranking = Array.isArray(res?.ranking_vehiculos) ? res.ranking_vehiculos : [];
+  const rankingBase = obtenerRankingFiltradoReporte_();
   const esc = typeof escapeHtml === 'function' ? escapeHtml : (s => String(s || ''));
-  const txt = (window.flotaReporteState.textoFiltro || '').toLowerCase().trim();
+  const st = window.flotaReporteState;
+  const txt = (st.textoFiltro || '').toLowerCase().trim();
+  const costoPromFlota = Number(res?.costo_por_km || 150);
 
-  const filtrados = ranking.filter(r => {
+  let totalAlertas = 0;
+  const conAnom = rankingBase.map(r => {
+    const anom = evaluarAnomaliaReporteFlota_(r, costoPromFlota);
+    if (anom) totalAlertas++;
+    return { r, anom };
+  });
+
+  const btnAl = document.getElementById('btnRepSoloAlertas');
+  const lblAl = document.getElementById('lblSoloAlertasRep');
+  if (lblAl) lblAl.innerText = `Alertas (${totalAlertas})`;
+  if (btnAl) {
+    btnAl.className = st.soloAlertas
+      ? 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-mono font-bold bg-rose-600 text-white border border-rose-600 cursor-pointer transition-colors shadow-2xs'
+      : 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-mono font-bold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 cursor-pointer transition-colors';
+  }
+
+  let filtrados = conAnom.filter(item => {
+    const r = item.r;
+    if (st.soloAlertas && !item.anom) return false;
     if (!txt) return true;
     const cad = `${r.placa} ${r.nombre} ${r.zona_base || ''} ${r.tipo}`.toLowerCase();
     return cad.includes(txt);
   });
 
+  const mult = st.sortDir === 'asc' ? 1 : -1;
+  filtrados.sort((a, b) => {
+    const ra = a.r, rb = b.r;
+    if (st.sortCol === 'nombre') return String(ra.nombre || '').localeCompare(String(rb.nombre || '')) * mult;
+    if (st.sortCol === 'galones') return (Number(ra.galones || 0) - Number(rb.galones || 0)) * mult;
+    if (st.sortCol === 'gasto') return (Number(ra.gasto || 0) - Number(rb.gasto || 0)) * mult;
+    if (st.sortCol === 'rend') return (Number(ra.rendimiento_km_galon || 0) - Number(rb.rendimiento_km_galon || 0)) * mult;
+    if (st.sortCol === 'costo_km') return (Number(ra.costo_por_km || 0) - Number(rb.costo_por_km || 0)) * mult;
+    return (Number(ra.km || 0) - Number(rb.km || 0)) * mult;
+  });
+
   const badgeConteo = document.getElementById('badgeConteoFilasReporte');
-  if (badgeConteo) badgeConteo.innerText = `${filtrados.length} de ${ranking.length} registros`;
+  if (badgeConteo) badgeConteo.innerText = `${filtrados.length} de ${rankingBase.length} registros`;
 
   if (!filtrados.length) {
-    tbody.innerHTML = '<tr><td colspan="8" class="p-4 text-center text-slate-400 font-data-mono">No se encontraron vehículos con el criterio de búsqueda.</td></tr>';
+    if (tbody) tbody.innerHTML = '<tr><td colspan="8" class="p-4 text-center text-slate-400 font-data-mono">No se encontraron vehículos con el filtro actual.</td></tr>';
+    if (mobCont) mobCont.innerHTML = '<div class="p-4 text-center text-slate-400 text-xs font-data-mono">No se encontraron vehículos con el filtro actual.</div>';
     return;
   }
 
-  tbody.innerHTML = filtrados.map(r => {
-    const esCamioneta = r.tipo === 'CAMIONETA';
-    const tipoBadge = esCamioneta
-      ? '<span class="inline-flex items-center px-1.5 py-0.5 rounded-full font-data-mono text-[9px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">AUTO</span>'
-      : '<span class="inline-flex items-center px-1.5 py-0.5 rounded-full font-data-mono text-[9px] font-semibold bg-sky-50 text-sky-800 border border-sky-200">MOTO</span>';
-    const rendTxt = r.galones > 0 ? `${r.rendimiento_km_galon} Km/Gal` : '<span class="text-slate-400 italic font-normal">Sin recibos</span>';
-    const costoTxt = r.gasto > 0 && r.km > 0 ? `$ ${r.costo_por_km}/Km` : '—';
+  if (tbody) {
+    const escJs = typeof escapeJsAttr_ === 'function' ? escapeJsAttr_ : (s => String(s || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
+    tbody.innerHTML = filtrados.map(({ r, anom }) => {
+      const esCamioneta = r.tipo === 'CAMIONETA';
+      const tipoBadge = esCamioneta
+        ? '<span class="inline-flex items-center px-1.5 py-0.5 rounded-full font-data-mono text-[9px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">AUTO</span>'
+        : '<span class="inline-flex items-center px-1.5 py-0.5 rounded-full font-data-mono text-[9px] font-semibold bg-sky-50 text-sky-800 border border-sky-200">MOTO</span>';
+      const rendTxt = r.galones > 0 ? `${r.rendimiento_km_galon} Km/Gal` : (anom ? '<span class="px-1.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[10px]">Sin recibos</span>' : '<span class="text-slate-400 italic font-normal">Sin recibos</span>');
+      const costoTxt = r.gasto > 0 && r.km > 0
+        ? (anom && anom.nivel === 'critica'
+            ? `<span class="px-1.5 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 font-bold">&#9888; $ ${r.costo_por_km}/Km</span>`
+            : `$ ${r.costo_por_km}/Km`)
+        : '—';
+      const rowBg = anom?.nivel === 'critica' ? 'bg-rose-50/30 hover:bg-rose-50/60' : (anom?.nivel === 'aviso' ? 'bg-amber-50/20 hover:bg-amber-50/50' : 'hover:bg-slate-50');
+      const vIdJs = escJs(r.vehiculo_id || '');
+      const placaJs = escJs(r.placa || '');
 
-    return `
-    <tr class="hover:bg-slate-50 transition-colors">
-      <td class="p-2.5">
-        <div class="font-bold text-slate-900 leading-snug">${esc(r.nombre)}</div>
-        <div class="font-data-mono text-primary font-bold text-[10px]">#${esc(r.placa)}</div>
-      </td>
-      <td class="p-2.5 text-center">${tipoBadge}</td>
-      <td class="p-2.5 text-center font-data-mono text-[10px] text-slate-500 uppercase">${esc(r.zona_base || 'GENERAL')}</td>
-      <td class="p-2.5 text-right font-data-mono font-bold text-slate-900">${Number(r.km || 0).toLocaleString('es-CO')} Km</td>
-      <td class="p-2.5 text-right font-data-mono text-amber-800">${r.galones > 0 ? r.galones + ' gal' : '<span class="text-slate-400 italic">0 gal</span>'}</td>
-      <td class="p-2.5 text-right font-data-mono font-bold text-slate-900">$ ${Number(r.gasto || 0).toLocaleString('es-CO')}</td>
-      <td class="p-2.5 text-right font-data-mono font-semibold ${r.galones > 0 ? 'text-emerald-700' : 'text-slate-400'}">${rendTxt}</td>
-      <td class="p-2.5 text-right font-data-mono text-slate-600">${costoTxt}</td>
-    </tr>`;
-  }).join('');
+      const esInactivoRep = (r.activo === false);
+      const badgeInactivoRep = esInactivoRep ? ' <span class="inline-flex items-center px-1.5 py-0.5 rounded-full font-data-mono text-[9px] font-semibold bg-slate-200 text-slate-700 border border-slate-300">Inactivo</span>' : '';
+      return `
+      <tr onclick="abrirDetalleVehiculoDesdeReporte_('${vIdJs}', '${placaJs}')" title="Ver historial y detalle del vehículo" class="${rowBg} transition-colors cursor-pointer group">
+        <td class="p-2.5">
+          <div class="font-bold text-slate-900 leading-snug transition-colors flex items-center gap-1 flex-wrap">
+            <span>${esc(r.nombre)}</span>${badgeInactivoRep}
+            <span class="material-symbols-outlined text-[13px] text-slate-400">open_in_new</span>
+          </div>
+          <div class="font-data-mono text-primary font-bold text-[10px]">#${esc(r.placa)}</div>
+        </td>
+        <td class="p-2.5 text-center">${tipoBadge}</td>
+        <td class="p-2.5 text-center font-data-mono text-[10px] text-slate-500 uppercase">${esc(r.zona_base || 'GENERAL')}</td>
+        <td class="p-2.5 text-right font-data-mono font-bold text-slate-900">${Number(r.km || 0).toLocaleString('es-CO')} Km</td>
+        <td class="p-2.5 text-right font-data-mono text-amber-800">${r.galones > 0 ? r.galones + ' gal' : '<span class="text-slate-400 italic">0 gal</span>'}</td>
+        <td class="p-2.5 text-right font-data-mono font-bold text-slate-900">$ ${Number(r.gasto || 0).toLocaleString('es-CO')}</td>
+        <td class="p-2.5 text-right font-data-mono font-semibold ${r.galones > 0 ? (anom?.nivel === 'critica' ? 'text-rose-700' : 'text-emerald-700') : 'text-slate-400'}">${rendTxt}</td>
+        <td class="p-2.5 text-right font-data-mono text-slate-600">${costoTxt}</td>
+      </tr>`;
+    }).join('');
+  }
+
+  if (mobCont) {
+    const escJs = typeof escapeJsAttr_ === 'function' ? escapeJsAttr_ : (s => String(s || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
+    mobCont.innerHTML = filtrados.map(({ r, anom }) => {
+      const cardBg = anom?.nivel === 'critica' ? 'bg-rose-50/40' : (anom?.nivel === 'aviso' ? 'bg-amber-50/30' : 'bg-white');
+      const statusBadge = anom
+        ? (anom.nivel === 'critica'
+            ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-rose-50 text-rose-700 border border-rose-200">${anom.etiqueta}</span>`
+            : `<span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-50 text-amber-800 border border-amber-200">${anom.etiqueta}</span>`)
+        : (r.galones > 0
+            ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">${r.rendimiento_km_galon} Km/Gal • $${r.costo_por_km}/Km</span>`
+            : `<span class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-slate-100 text-slate-500">Sin consumo</span>`);
+      const vIdJs = escJs(r.vehiculo_id || '');
+      const placaJs = escJs(r.placa || '');
+
+      return `
+      <div onclick="abrirDetalleVehiculoDesdeReporte_('${vIdJs}', '${placaJs}')" title="Ver historial y detalle del vehículo" class="p-3 ${cardBg} hover:bg-slate-50 space-y-1.5 cursor-pointer transition-colors">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <div class="font-bold text-xs text-slate-900 truncate flex items-center gap-1">
+              <span class="truncate">${esc(r.nombre)}</span>${r.activo === false ? '<span class="shrink-0 px-1.5 py-0.2 rounded-full text-[9px] font-mono bg-slate-200 text-slate-700">Inactivo</span>' : ''}
+              <span class="material-symbols-outlined text-[13px] text-slate-400 shrink-0">chevron_right</span>
+            </div>
+            <div class="text-[10px] font-mono text-slate-500"><strong class="text-primary">#${esc(r.placa)}</strong> &bull; ${esc(r.tipo === 'CAMIONETA' ? 'AUTO' : 'MOTO')} &bull; ${esc(r.zona_base || 'GENERAL')}</div>
+          </div>
+          <div class="text-right shrink-0 font-data-mono">
+            <div class="text-xs font-bold text-slate-900">${Number(r.km || 0).toLocaleString('es-CO')} Km</div>
+            <div class="text-[10px] text-amber-800 font-semibold">$ ${Number(r.gasto || 0).toLocaleString('es-CO')}</div>
+          </div>
+        </div>
+        <div class="flex items-center justify-between gap-2 pt-0.5">
+          <span class="text-[10px] font-mono text-slate-500">${r.galones > 0 ? r.galones + ' gal' : '0 gal'}</span>
+          ${statusBadge}
+        </div>
+      </div>`;
+    }).join('');
+  }
 }
 window.renderizarTablaReporteFlota_ = renderizarTablaReporteFlota_;
 
@@ -2427,12 +3213,25 @@ window.filtrarTablaReporteFlotaVivo_ = filtrarTablaReporteFlotaVivo_;
 function aplicarFiltroReporteFlota_() {
   const desde = document.getElementById('inputRepFlota_desde')?.value || '';
   const hasta = document.getElementById('inputRepFlota_hasta')?.value || '';
+  if (desde && hasta && desde > hasta) {
+    if (typeof mostrarToast_ === 'function') {
+      mostrarToast_('La fecha inicial no puede ser mayor a la fecha final.', 'warning');
+    }
+    return;
+  }
   abrirReporteGlobalCombustible(desde, hasta);
 }
 window.aplicarFiltroReporteFlota_ = aplicarFiltroReporteFlota_;
 
 function setPresetReporteFlota_(preset) {
-  const hoyStr = typeof hoyColombiaYMD_ === 'function' ? hoyColombiaYMD_() : new Date().toISOString().substring(0, 10);
+  let hoyStr = '';
+  if (typeof hoyColombiaYMD_ === 'function') hoyStr = hoyColombiaYMD_();
+  else {
+    try { hoyStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date()); } catch (_) {
+      const d = new Date();
+      hoyStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+  }
   let p = { inicio: hoyStr, fin: hoyStr };
   if (preset === 'hoy') {
     p = { inicio: hoyStr, fin: hoyStr };
@@ -2441,6 +3240,11 @@ function setPresetReporteFlota_(preset) {
   } else if (preset === 'mes_anterior') {
     p = typeof calcularPeriodoMes_ === 'function' ? calcularPeriodoMes_('mes_anterior') : { inicio: hoyStr.substring(0, 8) + '01', fin: hoyStr };
   }
+  document.querySelectorAll('.btn-preset-rep').forEach(b => {
+    b.className = 'btn-preset-rep py-1.5 px-1 text-[11px] font-medium text-slate-600 hover:text-slate-900 hover:bg-white rounded-md transition-colors cursor-pointer text-center';
+  });
+  const btnPres = document.getElementById('btnPresetRep_' + preset);
+  if (btnPres) btnPres.className = 'btn-preset-rep py-1.5 px-1 text-[11px] font-bold text-blue-700 bg-blue-50 rounded-md transition-colors cursor-pointer text-center';
   const elD = document.getElementById('inputRepFlota_desde');
   const elH = document.getElementById('inputRepFlota_hasta');
   if (elD) elD.value = p.inicio;
@@ -2457,22 +3261,28 @@ function csvSafeCellFlota_(v) {
 
 function exportarCsvFlota_() {
   const rep = window.flotaState.ultimoReporteGlobal;
-  if (!rep || !Array.isArray(rep.ranking_vehiculos) || !rep.ranking_vehiculos.length) {
-    if (window.Swal) Swal.fire({ icon: 'info', title: 'Sin Datos', text: 'No hay datos en el periodo actual para exportar.' });
+  const lista = obtenerRankingFiltradoReporte_();
+  if (!rep || !lista.length) {
+    if (window.Swal) Swal.fire({ icon: 'info', title: 'Sin Datos', text: 'No hay datos en el filtro actual para exportar.' });
     return;
   }
-  const cabeceras = ['Placa', 'Vehículo', 'Tipo', 'Zona Base', 'Km Recorridos', 'Galones', 'Gasto Total COP', 'Rendimiento Km/Gal', 'Costo por Km COP'];
-  const filas = rep.ranking_vehiculos.map(r => [
-    csvSafeCellFlota_(r.placa),
-    csvSafeCellFlota_(r.nombre),
-    csvSafeCellFlota_(r.tipo),
-    csvSafeCellFlota_(r.zona_base || ''),
-    csvSafeCellFlota_(r.km),
-    csvSafeCellFlota_(r.galones),
-    csvSafeCellFlota_(r.gasto),
-    csvSafeCellFlota_(r.rendimiento_km_galon),
-    csvSafeCellFlota_(r.costo_por_km)
-  ].join(','));
+  const costoPromFlota = Number(rep.costo_por_km || 150);
+  const cabeceras = ['Placa', 'Vehículo', 'Tipo', 'Zona Base', 'Km Recorridos', 'Galones', 'Gasto Total COP', 'Rendimiento Km/Gal', 'Costo por Km COP', 'Alerta'];
+  const filas = lista.map(r => {
+    const anom = evaluarAnomaliaReporteFlota_(r, costoPromFlota);
+    return [
+      csvSafeCellFlota_(r.placa),
+      csvSafeCellFlota_(r.nombre),
+      csvSafeCellFlota_(r.tipo),
+      csvSafeCellFlota_(r.zona_base || ''),
+      csvSafeCellFlota_(r.km),
+      csvSafeCellFlota_(r.galones),
+      csvSafeCellFlota_(r.gasto),
+      csvSafeCellFlota_(r.rendimiento_km_galon),
+      csvSafeCellFlota_(r.costo_por_km),
+      csvSafeCellFlota_(anom ? anom.etiqueta : 'Normal')
+    ].join(',');
+  });
 
   const contenido = '\uFEFF' + [cabeceras.map(csvSafeCellFlota_).join(','), ...filas].join('\r\n');
   const blob = new Blob([contenido], { type: 'text/csv;charset=utf-8;' });

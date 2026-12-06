@@ -14,6 +14,8 @@
 
   var _bodegaDespachosCache_ = [];
   var _bodegaModoFiltro_ = 'manana';
+  var _bodegaEstadoChip_ = 'todos';
+  var _bodegaPickingAbierto_ = true;
   var _bodegaModoAgrupacion_ = (function () {
     try { return localStorage.getItem('teleops_bodega_group_mode') || 'tecnico'; } catch (e) { return 'tecnico'; }
   })();
@@ -37,140 +39,187 @@
   window.vistaBodega = vistaBodega;
 
   /**
-   * Renderiza la estructura base (shell) de la vista de Bodega
+   * Renderiza la estructura base (shell) de la vista de Bodega (TeleOps Stitch)
    */
   function renderizarShellBodega_(container) {
     container.innerHTML = `
-    <div class="space-y-6">
-      <!-- HEADER CON TÍTULO Y ACCIONES RÁPIDAS -->
-      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-2 border-b border-slate-200/80">
-        <div>
-          <div class="flex items-center gap-2.5">
-            <span class="material-symbols-outlined text-orange-600 text-[28px]">inventory_2</span>
-            <h1 class="font-sans text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">Bodega & Despachos de Material</h1>
-            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-orange-100 text-orange-800 border border-orange-200">
+    <div class="space-y-3 sm:space-y-4 animate-fadeIn">
+      <!-- HEADER COMPACTO CON TÍTULO Y ACCIONES RÁPIDAS -->
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 pb-2 border-b border-slate-200/80">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <div class="w-8 h-8 rounded-xl bg-orange-50 text-orange-600 border border-orange-200/80 flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[20px]">inventory_2</span>
+            </div>
+            <h1 class="font-sans text-[18px] sm:text-[22px] font-bold text-slate-900 tracking-tight truncate">Bodega & Despachos de Material</h1>
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-orange-50 text-orange-800 border border-orange-200">
+              <span class="w-1.5 h-1.5 rounded-full bg-orange-500"></span>
               Operaciones
             </span>
           </div>
-          <p class="font-sans text-xs sm:text-sm text-slate-500 mt-1">
+          <p class="font-sans text-xs text-slate-500 mt-1">
             Alistamiento, consolidado por cuadrilla y trazabilidad de materiales para servicios programados.
           </p>
         </div>
-        <div class="flex items-center gap-2 flex-wrap">
-          <!-- RF-08: Toggle Personal de Recepción de Alertas de Despacho -->
-          <label class="h-9 px-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-200/90 flex items-center gap-2 cursor-pointer transition-all select-none text-xs font-medium text-slate-700 shadow-2xs" title="Activar o desactivar la recepción de alertas diarias de despacho">
-            <span class="material-symbols-outlined text-[16px] text-orange-600">notifications_active</span>
-            <span>Recibir alertas de despacho</span>
+
+        <div class="grid grid-cols-2 sm:flex sm:items-center gap-2 flex-wrap">
+          <!-- RF-08: Toggle Personal de Alertas In-App / Navegador -->
+          <label class="col-span-2 sm:col-span-1 h-9 px-3 rounded-lg bg-white hover:bg-slate-50 border border-slate-200/90 flex items-center justify-between sm:justify-start gap-2 cursor-pointer transition-all select-none text-xs font-medium text-slate-700 shadow-2xs" title="Activar o desactivar la recepción de alertas de despacho">
+            <span class="inline-flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-[16px] text-orange-600">notifications_active</span>
+              <span>Alertas In-App</span>
+            </span>
             <input type="checkbox" id="chkPreferenciaCorreoBodega" class="sr-only peer" onchange="cambiarPreferenciaCorreoBodega_(this.checked)">
             <div class="w-7 h-4 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-orange-600 relative"></div>
           </label>
           ${(typeof estado !== 'undefined' && estado.sesion && estado.sesion.permisos && estado.sesion.permisos.admin) ? `
-            <button onclick="abrirModalConfigDestinatariosBodega_()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 active:scale-95 text-slate-700 text-xs font-semibold shadow-2xs transition-all cursor-pointer" title="Configurar roles destinatarios de alertas de ausencia de material">
+            <button type="button" onclick="abrirModalConfigDestinatariosBodega_()" class="h-9 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 active:scale-95 text-slate-700 text-xs font-semibold shadow-2xs transition-all cursor-pointer truncate" title="Configurar roles destinatarios de alertas de ausencia de material">
               <span class="material-symbols-outlined text-[16px] text-sky-600">admin_panel_settings</span>
-              <span>Destinatarios Alerta</span>
+              <span>Destinatarios</span>
             </button>
           ` : ''}
-          <button onclick="cargarDatosBodega_()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 active:scale-95 text-slate-700 text-xs font-semibold shadow-2xs transition-all cursor-pointer" title="Actualizar datos">
-            <span class="material-symbols-outlined text-[16px] text-emerald-600">sync</span>
+          <button type="button" onclick="copiarPickingGlobalBodega_()" class="h-9 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 active:scale-95 text-slate-700 text-xs font-semibold shadow-2xs transition-all cursor-pointer truncate" title="Copiar lista consolidada de materiales para alistamiento">
+            <span class="material-symbols-outlined text-[16px] text-orange-600">content_copy</span>
+            <span>Copiar Picking</span>
+          </button>
+          <button type="button" onclick="recargarVistaActual()" class="h-9 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 active:scale-95 text-white text-xs font-semibold shadow-2xs transition-all cursor-pointer truncate" title="Sincronizar datos desde Sheets">
+            <span class="material-symbols-outlined text-[16px] text-emerald-400">sync</span>
             <span>Refrescar</span>
           </button>
         </div>
       </div>
 
-      <!-- TOOLBAR DE FILTROS Y AGRUPACIÓN -->
-      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-3 sm:p-4 space-y-3">
-        <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+      <!-- KPIS BENTO COMPACTOS (2x2 EN MÓVIL, 4 COLUMNAS EN DESKTOP) -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
+        <div class="rounded-xl bg-white p-2.5 sm:p-3 border border-slate-200/80 shadow-xs flex flex-col justify-between">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <span id="kpiBodegaTituloTickets" class="font-mono uppercase tracking-wider text-slate-500 font-semibold text-[10px] block truncate">Tickets Activos</span>
+              <span id="kpiBodegaTickets" class="text-[20px] sm:text-[22px] font-bold text-slate-900 font-mono leading-tight mt-0.5 block">0</span>
+            </div>
+            <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-slate-50 border border-slate-200/70 flex items-center justify-center text-slate-500 shrink-0">
+              <span class="material-symbols-outlined text-[17px]">confirmation_number</span>
+            </div>
+          </div>
+          <span id="kpiBodegaFechaBadge" class="text-[10px] font-mono text-slate-400 pt-1 mt-1 border-t border-slate-100 truncate">cargando...</span>
+        </div>
+
+        <div class="rounded-xl bg-white p-2.5 sm:p-3 border border-slate-200/80 shadow-xs flex flex-col justify-between">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <span id="kpiBodegaTituloTecnicos" class="font-mono uppercase tracking-wider text-slate-500 font-semibold text-[10px] block truncate">Cuadrillas</span>
+              <span id="kpiBodegaTecnicos" class="text-[20px] sm:text-[22px] font-bold text-orange-700 font-mono leading-tight mt-0.5 block">0</span>
+            </div>
+            <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-orange-50 border border-orange-200 flex items-center justify-center text-orange-600 shrink-0">
+              <span class="material-symbols-outlined text-[17px]">engineering</span>
+            </div>
+          </div>
+          <span id="kpiBodegaSubtituloTecnicos" class="text-[10px] font-mono text-slate-400 pt-1 mt-1 border-t border-slate-100 truncate">cuadrillas asignadas</span>
+        </div>
+
+        <div class="rounded-xl bg-white p-2.5 sm:p-3 border border-slate-200/80 shadow-xs flex flex-col justify-between">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <span id="kpiBodegaTituloUnidades" class="font-mono uppercase tracking-wider text-slate-500 font-semibold text-[10px] block truncate">Unidades (UND)</span>
+              <span id="kpiBodegaUnidades" class="text-[20px] sm:text-[22px] font-bold text-emerald-700 font-mono leading-tight mt-0.5 block">0 UND</span>
+            </div>
+            <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-emerald-50 border border-emerald-200/70 flex items-center justify-center text-emerald-600 shrink-0">
+              <span class="material-symbols-outlined text-[17px]">category</span>
+            </div>
+          </div>
+          <span id="kpiBodegaSubtituloUnidades" class="text-[10px] font-mono text-slate-400 pt-1 mt-1 border-t border-slate-100 truncate">equipos y accesorios</span>
+        </div>
+
+        <div class="rounded-xl bg-white p-2.5 sm:p-3 border border-slate-200/80 shadow-xs flex flex-col justify-between">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <span class="font-mono uppercase tracking-wider text-slate-500 font-semibold text-[10px] block truncate">Cableado (MTS)</span>
+              <span id="kpiBodegaMetros" class="text-[20px] sm:text-[22px] font-bold text-sky-700 font-mono leading-tight mt-0.5 block">0 MTS</span>
+            </div>
+            <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-sky-50 border border-sky-200 flex items-center justify-center text-sky-600 shrink-0">
+              <span class="material-symbols-outlined text-[17px]">cable</span>
+            </div>
+          </div>
+          <span id="kpiBodegaMetrosBadge" class="text-[10px] font-mono text-slate-400 pt-1 mt-1 border-t border-slate-100 truncate">Cable UTP / Fibra</span>
+        </div>
+      </div>
+
+      <!-- TOOLBAR DE FILTROS, ESTADOS Y AGRUPACIÓN -->
+      <div class="bg-white rounded-xl border border-slate-200/80 shadow-xs p-2.5 sm:p-3 space-y-2.5">
+        <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
           <!-- Pestañas de Modo de Bodega -->
-          <div class="flex flex-wrap items-center gap-1.5 p-1 bg-slate-100/80 rounded-xl border border-slate-200/60">
-            <button id="btnBodegaManana" onclick="cambiarFiltroFechaBodega_('manana')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-orange-700 shadow-2xs border border-orange-200 transition-all whitespace-nowrap flex items-center gap-1.5">
+          <div class="grid grid-cols-2 sm:flex flex-wrap items-center gap-1 p-1 bg-slate-100/80 rounded-xl border border-slate-200/60">
+            <button type="button" id="btnBodegaManana" onclick="cambiarFiltroFechaBodega_('manana')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white text-orange-700 shadow-2xs border border-orange-200 transition-all whitespace-nowrap flex items-center justify-center gap-1 cursor-pointer">
               <span class="material-symbols-outlined text-[15px]">inventory_2</span>
-              <span>Alistamiento Mañana (D+1)</span>
+              <span>Mañana (D+1)</span>
             </button>
-            <button id="btnBodegaHoy" onclick="cambiarFiltroFechaBodega_('hoy')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all whitespace-nowrap flex items-center gap-1.5">
+            <button type="button" id="btnBodegaHoy" onclick="cambiarFiltroFechaBodega_('hoy')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all whitespace-nowrap flex items-center justify-center gap-1 cursor-pointer">
               <span class="material-symbols-outlined text-[15px]">today</span>
-              <span>Hoy (Urgencias)</span>
+              <span>Hoy</span>
             </button>
-            <button id="btnBodegaCola" onclick="cambiarFiltroFechaBodega_('cola')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all whitespace-nowrap flex items-center gap-1.5">
+            <button type="button" id="btnBodegaCola" onclick="cambiarFiltroFechaBodega_('cola')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all whitespace-nowrap flex items-center justify-center gap-1 cursor-pointer">
               <span class="material-symbols-outlined text-[15px]">pending_actions</span>
-              <span>En Cola / Por Programar</span>
+              <span>En Cola</span>
               <span id="badgeBodegaColaNum" class="px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold bg-orange-100 text-orange-800">0</span>
             </button>
-            <button id="btnBodegaRango" onclick="cambiarFiltroFechaBodega_('rango')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all whitespace-nowrap flex items-center gap-1.5">
+            <button type="button" id="btnBodegaRango" onclick="cambiarFiltroFechaBodega_('rango')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all whitespace-nowrap flex items-center justify-center gap-1 cursor-pointer">
               <span class="material-symbols-outlined text-[15px]">date_range</span>
-              <span>Historial & Auditoría</span>
+              <span>Historial</span>
             </button>
           </div>
 
           <!-- Inputs de rango de fecha (ocultos por defecto) -->
           <div id="contenedorRangoBodega" class="hidden flex items-center gap-2 flex-wrap">
-            <div class="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1">
+            <div class="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1">
               <span class="text-[11px] font-semibold text-slate-500">Desde:</span>
               <input type="date" id="bodegaFechaIni" class="bg-transparent text-xs text-slate-700 outline-none" onchange="aplicarRangoFechasBodega_()">
             </div>
-            <div class="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1">
+            <div class="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1">
               <span class="text-[11px] font-semibold text-slate-500">Hasta:</span>
               <input type="date" id="bodegaFechaFin" class="bg-transparent text-xs text-slate-700 outline-none" onchange="aplicarRangoFechasBodega_()">
             </div>
           </div>
 
           <!-- Switch de agrupación: Por Técnico / Por Ticket -->
-          <div class="flex items-center gap-1.5 p-1 bg-slate-100/80 rounded-xl border border-slate-200/60 ml-auto">
-            <button id="btnBodegaAgrupTecnico" onclick="cambiarAgrupacionBodega_('tecnico')" class="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all">
+          <div class="grid grid-cols-2 sm:inline-flex items-center gap-1 p-1 bg-slate-100/80 rounded-xl border border-slate-200/60">
+            <button type="button" id="btnBodegaAgrupTecnico" onclick="cambiarAgrupacionBodega_('tecnico')" class="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer">
               <span class="material-symbols-outlined text-[16px]">engineering</span>
               <span>Por Técnico</span>
             </button>
-            <button id="btnBodegaAgrupTicket" onclick="cambiarAgrupacionBodega_('ticket')" class="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all">
+            <button type="button" id="btnBodegaAgrupTicket" onclick="cambiarAgrupacionBodega_('ticket')" class="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer">
               <span class="material-symbols-outlined text-[16px]">confirmation_number</span>
               <span>Por Ticket</span>
             </button>
           </div>
         </div>
 
-        <!-- Fila secundaria: Buscador rápido -->
-        <div class="relative">
-          <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-[18px]">search</span>
-          <input type="text" id="bodegaBuscador" placeholder="Buscar por técnico, ID de ticket, actividad o nombre de material..." 
-                 class="w-full h-9 pl-9 pr-4 bg-slate-50/70 border border-slate-200/70 rounded-xl text-xs text-slate-800 placeholder:text-slate-400 focus:bg-white focus:border-orange-500 focus:ring-2 focus:ring-orange-100 transition-all outline-none"
-                 oninput="filtrarDespachosBodegaDebounced_()">
-        </div>
-      </div>
-
-      <!-- KPIS BENTO DE DESPACHO -->
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-        <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
-          <div class="flex items-center justify-between">
-            <span id="kpiBodegaTituloTickets" class="text-xs font-semibold text-slate-500">Tickets Programados</span>
-            <span class="material-symbols-outlined text-slate-400 text-[20px]">calendar_today</span>
+        <!-- Fila secundaria: Buscador + Chips rápidos por estado -->
+        <div class="flex flex-col md:flex-row md:items-center gap-2">
+          <div class="relative flex-1 min-w-0">
+            <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-[18px]">search</span>
+            <input type="text" id="bodegaBuscador" placeholder="Buscar por técnico, ID (#OR), cliente, actividad o material..." 
+                   class="w-full h-9 pl-9 pr-4 bg-slate-50/70 border border-slate-200/70 rounded-xl text-xs text-slate-800 placeholder:text-slate-400 focus:bg-white focus:border-orange-500 focus:ring-2 focus:ring-orange-100 transition-all outline-none"
+                   oninput="filtrarDespachosBodegaDebounced_()">
           </div>
-          <div class="mt-2 flex items-baseline gap-2">
-            <span id="kpiBodegaTickets" class="text-2xl font-bold text-slate-800 font-mono">0</span>
-            <span id="kpiBodegaFechaBadge" class="text-[11px] font-medium text-slate-400">cargando...</span>
-          </div>
-        </div>
-
-        <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
-          <div class="flex items-center justify-between">
-            <span id="kpiBodegaTituloTecnicos" class="text-xs font-semibold text-slate-500">Técnicos con Despacho</span>
-            <span class="material-symbols-outlined text-orange-500 text-[20px]">group</span>
-          </div>
-          <div class="mt-2 flex items-baseline gap-2">
-            <span id="kpiBodegaTecnicos" class="text-2xl font-bold text-orange-700 font-mono">0</span>
-            <span id="kpiBodegaSubtituloTecnicos" class="text-[11px] font-medium text-slate-400">cuadrillas asignadas</span>
-          </div>
-        </div>
-
-        <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
-          <div class="flex items-center justify-between">
-            <span id="kpiBodegaTituloUnidades" class="text-xs font-semibold text-slate-500">Total Unidades Material</span>
-            <span class="material-symbols-outlined text-emerald-500 text-[20px]">category</span>
-          </div>
-          <div class="mt-2 flex items-baseline gap-2 flex-wrap">
-            <span id="kpiBodegaUnidades" class="text-2xl font-bold text-emerald-700 font-mono">0</span>
-            <span id="kpiBodegaSubtituloUnidades" class="text-[11px] font-medium text-slate-400">equipos requeridos</span>
-            <span id="kpiBodegaMetrosBadge" class="hidden text-[11px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded-md font-mono"></span>
+          <div class="flex items-center gap-1.5 flex-wrap" id="barraChipsEstadoBodega">
+            <button type="button" data-bod-chip="todos" onclick="cambiarEstadoChipBodega_('todos')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-900 text-white transition-all cursor-pointer">
+              Todos <span id="cntBodChipTodos" class="font-mono ml-0.5 opacity-80">0</span>
+            </button>
+            <button type="button" data-bod-chip="programado" onclick="cambiarEstadoChipBodega_('programado')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 transition-all cursor-pointer">
+              Programado <span id="cntBodChipProg" class="font-mono ml-0.5 text-slate-400">0</span>
+            </button>
+            <button type="button" data-bod-chip="falta" onclick="cambiarEstadoChipBodega_('falta')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white text-rose-700 border border-rose-200 hover:bg-rose-50 transition-all cursor-pointer">
+              Falta Mat. <span id="cntBodChipFalta" class="font-mono ml-0.5">0</span>
+            </button>
+            <button type="button" data-bod-chip="retiros" onclick="cambiarEstadoChipBodega_('retiros')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white text-amber-800 border border-amber-200 hover:bg-amber-50 transition-all cursor-pointer">
+              Retiros <span id="cntBodChipRetiro" class="font-mono ml-0.5">0</span>
+            </button>
           </div>
         </div>
       </div>
+
+      <!-- PANEL COLAPSABLE: CONSOLIDADO RÁPIDO DE PICKING GLOBAL -->
+      <div id="panelPickingBodega" class="hidden bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden"></div>
 
       <!-- CONTENEDOR PRINCIPAL DE RESULTADOS -->
       <div id="contenedorDespachosBodega" class="min-h-[280px]">
@@ -181,59 +230,79 @@
       </div>
     </div>
 
-    <!-- MODAL DE DIÁLOGO: REPORTAR FALTA DE MATERIAL -->
+    <!-- MODAL BOUTIQUE TELEOPS: REPORTAR FALTA DE MATERIAL -->
     <dialog id="modalFaltaMaterialBodega" class="backdrop:bg-slate-900/40 backdrop:backdrop-blur-xs rounded-2xl border border-slate-200 shadow-2xl p-0 w-[95vw] max-w-lg overflow-hidden">
-      <div class="bg-white p-5 space-y-4">
-        <div class="flex items-center justify-between pb-3 border-b border-slate-100">
-          <div class="flex items-center gap-2">
-            <span class="material-symbols-outlined text-rose-600 text-[22px]">warning</span>
-            <h3 class="font-bold text-slate-800 text-sm sm:text-base">Reportar Falta de Material</h3>
-          </div>
-          <button onclick="cerrarModalFaltaMaterial_()" class="min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer" title="Cerrar ventana"><span class="material-symbols-outlined text-[18px]">close</span></button>
-        </div>
-
-        <div class="bg-rose-50 border border-rose-200 rounded-xl p-3 text-xs text-rose-800">
-          <p class="font-semibold flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">warning</span><span>Acción con impacto en la operación:</span></p>
-          <p class="mt-0.5">El ticket pasará automáticamente a estado <strong>PENDIENTE_REPROGRAMACION</strong> y se registrará trazabilidad inmutable para Programación y Jefaturas.</p>
-        </div>
-
-        <div class="space-y-1.5">
-          <div class="flex items-center justify-between text-xs text-slate-600">
-            <span>Ticket:</span>
-            <span id="modalFaltaTicketId" class="font-mono font-bold text-slate-900">#---</span>
-          </div>
-          <div class="flex items-center justify-between text-xs text-slate-600">
-            <span>Técnico Asignado:</span>
-            <span id="modalFaltaTecnico" class="font-medium text-slate-900">---</span>
-          </div>
-          <div class="text-xs text-slate-600 pt-1">
-            <div class="flex items-center justify-between mb-1">
-              <span class="font-medium text-slate-700">Selecciona el material con faltante de stock: <span class="text-rose-500">*</span></span>
-              <span class="text-[10px] text-slate-400">Marca las casillas</span>
+      <div class="bg-white flex flex-col overflow-hidden">
+        <!-- Cabecera Oscura TeleOps Boutique -->
+        <div class="bg-slate-900 text-white px-4 py-3 border-b border-slate-800 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-8 h-8 rounded-lg bg-white/10 text-orange-400 border border-white/10 flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[19px]">warning</span>
             </div>
-            <div id="modalFaltaMaterialesLista" class="space-y-1.5 max-h-36 overflow-y-auto bg-slate-50 p-2 rounded-xl border border-slate-200"></div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <h3 class="font-bold text-white text-sm leading-tight">Reportar Falta de Material</h3>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-600 text-white">Alerta Crítica</span>
+              </div>
+              <p class="text-[11px] text-slate-400 font-mono truncate mt-0.5">
+                <span id="modalFaltaTicketId">#---</span> · <span id="modalFaltaEntidad">Orden de Trabajo</span>
+              </p>
+            </div>
+          </div>
+          <button type="button" onclick="cerrarModalFaltaMaterial_()" class="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:w-8 sm:h-8 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 flex items-center justify-center transition-colors cursor-pointer shrink-0" title="Cerrar ventana">
+            <span class="material-symbols-outlined text-[18px]">close</span>
+          </button>
+        </div>
+
+        <div class="p-4 space-y-3 bg-slate-50/50 max-h-[70vh] overflow-y-auto">
+          <div class="bg-rose-50 border border-rose-200 rounded-xl px-3 py-2 text-[11px] text-rose-900 flex items-center gap-2">
+            <span class="material-symbols-outlined text-[16px] text-rose-600 shrink-0">info</span>
+            <span>El ticket pasará a <strong>PENDIENTE_REPROGRAMACION</strong> y notificará In-App al instante.</span>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs">
+            <span class="inline-flex items-center gap-1.5 text-slate-500">
+              <span class="material-symbols-outlined text-[15px] text-orange-600">engineering</span>
+              <span>Técnico:</span>
+            </span>
+            <span id="modalFaltaTecnico" class="font-bold text-slate-900 truncate">---</span>
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-bold text-slate-700">Materiales con faltante de stock <span class="text-rose-500">*</span></span>
+              <button type="button" onclick="toggleTodosMaterialesFalta_()" class="text-[11px] font-semibold text-orange-700 hover:text-orange-800 hover:underline cursor-pointer">
+                Marcar / desmarcar todos
+              </button>
+            </div>
+            <div id="modalFaltaMaterialesLista" class="space-y-1.5 max-h-36 overflow-y-auto bg-white p-2 rounded-xl border border-slate-200"></div>
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <label class="block text-xs font-bold text-slate-700">Motivo rápido o detalle adicional:</label>
+            </div>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <button type="button" onclick="aplicarMotivoRapidoFalta_('Sin stock disponible en bodega')" class="px-2 py-1 rounded-lg text-[11px] font-medium bg-white hover:bg-rose-50 text-slate-700 hover:text-rose-800 border border-slate-200 hover:border-rose-200 transition-colors cursor-pointer">Sin stock en bodega</button>
+              <button type="button" onclick="aplicarMotivoRapidoFalta_('Pedido pendiente por proveedor')" class="px-2 py-1 rounded-lg text-[11px] font-medium bg-white hover:bg-rose-50 text-slate-700 hover:text-rose-800 border border-slate-200 hover:border-rose-200 transition-colors cursor-pointer">Proveedor demorado</button>
+              <button type="button" onclick="aplicarMotivoRapidoFalta_('Equipo o insumo averiado en revisión')" class="px-2 py-1 rounded-lg text-[11px] font-medium bg-white hover:bg-rose-50 text-slate-700 hover:text-rose-800 border border-slate-200 hover:border-rose-200 transition-colors cursor-pointer">Equipo averiado</button>
+            </div>
+            <textarea id="modalFaltaMotivoInput" rows="2" 
+                      placeholder="Detalles adicionales, fecha estimada de reposición o alternativa..." 
+                      class="w-full text-xs p-2.5 rounded-xl bg-white border border-slate-200 focus:border-rose-500 focus:ring-2 focus:ring-rose-100 outline-none resize-none"></textarea>
+          </div>
+
+          <div id="modalFaltaErrorMsg" class="hidden rounded-xl bg-amber-50 border border-amber-300 px-3 py-2 text-xs font-medium text-amber-900 items-center gap-1.5">
+            <span class="material-symbols-outlined text-[16px] text-amber-600 shrink-0">error</span>
+            <span id="modalFaltaErrorTxt"></span>
           </div>
         </div>
 
-        <div class="space-y-1.5">
-          <label class="block text-xs font-semibold text-slate-700">
-            Observaciones o justificación adicional (opcional):
-          </label>
-          <textarea id="modalFaltaMotivoInput" rows="2" 
-                    placeholder="Detalles sobre el faltante o situación con proveedores..." 
-                    class="w-full text-xs p-2.5 rounded-xl border border-slate-200 focus:border-rose-500 focus:ring-2 focus:ring-rose-100 outline-none resize-none"></textarea>
-        </div>
-
-        <div id="modalFaltaErrorMsg" class="hidden rounded-xl bg-amber-50 border border-amber-300 px-3 py-2 text-xs font-medium text-amber-900 items-center gap-1.5">
-          <span class="material-symbols-outlined text-[16px] text-amber-600 shrink-0">error</span>
-          <span id="modalFaltaErrorTxt"></span>
-        </div>
-
-        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-          <button onclick="cerrarModalFaltaMaterial_()" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-colors">
+        <div class="px-4 py-3 bg-white border-t border-slate-200 flex items-center justify-end gap-2">
+          <button type="button" onclick="cerrarModalFaltaMaterial_()" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 border border-slate-200 transition-colors cursor-pointer">
             Cancelar
           </button>
-          <button id="btnConfirmarFaltaMaterial" onclick="confirmarFaltaMaterial_()" class="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-sm flex items-center gap-1.5 transition-all">
+          <button type="button" id="btnConfirmarFaltaMaterial" onclick="confirmarFaltaMaterial_()" class="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-sm flex items-center gap-1.5 transition-all cursor-pointer active:scale-95">
             <span class="material-symbols-outlined text-[16px]">send</span>
             <span>Confirmar y Reportar</span>
           </button>
@@ -245,6 +314,31 @@
     if (typeof actualizarEstadoBotonesAgrupacion_ === 'function') {
       actualizarEstadoBotonesAgrupacion_();
     }
+    try {
+      const mAct = _bodegaModoFiltro_ || 'manana';
+      const mapaBotonesMod = { manana: 'btnBodegaManana', hoy: 'btnBodegaHoy', cola: 'btnBodegaCola', rango: 'btnBodegaRango' };
+      const actC = ['bg-white', 'text-orange-700', 'shadow-2xs', 'border', 'border-orange-200'];
+      const inactC = ['text-slate-600'];
+      Object.keys(mapaBotonesMod).forEach(k => {
+        const b = document.getElementById(mapaBotonesMod[k]);
+        if (!b) return;
+        b.classList.remove(...actC, ...inactC);
+        b.classList.add(...(k === mAct ? actC : inactC));
+      });
+      const contR = document.getElementById('contenedorRangoBodega');
+      if (contR) contR.classList.toggle('hidden', mAct !== 'rango');
+      const fI = document.getElementById('bodegaFechaIni');
+      const fF = document.getElementById('bodegaFechaFin');
+      if (fI && _bodegaFechaInicio_) fI.value = _bodegaFechaInicio_;
+      if (fF && _bodegaFechaFin_) fF.value = _bodegaFechaFin_;
+      const chipAct = _bodegaEstadoChip_ || 'todos';
+      document.querySelectorAll('#barraChipsEstadoBodega [data-bod-chip]').forEach(btn => {
+        const esA = btn.getAttribute('data-bod-chip') === chipAct;
+        btn.classList.toggle('bg-slate-900', esA);
+        btn.classList.toggle('text-white', esA);
+        if (!esA && btn.classList.contains('text-white')) btn.classList.remove('text-white');
+      });
+    } catch (_) {}
   }
   window.renderizarShellBodega_ = renderizarShellBodega_;
 </script>
@@ -260,7 +354,9 @@
   /**
    * Consulta los despachos desde el backend GAS
    */
+  let _bodLoadSeq = 0;
   async function cargarDatosBodega_() {
+    const reqSeq = ++_bodLoadSeq;
     const cont = document.getElementById('contenedorDespachosBodega');
     let paintedSWR = false;
     if (_bodegaModoFiltro_ === 'manana' && typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.getDomain === 'function') {
@@ -289,6 +385,7 @@
         fechaFin: _bodegaFechaFin_
       };
       const res = await api('listarDespachosBodega', params);
+      if (reqSeq !== _bodLoadSeq) return;
       if (!res || !res.exito) {
         throw new Error((res && res.error) || 'Error al obtener despachos.');
       }
@@ -312,7 +409,14 @@
       actualizarKpisBodega_(res);
       renderizarContenidoBodega_();
     } catch (err) {
+      if (reqSeq !== _bodLoadSeq) return;
       console.error('Error cargando bodega:', err);
+      if (paintedSWR && Array.isArray(_bodegaDespachosCache_) && _bodegaDespachosCache_.length > 0) {
+        if (typeof mostrarToast_ === 'function') {
+          mostrarToast_('Mostrando datos recientes (error al refrescar: ' + (err.message || err) + ')', 'warning');
+        }
+        return;
+      }
       if (cont) {
         cont.innerHTML = `
         <div class="bg-rose-50 border border-rose-200 rounded-2xl p-6 text-center text-rose-700">
@@ -336,6 +440,7 @@
     const kpiTickets = document.getElementById('kpiBodegaTickets');
     const kpiTecnicos = document.getElementById('kpiBodegaTecnicos');
     const kpiUnidades = document.getElementById('kpiBodegaUnidades');
+    const kpiMetros = document.getElementById('kpiBodegaMetros');
     const kpiMetrosBadge = document.getElementById('kpiBodegaMetrosBadge');
     const kpiBadge = document.getElementById('kpiBodegaFechaBadge');
 
@@ -374,13 +479,9 @@
     });
 
     if (kpiUnidades) kpiUnidades.textContent = totalUnd + ' UND';
+    if (kpiMetros) kpiMetros.textContent = totalMts + ' MTS';
     if (kpiMetrosBadge) {
-      if (totalMts > 0) {
-        kpiMetrosBadge.textContent = `+ ${totalMts} mts cable`;
-        kpiMetrosBadge.classList.remove('hidden');
-      } else {
-        kpiMetrosBadge.classList.add('hidden');
-      }
+      kpiMetrosBadge.textContent = totalMts > 0 ? 'Cable UTP / Fibra requerido' : 'Sin metraje requerido';
     }
 
     const nTec = tecnicosSet.size;
@@ -478,6 +579,12 @@
     if (fFin && fFin.value) _bodegaFechaFin_ = fFin.value;
 
     if (_bodegaFechaInicio_ && _bodegaFechaFin_) {
+      if (_bodegaFechaInicio_ > _bodegaFechaFin_) {
+        if (typeof mostrarToast_ === 'function') {
+          mostrarToast_('La fecha inicial no puede ser mayor a la fecha final.', 'warning');
+        }
+        return;
+      }
       cargarDatosBodega_();
     }
   }
@@ -519,6 +626,106 @@
   }
   window.actualizarEstadoBotonesAgrupacion_ = actualizarEstadoBotonesAgrupacion_;
 
+  function cambiarEstadoChipBodega_(chip) {
+    _bodegaEstadoChip_ = chip || 'todos';
+    document.querySelectorAll('[data-bod-chip]').forEach(btn => {
+      const c = btn.getAttribute('data-bod-chip');
+      const act = c === _bodegaEstadoChip_;
+      if (act) {
+        btn.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-900 text-white transition-all cursor-pointer';
+      } else if (c === 'falta') {
+        btn.className = 'px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white text-rose-700 border border-rose-200 hover:bg-rose-50 transition-all cursor-pointer';
+      } else if (c === 'retiros') {
+        btn.className = 'px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white text-amber-800 border border-amber-200 hover:bg-amber-50 transition-all cursor-pointer';
+      } else {
+        btn.className = 'px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 transition-all cursor-pointer';
+      }
+    });
+    renderizarContenidoBodega_();
+  }
+  window.cambiarEstadoChipBodega_ = cambiarEstadoChipBodega_;
+
+  function togglePickingGlobalBodega_() {
+    _bodegaPickingAbierto_ = !_bodegaPickingAbierto_;
+    renderizarContenidoBodega_();
+  }
+  window.togglePickingGlobalBodega_ = togglePickingGlobalBodega_;
+
+  function calcularConsolidadoMaterialesBodega_(despachos) {
+    const esItemVirtualRetiro_ = (m) => !!(m && (m.es_retiro || String(m.id || '').toUpperCase() === 'RETIRO-BODEGA' || String(m.unidad || '').toUpperCase() === 'RETIRO'));
+    const mapa = {};
+    (despachos || []).forEach(d => {
+      (d.materiales || []).forEach(m => {
+        if (esItemVirtualRetiro_(m)) return;
+        const nom = String(m.nombre || 'Material').trim();
+        const und = String(m.unidad || 'UND').toUpperCase().trim();
+        const cant = Number(m.cantidad) || 0;
+        const k = nom.toLowerCase() + '|' + und;
+        if (!mapa[k]) mapa[k] = { nombre: nom, unidad: und, cantidad: 0 };
+        mapa[k].cantidad += cant;
+      });
+    });
+    return Object.values(mapa).sort((a, b) => b.cantidad - a.cantidad);
+  }
+
+  function renderizarPanelPickingBodega_(despachos) {
+    const panel = document.getElementById('panelPickingBodega');
+    if (!panel) return;
+    const lista = calcularConsolidadoMaterialesBodega_(despachos);
+    if (!despachos.length || !lista.length) {
+      panel.classList.add('hidden');
+      panel.innerHTML = '';
+      return;
+    }
+    panel.classList.remove('hidden');
+    panel.innerHTML = `
+      <div class="px-3 py-2 bg-slate-50/80 border-b border-slate-100 flex items-center justify-between gap-2 flex-wrap">
+        <button type="button" onclick="togglePickingGlobalBodega_()" class="flex items-center gap-2 text-left cursor-pointer">
+          <span class="material-symbols-outlined text-[16px] text-orange-600">fact_check</span>
+          <span class="text-xs font-bold text-slate-800">Consolidado Rápido de Picking</span>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-sky-50 text-sky-800 border border-sky-200">${lista.length} SKUs</span>
+        </button>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="copiarPickingGlobalBodega_()" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold bg-white hover:bg-orange-50 text-slate-700 hover:text-orange-700 border border-slate-200 transition-colors cursor-pointer">
+            <span class="material-symbols-outlined text-[13px] text-orange-600">content_copy</span>
+            <span>Copiar lista</span>
+          </button>
+          <button type="button" onclick="togglePickingGlobalBodega_()" class="p-1 rounded-lg text-slate-500 hover:bg-slate-100 transition-colors cursor-pointer" title="Mostrar u ocultar consolidado">
+            <span class="material-symbols-outlined text-[16px]">${_bodegaPickingAbierto_ ? 'expand_less' : 'expand_more'}</span>
+          </button>
+        </div>
+      </div>
+      ${_bodegaPickingAbierto_ ? `
+        <div class="p-2.5 sm:p-3 flex items-center gap-1.5 flex-wrap">
+          ${lista.map(m => `
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200/90 text-[11px]">
+              <span class="w-1.5 h-1.5 rounded-full ${m.unidad === 'MTS' ? 'bg-sky-500' : 'bg-orange-500'}"></span>
+              <span class="font-medium text-slate-700">${escapeHtml_(m.nombre)}:</span>
+              <strong class="font-mono font-bold ${m.unidad === 'MTS' ? 'text-sky-700' : 'text-orange-700'}">${m.cantidad} ${escapeHtml_(m.unidad)}</strong>
+            </span>
+          `).join('')}
+        </div>
+      ` : ''}
+    `;
+  }
+
+  function copiarPickingGlobalBodega_(tecnicoFiltro) {
+    const base = _bodegaDespachosCache_.filter(d => !tecnicoFiltro || (d.tecnico_nombre || 'Sin Asignar') === tecnicoFiltro);
+    const lista = calcularConsolidadoMaterialesBodega_(base);
+    if (!lista.length) {
+      if (typeof mostrarToast_ === 'function') mostrarToast_('No hay materiales en la vista actual para copiar', 'warning');
+      return;
+    }
+    const titulo = tecnicoFiltro ? `PICKING BODEGA - ${tecnicoFiltro}` : `PICKING BODEGA (${_bodegaModoFiltro_.toUpperCase()})`;
+    const texto = [titulo, ...lista.map(m => `- ${m.nombre}: ${m.cantidad} ${m.unidad}`)].join('\n');
+    if (typeof copiarTexto_ === 'function') {
+      copiarTexto_(null, texto, tecnicoFiltro ? `Picking de ${tecnicoFiltro} copiado` : 'Lista de picking copiada');
+    } else if (navigator.clipboard) {
+      navigator.clipboard.writeText(texto).catch(() => {});
+    }
+  }
+  window.copiarPickingGlobalBodega_ = copiarPickingGlobalBodega_;
+
   /**
    * Renderiza los despachos según el modo de agrupación actual
    */
@@ -527,14 +734,34 @@
     if (!cont) return;
 
     const query = (document.getElementById('bodegaBuscador')?.value || '').toLowerCase().trim();
-    const despachos = _bodegaDespachosCache_.filter(d => {
+    const despachosTexto = _bodegaDespachosCache_.filter(d => {
       if (!query) return true;
       const tec = String(d.tecnico_nombre || '').toLowerCase();
       const id = String(d.ticket_id || '').toLowerCase();
+      const ent = String(d.entidad_nombre || '').toLowerCase();
       const act = String(d.actividad_nombre || '').toLowerCase();
       const mats = (d.materiales || []).map(m => String(m.nombre || '').toLowerCase()).join(' ');
-      return tec.includes(query) || id.includes(query) || act.includes(query) || mats.includes(query);
+      return tec.includes(query) || id.includes(query) || ent.includes(query) || act.includes(query) || mats.includes(query);
     });
+
+    const elTodos = document.getElementById('cntBodChipTodos');
+    const elProg = document.getElementById('cntBodChipProg');
+    const elFalta = document.getElementById('cntBodChipFalta');
+    const elRet = document.getElementById('cntBodChipRetiro');
+    if (elTodos) elTodos.textContent = despachosTexto.length;
+    if (elProg) elProg.textContent = despachosTexto.filter(d => String(d.estado || '').toUpperCase() === 'PROGRAMADO').length;
+    if (elFalta) elFalta.textContent = despachosTexto.filter(d => String(d.estado || '').toUpperCase() === 'PENDIENTE_REPROGRAMACION').length;
+    if (elRet) elRet.textContent = despachosTexto.filter(d => !!d.es_retiro).length;
+
+    const despachos = despachosTexto.filter(d => {
+      const estU = String(d.estado || '').toUpperCase();
+      if (_bodegaEstadoChip_ === 'programado') return estU === 'PROGRAMADO';
+      if (_bodegaEstadoChip_ === 'falta') return estU === 'PENDIENTE_REPROGRAMACION';
+      if (_bodegaEstadoChip_ === 'retiros') return !!d.es_retiro;
+      return true;
+    });
+
+    renderizarPanelPickingBodega_(despachos);
 
     if (despachos.length === 0) {
       let msgVacio = 'No hay despachos de material registrados para esta fecha';
@@ -630,51 +857,55 @@
       });
 
       return `
-          <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+          <div class="bg-white rounded-xl border border-slate-200/90 shadow-xs overflow-hidden">
             <!-- Header del Pod Técnico -->
-            <div class="p-4 bg-slate-50/70 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-              <div class="flex items-center gap-3">
-                <div class="w-9 h-9 rounded-xl bg-orange-100 text-orange-800 flex items-center justify-center font-bold text-xs">
-                  <span class="material-symbols-outlined text-[20px]">engineering</span>
+            <div class="p-3 sm:p-3.5 bg-slate-50/80 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-lg bg-orange-100 text-orange-800 flex items-center justify-center font-bold text-xs shrink-0">
+                  <span class="material-symbols-outlined text-[18px]">engineering</span>
                 </div>
-                <div>
-                  <h3 class="font-bold text-slate-800 text-sm">${escapeHtml_(g.tecnico_nombre)}</h3>
+                <div class="min-w-0">
+                  <h3 class="font-bold text-slate-900 text-sm truncate">${escapeHtml_(g.tecnico_nombre)}</h3>
                   <p class="text-[11px] text-slate-400 font-mono">${g.tecnico_id ? 'ID: ' + escapeHtml_(g.tecnico_id) : 'Cuadrilla'}</p>
                 </div>
               </div>
-              <div class="flex items-center gap-2 flex-wrap">
-                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700">
-                  <span class="material-symbols-outlined text-[15px] text-slate-400">confirmation_number</span>
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-semibold bg-white border border-slate-200 text-slate-700">
+                  <span class="material-symbols-outlined text-[14px] text-slate-400">confirmation_number</span>
                   <span>${g.tickets.length} ${g.tickets.length === 1 ? 'ticket' : 'tickets'}</span>
                 </span>
                 ${g.retirosCount > 0 ? `
-                  <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-50 border border-amber-300 text-amber-800">
-                    <span class="material-symbols-outlined text-[15px] text-amber-600">assignment_return</span>
-                    <span>${g.retirosCount} ${g.retirosCount === 1 ? 'retiro' : 'retiros'} a recibir</span>
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-bold bg-amber-50 border border-amber-300 text-amber-800">
+                    <span class="material-symbols-outlined text-[14px] text-amber-600">assignment_return</span>
+                    <span>${g.retirosCount} ${g.retirosCount === 1 ? 'retiro' : 'retiros'}</span>
                   </span>
                 ` : ''}
-                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-orange-50 border border-orange-200 text-orange-800">
-                  <span class="material-symbols-outlined text-[15px] text-orange-500">inventory_2</span>
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-bold bg-orange-50 border border-orange-200 text-orange-800">
+                  <span class="material-symbols-outlined text-[14px] text-orange-500">inventory_2</span>
                   <span>${totalUnd} UND</span>
                 </span>
                 ${totalMts > 0 ? `
-                  <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-50 border border-emerald-200 text-emerald-800">
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-bold bg-sky-50 border border-sky-200 text-sky-800">
                     <span>+ ${totalMts} MTS</span>
                   </span>
                 ` : ''}
+                <button type="button" onclick="copiarPickingGlobalBodega_('${escapeJsAttr_(g.tecnico_nombre)}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-semibold bg-white hover:bg-orange-50 text-slate-700 hover:text-orange-700 border border-slate-200 transition-colors cursor-pointer" title="Copiar picking de este técnico">
+                  <span class="material-symbols-outlined text-[13px] text-orange-600">content_copy</span>
+                  <span>Picking</span>
+                </button>
               </div>
             </div>
 
             <!-- Tabla/Cards de Materiales Consolidados para este Técnico -->
-            <div class="p-4 space-y-3">
-              <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1">
-                <span class="material-symbols-outlined text-[15px] text-orange-600">checklist</span>
+            <div class="p-3 sm:p-4 space-y-3">
+              <h4 class="text-[11px] font-bold text-slate-600 uppercase tracking-wider flex items-center gap-1">
+                <span class="material-symbols-outlined text-[14px] text-orange-600">checklist</span>
                 Consolidado de Materiales para Despacho
               </h4>
               ${matList.length > 0 ? `
-                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                   ${matList.map(m => `
-                    <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                    <div class="flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-200/80">
                       <span class="text-xs font-medium text-slate-700 truncate pr-2" title="${escapeHtml_(m.nombre)}">${escapeHtml_(m.nombre)}</span>
                       <span class="font-mono text-xs font-bold text-orange-800 bg-orange-100/80 px-2 py-0.5 rounded-md whitespace-nowrap">
                         ${m.cantidad} ${escapeHtml_(m.unidad)}
@@ -692,7 +923,7 @@
               `)}
 
               <!-- Desglose de Tickets del Técnico -->
-              <details class="group mt-3 pt-3 border-t border-slate-100">
+              <details class="group mt-2 pt-2.5 border-t border-slate-100">
                 <summary class="text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer list-none flex items-center justify-between">
                   <span>Ver ${g.tickets.length} ${g.tickets.length === 1 ? 'orden asociada' : 'órdenes asociadas'}</span>
                   <span class="material-symbols-outlined text-[18px] transition-transform group-open:rotate-180">expand_more</span>
@@ -744,7 +975,7 @@
   }
 
   /**
-   * RF-08: Actualiza la preferencia personal de recepción de correos de despacho
+   * RF-08: Actualiza la preferencia personal de alertas In-App y navegador
    */
   async function cambiarPreferenciaCorreoBodega_(checked) {
     try {
@@ -752,15 +983,18 @@
       if (typeof estado !== 'undefined' && estado.sesion && estado.sesion.usuario) {
         estado.sesion.usuario.alerta_material_email = !!checked;
       }
+      if (checked && typeof window.solicitarPermisoWebPush_ === 'function') {
+        window.solicitarPermisoWebPush_(false);
+      }
       if (typeof mostrarToast_ === 'function') {
-        mostrarToast_(checked ? 'Correos de despacho activados (SI)' : 'Correos de despacho desactivados (NO)');
+        mostrarToast_(checked ? 'Alertas In-App y de navegador activadas' : 'Alertas desactivadas');
       }
     } catch (err) {
-      console.error('Error guardando preferencia de correo:', err);
-      const chk = document.getElementById('chkPreferenciaCorreoBodega');
+      console.error('Error guardando preferencia de alertas:', err);
+      const chk = document.getElementById('chkPreferenciaCorreoBodega') || document.getElementById('chkPreferenciaCorreoTecnico');
       if (chk) chk.checked = !checked;
       if (typeof Swal !== 'undefined') {
-        Swal.fire('Error', err.message || 'No se pudo actualizar la preferencia de correo.', 'error');
+        Swal.fire('Error', err.message || 'No se pudo actualizar la preferencia de alertas.', 'error');
       }
     }
   }
@@ -771,11 +1005,19 @@
    */
   async function abrirModalConfigDestinatariosBodega_() {
     try {
-      carga(true, 'Consultando configuración de notificaciones...');
-      const cfg = await api('obtenerConfigNotificacionesBodega');
-      carga(false);
+      const defRoles = ['PROGRAMACION', 'ADMIN', 'JEFE_SOPORTE', 'JEFE_NOC'];
+      let cfg = window._bodegaConfigNotifCache_ || null;
+      if (!cfg) {
+        try {
+          const rawLs = localStorage.getItem('teleops_bodega_notif_cfg_v1');
+          if (rawLs) cfg = JSON.parse(rawLs);
+        } catch (_) {}
+      }
+      if (!cfg || typeof cfg !== 'object') {
+        cfg = { roles: defRoles, activa: true };
+      }
 
-      const rolesSeleccionados = new Set((cfg && cfg.roles) || ['PROGRAMACION', 'ADMIN', 'JEFE_SOPORTE', 'JEFE_NOC']);
+      const rolesSeleccionados = new Set((cfg && Array.isArray(cfg.roles) && cfg.roles.length) ? cfg.roles : defRoles);
       const activa = cfg ? cfg.activa !== false : true;
       const rolesDisponibles = [
         { id: 'PROGRAMACION', label: 'Programación & Logística', desc: 'Reagenda la orden afectada' },
@@ -801,46 +1043,49 @@
       }).join('');
 
       const { value: formValues } = await Swal.fire({
-        width: Math.min(520, window.innerWidth * 0.96),
+        width: Math.min(560, window.innerWidth * 0.96),
         showConfirmButton: false,
         showCloseButton: false,
         padding: 0,
         customClass: { popup: 'fk-modal-bento' },
         html: `
         <div class="flex flex-col text-left font-sans select-none overflow-hidden rounded-2xl">
-          <!-- Topbar Boutique -->
-          <div class="fk-bento-topbar flex items-center justify-between p-3.5 px-4 sm:px-5 bg-white border-b border-slate-200 sticky top-0 z-10">
-            <div class="flex items-center gap-2.5">
-              <div class="w-8 h-8 rounded-xl bg-orange-50 text-orange-700 border border-orange-200 flex items-center justify-center shadow-2xs">
-                <span class="material-symbols-outlined text-[20px]">forward_to_inbox</span>
+          <!-- Topbar Oscuro TeleOps Boutique -->
+          <div class="bg-slate-900 text-white flex items-center justify-between px-4 py-3 border-b border-slate-800 sticky top-0 z-10">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-8 h-8 rounded-lg bg-white/10 text-[#FF5E14] border border-white/10 flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[19px]">notifications_active</span>
               </div>
-              <div>
-                <h3 class="text-sm font-bold text-slate-900 leading-tight">Alerta de Falta de Material</h3>
-                <p class="text-[11px] font-mono text-slate-500 leading-tight">Configuración de Destinatarios de Bodega</p>
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h3 class="text-sm font-bold text-white leading-tight truncate">Destinatarios de Alerta In-App</h3>
+                  <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Bodega</span>
+                  <span id="swalBodegaSyncPill" class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-white/10 text-slate-300">Sincronizando...</span>
+                </div>
+                <p class="text-[11px] font-mono text-slate-400 leading-tight truncate mt-0.5">Config_Notificaciones · Falta de Material</p>
               </div>
             </div>
-            <button type="button" class="min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer" onclick="Swal.close()" title="Cerrar">
-              <span class="material-symbols-outlined text-[20px]">close</span>
+            <button type="button" class="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0" onclick="Swal.close()" title="Cerrar">
+              <span class="material-symbols-outlined text-[19px]">close</span>
             </button>
           </div>
 
           <!-- Body -->
-          <div class="p-4 sm:p-5 flex flex-col gap-3 bg-slate-50/50 max-h-[70vh] overflow-y-auto">
-            <p class="text-xs text-slate-600 leading-relaxed bg-white p-3 rounded-xl border border-slate-200/80 shadow-2xs">
-              Selecciona qué roles activos recibirán notificación inmediata cuando Bodega reporte ausencia de material de despacho:
-            </p>
-
+          <div class="p-4 flex flex-col gap-3 bg-slate-50/50 max-h-[70vh] overflow-y-auto">
             <label class="flex items-center justify-between p-3 rounded-xl bg-orange-50 border border-orange-200 cursor-pointer shadow-2xs">
-              <div class="flex items-center gap-2">
-                <span class="material-symbols-outlined text-[18px] text-orange-600">notifications_active</span>
-                <span class="text-xs font-bold text-orange-950">Notificación Inmediata Activa</span>
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="material-symbols-outlined text-[18px] text-orange-600 shrink-0">notifications_active</span>
+                <div class="min-w-0">
+                  <span class="text-xs font-bold text-orange-950 block">Notificación In-App y Navegador Activa</span>
+                  <span class="text-[10.5px] text-orange-900 block">Alerta al instante cuando Bodega reporte faltantes de stock</span>
+                </div>
               </div>
-              <input type="checkbox" id="swalNotifBodegaActiva" class="w-4 h-4 accent-orange-600 cursor-pointer" ${activa ? 'checked' : ''}>
+              <input type="checkbox" id="swalNotifBodegaActiva" class="w-4 h-4 accent-orange-600 cursor-pointer shrink-0" ${activa ? 'checked' : ''}>
             </label>
 
             <div>
-              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Roles Notificados</div>
-              <div class="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Roles Destinatarios con Permiso</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-60 overflow-y-auto pr-1">
                 ${checksHtml}
               </div>
             </div>
@@ -849,11 +1094,11 @@
           </div>
 
           <!-- Footer Actions -->
-          <div class="p-3 px-4 sm:px-5 bg-white border-t border-slate-200 flex items-center justify-end gap-2">
+          <div class="px-4 py-3 bg-white border-t border-slate-200 flex items-center justify-end gap-2">
             <button type="button" class="inline-flex items-center justify-center px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 transition-all cursor-pointer" onclick="Swal.close()">
               Cancelar
             </button>
-            <button type="button" class="bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold px-4 py-2 rounded-xl inline-flex items-center gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer" onclick="
+            <button type="button" class="bg-[#FF5E14] hover:bg-[#e05210] text-white text-xs font-bold px-4 py-2 rounded-xl inline-flex items-center gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer" onclick="
               const seleccionados = Array.from(document.querySelectorAll('.chk-rol-notif-bodega:checked')).map(el => el.value);
               const act = !!document.getElementById('swalNotifBodegaActiva')?.checked;
               const errBox = document.getElementById('swal-bodega-error');
@@ -869,6 +1114,40 @@
           </div>
         </div>
       `,
+        didOpen: () => {
+          let usuarioToco = false;
+          const chkAct = document.getElementById('swalNotifBodegaActiva');
+          const chksRol = Array.from(document.querySelectorAll('.chk-rol-notif-bodega'));
+          if (chkAct) chkAct.addEventListener('change', () => { usuarioToco = true; });
+          chksRol.forEach(el => el.addEventListener('change', () => { usuarioToco = true; }));
+
+          if (typeof api === 'function') {
+            Promise.resolve()
+              .then(() => api('obtenerConfigNotificacionesBodega'))
+              .then(cfgFresh => {
+                const pill = document.getElementById('swalBodegaSyncPill');
+                if (pill) pill.classList.add('hidden');
+                if (!cfgFresh || typeof cfgFresh !== 'object') return;
+                window._bodegaConfigNotifCache_ = cfgFresh;
+                try { localStorage.setItem('teleops_bodega_notif_cfg_v1', JSON.stringify(cfgFresh)); } catch (_) {}
+                if (usuarioToco) return;
+                const actEl = document.getElementById('swalNotifBodegaActiva');
+                if (!actEl) return;
+                actEl.checked = cfgFresh.activa !== false;
+                const rolesSet = new Set(Array.isArray(cfgFresh.roles) ? cfgFresh.roles : []);
+                document.querySelectorAll('.chk-rol-notif-bodega').forEach(el => {
+                  el.checked = rolesSet.has(el.value);
+                });
+              })
+              .catch(() => {
+                const pill = document.getElementById('swalBodegaSyncPill');
+                if (pill) pill.classList.add('hidden');
+              });
+          } else {
+            const pill = document.getElementById('swalBodegaSyncPill');
+            if (pill) pill.classList.add('hidden');
+          }
+        },
         preConfirm: () => {
           const seleccionados = Array.from(document.querySelectorAll('.chk-rol-notif-bodega:checked')).map(el => el.value);
           const act = !!document.getElementById('swalNotifBodegaActiva')?.checked;
@@ -880,6 +1159,8 @@
       if (formValues) {
         carga(true, 'Guardando configuración en Config_Notificaciones...', true);
         await api('guardarConfigNotificacionesBodega', formValues);
+        window._bodegaConfigNotifCache_ = formValues;
+        try { localStorage.setItem('teleops_bodega_notif_cfg_v1', JSON.stringify(formValues)); } catch (_) {}
         carga(false);
         if (typeof mostrarToast_ === 'function') {
           mostrarToast_('Roles destinatarios actualizados correctamente');
@@ -900,15 +1181,24 @@
   function abrirModalFaltaMaterial_(ticketId) {
     const t = _bodegaDespachosCache_.find(d => String(d.ticket_id).trim() === String(ticketId).trim());
     if (!t) return;
+    const estUp = String(t.estado || '').trim().toUpperCase();
+    if (!['PROGRAMADO', 'PENDIENTE', 'CREADO'].includes(estUp)) {
+      if (typeof mostrarToast_ === 'function') {
+        mostrarToast_('Solo se puede reportar falta de material en órdenes activas antes de Auditoría.', 'warning');
+      }
+      return;
+    }
 
     _bodegaTicketReporteActivo_ = t;
     const dlg = document.getElementById('modalFaltaMaterialBodega');
     const elTid = document.getElementById('modalFaltaTicketId');
+    const elEnt = document.getElementById('modalFaltaEntidad');
     const elTec = document.getElementById('modalFaltaTecnico');
     const elMats = document.getElementById('modalFaltaMaterialesLista');
     const elMotivo = document.getElementById('modalFaltaMotivoInput');
 
     if (elTid) elTid.textContent = '#' + (t.codigo || t.ticket_id);
+    if (elEnt) elEnt.textContent = t.entidad_nombre || t.actividad_nombre || 'Orden de Trabajo';
     if (elTec) elTec.textContent = t.tecnico_nombre || 'Sin asignar';
     if (elMotivo) elMotivo.value = '';
     const elErrBox = document.getElementById('modalFaltaErrorMsg');
@@ -938,6 +1228,23 @@
     }
   }
   window.abrirModalFaltaMaterial_ = abrirModalFaltaMaterial_;
+
+  function toggleTodosMaterialesFalta_() {
+    const chks = Array.from(document.querySelectorAll('.falta-mat-chk'));
+    if (!chks.length) return;
+    const faltanSinMarcar = chks.some(c => !c.checked);
+    chks.forEach(c => { c.checked = faltanSinMarcar; });
+  }
+  window.toggleTodosMaterialesFalta_ = toggleTodosMaterialesFalta_;
+
+  function aplicarMotivoRapidoFalta_(texto) {
+    const inp = document.getElementById('modalFaltaMotivoInput');
+    if (!inp) return;
+    const actual = String(inp.value || '').trim();
+    inp.value = actual ? (actual.includes(texto) ? actual : actual + ' · ' + texto) : texto;
+    inp.focus();
+  }
+  window.aplicarMotivoRapidoFalta_ = aplicarMotivoRapidoFalta_;
 
   function cerrarModalFaltaMaterial_() {
     const dlg = document.getElementById('modalFaltaMaterialBodega');
@@ -985,9 +1292,10 @@
       btn.innerHTML = '<div class="spinner w-4 h-4 mr-1"></div><span>Enviando...</span>';
     }
 
+    const tkIdBod = _bodegaTicketReporteActivo_.ticket_id;
+    const itemBod = _bodegaDespachosCache_.find(x => String(x.ticket_id) === String(tkIdBod));
+    const prevEstadoBod = itemBod ? itemBod.estado : null;
     try {
-      const tkIdBod = _bodegaTicketReporteActivo_.ticket_id;
-      const itemBod = _bodegaDespachosCache_.find(x => String(x.ticket_id) === String(tkIdBod));
       if (itemBod) itemBod.estado = 'PENDIENTE_REPROGRAMACION';
       cerrarModalFaltaMaterial_();
       renderizarContenidoBodega_();
@@ -1018,6 +1326,10 @@
         window.refrescarNotificacionesInApp_(false);
       }
     } catch (err) {
+      if (itemBod && prevEstadoBod !== null) {
+        itemBod.estado = prevEstadoBod;
+        renderizarContenidoBodega_();
+      }
       if (typeof mostrarToast_ === 'function') {
         mostrarToast_('Error al reportar falta de material: ' + (err.message || String(err)), 'error');
       }

@@ -21,7 +21,7 @@ let _memFlotaBundleVer_ = null;
 // ============================================================
 
 function ahoraColombia_(fmt) {
-  return Utilities.formatDate(new Date(), 'GMT-5', fmt || 'yyyy-MM-dd HH:mm:ss');
+  return Utilities.formatDate(new Date(), 'America/Bogota', fmt || 'yyyy-MM-dd HH:mm:ss');
 }
 
 function clavePlacaNorm_(placa) {
@@ -29,9 +29,17 @@ function clavePlacaNorm_(placa) {
 }
 
 function generarIdRegistroFlota_(prefijo) {
-  const ts = Utilities.formatDate(new Date(), 'GMT-5', 'yyyyMMddHHmmss');
+  const ts = Utilities.formatDate(new Date(), 'America/Bogota', 'yyyyMMddHHmmss');
   const sufijo = Utilities.getUuid().replace(/[^A-Za-z0-9]/g, '').slice(0, 4).toUpperCase();
   return prefijo + ts + '-' + sufijo;
+}
+
+function normalizarClaveFlota_(key) {
+  const s = String(key || '').trim();
+  if (s.length <= 200) return s;
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) h = ((h << 5) + h) ^ s.charCodeAt(i);
+  return s.slice(0, 120) + '_' + (h >>> 0).toString(36);
 }
 
 function obtenerVersionCacheFlota_() {
@@ -65,21 +73,32 @@ function invalidarCacheFlota_() {
 }
 
 function cacheGetJsonFlota_(key) {
+  const kNorm = normalizarClaveFlota_(key);
   try {
     const cache = CacheService.getScriptCache();
-    const hit = cache ? cache.get(key) : null;
-    return hit ? JSON.parse(hit) : null;
+    const hit = cache ? cache.get(kNorm) : null;
+    if (hit) return JSON.parse(hit);
+    if (typeof cacheGetGrandes_ === 'function') {
+      const big = cacheGetGrandes_(kNorm);
+      if (big !== null && big !== undefined) return big;
+    }
+    return null;
   } catch (_) {
     return null;
   }
 }
 
 function cachePutJsonFlota_(key, obj, ttl) {
+  const kNorm = normalizarClaveFlota_(key);
   try {
     const cache = CacheService.getScriptCache();
     if (!cache) return;
     const json = JSON.stringify(obj);
-    if (json.length < 95000) cache.put(key, json, ttl || 1800);
+    if (json.length < 60000) {
+      cache.put(kNorm, json, ttl || 1800);
+    } else if (typeof cachePutGrandes_ === 'function') {
+      cachePutGrandes_(kNorm, obj, ttl || 1800);
+    }
   } catch (_) {}
 }
 
@@ -106,13 +125,20 @@ function precargarMetaCacheFlota_() {
 }
 
 function leerCacheVistaYBundleFlota_(cacheKey, ver) {
-  const bundleKey = 'flota_raw_' + ver;
+  const kVista = normalizarClaveFlota_(cacheKey);
+  const bundleKey = normalizarClaveFlota_('flota_raw_' + ver);
   try {
     const cache = CacheService.getScriptCache();
     if (cache) {
-      const lote = cache.getAll([cacheKey, bundleKey, bundleKey + '_chunks']);
-      if (lote && lote[cacheKey]) {
-        return { hit: JSON.parse(lote[cacheKey]), bundleJson: null, yaBuscado: true, esChunked: false };
+      const lote = cache.getAll([kVista, kVista + '_chunks', bundleKey, bundleKey + '_chunks']);
+      if (lote && lote[kVista]) {
+        return { hit: JSON.parse(lote[kVista]), bundleJson: null, yaBuscado: true, esChunked: false };
+      }
+      if (lote && lote[kVista + '_chunks'] && typeof cacheGetGrandes_ === 'function') {
+        const bigVista = cacheGetGrandes_(kVista);
+        if (bigVista !== null && bigVista !== undefined) {
+          return { hit: bigVista, bundleJson: null, yaBuscado: true, esChunked: false };
+        }
       }
       return {
         hit: null,
@@ -127,7 +153,10 @@ function leerCacheVistaYBundleFlota_(cacheKey, ver) {
 
 function normalizarFechaHoraFlota_(val) {
   if (!val) return '';
-  if (val instanceof Date) return Utilities.formatDate(val, 'GMT-5', 'yyyy-MM-dd HH:mm:ss');
+  if (val instanceof Date) {
+    if (isNaN(val.getTime()) || val.getFullYear() <= 1900) return '';
+    return Utilities.formatDate(val, 'America/Bogota', 'yyyy-MM-dd HH:mm:ss');
+  }
   return String(val).trim();
 }
 
@@ -225,57 +254,93 @@ function inicializarHojasCombustible_(forzar) {
     } catch (_) {}
   }
 
-  const ss = ss_();
-  const hojasRequeridas = [
-    { nombre: 'Vehiculos', cabeceras: HEADERS.Vehiculos },
-    { nombre: 'Control_Kilometraje', cabeceras: HEADERS.Control_Kilometraje },
-    { nombre: 'Control_Combustible', cabeceras: HEADERS.Control_Combustible }
-  ];
-
-  hojasRequeridas.forEach(h => {
-    let sh = ss.getSheetByName(h.nombre);
-    if (!sh) {
-      sh = ss.insertSheet(h.nombre);
-      sh.getRange(1, 1, 1, h.cabeceras.length).setValues([h.cabeceras]).setFontWeight('bold');
-      sh.setFrozenRows(1);
-      limpiarMemRowsCache_(h.nombre, true);
-    } else if (sh.getLastRow() === 0) {
-      sh.getRange(1, 1, 1, h.cabeceras.length).setValues([h.cabeceras]).setFontWeight('bold');
-      sh.setFrozenRows(1);
-      limpiarMemRowsCache_(h.nombre, true);
-    } else {
-      const cols = obtenerHeadersHoja_(h.nombre).map(c => String(c || '').trim());
-      const faltantes = h.cabeceras.filter(c => !cols.includes(c));
-      if (faltantes.length > 0) {
-        sh.getRange(1, cols.length + 1, 1, faltantes.length).setValues([faltantes]).setFontWeight('bold');
-        limpiarMemRowsCache_(h.nombre, true);
+  conLock_(function() {
+    if (!forzar && _flotaHojasVerificadasMem_) return;
+    try {
+      if (!cache) cache = CacheService.getScriptCache();
+      if (!forzar && cache && cache.get('flota_schema_ok_v1') === '1') {
+        _flotaHojasVerificadasMem_ = true;
+        return;
       }
-    }
-  });
+    } catch (_) {}
 
-  _flotaHojasVerificadasMem_ = true;
-  try {
-    if (!cache) cache = CacheService.getScriptCache();
-    if (cache) cache.put('flota_schema_ok_v1', '1', 21600);
-  } catch (_) {}
+    const ss = ss_();
+    const hojasRequeridas = [
+      { nombre: 'Vehiculos', cabeceras: HEADERS.Vehiculos },
+      { nombre: 'Control_Kilometraje', cabeceras: HEADERS.Control_Kilometraje },
+      { nombre: 'Control_Combustible', cabeceras: HEADERS.Control_Combustible }
+    ];
+
+    hojasRequeridas.forEach(h => {
+      let sh = ss.getSheetByName(h.nombre);
+      if (!sh) {
+        sh = ss.insertSheet(h.nombre);
+        sh.getRange(1, 1, 1, h.cabeceras.length).setValues([h.cabeceras]).setFontWeight('bold');
+        sh.setFrozenRows(1);
+        limpiarMemRowsCache_(h.nombre, true);
+      } else if (sh.getLastRow() === 0) {
+        sh.getRange(1, 1, 1, h.cabeceras.length).setValues([h.cabeceras]).setFontWeight('bold');
+        sh.setFrozenRows(1);
+        limpiarMemRowsCache_(h.nombre, true);
+      } else {
+        const cols = obtenerHeadersHoja_(h.nombre).map(c => String(c || '').trim());
+        const colsLow = cols.map(c => c.toLowerCase());
+        const faltantes = h.cabeceras.filter(c => !colsLow.includes(String(c || '').trim().toLowerCase()));
+        if (faltantes.length > 0) {
+          sh.getRange(1, cols.length + 1, 1, faltantes.length).setValues([faltantes]).setFontWeight('bold');
+          limpiarMemRowsCache_(h.nombre, true);
+        }
+      }
+    });
+
+    _flotaHojasVerificadasMem_ = true;
+    try {
+      if (!cache) cache = CacheService.getScriptCache();
+      if (cache) cache.put('flota_schema_ok_v1', '1', 21600);
+    } catch (_) {}
+  });
+}
+
+function esFechaCalendarioValidaYMD_(anioStr, mesStr, diaStr) {
+  const a = Number(anioStr), m = Number(mesStr), d = Number(diaStr);
+  if (!Number.isInteger(a) || !Number.isInteger(m) || !Number.isInteger(d)) return false;
+  if (a < 1970 || a > 2100 || m < 1 || m > 12 || d < 1 || d > 31) return false;
+  const dt = new Date(Date.UTC(a, m - 1, d, 12, 0, 0));
+  return dt.getUTCFullYear() === a && (dt.getUTCMonth() + 1) === m && dt.getUTCDate() === d;
 }
 
 function normalizarFechaYMD_(val) {
   if (!val) return '';
   if (val instanceof Date) {
-    return Utilities.formatDate(val, 'GMT-5', 'yyyy-MM-dd');
+    if (isNaN(val.getTime()) || val.getFullYear() <= 1900) return '';
+    return Utilities.formatDate(val, 'America/Bogota', 'yyyy-MM-dd');
   }
   const s = String(val).trim();
-  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.substring(0, 10);
-  const mLat = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (!s) return '';
+  // Timestamp ISO completo con hora (validando primero fecha calendario exacta sin rollover V8)
+  const mIsoTs = s.match(/^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}/);
+  if (mIsoTs) {
+    if (!esFechaCalendarioValidaYMD_(mIsoTs[1], mIsoTs[2], mIsoTs[3])) return '';
+    const dtIso = new Date(s);
+    if (!isNaN(dtIso.getTime()) && dtIso.getFullYear() > 1900) {
+      return Utilities.formatDate(dtIso, 'America/Bogota', 'yyyy-MM-dd');
+    }
+    return '';
+  }
+  const mIso = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:$|\s)/);
+  if (mIso) {
+    return esFechaCalendarioValidaYMD_(mIso[1], mIso[2], mIso[3])
+      ? (mIso[1] + '-' + mIso[2] + '-' + mIso[3])
+      : '';
+  }
+  const mLat = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(?:$|\s)/);
   if (mLat) {
-    return mLat[3] + '-' + mLat[2].padStart(2, '0') + '-' + mLat[1].padStart(2, '0');
+    const dd = mLat[1].padStart(2, '0');
+    const mm = mLat[2].padStart(2, '0');
+    const yyyy = mLat[3];
+    return esFechaCalendarioValidaYMD_(yyyy, mm, dd) ? (yyyy + '-' + mm + '-' + dd) : '';
   }
-  const d = new Date(s);
-  if (!isNaN(d.getTime())) {
-    return Utilities.formatDate(d, 'GMT-5', 'yyyy-MM-dd');
-  }
-  return s;
+  return '';
 }
 
 function resolverTecnicoFlota_(tecId, fallbackNombre) {
@@ -300,9 +365,10 @@ function resolverTecnicoFlota_(tecId, fallbackNombre) {
 }
 
 function calcularMaxOdometroLogs_(vId, jornadas) {
+  const targetId = String(vId || '').trim();
   let maxKm = 0;
   (jornadas || []).forEach(j => {
-    if (String(j.vehiculo_id || '') !== vId) return;
+    if (String(j.vehiculo_id || '').trim() !== targetId) return;
     const ki = Number(j.km_inicial || 0);
     const kf = Number(j.km_final || 0);
     if (isFinite(ki) && ki > maxKm) maxKm = ki;
@@ -313,16 +379,23 @@ function calcularMaxOdometroLogs_(vId, jornadas) {
 
 function obtenerOdometroPrevioCronologicoFlota_(veh, fechaYMD, jornadasVeh) {
   let maxPrev = Number(veh.kilometraje_inicial || 0);
+  if (!isFinite(maxPrev) || maxPrev < 0) maxPrev = 0;
+  let hayLogPrevio = false;
   const fechaTarget = normalizarFechaYMD_(fechaYMD);
   (jornadasVeh || []).forEach(j => {
     const f = normalizarFechaYMD_(j.fecha);
     if (f && fechaTarget && f < fechaTarget) {
+      hayLogPrevio = true;
       const kf = Number(j.km_final || 0);
       const ki = Number(j.km_inicial || 0);
       if (isFinite(kf) && kf > maxPrev) maxPrev = kf;
       else if (isFinite(ki) && ki > maxPrev) maxPrev = ki;
     }
   });
+  if (!hayLogPrevio) {
+    const kmAct = Number(veh.kilometraje_actual || 0);
+    if (isFinite(kmAct) && kmAct > maxPrev) maxPrev = kmAct;
+  }
   return maxPrev;
 }
 
@@ -341,7 +414,7 @@ function recalcularOdometroVehiculo_(vehiculoId, overrideActualOpt, ctxOpt) {
     jornadas = rows_('Control_Kilometraje');
   }
 
-  const v = vehiculos.find(item => String(item.vehiculo_id || '') === vId);
+  const v = vehiculos.find(item => String(item.vehiculo_id || '').trim() === vId);
   if (!v) return 0;
 
   let nuevoActual = 0;
@@ -354,7 +427,12 @@ function recalcularOdometroVehiculo_(vehiculoId, overrideActualOpt, ctxOpt) {
   } else {
     const kmIni = Number(v.kilometraje_inicial || 0);
     const maxLogs = calcularMaxOdometroLogs_(vId, jornadas);
-    nuevoActual = Math.max(isFinite(kmIni) ? kmIni : 0, maxLogs);
+    const baseKm = (isFinite(kmIni) && kmIni > 0) ? kmIni : 0;
+    nuevoActual = Math.max(baseKm, maxLogs);
+    if (nuevoActual <= 0 && baseKm <= 0 && maxLogs <= 0) {
+      const kmActExist = Number(v.kilometraje_actual || 0);
+      if (isFinite(kmActExist) && kmActExist > 0) nuevoActual = kmActExist;
+    }
   }
 
   const prevActual = Number(v.kilometraje_actual || 0);
@@ -508,18 +586,23 @@ function publicarEstadoFlotaTrasMutacion_(vId, vehiculosRows, jornadasRows, tanq
   _memFlotaBundle_ = bundle;
 
   const vehiculos = compilarVehiculosFlotaDesdeDatos_(bundle.vehiculos, bundle.jornadas, bundle.tanqueadas, hoyStr);
+  const vehKey = normalizarClaveFlota_('flota_veh_' + nuevaVer + '_' + hoyStr);
+  const bundleKey = normalizarClaveFlota_('flota_raw_' + nuevaVer);
   const lote = { flota_ver_v1: nuevaVer };
   const vehJson = JSON.stringify(vehiculos);
-  if (vehJson.length < 95000) lote['flota_veh_' + nuevaVer + '_' + hoyStr] = vehJson;
+  if (vehJson.length < 60000) lote[vehKey] = vehJson;
   const rawJson = JSON.stringify(bundle);
-  if (rawJson.length < 85000) lote['flota_raw_' + nuevaVer] = rawJson;
+  if (rawJson.length < 60000) lote[bundleKey] = rawJson;
 
   let historial = null;
+  let histKey = '';
+  let histJson = '';
   if (incluirHistorial && vId) {
     const vObj = bundle.vehiculos.find(item => String(item.vehiculo_id || '').trim() === vId) || null;
     historial = compilarHistorialVehiculoDesdeDatos_(vObj, vId, bundle.jornadas, bundle.tanqueadas);
-    const histJson = JSON.stringify(historial);
-    if (histJson.length < 95000) lote['flota_hist_' + nuevaVer + '_' + vId] = histJson;
+    histKey = normalizarClaveFlota_('flota_hist_' + nuevaVer + '_' + vId);
+    histJson = JSON.stringify(historial);
+    if (histJson.length < 60000) lote[histKey] = histJson;
   }
 
   try {
@@ -530,8 +613,10 @@ function publicarEstadoFlotaTrasMutacion_(vId, vehiculosRows, jornadasRows, tanq
       } catch (_) {
         try { cache.put('flota_ver_v1', nuevaVer, 1800); } catch (__) {}
       }
-      if (rawJson.length >= 85000 && typeof cachePutGrandes_ === 'function') {
-        cachePutGrandes_('flota_raw_' + nuevaVer, bundle, 1800);
+      if (typeof cachePutGrandes_ === 'function') {
+        if (vehJson.length >= 60000) cachePutGrandes_(vehKey, vehiculos, 1800);
+        if (rawJson.length >= 60000) cachePutGrandes_(bundleKey, bundle, 1800);
+        if (historial && histJson.length >= 60000) cachePutGrandes_(histKey, historial, 1800);
       }
     }
   } catch (_) {}
@@ -611,7 +696,7 @@ function guardarVehiculoFlota(datos) {
 
   return conLock_(function() {
     limpiarMemRowsCache_('Vehiculos');
-    const todos = (rows_('Vehiculos') || []).map(v => Object.assign({}, v));
+    const todos = (tableCachedO1_('Vehiculos', 300) || []).map(v => Object.assign({}, v));
     const jornadasRows = tableCachedO1_('Control_Kilometraje', 180);
     const tanqueadasRows = tableCachedO1_('Control_Combustible', 180);
     const reqId = String(datos.vehiculo_id || '').trim();
@@ -708,6 +793,8 @@ function guardarVehiculoFlota(datos) {
       };
 
       append_('Vehiculos', nuevoVeh);
+      const filaRealVeh = (typeof sh_ === 'function' && sh_('Vehiculos')) ? sh_('Vehiculos').getLastRow() : (todos.length + 2);
+      nuevoVeh._row = filaRealVeh;
       audit_(u, 'Vehiculos', vId, 'CREAR_VEHICULO', 'placa/km_inicial', '', placa + ' (' + kmIniRound + ' Km)', nombreIdent);
 
       todos.push(nuevoVeh);
@@ -718,17 +805,17 @@ function guardarVehiculoFlota(datos) {
 }
 
 function desactivarVehiculoFlota(vehiculoId) {
-  const u = permitir_(ROLES_FLOTA_);
+  const u = permitir_(['ADMIN', 'JEFE_SOPORTE']);
   inicializarHojasCombustible_();
   const vId = String(vehiculoId || '').trim();
   if (!vId) throw new Error('Vehículo no especificado.');
 
   return conLock_(function() {
     limpiarMemRowsCache_('Vehiculos');
-    const todos = rows_('Vehiculos').map(v => Object.assign({}, v));
+    const todos = (tableCachedO1_('Vehiculos', 300) || []).map(v => Object.assign({}, v));
     const v = todos.find(item => String(item.vehiculo_id || '').trim() === vId);
     if (!v) throw new Error('Vehículo no encontrado: ' + vId);
-    if (String(v.activo || '').toUpperCase() === 'NO') {
+    if (String(v.activo || '').trim().toUpperCase() === 'NO') {
       throw new Error('El vehículo ' + v.placa + ' ya se encuentra dado de baja.');
     }
 
@@ -748,11 +835,17 @@ function reasignarTecnicoVehiculoFlota(vehiculoId, nuevoTecnicoId) {
 
   return conLock_(function() {
     limpiarMemRowsCache_('Vehiculos');
-    const todos = rows_('Vehiculos').map(v => Object.assign({}, v));
+    const todos = (tableCachedO1_('Vehiculos', 300) || []).map(v => Object.assign({}, v));
     const vExistente = todos.find(item => String(item.vehiculo_id || '').trim() === vId);
     if (!vExistente) throw new Error('Vehículo no encontrado: ' + vId);
+    if (String(vExistente.activo || '').trim().toUpperCase() !== 'SI') {
+      throw new Error('El vehículo ' + vExistente.placa + ' se encuentra inactivo.');
+    }
 
     const tec = resolverTecnicoFlota_(nuevoTecnicoId, '');
+    if (tec.id && tec.id !== 'SIN_ASIGNAR' && tec.id === String(vExistente.tecnico_secundario_id || '').trim()) {
+      throw new Error('El conductor principal no puede ser igual al conductor secundario asignado al vehículo.');
+    }
     const antes = String(vExistente.tecnico_nombre || vExistente.tecnico_id || '');
     update_('Vehiculos', vExistente._row, { tecnico_id: tec.id, tecnico_nombre: tec.nombre });
     audit_(u, 'Vehiculos', vId, 'REASIGNAR_TECNICO', 'tecnico_id', antes, tec.nombre, vExistente.placa);
@@ -777,9 +870,10 @@ function obtenerJornadaPorFechaFlota(vehiculoId, fechaStr) {
   permitir_(ROLES_FLOTA_);
   const vId = String(vehiculoId || '').trim();
   if (!vId) throw new Error('Vehículo no especificado.');
+  if (fechaStr && !normalizarFechaYMD_(fechaStr)) throw new Error('Fecha inválida (formato esperado YYYY-MM-DD).');
   const targetFecha = normalizarFechaYMD_(fechaStr) || ahoraColombia_('yyyy-MM-dd');
   const ver = precargarMetaCacheFlota_();
-  const cacheKey = 'flota_jf_' + ver + '_' + vId + '_' + targetFecha;
+  const cacheKey = normalizarClaveFlota_('flota_jf_' + ver + '_' + vId + '_' + targetFecha);
   const cached = leerCacheVistaYBundleFlota_(cacheKey, ver);
   if (cached.hit) return cached.hit;
 
@@ -823,8 +917,9 @@ function obtenerJornadaPorFechaFlota(vehiculoId, fechaStr) {
 function obtenerHistorialVehiculoFlota(vehiculoId) {
   permitir_(ROLES_FLOTA_);
   const vId = String(vehiculoId || '').trim();
+  if (!vId) throw new Error('Vehículo no especificado.');
   const ver = precargarMetaCacheFlota_();
-  const cacheKey = 'flota_hist_' + ver + '_' + vId;
+  const cacheKey = normalizarClaveFlota_('flota_hist_' + ver + '_' + vId);
   const cached = leerCacheVistaYBundleFlota_(cacheKey, ver);
   if (cached.hit) return cached.hit;
 
@@ -843,17 +938,19 @@ function obtenerHistorialVehiculoFlota(vehiculoId) {
 function obtenerResumenFlotaCombustible(fechaInicio, fechaFin) {
   permitir_(ROLES_FLOTA_);
   const hoy = ahoraColombia_('yyyy-MM-dd');
+  if (fechaInicio && !normalizarFechaYMD_(fechaInicio)) throw new Error('Fecha inicial inválida (formato esperado YYYY-MM-DD).');
+  if (fechaFin && !normalizarFechaYMD_(fechaFin)) throw new Error('Fecha final inválida (formato esperado YYYY-MM-DD).');
   const fIni = normalizarFechaYMD_(fechaInicio) || (hoy.substring(0, 8) + '01');
   const fFin = normalizarFechaYMD_(fechaFin) || hoy;
   if (fIni > fFin) throw new Error('La fecha inicial (' + fIni + ') no puede ser mayor a la fecha final (' + fFin + ').');
 
   const ver = precargarMetaCacheFlota_();
-  const cacheKey = 'flota_res_' + ver + '_' + fIni + '_' + fFin;
+  const cacheKey = normalizarClaveFlota_('flota_res_' + ver + '_' + fIni + '_' + fFin);
   const cached = leerCacheVistaYBundleFlota_(cacheKey, ver);
   if (cached.hit) return cached.hit;
 
   const bundle = obtenerBundleFlota_(ver, cached);
-  const vehiculos = bundle.vehiculos.filter(v => String(v.activo || '').toUpperCase() === 'SI');
+  const totalVehActivos = bundle.vehiculos.filter(v => String(v.activo || '').trim().toUpperCase() === 'SI').length;
   const jorPorVeh = {};
   bundle.jornadas.forEach(j => {
     const f = normalizarFechaYMD_(j.fecha);
@@ -875,17 +972,19 @@ function obtenerResumenFlotaCombustible(fechaInicio, fechaFin) {
   });
 
   const porTipo = {
-    MOTO: { km: 0, km_con_tanqueo: 0, galones: 0, gasto: 0, cantidad: 0 },
-    CAMIONETA: { km: 0, km_con_tanqueo: 0, galones: 0, gasto: 0, cantidad: 0 }
+    MOTO: { km: 0, km_con_tanqueo: 0, km_con_gasto: 0, galones: 0, gasto: 0, cantidad: 0 },
+    CAMIONETA: { km: 0, km_con_tanqueo: 0, km_con_gasto: 0, galones: 0, gasto: 0, cantidad: 0 }
   };
 
   let totalKm = 0;
   let totalKmConTanqueo = 0;
+  let totalKmConGasto = 0;
   let totalGalones = 0;
   let totalGasto = 0;
 
-  const rankingVehiculos = vehiculos.map(v => {
+  const rankingVehiculos = bundle.vehiculos.map(v => {
     const vId = String(v.vehiculo_id || '').trim();
+    const esActivo = String(v.activo || '').trim().toUpperCase() === 'SI';
     const tipo = String(v.tipo || 'MOTO').toUpperCase();
     const jVeh = jorPorVeh[vId] || [];
     const tVeh = tanqPorVeh[vId] || [];
@@ -893,6 +992,9 @@ function obtenerResumenFlotaCombustible(fechaInicio, fechaFin) {
     const km = jVeh.reduce((acc, j) => acc + Math.max(0, Number(j.km_recorridos || 0)), 0);
     const gal = tVeh.reduce((acc, t) => acc + Math.max(0, Number(t.galones || 0)), 0);
     const gasto = tVeh.reduce((acc, t) => acc + Math.max(0, Number(t.valor_total || 0)), 0);
+    // Retener activos e inactivos únicamente si tuvieron movimientos en el periodo
+    if (!esActivo && km <= 0 && gasto <= 0 && gal <= 0) return null;
+
     const rend = (gal > 0 && km > 0) ? Number((km / gal).toFixed(1)) : 0;
     const cKm = (km > 0 && gasto > 0) ? Number((gasto / km).toFixed(1)) : 0;
 
@@ -900,13 +1002,15 @@ function obtenerResumenFlotaCombustible(fechaInicio, fechaFin) {
     totalGalones += gal;
     totalGasto += gasto;
     if (gal > 0 && km > 0) totalKmConTanqueo += km;
+    if (gasto > 0 && km > 0) totalKmConGasto += km;
 
     if (porTipo[tipo]) {
-      porTipo[tipo].cantidad += 1;
+      if (esActivo) porTipo[tipo].cantidad += 1;
       porTipo[tipo].km += km;
       porTipo[tipo].galones += gal;
       porTipo[tipo].gasto += gasto;
       if (gal > 0 && km > 0) porTipo[tipo].km_con_tanqueo += km;
+      if (gasto > 0 && km > 0) porTipo[tipo].km_con_gasto += km;
     }
 
     return {
@@ -915,14 +1019,15 @@ function obtenerResumenFlotaCombustible(fechaInicio, fechaFin) {
       placa: v.placa,
       tipo: tipo,
       zona_base: v.zona_base || 'GENERAL',
+      activo: esActivo,
       km: km,
       galones: Number(gal.toFixed(2)),
       gasto: gasto,
       rendimiento_km_galon: rend,
       costo_por_km: cKm,
-      sin_tanqueo: km > 0 && gal === 0
+      sin_tanqueo: km > 0 && gal === 0 && gasto === 0
     };
-  }).filter(v => v.km > 0 || v.gasto > 0)
+  }).filter(v => v && (v.km > 0 || v.gasto > 0))
     .sort((a, b) => (b.km - a.km) || (b.gasto - a.gasto));
 
   const calcTipoMetricas = tObj => ({
@@ -930,11 +1035,12 @@ function obtenerResumenFlotaCombustible(fechaInicio, fechaFin) {
     km: tObj.km,
     galones: Number(tObj.galones.toFixed(2)),
     gasto: tObj.gasto,
-    rendimiento_km_galon: (tObj.galones > 0 && tObj.km_con_tanqueo > 0) ? Number((tObj.km_con_tanqueo / tObj.galones).toFixed(1)) : 0
+    rendimiento_km_galon: (tObj.galones > 0 && tObj.km_con_tanqueo > 0) ? Number((tObj.km_con_tanqueo / tObj.galones).toFixed(1)) : 0,
+    costo_por_km: (tObj.gasto > 0 && tObj.km_con_gasto > 0) ? Number((tObj.gasto / tObj.km_con_gasto).toFixed(1)) : 0
   });
 
   const rendimientoGlobal = (totalGalones > 0 && totalKmConTanqueo > 0) ? Number((totalKmConTanqueo / totalGalones).toFixed(1)) : 0;
-  const costoKmGlobal = (totalKm > 0 && totalGasto > 0) ? Number((totalGasto / totalKm).toFixed(1)) : 0;
+  const costoKmGlobal = (totalKmConGasto > 0 && totalGasto > 0) ? Number((totalGasto / totalKmConGasto).toFixed(1)) : 0;
 
   const res = serializarParaCliente_({
     periodo: { inicio: fIni, fin: fFin },
@@ -945,7 +1051,7 @@ function obtenerResumenFlotaCombustible(fechaInicio, fechaFin) {
     total_gasto: totalGasto,
     rendimiento_km_galon: rendimientoGlobal,
     costo_por_km: costoKmGlobal,
-    total_vehiculos_activos: vehiculos.length,
+    total_vehiculos_activos: totalVehActivos,
     resumen_por_tipo: {
       MOTO: calcTipoMetricas(porTipo.MOTO),
       CAMIONETA: calcTipoMetricas(porTipo.CAMIONETA)
@@ -962,7 +1068,7 @@ function obtenerResumenFlotaCombustible(fechaInicio, fechaFin) {
 
 function cargarContextoMutacionFlota_(hojasSucias) {
   const sucias = Array.isArray(hojasSucias) ? hojasSucias : ['Vehiculos', 'Control_Kilometraje', 'Control_Combustible'];
-  sucias.forEach(h => limpiarMemRowsCache_(h));
+  sucias.forEach(h => limpiarMemRowsCache_(h, false, true));
   const leer = h => (sucias.includes(h) ? rows_(h) : tableCachedO1_(h, 180)) || [];
   return {
     vehiculosRows: leer('Vehiculos').map(v => Object.assign({}, v)),
@@ -977,19 +1083,23 @@ function registrarKmInicialFlota(datos) {
   if (!datos) throw new Error('Datos incompletos.');
 
   const vId = String(datos.vehiculo_id || '').trim();
+  if (datos.fecha && !normalizarFechaYMD_(datos.fecha)) throw new Error('Fecha inválida (formato esperado YYYY-MM-DD).');
   const fecha = normalizarFechaYMD_(datos.fecha) || ahoraColombia_('yyyy-MM-dd');
   const kmIni = Number(datos.km_inicial);
+  const kmIniRound = Math.round(kmIni);
 
   if (!vId) throw new Error('Vehículo no especificado.');
-  if (!isFinite(kmIni) || kmIni <= 0) throw new Error('El kilometraje inicial debe ser mayor a cero.');
+  if (!isFinite(kmIni) || kmIniRound <= 0) throw new Error('El kilometraje inicial debe ser mayor a cero.');
 
   return conLock_(function() {
     const ctx = cargarContextoMutacionFlota_(['Vehiculos', 'Control_Kilometraje']);
     const veh = ctx.vehiculosRows.find(v => String(v.vehiculo_id || '').trim() === vId);
     if (!veh) throw new Error('Vehículo no encontrado: ' + vId);
+    if (String(veh.activo || '').trim().toUpperCase() !== 'SI') {
+      throw new Error('No se puede registrar jornada en un vehículo inactivo (' + veh.placa + ').');
+    }
 
     const ahora = ahoraColombia_();
-    const kmIniRound = Math.round(kmIni);
     const jExistente = ctx.jornadasRows.find(j => String(j.vehiculo_id || '').trim() === vId && normalizarFechaYMD_(j.fecha) === fecha);
 
     if (jExistente) {
@@ -1027,7 +1137,8 @@ function registrarKmInicialFlota(datos) {
       };
       append_('Control_Kilometraje', nuevaJornada);
       audit_(u, 'Control_Kilometraje', regId, 'REGISTRAR_SALIDA', 'km_inicial', '', String(kmIniRound), veh.placa + ' ' + fecha);
-      ctx.jornadasRows.push(Object.assign({ _row: ctx.jornadasRows.length + 2 }, nuevaJornada));
+      const filaRealKm = (typeof sh_ === 'function' && sh_('Control_Kilometraje')) ? sh_('Control_Kilometraje').getLastRow() : (ctx.jornadasRows.length + 2);
+      ctx.jornadasRows.push(Object.assign({ _row: filaRealKm }, nuevaJornada));
     }
 
     recalcularOdometroVehiculo_(vId, undefined, ctx);
@@ -1047,19 +1158,23 @@ function registrarKmFinalFlota(datos) {
   if (!datos) throw new Error('Datos incompletos.');
 
   const vId = String(datos.vehiculo_id || '').trim();
+  if (datos.fecha && !normalizarFechaYMD_(datos.fecha)) throw new Error('Fecha inválida (formato esperado YYYY-MM-DD).');
   const fecha = normalizarFechaYMD_(datos.fecha) || ahoraColombia_('yyyy-MM-dd');
   const kmFin = Number(datos.km_final);
+  const kmFinRound = Math.round(kmFin);
 
   if (!vId) throw new Error('Vehículo no especificado.');
-  if (!isFinite(kmFin) || kmFin <= 0) throw new Error('El kilometraje final debe ser mayor a cero.');
+  if (!isFinite(kmFin) || kmFinRound <= 0) throw new Error('El kilometraje final debe ser mayor a cero.');
 
   return conLock_(function() {
     const ctx = cargarContextoMutacionFlota_(['Vehiculos', 'Control_Kilometraje']);
     const veh = ctx.vehiculosRows.find(v => String(v.vehiculo_id || '').trim() === vId);
     if (!veh) throw new Error('Vehículo no encontrado: ' + vId);
+    if (String(veh.activo || '').trim().toUpperCase() !== 'SI') {
+      throw new Error('No se puede registrar jornada en un vehículo inactivo (' + veh.placa + ').');
+    }
 
     const ahora = ahoraColombia_();
-    const kmFinRound = Math.round(kmFin);
     const jornadasVeh = ctx.jornadasRows.filter(j => String(j.vehiculo_id || '').trim() === vId);
     const jExistente = jornadasVeh.find(j => normalizarFechaYMD_(j.fecha) === fecha);
     let kmRecorridos = 0;
@@ -1108,7 +1223,8 @@ function registrarKmFinalFlota(datos) {
       };
       append_('Control_Kilometraje', nuevaJornada);
       audit_(u, 'Control_Kilometraje', regId, 'CERRAR_JORNADA_DIRECTA', 'km_final', String(kmIni), String(kmFinRound), veh.placa + ' ' + fecha);
-      ctx.jornadasRows.push(Object.assign({ _row: ctx.jornadasRows.length + 2 }, nuevaJornada));
+      const filaRealFin = (typeof sh_ === 'function' && sh_('Control_Kilometraje')) ? sh_('Control_Kilometraje').getLastRow() : (ctx.jornadasRows.length + 2);
+      ctx.jornadasRows.push(Object.assign({ _row: filaRealFin }, nuevaJornada));
     }
 
     recalcularOdometroVehiculo_(vId, undefined, ctx);
@@ -1129,22 +1245,30 @@ function registrarTanqueadaFlota(datos) {
   if (!datos) throw new Error('Datos incompletos.');
 
   const vId = String(datos.vehiculo_id || '').trim();
+  if (datos.fecha && !normalizarFechaYMD_(datos.fecha)) throw new Error('Fecha inválida (formato esperado YYYY-MM-DD).');
   const fecha = normalizarFechaYMD_(datos.fecha) || ahoraColombia_('yyyy-MM-dd');
   const galRaw = datos.galones;
   const galones = (galRaw === '' || galRaw === null || galRaw === undefined) ? 0 : Number(galRaw);
-  const valorTotal = Number(datos.valor_total);
+  const valRaw = Number(datos.valor_total);
+  const valClean = Math.round(valRaw);
 
   if (!vId) throw new Error('Vehículo no especificado.');
   if (!isFinite(galones) || galones < 0) throw new Error('La cantidad de galones no puede ser negativa.');
-  if (!isFinite(valorTotal) || valorTotal <= 0) throw new Error('El valor pagado debe ser mayor a cero.');
+  if (!isFinite(valRaw) || valClean <= 0) throw new Error('El valor pagado debe ser mayor a cero.');
+
+  const kmOdoRaw = datos.km_odometro;
+  const kmOdoClean = (kmOdoRaw === '' || kmOdoRaw === null || kmOdoRaw === undefined) ? 0 : Math.round(Number(kmOdoRaw));
+  if (!isFinite(kmOdoClean) || kmOdoClean < 0) throw new Error('El odómetro no puede ser negativo.');
 
   return conLock_(function() {
     const ctx = cargarContextoMutacionFlota_(['Control_Combustible']);
     const veh = ctx.vehiculosRows.find(v => String(v.vehiculo_id || '').trim() === vId);
     if (!veh) throw new Error('Vehículo no encontrado: ' + vId);
+    if (String(veh.activo || '').trim().toUpperCase() !== 'SI') {
+      throw new Error('No se puede registrar tanqueo en un vehículo inactivo (' + veh.placa + ').');
+    }
 
     const galClean = galones > 0 ? Number(galones.toFixed(2)) : 0;
-    const valClean = Math.round(valorTotal);
     const valorGalon = galClean > 0 ? Number((valClean / galClean).toFixed(2)) : 0;
     const regId = generarIdRegistroFlota_('GAS-');
     const ahora = ahoraColombia_();
@@ -1158,12 +1282,12 @@ function registrarTanqueadaFlota(datos) {
       tipo_vehiculo: veh.tipo || 'MOTO',
       tecnico_id: tec.id,
       tecnico_nombre: tec.nombre,
-      km_odometro: 0,
+      km_odometro: kmOdoClean,
       galones: galClean,
       valor_total: valClean,
       valor_galon: valorGalon,
-      estacion_servicio: '',
-      observaciones: '',
+      estacion_servicio: String(datos.estacion_servicio || '').trim(),
+      observaciones: String(datos.observaciones || '').trim(),
       registrado_por: u.email,
       fecha_registro: ahora
     };
@@ -1171,7 +1295,8 @@ function registrarTanqueadaFlota(datos) {
     append_('Control_Combustible', nuevaTanq);
     const detAudit = galClean > 0 ? ('$' + valClean + ' / ' + galClean + ' gal') : ('$' + valClean + ' (sin gal.)');
     audit_(u, 'Control_Combustible', regId, 'REGISTRAR_TANQUEO', 'valor_total/galones', '', detAudit, veh.placa + ' ' + fecha);
-    ctx.tanqueadasRows.push(Object.assign({ _row: ctx.tanqueadasRows.length + 2 }, nuevaTanq));
+    const filaRealTanq = (typeof sh_ === 'function' && sh_('Control_Combustible')) ? sh_('Control_Combustible').getLastRow() : (ctx.tanqueadasRows.length + 2);
+    ctx.tanqueadasRows.push(Object.assign({ _row: filaRealTanq }, nuevaTanq));
 
     const pub = publicarEstadoFlotaTrasMutacion_(vId, ctx.vehiculosRows, ctx.jornadasRows, ctx.tanqueadasRows, false);
     const detMsg = galClean > 0 ? ('$' + valClean + ' · ' + galClean + ' gal') : ('$' + valClean);
@@ -1254,7 +1379,7 @@ function editarJornadaKmFlota(datos) {
 }
 
 function eliminarJornadaKmFlota(registroId) {
-  const u = permitir_(ROLES_FLOTA_);
+  const u = permitir_(['ADMIN', 'JEFE_SOPORTE']);
   inicializarHojasCombustible_();
   const regId = String(registroId || '').trim();
   if (!regId) throw new Error('Registro no especificado.');
@@ -1266,8 +1391,14 @@ function eliminarJornadaKmFlota(registroId) {
 
     const vId = String(row.vehiculo_id || '').trim();
     const deletedRow = row._row;
-    sh_('Control_Kilometraje').deleteRow(deletedRow);
-    limpiarMemRowsCache_('Control_Kilometraje');
+    const shKm = sh_('Control_Kilometraje');
+    if (shKm.getLastRow() <= 2 && deletedRow === 2) {
+      shKm.getRange(2, 1, 1, Math.max(1, shKm.getLastColumn())).clearContent();
+    } else {
+      shKm.deleteRow(deletedRow);
+    }
+    SpreadsheetApp.flush();
+    limpiarMemRowsCache_('Control_Kilometraje', false, true);
     audit_(u, 'Control_Kilometraje', regId, 'ELIMINAR_JORNADA', 'registro', normalizarFechaYMD_(row.fecha) + ' ' + row.km_inicial + '->' + row.km_final, '', row.placa);
 
     ctx.jornadasRows = ctx.jornadasRows.filter(j => String(j.registro_id || '').trim() !== regId);
@@ -1352,7 +1483,7 @@ function editarTanqueadaFlota(datos) {
 }
 
 function eliminarTanqueadaFlota(tanqueadaId) {
-  const u = permitir_(ROLES_FLOTA_);
+  const u = permitir_(['ADMIN', 'JEFE_SOPORTE']);
   inicializarHojasCombustible_();
   const regId = String(tanqueadaId || '').trim();
   if (!regId) throw new Error('Recibo no especificado.');
@@ -1364,8 +1495,14 @@ function eliminarTanqueadaFlota(tanqueadaId) {
 
     const vId = String(row.vehiculo_id || '').trim();
     const deletedRow = row._row;
-    sh_('Control_Combustible').deleteRow(deletedRow);
-    limpiarMemRowsCache_('Control_Combustible');
+    const shTanq = sh_('Control_Combustible');
+    if (shTanq.getLastRow() <= 2 && deletedRow === 2) {
+      shTanq.getRange(2, 1, 1, Math.max(1, shTanq.getLastColumn())).clearContent();
+    } else {
+      shTanq.deleteRow(deletedRow);
+    }
+    SpreadsheetApp.flush();
+    limpiarMemRowsCache_('Control_Combustible', false, true);
     const auditVal = Number(row.galones || 0) > 0 ? (row.galones + 'gal/$' + row.valor_total) : ('$' + row.valor_total);
     audit_(u, 'Control_Combustible', regId, 'ELIMINAR_TANQUEO', 'registro', normalizarFechaYMD_(row.fecha) + ' ' + auditVal, '', row.placa);
 

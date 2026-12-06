@@ -4,17 +4,32 @@
    * App_Utils.js.html — Utilidades universales del frontend (portapapeles, fechas, SLAs, toasts).
    * Módulo desacoplado de App.js (SRP).
    */
-  // Escape HTML universal
-  function escapeHtml(str) {
-    if (str === null || str === undefined) return '';
-    return String(str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
+  // Escape HTML universal (definida de forma canónica en Index.html; respaldo seguro si se carga aislado)
+  if (typeof window.escapeHtml !== 'function') {
+    window.escapeHtml = function (str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    };
   }
-  window.escapeHtml = escapeHtml;
+  if (typeof window.escapeJsAttr_ !== 'function') {
+    window.escapeJsAttr_ = function (str) {
+      if (str === null || str === undefined) return '';
+      return window.escapeHtml(
+        String(str)
+          .replace(/\\/g, '\\\\')
+          .replace(/'/g, "\\'")
+          .replace(/\r/g, '\\r')
+          .replace(/\n/g, '\\n')
+          .replace(/\u2028/g, '\\u2028')
+          .replace(/\u2029/g, '\\u2029')
+      );
+    };
+  }
 
   /**
    * Generador de función debounced para optimización de inputs y filtros (Zero-Jank UI).
@@ -270,11 +285,12 @@
     }
 
     const dotCls = color === 'verde' ? 'bg-emerald-500' : (color === 'amarillo' ? 'bg-amber-500' : 'bg-rose-600');
+    const iconCompactCls = color === 'verde' ? 'text-emerald-600' : (color === 'amarillo' ? 'text-amber-600' : 'text-rose-600');
 
-    // Badge compacto para tablas: solo "2d", "7d", "14d" con micro punto y color neutral para no confundir con estado de ticket
+    // Badge compacto SLA (Verde 0-2d, Amarillo 3-9d, Rojo >9d)
     const badgeCompactoHtml = `
-      <span class="inline-flex items-center gap-0.5 px-1 py-0.2 rounded font-data-mono text-[10px] ${color === 'rojo' ? 'font-bold bg-rose-50 text-rose-800 border border-rose-300' : 'font-medium bg-slate-100 text-slate-600 border border-slate-200'} whitespace-nowrap" title="${alertaTexto} · Creado: ${dCreacion.toLocaleString()}">
-        <span class="material-symbols-outlined text-[10px] ${color === 'rojo' ? 'text-rose-600' : 'text-slate-400'}">schedule</span><span>${dias}d</span>
+      <span class="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded font-data-mono text-[10px] border ${badgeMiniCls} ${color === 'rojo' ? 'font-bold' : 'font-semibold'} whitespace-nowrap" title="${alertaTexto} · Creado: ${dCreacion.toLocaleString()}">
+        <span class="material-symbols-outlined text-[10px] ${iconCompactCls}">schedule</span><span>${dias}d</span>
       </span>
     `;
 
@@ -469,6 +485,9 @@
 
     const esquema = construirEsquemaEntidad('Clientes');
     esquema.titulo = 'Crear Cliente';
+    esquema.icono = 'person_add';
+    esquema.badgeEntidad = 'Clientes';
+    esquema.modoCreacion = true;
     esquema.textoGuardar = 'Crear Registro';
 
     let clienteVinculado = null;
@@ -641,6 +660,12 @@
    * Modal SweetAlert2 de Alta Rápida de Material para asignación inmediata en Tickets / Bodega.
    */
   async function abrirModalAltaMaterial(onMaterialCreado, nombreSugerido = '') {
+    const optsTipo = (typeof OPCIONES_SELECT !== 'undefined' && Array.isArray(OPCIONES_SELECT.tipo) && OPCIONES_SELECT.tipo.length)
+      ? OPCIONES_SELECT.tipo
+      : ['EQUIPO', 'CONSUMIBLE', 'HERRAMIENTA'];
+    const optsUnidad = (typeof OPCIONES_SELECT !== 'undefined' && Array.isArray(OPCIONES_SELECT.unidad) && OPCIONES_SELECT.unidad.length)
+      ? OPCIONES_SELECT.unidad
+      : ['UND', 'MTS', 'KIT'];
     const { value: formValues } = await Swal.fire({
       width: Math.min(480, window.innerWidth * 0.95),
       showConfirmButton: false,
@@ -649,17 +674,18 @@
       customClass: { popup: 'fk-modal-bento' },
       html: `
         <div class="flex flex-col text-left font-sans select-none overflow-hidden rounded-2xl">
+          <div class="fk-top-accent-bar"></div>
           <div class="fk-bento-topbar flex items-center justify-between p-3.5 px-4 sm:px-5 bg-white border-b border-slate-200 sticky top-0 z-10">
-            <div class="flex items-center gap-2.5">
-              <div class="w-8 h-8 rounded-xl bg-orange-50 text-[#FF5E14] border border-orange-200 flex items-center justify-center shadow-2xs">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-8 h-8 rounded-xl bg-orange-50 text-[#FF5E14] border border-orange-200 flex items-center justify-center shadow-2xs shrink-0">
                 <span class="material-symbols-outlined text-[20px]">inventory_2</span>
               </div>
-              <div>
-                <h3 class="text-sm font-bold text-slate-900 leading-tight">Alta Rápida de Material</h3>
-                <p class="text-[11px] font-mono text-slate-500 leading-tight">Inventario de Bodega (V8)</p>
+              <div class="min-w-0">
+                <h3 class="text-sm font-bold text-slate-900 leading-tight truncate">Alta Rápida de Material</h3>
+                <p class="text-[11px] text-slate-500 leading-tight truncate">Catálogo de Materiales</p>
               </div>
             </div>
-            <button type="button" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer" onclick="Swal.close()">
+            <button type="button" class="min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer shrink-0" onclick="Swal.close()" title="Cerrar">
               <span class="material-symbols-outlined text-[20px]">close</span>
             </button>
           </div>
@@ -685,35 +711,41 @@
 
             <div class="grid grid-cols-2 gap-2.5">
               <div>
-                <label class="form-label text-[11px] font-semibold text-slate-600 block mb-1">Tipo</label>
-                <input id="swal-mat-tipo" class="form-input w-full text-xs h-9" placeholder="Ej: Cable / Conector / Equipo">
+                <label class="form-label text-[11px] font-semibold text-slate-600 block mb-1">Tipo <span class="text-rose-500">*</span></label>
+                <select id="swal-mat-tipo" class="form-select w-full text-xs h-9">${optsTipo.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('')}</select>
               </div>
               <div>
-                <label class="form-label text-[11px] font-semibold text-slate-600 block mb-1">Unidad</label>
-                <input id="swal-mat-unidad" class="form-input w-full text-xs h-9" placeholder="Ej: Metro / Unidad">
+                <label class="form-label text-[11px] font-semibold text-slate-600 block mb-1">Unidad <span class="text-rose-500">*</span></label>
+                <select id="swal-mat-unidad" class="form-select w-full text-xs h-9">${optsUnidad.map(u => `<option value="${escapeHtml(u)}">${escapeHtml(u)}</option>`).join('')}</select>
               </div>
             </div>
 
             <div id="swal-mat-error" class="hidden p-2 rounded-lg bg-rose-50 text-rose-800 border border-rose-200 text-xs flex items-center gap-1.5 font-medium"></div>
           </div>
 
-          <div class="p-3 px-4 sm:px-5 bg-white border-t border-slate-200 flex items-center justify-end gap-2">
-            <button type="button" class="px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 cursor-pointer" onclick="Swal.close()">Cancelar</button>
-            <button type="button" id="btnConfirmAltaMat" class="bg-[#FF5E14] hover:bg-orange-600 text-white text-xs font-bold px-4 py-2 rounded-xl inline-flex items-center gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer" onclick="
-              const nom = (document.getElementById('swal-mat-nombre').value || '').trim();
-              const errBox = document.getElementById('swal-mat-error');
-              if (!nom) {
-                if (errBox) { errBox.textContent = 'El nombre del material es obligatorio.'; errBox.classList.remove('hidden'); }
-                return;
-              }
-              Swal.clickConfirm();
-            ">
+          <div class="p-3 px-4 sm:px-5 bg-white border-t border-slate-200 flex items-center justify-between sm:justify-end gap-2">
+            <button type="button" class="min-h-[44px] sm:min-h-0 px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 cursor-pointer" onclick="Swal.close()">Cancelar</button>
+            <button type="button" id="btnConfirmAltaMat" class="min-h-[44px] sm:min-h-0 flex-1 sm:flex-none justify-center bg-[#FF5E14] hover:bg-orange-600 text-white text-xs font-bold px-4 py-2 rounded-xl inline-flex items-center gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer">
               <span class="material-symbols-outlined text-[15px]">check</span>
               <span>Guardar Material</span>
             </button>
           </div>
         </div>
       `,
+      didOpen: () => {
+        const btnMat = document.getElementById('btnConfirmAltaMat');
+        if (btnMat) {
+          btnMat.onclick = () => {
+            const nom = (document.getElementById('swal-mat-nombre')?.value || '').trim();
+            const errBox = document.getElementById('swal-mat-error');
+            if (!nom) {
+              if (errBox) { errBox.textContent = 'El nombre del material es obligatorio.'; errBox.classList.remove('hidden'); }
+              return;
+            }
+            Swal.clickConfirm();
+          };
+        }
+      },
       preConfirm: () => {
         const nom = (document.getElementById('swal-mat-nombre')?.value || '').trim();
         if (!nom) return false;
@@ -721,8 +753,8 @@
           nombre: nom,
           referencia: (document.getElementById('swal-mat-ref')?.value || '').trim(),
           marca: (document.getElementById('swal-mat-marca')?.value || '').trim(),
-          tipo: (document.getElementById('swal-mat-tipo')?.value || 'Material').trim(),
-          unidad: (document.getElementById('swal-mat-unidad')?.value || 'Unidad').trim(),
+          tipo: (document.getElementById('swal-mat-tipo')?.value || 'CONSUMIBLE').trim(),
+          unidad: (document.getElementById('swal-mat-unidad')?.value || 'UND').trim(),
           activo: 'SI'
         };
       }
@@ -871,6 +903,7 @@
     if (!tel && !telResp) return '';
 
     const escFn = typeof escapeHtml === 'function' ? escapeHtml : (v => String(v ?? ''));
+    const escJsFn = typeof escapeJsAttr_ === 'function' ? escapeJsAttr_ : escFn;
 
     let html = '<div class="flex flex-wrap gap-1.5 mt-2">';
     if (tel) {
@@ -1190,6 +1223,7 @@
   function renderizarGeoPill_(t, opts = {}) {
     if (!t) return '';
     const escFn = typeof escapeHtml === 'function' ? escapeHtml : (s => String(s || ''));
+    const escJsFn = typeof escapeJsAttr_ === 'function' ? escapeJsAttr_ : escFn;
     const zona = String(t.zona || t.municipio || '').trim().toUpperCase();
     const coords = extraerCoordenadasTicket_(t);
     const ticketId = String(t.ticket_id || '').trim();
@@ -1202,7 +1236,7 @@
     if (coords) {
       const latFmt = coords.lat.toFixed(4);
       const lngFmt = coords.lng.toFixed(4);
-      html += `<button type="button" class="inline-flex items-center gap-1 font-mono text-[10.5px] text-cyan-800 bg-cyan-50/90 hover:bg-cyan-100 transition-colors border border-cyan-200/90 px-2 py-0.5 rounded-full group cursor-pointer shadow-xs active:scale-95" onclick="mostrarMiniMapaModalParaTicket_('${escFn(ticketId)}')" title="Ver en Mini-Mapa interactivo in-app"><span class="material-symbols-outlined text-[13px] text-cyan-700">location_on</span><span class="tracking-tight font-medium">${latFmt}, ${lngFmt}</span><span class="text-[9.5px] font-bold text-[#00A8E8] group-hover:underline">(Maps)</span></button>`;
+      html += `<button type="button" class="inline-flex items-center gap-1 font-mono text-[10.5px] text-cyan-800 bg-cyan-50/90 hover:bg-cyan-100 transition-colors border border-cyan-200/90 px-2 py-0.5 rounded-full group cursor-pointer shadow-xs active:scale-95" onclick="mostrarMiniMapaModalParaTicket_('${escJsFn(ticketId)}')" title="Ver en Mini-Mapa interactivo in-app"><span class="material-symbols-outlined text-[13px] text-cyan-700">location_on</span><span class="tracking-tight font-medium">${latFmt}, ${lngFmt}</span><span class="text-[9.5px] font-bold text-[#00A8E8] group-hover:underline">(Maps)</span></button>`;
     }
     html += '</div>';
     return html;
@@ -1289,7 +1323,7 @@
     }
 
     const escFn = typeof escapeHtml === 'function' ? escapeHtml : (s => String(s || ''));
-    return '<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs border ' + badgeClase + ' whitespace-nowrap shadow-2xs"><span class="w-2 h-2 rounded-full ' + dotClase + (pulse ? ' animate-pulse' : '') + '"></span>' + escFn(label) + '</span>';
+    return '<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs border ' + badgeClase + ' whitespace-nowrap max-w-full shadow-2xs" title="' + escFn(label) + '"><span class="w-2 h-2 rounded-full shrink-0 ' + dotClase + (pulse ? ' animate-pulse' : '') + '"></span><span class="truncate">' + escFn(label) + '</span></span>';
   }
   window.obtenerBadgeEstadoTicket_ = obtenerBadgeEstadoTicket_;
 
@@ -1684,10 +1718,8 @@
 
         var un = document.getElementById('userNombre');
         var ur = document.getElementById('userRol');
-        var ui = document.getElementById('userInfo');
         if (un) un.textContent = sesionCache.usuario.nombre || 'Usuario';
         if (ur) ur.textContent = (sesionCache.usuario.rol || 'Operativo').replace('_', ' ');
-        if (ui) ui.textContent = (sesionCache.usuario.nombre || 'Usuario') + ' · ' + (sesionCache.usuario.rol || '');
 
         if (typeof construirNavegacion === 'function') construirNavegacion();
 
@@ -1957,16 +1989,16 @@
     listarEntidadAdminPaginado: 120, obtenerCatalogo: 300, obtenerNodosInfraestructura: 120,
     obtenerResumenNodosFrecuencias: 60, obtenerFrecuenciasPorNodo: 30,
     obtenerOpcionesSelect: 300, obtenerIndiceEntidadAdmin: 300, obtenerNotificacionesInApp: 45,
-    reportePuntosTecnicos: 60, detalleLiquidacionTecnico: 60,
+    reportePuntosTecnicos: 300, detalleLiquidacionTecnico: 300,
     obtenerDatosInicialesFlota: 20, obtenerJornadaPorFechaFlota: 30,
     obtenerHistorialVehiculoFlota: 30, obtenerResumenFlotaCombustible: 30
   };
 
   const MUTATING_FUNCTIONS = {
-    crearTicket: ['listarTicketsPaginado', 'listarProgramacion', 'obtenerVersionEstado'],
-    editarTicket: ['listarTicketsPaginado', 'listarProgramacion', 'detalleTicket', 'obtenerVersionEstado'],
-    editarTicketAdmin: ['listarTicketsPaginado', 'listarProgramacion', 'detalleTicket', 'obtenerVersionEstado'],
-    programarTicket: ['listarTicketsPaginado', 'listarProgramacion', 'obtenerVersionEstado'],
+    crearTicket: ['listarTicketsPaginado', 'listarProgramacion', 'obtenerVersionEstado', 'listarDespachosBodega', 'obtenerNotificacionesInApp'],
+    editarTicket: ['listarTicketsPaginado', 'listarProgramacion', 'detalleTicket', 'obtenerVersionEstado', 'listarDespachosBodega', 'obtenerNotificacionesInApp'],
+    editarTicketAdmin: ['listarTicketsPaginado', 'listarProgramacion', 'detalleTicket', 'obtenerVersionEstado', 'listarDespachosBodega', 'obtenerNotificacionesInApp'],
+    programarTicket: ['listarTicketsPaginado', 'listarProgramacion', 'obtenerVersionEstado', 'listarDespachosBodega', 'obtenerNotificacionesInApp'],
     reasignarTicket: ['listarTicketsPaginado', 'listarProgramacion', 'obtenerVersionEstado'],
     confirmarVisita: ['listarTicketsPaginado', 'listarProgramacion'], confirmarVisitaTicket: ['listarTicketsPaginado', 'listarProgramacion'],
     registrarNovedadVisita: ['listarTicketsPaginado', 'listarProgramacion'], marcarNovedadVisitaTicket: ['listarTicketsPaginado', 'listarProgramacion'],
@@ -1979,13 +2011,19 @@
     marcarComoAuditar: ['listarTicketsPaginado', 'listarProgramacion', 'detalleTicket', 'obtenerVersionEstado'],
     marcarComoAtendido: ['listarTicketsPaginado', 'listarProgramacion', 'detalleTicket', 'obtenerVersionEstado'],
     cancelarTicket: ['listarTicketsPaginado', 'listarProgramacion', 'detalleTicket', 'reportePuntosTecnicos', 'detalleLiquidacionTecnico', 'obtenerVersionEstado'],
-    cancelarTicketAdmin: ['listarTicketsPaginado', 'listarProgramacion', 'detalleTicket', 'reportePuntosTecnicos', 'detalleLiquidacionTecnico', 'obtenerVersionEstado'],
-    cambiarEstadoTicketAdmin: ['listarTicketsPaginado', 'listarProgramacion', 'detalleTicket', 'reportePuntosTecnicos', 'detalleLiquidacionTecnico', 'obtenerVersionEstado'],
+    cancelarTicketAdmin: ['listarTicketsPaginado', 'listarProgramacion', 'detalleTicket', 'reportePuntosTecnicos', 'detalleLiquidacionTecnico', 'obtenerVersionEstado', 'listarDespachosBodega', 'obtenerNotificacionesInApp'],
+    cambiarEstadoTicketAdmin: ['listarTicketsPaginado', 'listarProgramacion', 'detalleTicket', 'reportePuntosTecnicos', 'detalleLiquidacionTecnico', 'obtenerVersionEstado', 'listarDespachosBodega', 'obtenerNotificacionesInApp'],
     actualizarPrioridadTicketsLote: ['listarTicketsPaginado', 'listarProgramacion', 'obtenerVersionEstado'],
     subsanarEvidenciasTicket: ['listarTicketsPaginado', 'listarProgramacion', 'detalleTicket'],
-    guardarEntidadAdmin: ['listarEntidadAdminPaginado', 'obtenerIndiceEntidadAdmin', 'obtenerOpcionesSelect', 'obtenerCatalogo', 'obtenerNodosInfraestructura'],
-    desactivarEntidadAdmin: ['listarEntidadAdminPaginado', 'obtenerIndiceEntidadAdmin', 'obtenerOpcionesSelect', 'obtenerCatalogo'],
+    guardarEntidadAdmin: ['listarEntidadAdminPaginado', 'obtenerIndiceEntidadAdmin', 'obtenerOpcionesSelect', 'obtenerCatalogo', 'obtenerNodosInfraestructura', 'obtenerResumenNodosFrecuencias', 'listarTicketsPaginado', 'reportePuntosTecnicos', 'detalleLiquidacionTecnico'],
+    desactivarEntidadAdmin: ['listarEntidadAdminPaginado', 'obtenerIndiceEntidadAdmin', 'obtenerOpcionesSelect', 'obtenerCatalogo', 'obtenerResumenNodosFrecuencias', 'listarTicketsPaginado', 'reportePuntosTecnicos', 'detalleLiquidacionTecnico'],
+    registrarNuevoCliente: ['listarEntidadAdminPaginado', 'obtenerIndiceEntidadAdmin', 'obtenerCatalogo', 'obtenerOpcionesSelect'],
+    altaRapidaCliente: ['listarEntidadAdminPaginado', 'obtenerIndiceEntidadAdmin', 'obtenerCatalogo', 'obtenerOpcionesSelect'],
+    archivarTicketsHistoricos: ['listarTicketsPaginado', 'listarProgramacion', 'obtenerVersionEstado'],
     guardarFrecuenciaNodo: ['obtenerFrecuenciasPorNodo', 'obtenerResumenNodosFrecuencias', 'listarEntidadAdminPaginado'],
+    eliminarRadioAP: ['obtenerFrecuenciasPorNodo', 'obtenerResumenNodosFrecuencias', 'listarEntidadAdminPaginado'],
+    cambiarEstadoRadioAP: ['obtenerFrecuenciasPorNodo', 'obtenerResumenNodosFrecuencias', 'listarEntidadAdminPaginado'],
+    crearNodoInfraestructuraRF: ['obtenerResumenNodosFrecuencias', 'obtenerNodosInfraestructura', 'listarEntidadAdminPaginado'],
     reportarFaltaMaterial: ['listarDespachosBodega', 'listarTicketsPaginado', 'listarProgramacion', 'detalleTicket'],
     simularRolAdmin: ['listarTicketsPaginado', 'listarProgramacion', 'listarDespachosBodega', 'detalleTicket'],
     guardarPreferenciaBodega: ['obtenerConfigNotificacionesBodega'], guardarConfigNotificacionesBodega: ['obtenerConfigNotificacionesBodega'],
@@ -2031,6 +2069,53 @@
               if (invalidarLista.includes('listarTicketsPaginado') && typeof dashboardTicketsState !== 'undefined' && dashboardTicketsState) {
                 dashboardTicketsState.ticketsBaseSinBusqueda = null;
               }
+              try {
+                if (typeof TeleOpsStore !== 'undefined' && TeleOpsStore) {
+                  let storeTocado = false;
+                  if (invalidarLista.includes('listarProgramacion') && typeof TeleOpsStore.invalidateDomain === 'function') {
+                    TeleOpsStore.invalidateDomain('programacion');
+                    TeleOpsStore.invalidateDomain('notificaciones');
+                    storeTocado = true;
+                  }
+                  if (invalidarLista.includes('listarDespachosBodega') && typeof TeleOpsStore.invalidateDomain === 'function') {
+                    TeleOpsStore.invalidateDomain('bodega');
+                    storeTocado = true;
+                  }
+                  if (invalidarLista.includes('obtenerDatosInicialesFlota') && typeof TeleOpsStore.invalidateDomain === 'function') {
+                    TeleOpsStore.invalidateDomain('combustible');
+                    storeTocado = true;
+                  }
+                  if ((invalidarLista.includes('obtenerResumenNodosFrecuencias') || invalidarLista.includes('obtenerFrecuenciasPorNodo')) && typeof TeleOpsStore.invalidateDomain === 'function') {
+                    TeleOpsStore.invalidateDomain('frecuencias_nodos');
+                    TeleOpsStore.invalidateDomain('frecuencias');
+                    storeTocado = true;
+                  }
+                  if ((invalidarLista.includes('listarEntidadAdminPaginado') || invalidarLista.includes('obtenerIndiceEntidadAdmin')) && typeof TeleOpsStore.invalidateDomain === 'function') {
+                    TeleOpsStore.invalidateDomain('admin_idx');
+                    TeleOpsStore.invalidateDomain('admin_page');
+                    storeTocado = true;
+                  }
+                  if (invalidarLista.includes('obtenerCatalogo') && TeleOpsStore.catalogosMap && TeleOpsStore.catalogosMap.clear) {
+                    TeleOpsStore.catalogosMap.clear();
+                    storeTocado = true;
+                  }
+                  if (invalidarLista.includes('reportePuntosTecnicos') && typeof TeleOpsStore.invalidateDomain === 'function') {
+                    TeleOpsStore.invalidateDomain('reportes');
+                    TeleOpsStore.invalidateDomain('rep_drill');
+                    storeTocado = true;
+                  }
+                  if (storeTocado && typeof TeleOpsStore.persistToLocal === 'function') TeleOpsStore.persistToLocal();
+                }
+              } catch (_) { }
+              if (invalidarLista.includes('reportePuntosTecnicos')) {
+                try {
+                  if (typeof window.drilldownCache_ !== 'undefined' && window.drilldownCache_ && typeof window.drilldownCache_.clear === 'function') {
+                    window.drilldownCache_.clear();
+                  }
+                  if (typeof window.repFilasCache_ !== 'undefined') window.repFilasCache_ = null;
+                  if (typeof window.repState_ !== 'undefined' && window.repState_) window.repState_.dataCache = null;
+                } catch (_) { }
+              }
             } else if (MUTATING_FUNCTIONS[funcion] !== undefined) {
               apiCache.clear();
             } else if (ttl && cacheKey) {
@@ -2045,7 +2130,12 @@
                 if (funcion === 'listarProgramacion') TeleOpsStore.setDomain('programacion', res, true);
                 else if (funcion === 'listarDespachosBodega') TeleOpsStore.setDomain('bodega', res, false);
                 else if (funcion === 'obtenerDatosInicialesFlota') TeleOpsStore.setDomain('combustible', res, false);
-                else if (funcion === 'obtenerResumenNodosFrecuencias') TeleOpsStore.setDomain('frecuencias_nodos', res, false);
+                else if (funcion === 'obtenerResumenNodosFrecuencias') {
+                  TeleOpsStore.setDomain('frecuencias_nodos', res, true);
+                  if (res.nodo_inicial && res.datos_nodo_inicial && res.datos_nodo_inicial.ok) {
+                    TeleOpsStore.setDomain('frecuencias:' + String(res.nodo_inicial).toUpperCase(), res.datos_nodo_inicial, false);
+                  }
+                }
                 else if (funcion === 'obtenerFrecuenciasPorNodo') TeleOpsStore.setDomain('frecuencias:' + String(args[0] || 'TODOS').toUpperCase(), res, false);
                 else if (funcion === 'obtenerIndiceEntidadAdmin') TeleOpsStore.setDomain('admin_idx:' + String(args[0] || ''), res, false);
                 else if (funcion === 'listarEntidadAdminPaginado') TeleOpsStore.setDomain('admin_page:' + String(args[0] || ''), res, false);
@@ -2059,7 +2149,8 @@
           .withFailureHandler(e => {
             const msg = String(e?.message || e || '');
             const esErrorRed = msg.includes('HTTP -1') || msg.includes('NetworkError') || msg.includes('Failed to fetch') || msg.includes('ScriptError');
-            if (esErrorRed && intento < maxIntentos) {
+            const esMutacion = MUTATING_FUNCTIONS[funcion] !== undefined;
+            if (esErrorRed && !esMutacion && intento < maxIntentos) {
               console.warn(`[API] Reintentando ${funcion} (intento ${intento + 1}/${maxIntentos}) tras error:`, msg);
               setTimeout(() => {
                 ejecutarConReintento(intento + 1, maxIntentos).then(resolve).catch(reject);
@@ -2223,16 +2314,19 @@
   window.alertaBoutique = alertaBoutique;
 
   // Interceptor de llamadas directas estilo Swal.fire(title, text, type) para garantizar diseño Boutique
-  if (typeof Swal !== 'undefined' && !window._originalSwalFire) {
-    window._originalSwalFire = Swal.fire.bind(Swal);
-    Swal.fire = function (...args) {
-      if (args.length >= 2 && typeof args[0] === 'string' && typeof args[1] === 'string') {
-        const tipo = args[2] || 'info';
-        return alertaBoutique(args[0], args[1], tipo);
-      }
-      return window._originalSwalFire(...args);
-    };
+  function instalarInterceptorSwalBoutique_() {
+    if (typeof Swal !== 'undefined' && !window._originalSwalFire) {
+      window._originalSwalFire = Swal.fire.bind(Swal);
+      Swal.fire = function (...args) {
+        if (args.length >= 2 && typeof args[0] === 'string' && typeof args[1] === 'string') {
+          const tipo = args[2] || 'info';
+          return alertaBoutique(args[0], args[1], tipo);
+        }
+        return window._originalSwalFire(...args);
+      };
+    }
   }
+  instalarInterceptorSwalBoutique_();
 
   // Toggle para sidebar móvil y tablet (en escritorio/laptop >= 1024px el CSS lg:translate-x-0 lo mantiene visible permanentemente)
   function toggleSidebar(abrir) {
@@ -2274,7 +2368,9 @@
 
   // Copiar número de teléfono al portapapeles con toast flotante
   async function iniciar(arranquePrecargado = null) {
+    const _tBootStart = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
     try {
+      instalarInterceptorSwalBoutique_();
       // Hidratación instantánea O(1) de RAM Store & catálogos desde localStorage (0 ms)
       try { TeleOpsStore.hydrateFromLocal(); } catch (_) { }
       try {
@@ -2287,17 +2383,21 @@
       const authToken = sessionStorage.getItem('teleops_auth_token') || localStorage.getItem('teleops_auth_token') || '';
       estado.authEmail = estado.authEmail || sessionStorage.getItem('teleops_auth_email') || localStorage.getItem('teleops_auth_email') || '';
 
-      // Hidratar sesión de caché previa a 0ms para evitar parpadeos en F5
+      // Hidratar sesión y resumen de caché previa a 0ms para evitar parpadeos y esperas en F5
       try {
         const sCache = sessionStorage.getItem('teleops_user_session') || localStorage.getItem('teleops_user_session');
         if (sCache && authToken) {
           estado.sesion = JSON.parse(sCache);
+          const rCache = localStorage.getItem('teleops_resumen_v1');
+          if (rCache) {
+            try { estado.resumen = JSON.parse(rCache); } catch (_) { }
+          }
+          const vCache = localStorage.getItem('teleops_version_v1');
+          if (vCache) estado.version = vCache;
           const un = $('#userNombre');
           const ur = $('#userRol');
-          const ui = $('#userInfo');
           if (un && estado.sesion?.usuario?.nombre) un.textContent = estado.sesion.usuario.nombre;
           if (ur && estado.sesion?.usuario?.rol) ur.textContent = (estado.sesion.usuario.rol || 'Operativo').replace('_', ' ');
-          if (ui && estado.sesion?.usuario?.nombre) ui.textContent = `${estado.sesion.usuario.nombre} · ${estado.sesion.usuario.rol}`;
           construirNavegacion();
           actualizarContadoresSidebar_();
         }
@@ -2316,10 +2416,133 @@
         Array.isArray(estado.catalogos.tecnicos)
       );
 
+      const revelarShellUI_ = () => {
+        const sb = $('#mainSidebar');
+        const hd = $('header');
+        const bn = $('#mobileBottomNav');
+        const wrapper = $('#mainLayoutWrapper');
+        if (sb) sb.classList.remove('hidden');
+        if (hd) hd.classList.remove('hidden');
+        if (bn) bn.classList.remove('hidden');
+        if (wrapper) wrapper.classList.add('lg:pl-64');
+      };
+
+      const aplicarArranqueEnEstado_ = (arranqueObj) => {
+        estado.sesion = arranqueObj.sesion;
+        estado.authEmail = estado.sesion?.usuario?.email || estado.authEmail;
+        if (estado.authEmail) {
+          localStorage.setItem('teleops_auth_email', estado.authEmail);
+        }
+        try {
+          localStorage.setItem('teleops_user_session', JSON.stringify(estado.sesion));
+        } catch (_) { }
+        if (arranqueObj.resumen) {
+          try { localStorage.setItem('teleops_resumen_v1', JSON.stringify(arranqueObj.resumen)); } catch (_) { }
+        }
+        if (arranqueObj.version) {
+          try { localStorage.setItem('teleops_version_v1', String(arranqueObj.version)); } catch (_) { }
+        }
+        const catsNuevos = (arranqueObj.catalogos && Object.keys(arranqueObj.catalogos).length > 0) ? arranqueObj.catalogos : null;
+        estado.catalogos = catsNuevos || estado.catalogos || { actividades: [], tecnicos: [] };
+        estado.resumen = arranqueObj.resumen;
+        estado.ticketsIniciales = arranqueObj.ticketsIniciales || null;
+        estado.version = arranqueObj.version || null;
+
+        if (catsNuevos) {
+          try { localStorage.setItem('teleops_catalogos_v1', JSON.stringify(catsNuevos)); } catch (_) { }
+        }
+        if (window.dashboardTicketsState && estado.version) {
+          window.dashboardTicketsState.ultimaVersion = estado.version;
+        }
+        const un = $('#userNombre');
+        const ur = $('#userRol');
+        if (un) un.textContent = estado.sesion.usuario.nombre || 'Usuario';
+        if (ur) ur.textContent = (estado.sesion.usuario.rol || 'Operativo').replace('_', ' ');
+
+        construirNavegacion();
+        actualizarContadoresSidebar_();
+      };
+
       let arranque;
+      let renderizadoOptimistaSWR = false;
+      const rolCached = (estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol) || '';
+      const vistaPorDefectoRol = rolCached === 'TECNICO' ? 'smarthub' : (rolCached === 'BODEGA' ? 'bodega' : 'consultar');
+
       if (arranquePrecargado && arranquePrecargado.sesion) {
         arranque = arranquePrecargado;
       } else {
+        // Arranque Instantáneo 0ms (SWR): si hay sesión y tickets/resumen cacheados localmente, pintar sin bloquear
+        const ticketsLocales = (typeof recuperarMesaOfflineCache_ === 'function') ? recuperarMesaOfflineCache_() : null;
+        const tieneDatosSWR = !!(
+          estado.sesion && estado.sesion.usuario && rolCached && (
+            (vistaPorDefectoRol === 'consultar' && Array.isArray(ticketsLocales) && ticketsLocales.length > 0) ||
+            (vistaPorDefectoRol === 'bodega' && TeleOpsStore && TeleOpsStore.getDomain && TeleOpsStore.getDomain('bodega')) ||
+            (vistaPorDefectoRol === 'smarthub' && Array.isArray(ticketsLocales) && ticketsLocales.length > 0)
+          )
+        );
+
+        if (tieneDatosSWR) {
+          renderizadoOptimistaSWR = true;
+          const verPrevia = estado.version || '';
+          if (vistaPorDefectoRol === 'consultar' && Array.isArray(ticketsLocales)) {
+            estado.ticketsIniciales = {
+              tickets: ticketsLocales,
+              total: Number((estado.resumen && estado.resumen.activas) || ticketsLocales.length),
+              pagina: 1,
+              paginas: Math.max(1, Math.ceil(Number((estado.resumen && estado.resumen.activas) || ticketsLocales.length) / 20)),
+              zonas: Array.from(new Set(ticketsLocales.map(t => String(t.zona || '').trim()).filter(Boolean))).sort(),
+              resumen: estado.resumen || undefined
+            };
+          }
+          revelarShellUI_();
+          await navegar(vistaPorDefectoRol);
+          const _tSwrPaint = ((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) - _tBootStart;
+          console.log('[TeleOpsPerf] boot swr=true uiMs=' + Math.round(_tSwrPaint));
+          if (typeof window.refrescarNotificacionesInApp_ === 'function') {
+            setTimeout(() => { window.refrescarNotificacionesInApp_(false); }, 1200);
+          }
+
+          // Revalidación silenciosa contra servidor sin bloquear la interfaz
+          api('obtenerArranque', tieneCatLocal).then(async (arranqueFresco) => {
+            if (!arranqueFresco || !arranqueFresco.sesion) return;
+            const cambioVersion = !verPrevia || (arranqueFresco.version && String(arranqueFresco.version) !== String(verPrevia));
+            aplicarArranqueEnEstado_(arranqueFresco);
+            if (cambioVersion && tieneCatLocal) {
+              api('obtenerArranque', false).then(fullBoot => {
+                if (fullBoot && fullBoot.catalogos && Object.keys(fullBoot.catalogos).length > 0) {
+                  estado.catalogos = fullBoot.catalogos;
+                  try { localStorage.setItem('teleops_catalogos_v1', JSON.stringify(fullBoot.catalogos)); } catch (_) { }
+                }
+              }).catch(() => { });
+            }
+            if (arranqueFresco.ticketsIniciales && Array.isArray(arranqueFresco.ticketsIniciales.tickets) && typeof guardarMesaOfflineCache_ === 'function') {
+              guardarMesaOfflineCache_(arranqueFresco.ticketsIniciales.tickets);
+            }
+            const rolFresco = (estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol) || '';
+            const vistaActualF = (estado && estado.vista) ? estado.vista : vistaPorDefectoRol;
+            if (rolFresco && rolFresco !== rolCached) {
+              const destinoRol = rolFresco === 'TECNICO' ? 'smarthub' : (rolFresco === 'BODEGA' ? 'bodega' : 'consultar');
+              await navegar(destinoRol);
+            } else if (cambioVersion && vistaActualF === 'consultar' && typeof window.cargarTicketsDashboard_ === 'function' && arranqueFresco.ticketsIniciales) {
+              await window.cargarTicketsDashboard_(arranqueFresco.ticketsIniciales, false, true);
+              estado.ticketsIniciales = null;
+            } else if (cambioVersion && rolFresco && vistaActualF !== 'consultar') {
+              await navegar(vistaActualF);
+            }
+          }).catch(async (errBg) => {
+            if (typeof manejarArranqueOffline_ === 'function' && await manejarArranqueOffline_(errBg)) {
+              return;
+            }
+            const msg = String((errBg && errBg.message) || '');
+            if (msg && (msg.includes('inactivo') || msg.includes('no autorizado') || msg.includes('Sesión') || msg.includes('token'))) {
+              if (typeof window.cerrarSesionPorInactividad_ === 'function') {
+                window.cerrarSesionPorInactividad_(msg);
+              }
+            }
+          });
+          return;
+        }
+
         carga(true, estado.sesion ? 'Sincronizando sesión...' : 'Iniciando OCA TICS Engine (GAS V8)...');
         try {
           arranque = await api('obtenerArranque', tieneCatLocal);
@@ -2336,55 +2559,25 @@
         }
       }
 
-      const sb = $('#mainSidebar');
-      const hd = $('header');
-      const bn = $('#mobileBottomNav');
-      const wrapper = $('#mainLayoutWrapper');
-      if (sb) sb.classList.remove('hidden');
-      if (hd) hd.classList.remove('hidden');
-      if (bn) bn.classList.remove('hidden');
-      if (wrapper) wrapper.classList.add('lg:pl-64');
-
-      estado.sesion = arranque.sesion;
-      estado.authEmail = estado.sesion?.usuario?.email || estado.authEmail;
-      if (estado.authEmail) {
-        localStorage.setItem('teleops_auth_email', estado.authEmail);
-      }
-      try {
-        localStorage.setItem('teleops_user_session', JSON.stringify(estado.sesion));
-      } catch (_) { }
-      const catsNuevos = (arranque.catalogos && Object.keys(arranque.catalogos).length > 0) ? arranque.catalogos : null;
-      estado.catalogos = catsNuevos || estado.catalogos || { actividades: [], tecnicos: [] };
-      estado.resumen = arranque.resumen;
-      estado.ticketsIniciales = arranque.ticketsIniciales || null;
-      estado.version = arranque.version || null;
-
-      // Persistir catálogos frescos en localStorage para futuros arranques a 0 ms
-      if (catsNuevos) {
-        try { localStorage.setItem('teleops_catalogos_v1', JSON.stringify(catsNuevos)); } catch (_) { }
-      }
-      if (window.dashboardTicketsState && estado.version) {
-        window.dashboardTicketsState.ultimaVersion = estado.version;
-      }
-      const un = $('#userNombre');
-      const ur = $('#userRol');
-      const ui = $('#userInfo');
-      if (un) un.textContent = estado.sesion.usuario.nombre || 'Usuario';
-      if (ur) ur.textContent = (estado.sesion.usuario.rol || 'Operativo').replace('_', ' ');
-      if (ui) ui.textContent = `${estado.sesion.usuario.nombre} · ${estado.sesion.usuario.rol}`;
-
-      construirNavegacion();
-      actualizarContadoresSidebar_();
-      const rolInicial = (estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol) || '';
-      if (rolInicial === 'TECNICO') {
-        await navegar('smarthub');
-      } else if (rolInicial === 'BODEGA') {
-        await navegar('bodega');
-      } else {
-        await navegar('consultar');
-      }
-      if (typeof window.refrescarNotificacionesInApp_ === 'function') {
-        setTimeout(() => { window.refrescarNotificacionesInApp_(false); }, 1200);
+      if (!renderizadoOptimistaSWR) {
+        revelarShellUI_();
+        aplicarArranqueEnEstado_(arranque);
+        if (arranque.ticketsIniciales && Array.isArray(arranque.ticketsIniciales.tickets) && typeof guardarMesaOfflineCache_ === 'function') {
+          guardarMesaOfflineCache_(arranque.ticketsIniciales.tickets);
+        }
+        const rolInicial = (estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol) || '';
+        if (rolInicial === 'TECNICO') {
+          await navegar('smarthub');
+        } else if (rolInicial === 'BODEGA') {
+          await navegar('bodega');
+        } else {
+          await navegar('consultar');
+        }
+        const _tColdPaint = ((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) - _tBootStart;
+        console.log('[TeleOpsPerf] boot swr=false uiMs=' + Math.round(_tColdPaint));
+        if (typeof window.refrescarNotificacionesInApp_ === 'function') {
+          setTimeout(() => { window.refrescarNotificacionesInApp_(false); }, 1200);
+        }
       }
     } catch (error) {
       $('#viewContainer').innerHTML = `<div class="card p-6 bg-surface-container-lowest rounded-xl shadow-sm"><h2 class="font-headline-sm text-error">Acceso no disponible</h2><p class="text-body-md text-on-surface-variant mt-2">${escapeHtml(error.message)}</p></div>`;
@@ -2500,16 +2693,56 @@
     cerrarSesion_();
   }
 
+  function limpiarCachesSesionCompleta_(incluirCredenciales) {
+    if (incluirCredenciales) {
+      try {
+        sessionStorage.removeItem('teleops_auth_token');
+        sessionStorage.removeItem('teleops_auth_email');
+        sessionStorage.removeItem('teleops_user_session');
+        localStorage.removeItem('teleops_auth_token');
+        localStorage.removeItem('teleops_auth_email');
+        localStorage.removeItem('teleops_user_session');
+      } catch (_) { }
+    } else {
+      try {
+        sessionStorage.removeItem('teleops_user_session');
+        localStorage.removeItem('teleops_user_session');
+      } catch (_) { }
+    }
+    try {
+      const borrar = ['teleops_resumen_v1', 'teleops_version_v1', 'teleops_mesa_offline_cache', 'teleops_catalogos_v1'];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith('teleops_store_')) borrar.push(k);
+      }
+      borrar.forEach(k => { try { localStorage.removeItem(k); } catch (_) { } });
+    } catch (_) { }
+    if (window.apiCache && typeof window.apiCache.clear === 'function') window.apiCache.clear();
+    if (typeof TeleOpsStore !== 'undefined') {
+      try {
+        if (TeleOpsStore.ticketsMap) TeleOpsStore.ticketsMap.clear();
+        if (typeof TeleOpsStore.invalidateDomain === 'function') TeleOpsStore.invalidateDomain();
+      } catch (_) { }
+    }
+    if (typeof window.dashboardTicketsState === 'object' && window.dashboardTicketsState) {
+      window.dashboardTicketsState.ticketsActuales = [];
+      window.dashboardTicketsState.ticketsBaseSinBusqueda = null;
+      window.dashboardTicketsState.total = 0;
+      window.dashboardTicketsState.ultimaVersion = '';
+      if (Array.isArray(window.dashboardTicketsState.datos)) window.dashboardTicketsState.datos = [];
+    }
+    if (typeof window.programacionState_ === 'object' && window.programacionState_) {
+      window.programacionState_.dataCache = null;
+    }
+    if (typeof window.repFilasCache_ !== 'undefined') window.repFilasCache_ = null;
+    if (typeof window.repState_ === 'object' && window.repState_) window.repState_._lastSwrKey = '';
+  }
+  window.limpiarCachesSesionCompleta_ = limpiarCachesSesionCompleta_;
+
   async function cerrarSesion_() {
     const seguro = await confirmar('¿Cerrar Sesión?', 'Saldrás de tu cuenta en este dispositivo.');
     if (!seguro) return;
-    sessionStorage.removeItem('teleops_auth_token');
-    sessionStorage.removeItem('teleops_auth_email');
-    sessionStorage.removeItem('teleops_user_session');
-    localStorage.removeItem('teleops_auth_token');
-    localStorage.removeItem('teleops_auth_email');
-    localStorage.removeItem('teleops_user_session');
-    if (window.apiCache) window.apiCache.clear();
+    limpiarCachesSesionCompleta_(true);
     estado.sesion = null;
     estado.authEmail = '';
     const sb = $('#mainSidebar');
@@ -2577,14 +2810,30 @@
   window.navegarClick = navegarClick;
 
   async function navegar(vista) {
-    const rolNav = (estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol) || '';
+    const pNav = (estado.sesion && estado.sesion.permisos) || {};
+    const rolNav = String((estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol) || estado.sesion?.rol || '').toUpperCase().trim();
+    const denegarNavegacion = (fallback, msg) => {
+      if (typeof mostrarToast_ === 'function' && msg) mostrarToast_(msg);
+      return fallback;
+    };
     if (rolNav === 'TECNICO' && vista !== 'smarthub') {
       vista = 'smarthub';
     } else if (rolNav === 'BODEGA' && vista !== 'bodega') {
       vista = 'bodega';
-    } else if (vista === 'combustible' && !['ADMIN', 'SOPORTE', 'JEFE_SOPORTE', 'PROGRAMACION'].includes(rolNav)) {
-      if (typeof mostrarToast_ === 'function') mostrarToast_('Acceso restringido: Flota & Combustible habilitado solo para Soporte y Programación.');
-      vista = 'consultar';
+    } else if (vista === 'auditoria' && !(rolNav === 'JEFE_SOPORTE' || rolNav === 'JEFE_NOC' || !!pNav.admin || rolNav === 'PROGRAMACION')) {
+      vista = denegarNavegacion('consultar', 'Acceso restringido: Auditoría habilitada solo para Jefaturas, Programación y Admin.');
+    } else if (vista === 'programar' && !pNav.programar) {
+      vista = denegarNavegacion('consultar', 'Acceso restringido: Programación no habilitada para tu rol.');
+    } else if (vista === 'reportes' && !(!!pNav.admin || ['JEFE_SOPORTE', 'JEFE_NOC', 'PROGRAMACION'].includes(rolNav))) {
+      vista = denegarNavegacion('consultar', 'Acceso restringido: Bonificaciones confidencial.');
+    } else if (vista === 'usuarios' && !(!!pNav.admin || rolNav === 'ADMIN')) {
+      vista = denegarNavegacion('consultar', 'Acceso restringido: Gestión de Usuarios solo para Administrador.');
+    } else if (['admin', 'clientes', 'escuelas', 'actividades', 'materiales', 'infraestructura', 'tecnicos'].includes(vista) && !(!!pNav.admin || ['JEFE_SOPORTE', 'JEFE_NOC', 'PROGRAMACION', 'SOPORTE', 'NOC'].includes(rolNav))) {
+      vista = denegarNavegacion('consultar', 'Acceso restringido: Catálogos no habilitados para tu rol.');
+    } else if (vista === 'bodega' && !(rolNav === 'BODEGA' || !!pNav.admin)) {
+      vista = denegarNavegacion('consultar', 'Acceso restringido: Bodega no habilitada para tu rol.');
+    } else if (vista === 'combustible' && !(!!pNav.flota || ['ADMIN', 'SOPORTE', 'JEFE_SOPORTE', 'PROGRAMACION'].includes(rolNav))) {
+      vista = denegarNavegacion('consultar', 'Acceso restringido: Flota & Combustible habilitado solo para Soporte y Programación.');
     }
     estado.vista = vista;
     try { window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); } catch (e) { }
@@ -2675,14 +2924,33 @@
   }
   window.navegar = navegar;
 
-  // Recarga manual de la vista actual
+  // Recarga manual de la vista actual (limpia RAM, localStorage, apiCache y caché del servidor GAS)
   async function recargarVistaActual() {
     if (window.apiCache) window.apiCache.clear();
+    if (typeof TeleOpsStore !== 'undefined' && TeleOpsStore) {
+      if (TeleOpsStore.ticketsMap && TeleOpsStore.ticketsMap.clear) TeleOpsStore.ticketsMap.clear();
+      if (TeleOpsStore.domains && TeleOpsStore.domains.clear) TeleOpsStore.domains.clear();
+      if (TeleOpsStore.catalogosMap && TeleOpsStore.catalogosMap.clear) TeleOpsStore.catalogosMap.clear();
+      TeleOpsStore.lastVersion = '';
+    }
+    try {
+      Object.keys(localStorage).forEach(k => {
+        if (k.startsWith('teleops_store') || k.startsWith('teleops_mesa') || k.startsWith('teleops_sh_cache') || k.startsWith('teleops_cache_') || k === 'teleops_resumen_v1' || k === 'teleops_version_v1') {
+          localStorage.removeItem(k);
+        }
+      });
+    } catch (_) { }
     if (window.dashboardTicketsState) {
       window.dashboardTicketsState.ultimaVersion = null;
       window.dashboardTicketsState.ticketsActuales = null;
+      window.dashboardTicketsState.ticketsBaseSinBusqueda = null;
     }
-    if (typeof repFilasCache_ !== 'undefined') repFilasCache_ = [];
+    if (typeof programacionState_ !== 'undefined' && programacionState_) programacionState_.dataCache = null;
+    if (typeof _shCacheTickets_ !== 'undefined') _shCacheTickets_ = [];
+    if (typeof _shCacheAsignaciones_ !== 'undefined') _shCacheAsignaciones_ = {};
+    if (typeof auditoriaTicketsCache_ !== 'undefined') auditoriaTicketsCache_ = null;
+    if (typeof repFilasCache_ !== 'undefined') repFilasCache_ = null;
+    if (typeof repState_ !== 'undefined' && repState_) repState_.dataCache = null;
     if (typeof drilldownCache_ !== 'undefined' && drilldownCache_.clear) drilldownCache_.clear();
     const btn = $('#btnHeaderSync');
     if (btn) {
@@ -2690,11 +2958,17 @@
       if (icon) icon.classList.add('animate-spin');
     }
     try {
+      let resSync = null;
+      try { resSync = await api('forzarSincronizacionBD'); } catch (_) { }
+      if (resSync && resSync.throttled) {
+        mostrarToast_('Sincronización reciente, espera unos segundos');
+        return;
+      }
       await navegar(estado.vista || 'consultar');
       if (typeof window.refrescarNotificacionesInApp_ === 'function') {
         window.refrescarNotificacionesInApp_(false);
       }
-      mostrarToast_('Datos sincronizados con Sheets (GAS V8)');
+      mostrarToast_('Datos sincronizados directamente desde Google Sheets');
     } finally {
       if (btn) {
         const icon = btn.querySelector('.material-symbols-outlined');
@@ -2707,10 +2981,10 @@
   function filtrarVistaActiva_(valor) {
     const q = String(valor || '').trim().toLowerCase();
     if (estado.vista === 'consultar' || estado.vista === 'inicio') {
-      const s = $('#filtroBuscarTicket') || $('#dtBuscar');
+      const s = $('#filtroBuscarTicket');
       if (s) { s.value = q; s.dispatchEvent(new Event('input')); }
     } else if (estado.vista === 'admin') {
-      const s = $('#adminBuscar') || $('#auditBuscar') || $('#adminInputBusqueda');
+      const s = $('#adminBuscar') || $('#auditBuscar');
       if (s) { s.value = q; s.dispatchEvent(new Event('input')); }
     } else if (estado.vista === 'programar') {
       const s = $('#progSearchInput') || $('#progSearchTec');

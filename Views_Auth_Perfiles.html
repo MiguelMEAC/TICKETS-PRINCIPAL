@@ -171,10 +171,14 @@ async function procesarLoginUsuario_() {
     if (!res || !res.token) throw new Error('Respuesta de autenticación inválida.');
 
     // Limpiar sesión simulada previa y caché antes de persistir el nuevo usuario
-    sessionStorage.removeItem('teleops_auth_token');
-    sessionStorage.removeItem('teleops_auth_email');
-    sessionStorage.removeItem('teleops_user_session');
-    if (window.apiCache) window.apiCache.clear();
+    if (typeof window.limpiarCachesSesionCompleta_ === 'function') {
+      window.limpiarCachesSesionCompleta_(true);
+    } else {
+      sessionStorage.removeItem('teleops_auth_token');
+      sessionStorage.removeItem('teleops_auth_email');
+      sessionStorage.removeItem('teleops_user_session');
+      if (window.apiCache) window.apiCache.clear();
+    }
     localStorage.setItem('teleops_auth_token', res.token);
     localStorage.setItem('teleops_auth_email', res.usuario.email);
 
@@ -341,14 +345,14 @@ async function ejecutarCambioRolAdmin_(rolDestino) {
     const res = await api('simularRolAdmin', token, rolDestino);
     if (!res || !res.token) throw new Error('No se pudo simular el rol.');
 
-    sessionStorage.setItem('teleops_auth_token', res.token);
-    sessionStorage.removeItem('teleops_user_session'); // Forzar rehidratación
-    localStorage.removeItem('teleops_user_session');
-    if (window.apiCache) window.apiCache.clear();
-    if (typeof TeleOpsStore !== 'undefined') {
-      if (TeleOpsStore.ticketsMap) TeleOpsStore.ticketsMap.clear();
-      if (typeof TeleOpsStore.invalidateDomain === 'function') TeleOpsStore.invalidateDomain();
+    if (typeof window.limpiarCachesSesionCompleta_ === 'function') {
+      window.limpiarCachesSesionCompleta_(false);
+    } else {
+      sessionStorage.removeItem('teleops_user_session');
+      localStorage.removeItem('teleops_user_session');
+      if (window.apiCache) window.apiCache.clear();
     }
+    sessionStorage.setItem('teleops_auth_token', res.token);
 
     if (typeof mostrarToast_ === 'function') {
       mostrarToast_(`Rol activo cambiado a: ${rolDestino}`);
@@ -366,16 +370,16 @@ async function ejecutarCambioRolAdmin_(rolDestino) {
 }
 
 function cerrarSesionPorInactividad_(mensaje) {
-  sessionStorage.removeItem('teleops_auth_token');
-  sessionStorage.removeItem('teleops_auth_email');
-  sessionStorage.removeItem('teleops_user_session');
-  localStorage.removeItem('teleops_auth_token');
-  localStorage.removeItem('teleops_auth_email');
-  localStorage.removeItem('teleops_user_session');
-  if (window.apiCache) window.apiCache.clear();
-  if (typeof TeleOpsStore !== 'undefined') {
-    if (TeleOpsStore.ticketsMap) TeleOpsStore.ticketsMap.clear();
-    if (typeof TeleOpsStore.invalidateDomain === 'function') TeleOpsStore.invalidateDomain();
+  if (typeof window.limpiarCachesSesionCompleta_ === 'function') {
+    window.limpiarCachesSesionCompleta_(true);
+  } else {
+    sessionStorage.removeItem('teleops_auth_token');
+    sessionStorage.removeItem('teleops_auth_email');
+    sessionStorage.removeItem('teleops_user_session');
+    localStorage.removeItem('teleops_auth_token');
+    localStorage.removeItem('teleops_auth_email');
+    localStorage.removeItem('teleops_user_session');
+    if (window.apiCache) window.apiCache.clear();
   }
   if (typeof estado !== 'undefined') {
     estado.sesion = null;

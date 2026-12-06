@@ -7,11 +7,6 @@
 // 1. SESIÓN Y PERMISOS DECLARATIVOS POR ROL
 // ============================================================
 
-function sesion() {
-  const u = usuario_();
-  return { usuario: u, permisos: permisosDeRol_(u.rol) };
-}
-
 // Fuente única de verdad de permisos declarativos por rol.
 function permisosDeRol_(rol) {
   const esAdm = rol === 'ADMIN';
@@ -59,8 +54,14 @@ function obtenerSecretoAuth_() {
   const props = PropertiesService.getScriptProperties();
   let sec = props.getProperty('AUTH_SECRET_KEY');
   if (!sec) {
-    sec = Utilities.getUuid() + '-' + Utilities.getUuid();
-    props.setProperty('AUTH_SECRET_KEY', sec);
+    sec = conLock_(() => {
+      let secLock = props.getProperty('AUTH_SECRET_KEY');
+      if (!secLock) {
+        secLock = Utilities.getUuid() + '-' + Utilities.getUuid();
+        props.setProperty('AUTH_SECRET_KEY', secLock);
+      }
+      return secLock;
+    });
   }
   _memSecretoAuth_ = sec;
   try {
@@ -70,10 +71,26 @@ function obtenerSecretoAuth_() {
 }
 
 function obtenerUsuariosActivosSesion_(forzarLive) {
-  if (!forzarLive) {
+  let cache = null;
+  try { cache = CacheService.getScriptCache(); } catch (_) {}
+
+  if (forzarLive) {
+    try {
+      if (cache && cache.get('usr_live_cd') === '1') {
+        if (Array.isArray(_memUsuariosActivos_)) return _memUsuariosActivos_;
+        const hitCd = cache.get('usr_activos_v2');
+        if (hitCd) {
+          const parsedCd = JSON.parse(hitCd);
+          if (Array.isArray(parsedCd)) {
+            _memUsuariosActivos_ = parsedCd;
+            return parsedCd;
+          }
+        }
+      }
+    } catch (_) {}
+  } else {
     if (Array.isArray(_memUsuariosActivos_)) return _memUsuariosActivos_;
     try {
-      const cache = CacheService.getScriptCache();
       const hit = cache ? cache.get('usr_activos_v2') : null;
       if (hit) {
         const parsed = JSON.parse(hit);
@@ -85,15 +102,25 @@ function obtenerUsuariosActivosSesion_(forzarLive) {
     } catch (_) {}
   }
 
-  limpiarMemRowsCache_('Usuarios');
-  limpiarMemRowsCache_('Tecnicos');
+  if (forzarLive) {
+    limpiarMemRowsCache_('Usuarios');
+    limpiarMemRowsCache_('Tecnicos');
+  }
+  const fuenteUsr = forzarLive ? (rows_('Usuarios') || []) : (tableCachedO1_('Usuarios', 300) || []);
+  const fuenteTec = forzarLive ? (rows_('Tecnicos') || []) : (tableCachedO1_('Tecnicos', 300) || []);
   const mapa = {};
+  const revocados = new Set();
 
-  // 1. Usuarios administrativos y de soporte registrados en Usuarios
-  (rows_('Usuarios') || []).forEach(x => {
+  // 1. Usuarios administrativos y de soporte registrados en Usuarios (sin almacenar secretos en caché compartida)
+  (fuenteUsr || []).forEach(x => {
     const em = String(x.email || '').trim().toLowerCase();
     const rol = String(x.rol || '').toUpperCase().trim();
-    const act = String(x.activo || 'SI').trim().toUpperCase() !== 'NO';
+    const actRaw = String(x.activo || 'SI').trim().toUpperCase();
+    const act = !['NO', 'FALSE', 'INACTIVO', '0'].includes(actRaw);
+    if (em && !act) {
+      revocados.add(em);
+      return;
+    }
     if (em && act && ROLES.includes(rol)) {
       mapa[em] = {
         _row: x._row,
@@ -101,8 +128,7 @@ function obtenerUsuariosActivosSesion_(forzarLive) {
         nombre: x.nombre || x.email || '',
         rol: rol,
         cedula: String(x.cedula || x.identificacion || x.documento || '').replace(/\D/g, ''),
-        password: String(x.password || x.pin || x.clave || '').trim(),
-        pin: String(x.pin || x.password || x.clave || '').trim(),
+        tienePassword: Boolean(String(x.password || x.pin || x.clave || '').trim()),
         alerta_material_email: String(x.alerta_material_email || '').trim().toUpperCase() === 'SI' || x.alerta_material_email === true
       };
     }
@@ -110,7 +136,7 @@ function obtenerUsuariosActivosSesion_(forzarLive) {
 
   // 1.1 Si el usuario en Usuarios no tenía cédula, intentar heredarla de Tecnicos por email
   try {
-    (rows_('Tecnicos') || []).forEach(t => {
+    (fuenteTec || []).forEach(t => {
       const emT = String(t.email || '').trim().toLowerCase();
       const cedT = String(t.cedula || '').replace(/\D/g, '');
       if (emT && cedT && mapa[emT] && !mapa[emT].cedula) {
@@ -119,20 +145,35 @@ function obtenerUsuariosActivosSesion_(forzarLive) {
     });
   } catch (_) {}
 
-  // 2. Personal técnico de campo registrado en Tecnicos (fuente de verdad para cuadrillas)
-  (rows_('Tecnicos') || []).forEach(t => {
+  // 2. Personal técnico de campo registrado en Tecnicos (respetando revocaciones o bajas previas en Usuarios)
+  (fuenteTec || []).forEach(t => {
     const ced = String(t.cedula || '').replace(/\D/g, '');
     const emTec = String(t.email || '').trim().toLowerCase();
-    const esActivo = String(t.activo || '').trim().toUpperCase() !== 'NO';
+    const actTecRaw = String(t.activo || 'SI').trim().toUpperCase();
+    const esActivo = !['NO', 'FALSE', 'INACTIVO', '0'].includes(actTecRaw);
 
     if (esActivo) {
       const emailClave = emTec || (ced ? ced + '@ocatool.com' : '');
-      if (emailClave) {
+      if (emailClave && !revocados.has(emailClave) && !(emTec && revocados.has(emTec))) {
         const prev = mapa[emailClave];
         if (!prev || prev.rol === 'TECNICO') {
-          mapa[emailClave] = {
+          mapa[emailClave] = Object.assign({}, prev || {}, {
             email: emailClave,
-            nombre: t.nombre || t.tecnico || emailClave,
+            nombre: t.nombre || t.tecnico || (prev && prev.nombre) || emailClave,
+            rol: 'TECNICO',
+            cedula: ced || (prev && prev.cedula) || '',
+            tecnico_id: String(t.tecnico_id || '').trim(),
+            alerta_material_email: (prev && prev.alerta_material_email) || false
+          });
+        }
+      }
+      if (ced && emTec && emTec !== (ced + '@ocatool.com') && !revocados.has(emTec) && !revocados.has(ced + '@ocatool.com')) {
+        const prevReal = mapa[emTec];
+        if (!prevReal || prevReal.rol === 'TECNICO') {
+          mapa[ced + '@ocatool.com'] = {
+            email: ced + '@ocatool.com',
+            emailReal: emTec,
+            nombre: t.nombre || t.tecnico || emTec,
             rol: 'TECNICO',
             cedula: ced,
             tecnico_id: String(t.tecnico_id || '').trim(),
@@ -140,20 +181,9 @@ function obtenerUsuariosActivosSesion_(forzarLive) {
           };
         }
       }
-      if (ced && emTec && emTec !== (ced + '@ocatool.com')) {
-        mapa[ced + '@ocatool.com'] = {
-          email: ced + '@ocatool.com',
-          emailReal: emTec,
-          nombre: t.nombre || t.tecnico || emTec,
-          rol: 'TECNICO',
-          cedula: ced,
-          tecnico_id: String(t.tecnico_id || '').trim(),
-          alerta_material_email: false
-        };
-      }
     } else {
-      if (emTec) delete mapa[emTec];
-      if (ced) delete mapa[ced + '@ocatool.com'];
+      if (emTec && mapa[emTec] && mapa[emTec].rol === 'TECNICO') delete mapa[emTec];
+      if (ced && mapa[ced + '@ocatool.com'] && mapa[ced + '@ocatool.com'].rol === 'TECNICO') delete mapa[ced + '@ocatool.com'];
     }
   });
 
@@ -161,9 +191,11 @@ function obtenerUsuariosActivosSesion_(forzarLive) {
   _memUsuariosActivos_ = lista;
   construirIndiceUsuariosO1_(lista);
   try {
-    const cache = CacheService.getScriptCache();
+    const cWrite = cache || CacheService.getScriptCache();
     const json = JSON.stringify(lista);
-    if (cache && json.length < 95000) cache.put('usr_activos_v2', json, 600);
+    const bytesLen = typeof bytesUtf8Longitud_ === 'function' ? bytesUtf8Longitud_(json) : (json.length * 2);
+    if (cWrite && bytesLen < 95000) cWrite.put('usr_activos_v2', json, 600);
+    if (forzarLive && cWrite) cWrite.put('usr_live_cd', '1', 10);
   } catch (_) {}
   return lista;
 }
@@ -182,7 +214,7 @@ function construirIndiceUsuariosO1_(lista) {
         if (er && !byEmail[er]) byEmail[er] = u;
       }
       const ced = String(u.cedula || '').replace(/\D/g, '');
-      if (ced && !byCedula[ced]) byCedula[ced] = u;
+      if (/^\d{5,15}$/.test(ced) && !byCedula[ced]) byCedula[ced] = u;
     }
   }
   _memUsuariosMapO1_ = { byEmail, byCedula, lista };
@@ -197,19 +229,99 @@ function buscarUsuarioEnListaSesion_(lista, emailBuscado) {
     construirIndiceUsuariosO1_(lista);
   }
   if (_memUsuariosMapO1_.byEmail[clean]) return _memUsuariosMapO1_.byEmail[clean];
-  if (cleanNum && _memUsuariosMapO1_.byCedula[cleanNum]) return _memUsuariosMapO1_.byCedula[cleanNum];
-  for (let i = 0; i < lista.length; i++) {
-    if (lista[i] && lista[i].email && lista[i].email.startsWith(clean)) return lista[i];
+  if (/^\d{5,15}$/.test(cleanNum) && _memUsuariosMapO1_.byCedula[cleanNum]) return _memUsuariosMapO1_.byCedula[cleanNum];
+  if (!clean.includes('@') && clean.length >= 3) {
+    for (let i = 0; i < lista.length; i++) {
+      const em = lista[i] && lista[i].email ? String(lista[i].email).trim().toLowerCase() : '';
+      if (em && em.split('@')[0] === clean) return lista[i];
+    }
   }
   return null;
 }
 
-function generarTokenSesion_(email, rolReal, rolSimulado) {
+function timingSafeEqual_(a, b) {
+  const sa = String(a == null ? '' : a);
+  const sb = String(b == null ? '' : b);
+  const len = Math.max(sa.length, sb.length);
+  let diff = sa.length ^ sb.length;
+  for (let i = 0; i < len; i++) {
+    const ca = i < sa.length ? sa.charCodeAt(i) : 0;
+    const cb = i < sb.length ? sb.charCodeAt(i) : 0;
+    diff |= (ca ^ cb);
+  }
+  return diff === 0;
+}
+
+function hashOtpSeguro_(email, otp) {
+  const msg = 'otp|' + String(email || '').trim().toLowerCase() + '|' + String(otp || '').trim();
+  return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(msg, obtenerSecretoAuth_()));
+}
+
+function hashPasswordSeguro_(plain) {
+  const txt = String(plain || '').trim();
+  if (!txt) return '';
+  const salt = Utilities.getUuid().replace(/-/g, '').slice(0, 12);
+  const sig = Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(salt + ':' + txt, obtenerSecretoAuth_()));
+  return 'hmac$' + salt + '$' + sig;
+}
+
+function generarOtpCriptografico_() {
+  const entropia = Utilities.getUuid() + '|' + Date.now() + '|' + Math.random();
+  const bytes = Utilities.computeHmacSha256Signature(entropia, obtenerSecretoAuth_());
+  const n = (
+    ((bytes[0] & 0xff) << 24) |
+    ((bytes[1] & 0xff) << 16) |
+    ((bytes[2] & 0xff) << 8) |
+    (bytes[3] & 0xff)
+  ) >>> 0;
+  return String(100000 + (n % 900000));
+}
+
+function verificarPasswordHash_(guardado, ingresado) {
+  const g = String(guardado || '').trim();
+  const ing = String(ingresado || '').trim();
+  if (!g || !ing) return false;
+  if (g.indexOf('sha256$') === 0) {
+    const parts = g.split('$');
+    if (parts.length !== 3 || typeof Utilities.computeDigest !== 'function' || !Utilities.DigestAlgorithm) return false;
+    const bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, parts[1] + ':' + ing, Utilities.Charset.UTF_8);
+    const hex = bytes.map(b => ((b & 0xff).toString(16).padStart(2, '0'))).join('');
+    return timingSafeEqual_(parts[2].toLowerCase(), hex);
+  }
+  if (g.indexOf('hmac$') === 0) {
+    const parts = g.split('$');
+    if (parts.length !== 3) return false;
+    const sig = Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(parts[1] + ':' + ing, obtenerSecretoAuth_()));
+    return timingSafeEqual_(parts[2], sig);
+  }
+  return timingSafeEqual_(g, ing);
+}
+
+function escaparHtmlBasico_(str) {
+  return String(str == null ? '' : str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function enmascararEmail_(email) {
+  const em = String(email || '').trim().toLowerCase();
+  const at = em.indexOf('@');
+  if (at <= 0) return '***';
+  const loc = em.slice(0, at);
+  const dom = em.slice(at + 1);
+  const vis = loc.length <= 2 ? loc.slice(0, 1) : loc.slice(0, 2);
+  return vis + '***@' + dom;
+}
+
+function generarTokenSesion_(email, rolReal, rolSimulado, expOverride) {
   const payload = {
     email: String(email).trim().toLowerCase(),
     rolReal: String(rolReal || '').toUpperCase(),
     rolSim: String(rolSimulado || rolReal || '').toUpperCase(),
-    exp: Date.now() + (30 * 24 * 3600 * 1000)
+    exp: (typeof expOverride === 'number' && Number.isFinite(expOverride)) ? expOverride : (Date.now() + (30 * 24 * 3600 * 1000))
   };
   const payloadStr = Utilities.base64EncodeWebSafe(JSON.stringify(payload));
   const sigBytes = Utilities.computeHmacSha256Signature(payloadStr, obtenerSecretoAuth_());
@@ -222,7 +334,7 @@ function validarTokenSesion_(token) {
   if (parts.length !== 2) return null;
   try {
     const expectedSig = Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(parts[0], obtenerSecretoAuth_()));
-    if (expectedSig !== parts[1]) return null;
+    if (!timingSafeEqual_(expectedSig, parts[1])) return null;
     const jsonStr = Utilities.newBlob(Utilities.base64DecodeWebSafe(parts[0])).getDataAsString();
     const p = JSON.parse(jsonStr);
     if (!p || !p.email || Date.now() > p.exp) return null;
@@ -259,8 +371,6 @@ function establecerUsuarioSesion_(identificador) {
   }
 
   const emailBuscado = String(payload.email).trim().toLowerCase();
-  let rolReal = payload.rolReal;
-  let rolEfectivo = payload.rolSim;
 
   // VALIDACIÓN EN MEMORIA / CACHÉ: evitar lecturas repetidas a Google Sheets en cada llamada API
   const todos = obtenerUsuariosActivosSesion_(false);
@@ -270,8 +380,9 @@ function establecerUsuarioSesion_(identificador) {
     throw Error('Usuario (' + emailBuscado + ') no autorizado o inactivo.');
   }
 
-  if (!rolReal) rolReal = u.rol;
-  if (!rolEfectivo || (rolReal !== 'ADMIN' && rolEfectivo !== rolReal)) {
+  const rolReal = u.rol;
+  let rolEfectivo = payload.rolSim;
+  if (!rolEfectivo || rolReal !== 'ADMIN' || !ROLES.includes(rolEfectivo)) {
     rolEfectivo = u.rol;
   }
 
@@ -287,58 +398,33 @@ function establecerUsuarioSesion_(identificador) {
   return _memUsuarioActivo_;
 }
 
-function asegurarColumnaCedulaUsuarios_() {
-  try {
-    const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
-    const sh = ss.getSheetByName('Usuarios');
-    if (!sh) return;
-    const ultCol = sh.getLastColumn();
-    if (ultCol < 1) return;
-    const encabezados = obtenerHeadersHoja_('Usuarios').map(h => String(h || '').trim().toLowerCase());
-    if (!encabezados.includes('cedula')) {
-      sh.getRange(1, ultCol + 1).setValue('cedula').setFontWeight('bold');
-      limpiarMemRowsCache_('Usuarios', true);
-      Logger.log('Columna cedula agregada exitosamente a hoja Usuarios');
-    }
-  } catch (e) {
-    Logger.log('Error en asegurarColumnaCedulaUsuarios_: ' + e);
-  }
-}
-
 function iniciarSesionUsuario(identificador, credencial) {
   if (!identificador) throw Error('Debe ingresar un correo electrónico o cédula.');
   const cleanId = String(identificador).trim().toLowerCase();
   const cleanNum = cleanId.replace(/\D/g, '');
   const cleanCred = String(credencial || '').trim();
 
-  // 0. Buscar primero en memoria/caché para evitar leer hojas completas en cada login
+  // 0. Buscar primero en memoria/caché; si falta, refrescar en vivo ANTES de rechazar por caché obsoleta
   let todos = obtenerUsuariosActivosSesion_(false);
   let u = buscarUsuarioEnListaSesion_(todos, cleanId);
   if (!u) {
-    try {
-      const tecsTodos = tableCachedO1_('Tecnicos', 300) || [];
-      const tecInactivo = tecsTodos.find(t => {
-        const em = String(t.email || '').toLowerCase().trim();
-        const ced = String(t.cedula || '').replace(/\D/g, '');
-        const inactivo = String(t.activo || '').toUpperCase() === 'NO';
-        return inactivo && (em === cleanId || (cleanNum && ced && ced === cleanNum));
-      });
-      if (tecInactivo) {
-        throw Error('El usuario técnico (' + (tecInactivo.nombre || cleanId) + ') se encuentra inactivo en el sistema.');
-      }
-    } catch (errInac) {
-      if (errInac.message && errInac.message.includes('inactivo')) throw errInac;
-    }
     todos = obtenerUsuariosActivosSesion_(true);
     u = buscarUsuarioEnListaSesion_(todos, cleanId);
   }
 
   if (!u) {
-    throw Error('El usuario (' + cleanId + ') no se encuentra registrado o activo en el sistema.');
+    throw Error('Usuario no autorizado o inactivo.');
+  }
+
+  const cleanEmail = String(u.emailReal || u.email || '').toLowerCase().trim();
+  const cache = (() => { try { return CacheService.getScriptCache(); } catch (_) { return null; } })();
+  const bfKey = 'bf_login_' + cleanEmail;
+  const bfFailKey = 'bf_fail_' + cleanEmail;
+  if (cache && cache.get(bfKey) === '1') {
+    throw Error('Demasiados intentos fallidos. Por seguridad la cuenta fue bloqueada temporalmente (5 minutos).');
   }
 
   let credencialValida = false;
-  const cleanEmail = String(u.email || '').toLowerCase().trim();
   let numCedU = String(u.cedula || '').replace(/\D/g, '');
   if (!numCedU) {
     try {
@@ -352,23 +438,39 @@ function iniciarSesionUsuario(identificador, credencial) {
   }
   const cleanNumCred = cleanCred.replace(/\D/g, '');
 
-  // 1. Verificar OTP en ScriptCache (por email o por cédula)
-  try {
-    const cache = CacheService.getScriptCache();
-    const otpEmail = cache ? cache.get('otp_' + cleanEmail) : null;
-    const otpCed = (cache && numCedU) ? cache.get('otp_' + numCedU) : null;
-    const otpGuardado = otpEmail || otpCed;
-    if (otpGuardado && cleanCred && otpGuardado === cleanCred) {
-      credencialValida = true;
-      if (cache) {
-        cache.remove('otp_' + cleanEmail);
-        if (numCedU) cache.remove('otp_' + numCedU);
+  // 1. Verificar OTP almacenado mediante hash HMAC en ScriptCache
+  if (cache && cleanCred) {
+    try {
+      const otpEmail = cache.get('otp_' + cleanEmail);
+      const otpCed = /^\d{5,15}$/.test(numCedU) ? cache.get('otp_' + numCedU) : null;
+      const otpHashGuardado = otpEmail || otpCed;
+      if (otpHashGuardado) {
+        const otpIngresadoHash = hashOtpSeguro_(cleanEmail, cleanCred);
+        if (timingSafeEqual_(otpHashGuardado, otpIngresadoHash)) {
+          credencialValida = true;
+          cache.remove('otp_' + cleanEmail);
+          if (/^\d{5,15}$/.test(numCedU)) cache.remove('otp_' + numCedU);
+        }
       }
+    } catch (_) {}
+  }
+
+  // Leer contraseña/PIN bajo demanda desde tabla cacheada (nunca desde caché compartida de sesión)
+  let pwdGuardado = '';
+  let pinGuardado = '';
+  try {
+    const filaCred = (tableCachedO1_('Usuarios', 300) || []).find(r =>
+      r && String(r.email || '').trim().toLowerCase() === cleanEmail
+    );
+    if (filaCred) {
+      pwdGuardado = String(filaCred.password || filaCred.clave || '').trim();
+      pinGuardado = String(filaCred.pin || '').trim();
     }
   } catch (_) {}
+  const tienePwdOPin = Boolean(pwdGuardado || pinGuardado || u.tienePassword);
 
-  // 2. Acceso por Cédula registrada (Válido para TODOS los usuarios con cédula registrada en Usuarios o Técnicos)
-  if (!credencialValida && cleanNumCred) {
+  // 2. Acceso por Cédula: únicamente cuando el usuario NO tiene password ni PIN configurado
+  if (!credencialValida && !tienePwdOPin && /^\d{5,15}$/.test(cleanNumCred)) {
     if (numCedU && numCedU === cleanNumCred) {
       credencialValida = true;
     }
@@ -387,22 +489,49 @@ function iniciarSesionUsuario(identificador, credencial) {
     }
   }
 
-  // 3. Contraseña o PIN configurado en el registro del usuario (si existe en Usuarios)
+  // 3. Contraseña o PIN configurado en el registro del usuario (comparación tiempo constante / hash)
   if (!credencialValida && cleanCred) {
-    if (u.password && String(u.password).trim() === cleanCred) credencialValida = true;
-    if (u.pin && String(u.pin).trim() === cleanCred) credencialValida = true;
+    if (pwdGuardado && verificarPasswordHash_(pwdGuardado, cleanCred)) credencialValida = true;
+    if (!credencialValida && pinGuardado && verificarPasswordHash_(pinGuardado, cleanCred)) credencialValida = true;
   }
 
   // 4. Validar con cuenta de Google activa en el navegador
   if (!credencialValida) {
     try {
       const activeGoogle = Session.getActiveUser().getEmail().toLowerCase().trim();
-      if (activeGoogle && activeGoogle === cleanEmail) credencialValida = true;
+      if (activeGoogle && (activeGoogle === cleanEmail || activeGoogle === String(u.email || '').toLowerCase().trim())) {
+        credencialValida = true;
+      }
     } catch (_) {}
   }
 
   if (!credencialValida) {
-    throw Error('Credencial incorrecta. Digite su número de cédula, su contraseña o solicite un código OTP a su correo.');
+    if (cache) {
+      let bloqueo = false;
+      conLock_(() => {
+        const fails = Number(cache.get(bfFailKey) || 0) + 1;
+        cache.put(bfFailKey, String(fails), 300);
+        if (fails >= 5) {
+          cache.put(bfKey, '1', 300);
+          cache.remove('otp_' + cleanEmail);
+          if (/^\d{5,15}$/.test(numCedU)) cache.remove('otp_' + numCedU);
+          bloqueo = true;
+        }
+      });
+      if (bloqueo) {
+        throw Error('Demasiados intentos fallidos. Por seguridad el acceso fue bloqueado temporalmente (5 minutos).');
+      }
+    }
+    throw Error(tienePwdOPin
+      ? 'Credencial incorrecta. Digite su contraseña/PIN o solicite un código OTP a su correo.'
+      : 'Credencial incorrecta. Digite su número de cédula o solicite un código OTP a su correo.');
+  }
+
+  if (cache) {
+    try {
+      cache.remove(bfFailKey);
+      cache.remove(bfKey);
+    } catch (_) {}
   }
 
   const token = generarTokenSesion_(u.email, u.rol, u.rol);
@@ -412,23 +541,23 @@ function iniciarSesionUsuario(identificador, credencial) {
     if (typeof obtenerArranque === 'function') arranque = obtenerArranque(false);
   } catch (_) {}
 
-  return serializarParaCliente_({
+  const usuarioOut = serializarParaCliente_({
+    email: u.email,
+    nombre: u.nombre || u.email,
+    rol: u.rol,
+    cedula: u.cedula || ''
+  });
+  return {
     exito: true,
     token: token,
-    usuario: {
-      email: u.email,
-      nombre: u.nombre || u.email,
-      rol: u.rol,
-      cedula: u.cedula || ''
-    },
+    usuario: usuarioOut,
     arranque: arranque
-  });
+  };
 }
 
 function solicitarCodigoAcceso(identificador) {
   if (!identificador) throw Error('Debe ingresar un correo electrónico o cédula.');
   const cleanId = String(identificador).trim().toLowerCase();
-  const cleanNum = cleanId.replace(/\D/g, '');
 
   let todos = obtenerUsuariosActivosSesion_(false);
   let u = buscarUsuarioEnListaSesion_(todos, cleanId);
@@ -438,28 +567,41 @@ function solicitarCodigoAcceso(identificador) {
   }
 
   if (!u) {
-    throw Error('El usuario (' + cleanId + ') no se encuentra registrado en el sistema.');
+    throw Error('El usuario no se encuentra registrado o activo en el sistema.');
   }
 
-  if (!u.email) {
-    throw Error('El usuario con cédula ' + cleanNum + ' no tiene un correo electrónico asociado para recibir el código.');
+  const cleanEmail = String(u.emailReal || u.email || '').trim().toLowerCase();
+  if (!cleanEmail || !cleanEmail.includes('@')) {
+    throw Error('El usuario no tiene un correo electrónico válido asociado para recibir el código.');
   }
 
-  const cleanEmail = String(u.email).trim().toLowerCase();
-  const numCedU = String(u.cedula || cleanNum).replace(/\D/g, '');
-  const otp = String(Math.floor(100000 + Math.random() * 900000));
-  try {
-    const cache = CacheService.getScriptCache();
-    if (cache) {
-      cache.put('otp_' + cleanEmail, otp, 600);
-      if (numCedU) cache.put('otp_' + numCedU, otp, 600);
-    }
-  } catch (e) {
-    console.error('Error guardando OTP:', e);
+  const cache = (() => { try { return CacheService.getScriptCache(); } catch (_) { return null; } })();
+  const uCed = String(u.cedula || '').replace(/\D/g, '');
+  const otp = generarOtpCriptografico_();
+  const otpHash = hashOtpSeguro_(cleanEmail, otp);
+  const horaKey = 'otp_global_' + Utilities.formatDate(new Date(), 'America/Bogota', 'yyyyMMddHH');
+
+  if (cache) {
+    conLock_(() => {
+      if (cache.get('bf_login_' + cleanEmail) === '1') {
+        throw Error('Cuenta temporalmente bloqueada por múltiples intentos fallidos. Intente en unos minutos.');
+      }
+      if (cache.get('otp_cd_' + cleanEmail) === '1') {
+        throw Error('Ya se envió un código recientemente. Espere 45 segundos antes de solicitar otro.');
+      }
+      const globalCount = Number(cache.get(horaKey) || 0);
+      if (globalCount >= 80) {
+        throw Error('Límite temporal de envío de códigos alcanzado. Intente más tarde.');
+      }
+      cache.put(horaKey, String(globalCount + 1), 3600);
+      cache.put('otp_cd_' + cleanEmail, '1', 45);
+      cache.put('otp_' + cleanEmail, otpHash, 600);
+      if (/^\d{5,15}$/.test(uCed)) cache.put('otp_' + uCed, otpHash, 600);
+    });
   }
 
-  const nombreDest = u.nombre || u.email;
-  const asunto = '🔐 Código de Acceso OCA TICS: ' + otp;
+  const nombreDest = escaparHtmlBasico_(u.nombre || u.email);
+  const asunto = '🔐 Código de Acceso OCA TICS';
   const htmlBody = '<div style="font-family:\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif;max-width:480px;margin:auto;padding:24px;border:1px solid #e2e8f0;border-radius:12px;background:#ffffff;box-shadow:0 4px 12px rgba(0,0,0,0.05);">' +
     '<div style="text-align:center;margin-bottom:18px;">' +
       '<span style="font-size:18px;font-weight:900;letter-spacing:1px;color:#FF5E14;">OCA TICS S.A.S.</span>' +
@@ -484,10 +626,20 @@ function solicitarCodigoAcceso(identificador) {
       subject: asunto,
       htmlBody: htmlBody
     });
-    return { exito: true, mensaje: 'Código enviado exitosamente a ' + cleanEmail };
+    return { exito: true, mensaje: 'Código enviado exitosamente a ' + enmascararEmail_(cleanEmail) };
   } catch (errMail) {
+    // Rollback del cooldown/cuota y OTP si MailApp falla antes de enviar
+    if (cache) {
+      try {
+        cache.remove('otp_cd_' + cleanEmail);
+        cache.remove('otp_' + cleanEmail);
+        if (/^\d{5,15}$/.test(uCed)) cache.remove('otp_' + uCed);
+        const curG = Number(cache.get(horaKey) || 0);
+        if (curG > 0) cache.put(horaKey, String(curG - 1), 3600);
+      } catch (_) {}
+    }
     Logger.log('MailApp error: ' + (errMail && errMail.message ? errMail.message : errMail));
-    throw Error('No se pudo enviar el correo a ' + cleanEmail + ': ' + (errMail && errMail.message ? errMail.message : errMail));
+    throw Error('No se pudo enviar el correo de verificación a ' + enmascararEmail_(cleanEmail) + '.');
   }
 }
 
@@ -516,11 +668,15 @@ function simularRolAdmin(token, rolDestino) {
   if (!payload || payload.rolReal !== 'ADMIN') {
     throw Error('Acceso denegado: Solo el Administrador puede simular roles.');
   }
+  const uActual = establecerUsuarioSesion_(token);
+  if (!uActual || uActual.rolReal !== 'ADMIN') {
+    throw Error('Acceso denegado: Solo el Administrador puede simular roles.');
+  }
   const rolUpper = String(rolDestino || '').toUpperCase().trim();
   if (!ROLES.includes(rolUpper)) {
     throw Error('Rol destino no válido: ' + rolUpper);
   }
-  const nuevoToken = generarTokenSesion_(payload.email, 'ADMIN', rolUpper);
+  const nuevoToken = generarTokenSesion_(payload.email, 'ADMIN', rolUpper, payload.exp);
   establecerUsuarioSesion_(nuevoToken);
   let arranque = null;
   try {
@@ -551,6 +707,7 @@ function usuario_() {
     email: u.email,
     nombre: u.nombre || u.email,
     rol: u.rol,
+    rolReal: u.rol,
     cedula: u.cedula || '',
     tecnico_id: u.tecnico_id || '',
     alerta_material_email: String(u.alerta_material_email || '').trim().toUpperCase() === 'SI' || u.alerta_material_email === true
@@ -563,12 +720,14 @@ function invalidarCacheUsuario_(email) {
   try {
     const cache = CacheService.getScriptCache();
     if (cache) {
-      const keys = ['usr_activos_v2', 'usr_activos_v1'];
+      const keys = ['usr_activos_v2', 'usr_activos_v1', 'usr_live_cd'];
       if (email) keys.push('usr_act_' + String(email).trim().toLowerCase());
       cache.removeAll(keys);
     }
   } catch (e) {}
-  _memUsuarioActivo_ = null;
+  if (!email || (_memUsuarioActivo_ && String(_memUsuarioActivo_.email || '').trim().toLowerCase() === String(email).trim().toLowerCase())) {
+    _memUsuarioActivo_ = null;
+  }
   _memUsuariosActivos_ = null;
   _memUsuariosMapO1_ = null;
 }
@@ -596,7 +755,6 @@ function audit_(u, entidad, id, accion, campo='', antes='', despues='', detalle=
     valor_nuevo: despues,
     detalle: detalle
   });
-  try { CacheService.getScriptCache().remove('version_estado'); } catch (_) {}
 }
 
 function auditLote_(u, entidad, id, accion, listaCambios, detalle='') {
@@ -620,28 +778,71 @@ function auditLote_(u, entidad, id, accion, listaCambios, detalle='') {
     detalle: detalle
   }));
   appendLote_('Registro_Cambios', lotes);
-  try { CacheService.getScriptCache().remove('version_estado'); } catch (_) {}
 }
 
-function auditoria(buscar, desde, hasta) {
+function auditoria(buscar, desde, hasta, limiteOpt) {
   permitir_(['ADMIN']);
   const q = normalizarBusqueda_(buscar);
-  const dDesde = desde ? String(desde) : '';
-  const dHasta = hasta ? String(hasta) : '';
-  const registros = (tableCachedO1_('Registro_Cambios', 120) || []).filter(r => {
+  const rawDesde = desde ? String(desde).trim().slice(0, 10) : '';
+  const rawHasta = hasta ? String(hasta).trim().slice(0, 10) : '';
+  const dDesde = /^\d{4}-\d{2}-\d{2}$/.test(rawDesde) ? rawDesde : '';
+  const dHasta = /^\d{4}-\d{2}-\d{2}$/.test(rawHasta) ? rawHasta : '';
+  const limite = Math.min(Math.max(1, Number(limiteOpt) || 300), 1000);
+  const desdeMs = dDesde ? new Date(dDesde + 'T00:00:00.000-05:00').getTime() : 0;
+  const hastaMs = dHasta ? new Date(dHasta + 'T23:59:59.999-05:00').getTime() : 0;
+
+  let verAud = '';
+  try {
+    verAud = typeof obtenerVersionEstadoSegura_ === 'function' ? obtenerVersionEstadoSegura_() : (CacheService.getScriptCache().get('version_estado') || '');
+  } catch (_) {}
+  const qKey = q.length > 24 ? (typeof hashCortoCache_ === 'function' ? hashCortoCache_(q) : q.slice(0, 24) + '_' + q.length) : q;
+  const audKey = verAud ? ('aud_v1_' + verAud + '_' + qKey + '_' + dDesde + '_' + dHasta + '_' + limite).slice(0, 220) : '';
+  if (audKey) {
+    try {
+      const c = CacheService.getScriptCache();
+      const rawHit = c ? c.get(audKey) : null;
+      if (rawHit) {
+        const parsed = JSON.parse(rawHit);
+        if (Array.isArray(parsed)) return parsed;
+      }
+      if (typeof cacheGetGrandes_ === 'function') {
+        const bigHit = cacheGetGrandes_(audKey);
+        if (Array.isArray(bigHit)) return bigHit;
+      }
+    } catch (_) {}
+  }
+
+  const fuente = tableCachedO1_('Registro_Cambios', 120) || [];
+  const filtrados = [];
+  for (let i = 0; i < fuente.length; i++) {
+    const r = fuente[i];
+    if (!r) continue;
     const f = r.fecha ? new Date(r.fecha) : null;
-    if (dDesde && (!f || f < new Date(dDesde + 'T00:00:00'))) return false;
-    if (dHasta && (!f || f > new Date(dHasta + 'T23:59:59'))) return false;
+    const ts = (f && !isNaN(f.getTime())) ? f.getTime() : 0;
+    if (desdeMs && (!ts || ts < desdeMs)) continue;
+    if (hastaMs && (!ts || ts > hastaMs)) continue;
     if (q) {
       const txt = String(r.usuario_email == null ? '' : r.usuario_email) + ' ' +
                   String(r.entidad == null ? '' : r.entidad) + ' ' +
                   String(r.entidad_id == null ? '' : r.entidad_id) + ' ' +
                   String(r.accion == null ? '' : r.accion) + ' ' +
                   String(r.campo == null ? '' : r.campo);
-      if (normalizarBusqueda_(txt).indexOf(q) < 0) return false;
+      if (normalizarBusqueda_(txt).indexOf(q) < 0) continue;
     }
-    return true;
-  });
-  registros.sort((a,b) => new Date(b.fecha) - new Date(a.fecha));
-  return serializarParaCliente_(registros);
+    filtrados.push({ r: r, ts: ts });
+  }
+  filtrados.sort((a, b) => b.ts - a.ts);
+  const salida = serializarParaCliente_(filtrados.slice(0, limite).map(x => x.r));
+  if (audKey) {
+    try {
+      const c = CacheService.getScriptCache();
+      if (c && Array.isArray(salida)) {
+        const j = JSON.stringify(salida);
+        const bLen = typeof bytesUtf8Longitud_ === 'function' ? bytesUtf8Longitud_(j) : (j.length * 2);
+        if (bLen < 95000) c.put(audKey, j, 120);
+        else if (typeof cachePutGrandes_ === 'function') cachePutGrandes_(audKey, salida, 120);
+      }
+    } catch (_) {}
+  }
+  return salida;
 }

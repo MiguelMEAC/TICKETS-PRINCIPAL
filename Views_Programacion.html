@@ -59,7 +59,7 @@
             </button>
 
             <!-- Botón de Recarga -->
-            <button class="h-9 px-3 bg-white hover:bg-slate-50 text-blue-700 border border-slate-200/90 rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer" onclick="vistaProgramar()">
+            <button class="h-9 px-3 bg-white hover:bg-slate-50 text-blue-700 border border-slate-200/90 rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer" onclick="recargarVistaActual()">
               <span class="material-symbols-outlined text-[16px]">sync</span>
               <span class="max-md:hidden inline">Actualizar</span>
             </button>
@@ -179,7 +179,7 @@
               </div>
 
               <!-- Botón Filtros Minimalista con Badge Circular -->
-              <button type="button" class="h-11 px-4 sm:px-4.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium flex items-center gap-2.5 transition-all shadow-sm active:scale-[0.98] cursor-pointer" id="btnAbrirFiltrosProgramacion" onclick="toggleDrawerFiltrosProgramacion_(true)">
+              <button type="button" class="h-11 px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium flex items-center gap-2 transition-all shadow-sm active:scale-[0.98] cursor-pointer" id="btnAbrirFiltrosProgramacion" onclick="toggleDrawerFiltrosProgramacion_(true)">
                 <span class="material-symbols-outlined text-[18px] text-slate-200">tune</span>
                 <span class="tracking-tight font-medium">Filtros</span>
                 <span id="badgeFiltrosActivosProg" class="hidden min-w-[20px] h-5 px-1.5 rounded-full bg-blue-500 text-white font-mono text-[11px] flex items-center justify-center font-semibold">
@@ -356,6 +356,12 @@
       actualizarMetricasProgramacion_(data);
       renderizarVistaProgramacion_(data);
     } catch (error) {
+      if (programacionState_.dataCache && Array.isArray(programacionState_.dataCache.tickets) && programacionState_.dataCache.tickets.length > 0) {
+        if (typeof mostrarToast_ === 'function') {
+          mostrarToast_('Mostrando agenda reciente (error al actualizar: ' + (error.message || error) + ')', 'warning');
+        }
+        return;
+      }
       const cont = $('#progMainContainer');
       if (cont) {
         cont.innerHTML = `
@@ -363,7 +369,7 @@
             <span class="material-symbols-outlined text-3xl mb-2">error</span>
             <p class="font-bold text-sm">Error cargando programación técnica</p>
             <p class="font-mono text-xs mt-1 text-rose-600">${escapeHtml(error.message)}</p>
-            <button class="mt-3 px-4 py-2 bg-rose-700 hover:bg-rose-800 text-white rounded-xl text-xs font-bold transition-all shadow-xs" onclick="vistaProgramar()">Reintentar</button>
+            <button class="mt-3 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs" onclick="vistaProgramar()">Reintentar</button>
           </div>
         `;
       }
@@ -445,7 +451,7 @@
       zonas.forEach(z => {
         const act = (actualZona === z) ? 'active' : '';
         htmlZonas += `
-          <button type="button" data-zona="${escapeHtml(z)}" class="chip-drawer-prog-zona chip-filter-btn ${act} w-full" onclick="seleccionarZonaProgDrawer_('${escapeHtml(z)}')">
+          <button type="button" data-zona="${escapeHtml(z)}" class="chip-drawer-prog-zona chip-filter-btn ${act} w-full" onclick="seleccionarZonaProgDrawer_('${escapeJsAttr_(z)}')">
             <span class="material-symbols-outlined text-[15px] text-slate-400">location_on</span>
             <span class="flex-1 text-left truncate text-xs" title="${escapeHtml(z)}">${escapeHtml(z)}</span>
           </button>
@@ -492,7 +498,7 @@
       tecs.forEach(tc => {
         const act = (actualTec === tc) ? 'active' : '';
         htmlTecs += `
-          <button type="button" data-tec="${escapeHtml(tc)}" class="chip-drawer-prog-tec chip-filter-btn ${act} w-full" onclick="seleccionarTecnicoProgDrawer_('${escapeHtml(tc)}')">
+          <button type="button" data-tec="${escapeHtml(tc)}" class="chip-drawer-prog-tec chip-filter-btn ${act} w-full" onclick="seleccionarTecnicoProgDrawer_('${escapeJsAttr_(tc)}')">
             <span class="material-symbols-outlined text-[15px] text-slate-400">engineering</span>
             <span class="flex-1 text-left truncate text-xs" title="${escapeHtml(tc)}">${escapeHtml(tc)}</span>
           </button>
@@ -500,6 +506,11 @@
       });
       drawerTecsContainer.innerHTML = htmlTecs;
     }
+  }
+
+  function esEstadoPendienteProg_(est) {
+    const e = String(est || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim().replace(/[\s-]+/g, '_');
+    return e === 'CREADO' || e === 'PENDIENTE' || e === 'PENDIENTE_REPROGRAMACION' || e === 'EN_ESPERA' || e === 'POSPONER';
   }
 
   function actualizarMetricasProgramacion_(data) {
@@ -515,7 +526,7 @@
     tickets.forEach(t => {
       const as = asigs[t.ticket_id] || {};
       const esProg = t.estado === 'Programado';
-      if (t.estado === 'Creado' || t.estado === 'Pendiente') {
+      if (esEstadoPendienteProg_(t.estado)) {
         porDesp++;
       } else if (esProg) {
         agendadas++;
@@ -559,7 +570,7 @@
     programacionState_.filtroTab = tabKey;
     document.querySelectorAll('.tab-prog-btn').forEach(b => {
       const act = b.dataset.tab === tabKey;
-      b.className = 'px-2.5 py-1.5 rounded-lg text-xs cursor-pointer transition-all ' +
+      b.className = 'flex items-center gap-2 whitespace-nowrap px-2.5 py-1.5 rounded-lg text-xs cursor-pointer transition-all ' +
         (act ? 'tab-prog-btn active bg-white text-blue-700 shadow-xs font-bold' : 'tab-prog-btn text-slate-600 hover:text-slate-900 font-medium');
     });
     if (programacionState_.dataCache) {
@@ -691,7 +702,7 @@
 
     document.querySelectorAll('.tab-prog-btn').forEach(b => {
       const act = b.dataset.tab === 'todas';
-      b.className = 'px-2.5 py-1.5 rounded-lg text-xs cursor-pointer transition-all ' +
+      b.className = 'flex items-center gap-2 whitespace-nowrap px-2.5 py-1.5 rounded-lg text-xs cursor-pointer transition-all ' +
         (act ? 'tab-prog-btn active bg-white text-blue-700 shadow-xs font-bold' : 'tab-prog-btn text-slate-600 hover:text-slate-900 font-medium');
     });
 
@@ -731,7 +742,7 @@
 
       // 1. Filtro de Tab
       if (tab === 'pendientes') {
-        if (t.estado !== 'Creado' && t.estado !== 'Pendiente') return false;
+        if (!esEstadoPendienteProg_(t.estado)) return false;
       } else if (tab === 'programadas') {
         if (!esProg) return false;
       } else if (tab === 'novedades') {
@@ -983,7 +994,24 @@ function renderizarModalProgramarHtml(p) {
     zonaSeleccionada, puntosKPI, sugerido, otrosTecs, mananaHumana
   } = p;
 
-  const ptsTexto = puntosKPI ? `+${puntosKPI} Pts` : (ticket.puntos_otorgados ? `+${ticket.puntos_otorgados} Pts` : '+3 Pts');
+  const ptsNumModal = (puntosKPI !== undefined && puntosKPI !== null && puntosKPI !== '')
+    ? Number(puntosKPI)
+    : ((ticket.puntos_otorgados !== undefined && ticket.puntos_otorgados !== null && ticket.puntos_otorgados !== '') ? Number(ticket.puntos_otorgados) : 0);
+  const ptsTexto = ptsNumModal > 0 ? `+${ptsNumModal} Pts` : '0 Pts';
+
+  const _hoyM = new Date();
+  const _p2M = n => String(n).padStart(2, '0');
+  const hoyISO_M = `${_hoyM.getFullYear()}-${_p2M(_hoyM.getMonth() + 1)}-${_p2M(_hoyM.getDate())}`;
+  const _manM = new Date(Date.now() + 86400000);
+  const mananaISO_M = `${_manM.getFullYear()}-${_p2M(_manM.getMonth() + 1)}-${_p2M(_manM.getDate())}`;
+  const esHoyDefault = defaultFecha === hoyISO_M;
+  const esMananaDefault = defaultFecha === mananaISO_M;
+  const clsDayAct = 'border-2 border-brand-600 bg-sky-50 font-semibold text-brand-700 shadow-xs';
+  const clsDayInact = 'border border-slate-200 hover:border-slate-300 font-medium text-slate-700';
+  const horaStrM = String(defaultHora || '08:00').toLowerCase();
+  const slotDefaultM = (horaStrM === 'inmediato' || horaStrM.includes('urg')) ? 'inmediato' : (horaStrM.startsWith('14') ? '14:00' : '08:00');
+  const clsSlotAct = 'border-2 border-brand-600 bg-sky-50';
+  const clsSlotInact = 'border border-slate-200 hover:border-slate-300 bg-white';
 
   // Iniciales sugerido
   const nomSugerido = sugerido ? String(sugerido.nombre || 'Técnico').trim() : 'Sin asignar';
@@ -997,18 +1025,18 @@ function renderizarModalProgramarHtml(p) {
     : { causas: [], observaciones: ticket.descripcion || ticket.diagnostico || '', solucion: '' };
 
   return `
-    <div class="w-full bg-white rounded-2xl overflow-hidden flex flex-col relative text-slate-800 font-sans text-left max-h-[92vh] animate-in fade-in duration-200">
+    <div class="w-full bg-white rounded-2xl overflow-hidden flex flex-col relative text-slate-800 font-sans text-left max-h-[92vh] min-h-0">
       
       <!-- 1. HEADER LIMPIO Y DESPEJADO -->
-      <header class="px-5 sm:px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-4 bg-white shrink-0">
-        <div class="flex items-center gap-3 min-w-0">
-          <div class="w-10 h-10 rounded-xl bg-orange-50 border border-orange-100 text-[#FF5E14] flex items-center justify-center shrink-0">
-            <span class="material-symbols-outlined text-2xl text-[#FF5E14]">send_to_mobile</span>
+      <header class="px-4 sm:px-6 py-3 sm:py-4 border-b border-slate-100 flex items-center justify-between gap-2 sm:gap-4 bg-white shrink-0">
+        <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+          <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-orange-50 border border-orange-200 text-[#FF5E14] flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[20px] sm:text-2xl text-[#FF5E14]">send_to_mobile</span>
           </div>
           <div class="min-w-0">
-            <div class="flex items-center gap-2.5 flex-wrap">
-              <h2 class="text-base sm:text-lg font-bold text-slate-900 tracking-tight leading-none" id="modal-title">
-                Despachar Orden ${escapeHtml(tId)}
+            <div class="flex items-center gap-2 flex-wrap">
+              <h2 class="text-sm sm:text-lg font-bold text-slate-900 tracking-tight leading-none m-0" id="modal-title">
+                Despachar ${escapeHtml(tId)}
               </h2>
               ${(typeof obtenerBadgeEstadoTicket_ === 'function')
                 ? obtenerBadgeEstadoTicket_(ticket.estado || 'Creado')
@@ -1016,12 +1044,12 @@ function renderizarModalProgramarHtml(p) {
               }
               ${antiguedadModal.badgeHtml || ''}
             </div>
-            <p class="text-xs sm:text-sm text-slate-500 mt-1 flex items-center gap-1.5 truncate">
+            <p class="text-xs sm:text-sm text-slate-500 mt-1 flex items-center gap-1.5 flex-wrap m-0">
               <span class="font-medium text-slate-800 truncate">${escapeHtml(entidadNombre)}</span>
               <span class="text-slate-300">•</span>
               <span class="inline-flex items-center gap-0.5 text-slate-600 font-medium shrink-0">
-                <span class="material-symbols-outlined text-[15px] text-slate-400">location_on</span>
-                ${escapeHtml(municipio)} (Zona ${escapeHtml(zonaRadicado)})
+                <span class="material-symbols-outlined text-[14px] text-slate-400">location_on</span>
+                ${escapeHtml(municipio)} (${escapeHtml(zonaRadicado)})
               </span>
             </p>
           </div>
@@ -1037,14 +1065,25 @@ function renderizarModalProgramarHtml(p) {
         </div>
       </header>
 
-      <!-- 2. LAYOUT BALANCEADO EN 2 COLUMNAS (7 : 5) -->
-      <div class="grid grid-cols-1 md:grid-cols-12 flex-1 overflow-y-auto divide-y md:divide-y-0 md:divide-x divide-slate-100 custom-scrollbar">
+      <!-- 2. LAYOUT BALANCEADO EN 2 COLUMNAS (7 : 5 EN WEB, SCROLL ÚNICO FLUIDO EN MÓVIL) -->
+      <div class="grid grid-cols-1 md:grid-cols-12 flex-1 min-h-0 overflow-y-auto divide-y md:divide-y-0 md:divide-x divide-slate-100 custom-scrollbar">
 
         <!-- ================= COLUMNA IZQUIERDA: DATOS CLAVE DE LA VISITA (7 COLS) ================= -->
-        <div class="col-span-12 md:col-span-7 p-5 sm:p-6 space-y-4 bg-white overflow-y-auto custom-scrollbar">
+        <div class="col-span-12 md:col-span-7 p-4 sm:p-6 space-y-3.5 sm:space-y-4 bg-white md:overflow-y-auto teleops-prog-col-scroll custom-scrollbar">
 
-          <!-- Detalle del Servicio (Compacto y visual) -->
-          <section class="rounded-xl border border-slate-200/80 p-4 bg-slate-50/50 space-y-3 shadow-2xs">
+          <!-- Píldora colapsable de Resumen en Móvil (<768px) para no tapar Fecha y Cuadrilla -->
+          <button type="button" id="btnToggleResumenProgMovil" class="md:hidden w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-left transition-colors cursor-pointer">
+            <div class="flex items-center gap-1.5 min-w-0 flex-1 text-xs">
+              <span class="material-symbols-outlined text-[15px] text-slate-500 shrink-0">build</span>
+              <span class="font-semibold text-slate-800 truncate">${escapeHtml(actividadNombre)}</span>
+              <span class="text-slate-300">•</span>
+              <span class="font-mono text-[11px] font-semibold text-blue-700 shrink-0">${ptsTexto}</span>
+            </div>
+            <span id="iconResumenProgMovil" class="material-symbols-outlined text-[18px] text-slate-400 shrink-0">expand_more</span>
+          </button>
+
+          <!-- Detalle del Servicio (Siempre visible en Web >=768px, colapsable en móvil) -->
+          <section id="secResumenServicioProg" class="max-md:hidden rounded-xl border border-slate-200/80 p-3.5 sm:p-4 bg-slate-50/50 space-y-2.5 sm:space-y-3 shadow-2xs">
             <div class="flex items-center justify-between gap-2">
               <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Resumen del Servicio</span>
               <div class="flex items-center gap-2 shrink-0">
@@ -1077,7 +1116,7 @@ function renderizarModalProgramarHtml(p) {
               ${ticket.contacto_telefono ? `
                 <div class="pt-1 flex items-center gap-2">
                   <span class="text-slate-400">Contacto:</span>
-                  <button type="button" onclick="copiarTelefono_(event, '${escapeHtml(ticket.contacto_telefono)}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-slate-200 font-mono text-[10.5px] transition-all cursor-pointer shadow-2xs" title="Click para copiar teléfono">
+                  <button type="button" onclick="copiarTelefono_(event, '${escapeJsAttr_(ticket.contacto_telefono)}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-slate-200 font-mono text-[10.5px] transition-all cursor-pointer shadow-2xs" title="Click para copiar teléfono">
                     <span class="material-symbols-outlined text-[12px]">call</span><span>${escapeHtml(ticket.contacto_telefono)}</span>
                   </button>
                 </div>
@@ -1098,36 +1137,36 @@ function renderizarModalProgramarHtml(p) {
               <span class="text-[11px] text-slate-400">Hora local (GMT-5)</span>
             </div>
 
-            <!-- Selector amigable de día -->
-            <div class="grid grid-cols-3 gap-2">
-              <button class="btn-quick-day py-2 px-3 rounded-xl border border-slate-200 hover:border-slate-300 text-xs font-medium text-slate-700 text-center transition cursor-pointer" data-day="hoy" type="button">
+            <!-- Selector amigable de día (2 cols + fecha abajo en móvil, 3 cols en web) -->
+            <div class="teleops-prog-days-grid">
+              <button class="btn-quick-day py-2 px-3 rounded-xl ${esHoyDefault ? clsDayAct : clsDayInact} text-xs text-center transition cursor-pointer" data-day="hoy" type="button">
                 Hoy
               </button>
-              <button class="btn-quick-day py-2 px-3 rounded-xl border-2 border-brand-600 bg-sky-50 text-xs font-semibold text-brand-700 text-center transition cursor-pointer shadow-xs" data-day="manana" type="button">
+              <button class="btn-quick-day py-2 px-3 rounded-xl ${esMananaDefault ? clsDayAct : clsDayInact} text-xs text-center transition cursor-pointer" data-day="manana" type="button">
                 Mañana <span class="text-[11px] opacity-80">(${escapeHtml(mananaHumana)})</span>
               </button>
-              <div class="relative">
-                <input class="w-full py-1.5 px-2 text-xs font-medium border border-slate-200 rounded-xl text-slate-700 focus:ring-2 focus:ring-sky-100 focus:border-brand-600 outline-none" id="progFecha" type="date" value="${defaultFecha}"/>
+              <div class="relative teleops-prog-date-wrap">
+                <input class="w-full py-2 px-2.5 text-xs font-medium border border-slate-200 rounded-xl text-slate-700 focus:ring-2 focus:ring-sky-100 focus:border-brand-600 outline-none box-border" id="progFecha" type="date" value="${defaultFecha}"/>
               </div>
             </div>
 
             <!-- Turnos limpios -->
-            <div class="grid grid-cols-3 gap-2">
-              <button class="slot-pill py-2.5 px-3 rounded-xl border-2 border-brand-600 bg-sky-50 text-left transition cursor-pointer" data-slot="08:00" data-label="Mañana 8:00 AM" type="button">
-                <div class="text-[11px] font-medium text-brand-700 flex items-center gap-1">
+            <div class="teleops-prog-slots-grid">
+              <button class="slot-pill py-2 px-2.5 sm:py-2.5 sm:px-3 rounded-xl ${slotDefaultM === '08:00' ? clsSlotAct : clsSlotInact} text-left transition cursor-pointer" data-slot="08:00" data-label="Mañana 8:00 AM" type="button">
+                <div class="text-[11px] font-medium ${slotDefaultM === '08:00' ? 'text-brand-700' : 'text-slate-500'} flex items-center gap-1">
                   <span class="material-symbols-outlined text-[14px] text-amber-500">light_mode</span>
                   Mañana
                 </div>
                 <div class="text-xs font-bold text-slate-900 mt-0.5">8:00 AM</div>
               </button>
-              <button class="slot-pill py-2.5 px-3 rounded-xl border border-slate-200 hover:border-slate-300 bg-white text-left transition cursor-pointer" data-slot="14:00" data-label="Tarde 2:00 PM" type="button">
-                <div class="text-[11px] font-medium text-slate-500 flex items-center gap-1">
+              <button class="slot-pill py-2 px-2.5 sm:py-2.5 sm:px-3 rounded-xl ${slotDefaultM === '14:00' ? clsSlotAct : clsSlotInact} text-left transition cursor-pointer" data-slot="14:00" data-label="Tarde 2:00 PM" type="button">
+                <div class="text-[11px] font-medium ${slotDefaultM === '14:00' ? 'text-brand-700' : 'text-slate-500'} flex items-center gap-1">
                   <span class="material-symbols-outlined text-[14px] text-amber-600">wb_sunny</span>
                   Tarde
                 </div>
                 <div class="text-xs font-bold text-slate-800 mt-0.5">2:00 PM</div>
               </button>
-              <button class="slot-pill py-2.5 px-3 rounded-xl border border-slate-200 hover:border-orange-300 bg-white text-left transition cursor-pointer" data-slot="inmediato" data-label="Urgente Inmediato" type="button">
+              <button class="slot-pill py-2 px-2.5 sm:py-2.5 sm:px-3 rounded-xl ${slotDefaultM === 'inmediato' ? clsSlotAct : 'border border-slate-200 hover:border-orange-300 bg-white'} text-left transition cursor-pointer" data-slot="inmediato" data-label="Urgente Inmediato" type="button">
                 <div class="text-[11px] font-medium text-orange-600 flex items-center gap-1">
                   <span class="material-symbols-outlined text-[14px] text-orange-600">bolt</span>
                   Urgente
@@ -1141,34 +1180,34 @@ function renderizarModalProgramarHtml(p) {
 
           <!-- Indicaciones para el Técnico -->
           <section class="space-y-2">
-            <label class="text-xs font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1.5" for="progObservaciones">
-              <span class="material-symbols-outlined text-[16px] text-slate-500">notes</span>
-              Indicaciones de Visita
-            </label>
-            <textarea class="w-full p-2.5 text-xs text-slate-800 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition placeholder:text-slate-400 outline-none resize-none leading-relaxed" id="progObservaciones" placeholder="Agrega instrucciones especiales para la llegada del técnico..." rows="2" maxlength="500"></textarea>
-            
-            <!-- 3 sugerencias rápidas amigables -->
-            <div class="flex items-center justify-between flex-wrap gap-1 pt-0.5">
-              <div class="flex items-center gap-1.5 flex-wrap text-xs">
-                <span class="text-[11px] text-slate-400 font-medium">Sugerencias:</span>
-                <button class="btn-suggestion px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs transition cursor-pointer" type="button">
-                  + Llaves en portería
-                </button>
-                <button class="btn-suggestion px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs transition cursor-pointer" type="button">
-                  + Contactar rectora al llegar
-                </button>
-                <button class="btn-suggestion px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs transition cursor-pointer" type="button">
-                  + Requiere escalera 7m
-                </button>
-              </div>
+            <div class="flex items-center justify-between gap-2">
+              <label class="text-xs font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1.5" for="progObservaciones">
+                <span class="material-symbols-outlined text-[16px] text-slate-500">notes</span>
+                Indicaciones de Visita
+              </label>
               <span id="progCharCount" class="text-[9.5px] font-mono text-slate-400 shrink-0">0 / 500 car.</span>
+            </div>
+            <textarea class="w-full p-2.5 text-xs text-slate-800 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition placeholder:text-slate-400 outline-none resize-none leading-relaxed box-border" id="progObservaciones" placeholder="Agrega instrucciones especiales para la llegada del técnico..." rows="2" maxlength="500"></textarea>
+            
+            <!-- 3 sugerencias rápidas amigables (scroll horizontal en móvil, wrap en web) -->
+            <div class="teleops-prog-chips-scroll text-xs">
+              <span class="max-sm:hidden text-[11px] text-slate-400 font-medium self-center">Sugerencias:</span>
+              <button class="btn-suggestion px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs transition cursor-pointer whitespace-nowrap" type="button">
+                + Llaves en portería
+              </button>
+              <button class="btn-suggestion px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs transition cursor-pointer whitespace-nowrap" type="button">
+                + Contactar rectora al llegar
+              </button>
+              <button class="btn-suggestion px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs transition cursor-pointer whitespace-nowrap" type="button">
+                + Requiere escalera 7m
+              </button>
             </div>
           </section>
 
         </div>
 
         <!-- ================= COLUMNA DERECHA: ASIGNACIÓN RÁPIDA DEL TÉCNICO (5 COLS) ================= -->
-        <div class="col-span-12 md:col-span-5 p-5 sm:p-6 space-y-4 bg-slate-50/40 flex flex-col justify-between overflow-y-auto custom-scrollbar">
+        <div class="col-span-12 md:col-span-5 p-4 sm:p-6 space-y-4 bg-slate-50/40 flex flex-col justify-between md:overflow-y-auto teleops-prog-col-scroll custom-scrollbar">
           <div class="space-y-4">
             
             <!-- Estado de Dotación / Asignación -->
@@ -1237,7 +1276,7 @@ function renderizarModalProgramarHtml(p) {
                   </span>
                   <span id="mainTechExtraInfo" class="font-mono text-slate-400">
                     ${sugerido?.telefono ? `
-                      <span class="inline-flex items-center gap-0.5 text-slate-600" onclick="copiarTelefono_(event, '${escapeHtml(sugerido.telefono)}')">
+                      <span class="inline-flex items-center gap-0.5 text-slate-600" onclick="copiarTelefono_(event, '${escapeJsAttr_(sugerido.telefono)}')">
                         <span class="material-symbols-outlined text-[11px]">call</span>${escapeHtml(sugerido.telefono)}
                       </span>
                     ` : '5.0 ★'}
@@ -1269,7 +1308,7 @@ function renderizarModalProgramarHtml(p) {
       </div>
 
       <!-- 3. FOOTER FUNCIONAL -->
-      <footer class="px-5 sm:px-6 py-3.5 bg-slate-50 border-t border-slate-200/80 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
+      <footer class="px-4 sm:px-6 py-3 sm:py-3.5 bg-slate-50 border-t border-slate-200/80 flex flex-col sm:flex-row items-center justify-between gap-2.5 sm:gap-3 shrink-0">
         <!-- Indicador sutil de resumen con contención elástica para evitar rotura de layout -->
         <div class="flex items-center gap-2 text-xs text-slate-600 min-w-0 flex-1 w-full sm:w-auto overflow-hidden">
           <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0" id="footerDot"></span>
@@ -1279,19 +1318,20 @@ function renderizarModalProgramarHtml(p) {
           <span id="footerRefuerzosBadge" class="hidden inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-semibold bg-slate-200 text-slate-700 shrink-0 whitespace-nowrap" title=""></span>
         </div>
 
-        <!-- Botones de Acción con shrink-0 y whitespace-nowrap inviolables -->
-        <div class="flex items-center gap-3 w-full sm:w-auto justify-end shrink-0">
-          <button class="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-200/60 transition cursor-pointer whitespace-nowrap shrink-0" type="button" onclick="Swal.close()">
+        <!-- Botones de Acción con shrink-0 y layout móvil ergonómico -->
+        <div class="flex items-center gap-2 sm:gap-3 w-full sm:w-auto justify-end shrink-0 teleops-prog-footer-actions">
+          <button class="px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-200/60 transition cursor-pointer whitespace-nowrap shrink-0" type="button" onclick="Swal.close()">
             Cancelar
           </button>
           ${(String(ticket.estado || '').trim().toUpperCase() === 'AUDITAR') ? `
-            <button class="px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-amber-700 opacity-75 cursor-not-allowed flex items-center gap-2 whitespace-nowrap shrink-0" id="progBtnSubmit" type="button" disabled title="Bloqueado: La orden está en Auditoría y no puede programarse.">
+            <button class="px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl text-xs font-bold text-white bg-amber-700 opacity-75 cursor-not-allowed flex items-center gap-2 whitespace-nowrap shrink-0" id="progBtnSubmit" type="button" disabled title="Bloqueado: La orden está en Auditoría y no puede programarse.">
               <span class="material-symbols-outlined text-[16px] shrink-0">lock</span>
               <span id="progBtnSubmitText" class="whitespace-nowrap">Bloqueado en Auditoría</span>
             </button>
           ` : `
-            <button class="px-6 py-2.5 rounded-xl text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 shadow-sm hover:shadow transition flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap shrink-0" id="progBtnSubmit" type="button">
-              <span id="progBtnSubmitText" class="whitespace-nowrap">Confirmar y Notificar Cuadrilla</span>
+            <button class="px-4 sm:px-6 py-2 sm:py-2.5 rounded-xl text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 shadow-sm hover:shadow transition flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap shrink-0" id="progBtnSubmit" type="button">
+              <span id="progBtnSubmitText" class="whitespace-nowrap max-sm:hidden">Confirmar y Notificar Cuadrilla</span>
+              <span id="progBtnSubmitTextMovil" class="whitespace-nowrap sm:hidden">Confirmar Despacho</span>
               <span class="material-symbols-outlined text-[16px] text-[#FF5E14] shrink-0">arrow_forward</span>
             </button>
           `}
@@ -1324,8 +1364,26 @@ async function abrirModalProgramar(ticketParam) {
     tId = ticket.ticket_id;
   } else if (typeof ticketParam === 'string') {
     tId = ticketParam;
-    if (typeof dashboardTicketsState !== 'undefined' && Array.isArray(dashboardTicketsState.ticketsActuales)) {
-      ticket = dashboardTicketsState.ticketsActuales.find(x => String(x.ticket_id) === String(tId));
+    if (typeof programacionState_ !== 'undefined' && programacionState_.dataCache && Array.isArray(programacionState_.dataCache.tickets)) {
+      const tkP = programacionState_.dataCache.tickets.find(x => String(x.ticket_id) === String(tId));
+      if (tkP) {
+        ticket = Object.assign({}, tkP);
+        const asP = (programacionState_.dataCache.asignaciones && programacionState_.dataCache.asignaciones[tId]) || null;
+        if (asP) {
+          if (asP.tecnico_nombre && !ticket.tecnico_asignado) ticket.tecnico_asignado = asP.tecnico_nombre;
+          if (asP.fecha_programada && !ticket.fecha_programada) ticket.fecha_programada = asP.fecha_programada;
+          if (asP.hora_programada && !ticket.hora_programada) ticket.hora_programada = asP.hora_programada;
+        }
+      }
+    }
+    if (!ticket && typeof dashboardTicketsState !== 'undefined' && Array.isArray(dashboardTicketsState.ticketsActuales)) {
+      ticket = dashboardTicketsState.ticketsActuales.find(x => String(x.ticket_id) === String(tId)) || null;
+    }
+    if (!ticket && typeof _shCacheTickets_ !== 'undefined' && Array.isArray(_shCacheTickets_)) {
+      ticket = _shCacheTickets_.find(x => String(x.ticket_id) === String(tId)) || null;
+    }
+    if (!ticket && typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.getTicket === 'function') {
+      ticket = TeleOpsStore.getTicket(tId) || null;
     }
   }
 
@@ -1350,6 +1408,10 @@ async function abrirModalProgramar(ticketParam) {
   }
 
   const estNormTicket = String(ticket.estado || '').trim().toUpperCase();
+  if (estNormTicket === 'CERRADO' || estNormTicket === 'CANCELADO') {
+    Swal.fire('Orden Finalizada', 'No se puede programar ni reagendar un ticket en estado ' + escapeHtml(ticket.estado) + '.', 'warning');
+    return;
+  }
   if (estNormTicket === 'AUDITAR') {
     Swal.fire({
       icon: 'warning',
@@ -1368,8 +1430,23 @@ async function abrirModalProgramar(ticketParam) {
     return;
   }
 
-  // Asegurar catálogo de técnicos en memoria
+  // Asegurar catálogo de técnicos en memoria (SWR localStorage antes de red)
   let tecs = (typeof estado !== 'undefined' && estado.catalogos?.tecnicos?.length) ? estado.catalogos.tecnicos : null;
+  if (!tecs) {
+    try {
+      const rawCat = localStorage.getItem('teleops_catalogos_v1');
+      if (rawCat) {
+        const parsedCat = JSON.parse(rawCat);
+        if (parsedCat && Array.isArray(parsedCat.tecnicos) && parsedCat.tecnicos.length) {
+          if (typeof estado !== 'undefined') {
+            if (!estado.catalogos) estado.catalogos = {};
+            estado.catalogos.tecnicos = parsedCat.tecnicos;
+          }
+          tecs = parsedCat.tecnicos;
+        }
+      }
+    } catch (_) {}
+  }
   if (!tecs) {
     try {
       const resTecs = await api('obtenerCatalogo', 'tecnicos');
@@ -1390,7 +1467,8 @@ async function abrirModalProgramar(ticketParam) {
   const municipio = String(ticket.direccion_servicio || ticket.municipio || 'Sin municipio').trim();
   const zonaRadicado = String(ticket.zona || ticket.zona_sede || 'BUCARAMANGA').trim();
   const personalReq = Math.max(1, Number(ticket.personal_requerido || ticket.tecnicos_requeridos || 1));
-  const puntosKPI = ticket.puntos_otorgados || ticket.puntos || 3;
+  const esInternoProg_ = String(ticket.tipo_ticket || ticket.tipo_entidad || '').toUpperCase().trim() === 'INTERNO';
+  const puntosKPI = esInternoProg_ ? 0 : (ticket.puntos_otorgados !== undefined && ticket.puntos_otorgados !== null && ticket.puntos_otorgados !== '' ? Number(ticket.puntos_otorgados) : 0);
 
   const antiguedadModal = (typeof calcularAntiguedadTicket_ === 'function')
     ? calcularAntiguedadTicket_(ticket.fecha_creacion)
@@ -1407,7 +1485,8 @@ async function abrirModalProgramar(ticketParam) {
 
   const fnSF = window.sanearFechaProgUI_ || window.sanearFechaUI_ || (f => String(f || ''));
   const fnSH = window.sanearHoraProgUI_ || window.sanearHoraUI_ || (h => String(h || ''));
-  const defaultFecha = fnSF(ticket.fecha_programada) || mananaISO;
+  const fechaPrev = fnSF(ticket.fecha_programada);
+  const defaultFecha = (fechaPrev && fechaPrev >= hoyISO) ? fechaPrev : mananaISO;
   const defaultHora = fnSH(ticket.hora_programada) || '08:00';
 
   // Zonas únicas
@@ -1440,10 +1519,21 @@ async function abrirModalProgramar(ticketParam) {
   if (ticket.tecnico_id) {
     String(ticket.tecnico_id).split(/[\n,;]+/).forEach(id => { if (id.trim()) selectedTecIds.add(id.trim()); });
   }
-  if (Array.isArray(dHistorial)) {
-    dHistorial.forEach(h => {
-      if (h.tecnico_id && h.estado_visita !== 'Cancelado') selectedTecIds.add(String(h.tecnico_id).trim());
-    });
+  if (!selectedTecIds.size && Array.isArray(dHistorial)) {
+    const progsRecientes = dHistorial.filter(h => ['PROGRAMADO', 'REPROGRAMADO'].includes(String(h.evento || '').toUpperCase()) && h.estado_visita !== 'Cancelado');
+    if (progsRecientes.length > 0) {
+      const tsNum = h => {
+        const dt = (typeof parsearFechaUniversal_ === 'function') ? parsearFechaUniversal_(h.fecha_registro) : new Date(h.fecha_registro || 0);
+        return (dt && !isNaN(dt.getTime())) ? dt.getTime() : 0;
+      };
+      progsRecientes.sort((a, b) => tsNum(b) - tsNum(a));
+      const ultTs = tsNum(progsRecientes[0]);
+      progsRecientes.forEach(h => {
+        if (Math.abs(tsNum(h) - ultTs) < 5000 && h.tecnico_id) {
+          String(h.tecnico_id).split(/[,;\s]+/).forEach(tid => { if (tid.trim()) selectedTecIds.add(tid.trim()); });
+        }
+      });
+    }
   }
 
   // Determinar técnico sugerido
@@ -1519,6 +1609,18 @@ async function abrirModalProgramar(ticketParam) {
       let selectedDayText = defaultFecha === hoyISO ? 'Hoy' : (defaultFecha === mananaISO ? 'Mañana' : defaultFecha);
       let selectedSlotText = defaultHora === '14:00' ? '2:00 PM' : (defaultHora === '08:00' ? '8:00 AM' : defaultHora);
       let queryBusqueda = '';
+
+      // 0. Toggle resumen colapsable en móvil
+      const btnToggleResumenMovil = popup.querySelector('#btnToggleResumenProgMovil');
+      const secResumenServicioProg = popup.querySelector('#secResumenServicioProg');
+      const iconResumenProgMovil = popup.querySelector('#iconResumenProgMovil');
+      if (btnToggleResumenMovil && secResumenServicioProg) {
+        btnToggleResumenMovil.onclick = () => {
+          const oculto = secResumenServicioProg.classList.contains('max-md:hidden');
+          secResumenServicioProg.classList.toggle('max-md:hidden', !oculto);
+          if (iconResumenProgMovil) iconResumenProgMovil.textContent = oculto ? 'expand_less' : 'expand_more';
+        };
+      }
 
       // 1. Toggle Materiales
       if (toggleMaterialsBtn && materialsFullList) {
@@ -1943,24 +2045,60 @@ async function abrirModalProgramar(ticketParam) {
 
           btnSubmit.disabled = true;
           if (btnSubmitText) btnSubmitText.textContent = 'Guardando Despacho...';
+          const btnSubmitTextMovil = popup.querySelector('#progBtnSubmitTextMovil');
+          if (btnSubmitTextMovil) btnSubmitTextMovil.textContent = 'Guardando...';
 
           // 1. Cierre optimista inmediato (< 10 ms)
           Swal.close();
 
           const allTecs = (sugerido ? [sugerido] : []).concat(otrosTecs);
-          const primerTec = allTecs.find(x => selectedTecIds.has(String(x.tecnico_id || x.id)));
-          const primerTecNom = primerTec ? (primerTec.nombre || primerTec.tecnico_nombre) : (sugerido ? sugerido.nombre : 'Cuadrilla');
+          const selTecsUnicos = [];
+          const seenTecIdsOpt = new Set();
+          allTecs.forEach(x => {
+            const xId = String(x.tecnico_id || x.id || '').trim();
+            if (xId && selectedTecIds.has(xId) && !seenTecIdsOpt.has(xId)) {
+              seenTecIdsOpt.add(xId);
+              selTecsUnicos.push(x.nombre || x.tecnico_nombre);
+            }
+          });
+          const primerTecNom = selTecsUnicos.length ? selTecsUnicos.join(', ') : (sugerido ? sugerido.nombre : 'Cuadrilla');
 
-          // 2. Mutación local optimista en memoria + TeleOpsStore
+          // 2. Mutación local optimista en memoria + TeleOpsStore con snapshot para rollback
+          const prevProgSnap = Object.assign({}, ticket);
+          const prevAsigCacheSnap = (programacionState_.dataCache && programacionState_.dataCache.asignaciones && programacionState_.dataCache.asignaciones[ticket.ticket_id])
+            ? Object.assign({}, programacionState_.dataCache.asignaciones[ticket.ticket_id])
+            : null;
+          const dashProgSnaps = [];
           const patchProg = {
             estado: 'Programado',
             tecnico_asignado: primerTecNom,
+            tecnico_id: Array.from(selectedTecIds).join(', '),
             fecha_programada: fecha,
-            hora_programada: hora
+            hora_programada: hora,
+            estado_visita: 'Por Confirmar'
           };
           Object.assign(ticket, patchProg);
           if (typeof programacionState_ !== 'undefined' && programacionState_.dataCache) {
+            if (!programacionState_.dataCache.asignaciones) programacionState_.dataCache.asignaciones = {};
+            programacionState_.dataCache.asignaciones[ticket.ticket_id] = Object.assign({}, prevAsigCacheSnap || {}, {
+              tecnico_id: patchProg.tecnico_id,
+              tecnico_nombre: primerTecNom,
+              fecha_programada: fecha,
+              hora_programada: hora,
+              estado_visita: 'Por Confirmar',
+              observacion: observacion || ''
+            });
             renderizarVistaProgramacion_(programacionState_.dataCache);
+          }
+          if (typeof dashboardTicketsState !== 'undefined') {
+            [dashboardTicketsState.ticketsActuales, dashboardTicketsState.ticketsBaseSinBusqueda].forEach(arr => {
+              if (!Array.isArray(arr)) return;
+              const hit = arr.find(x => String(x && x.ticket_id || '') === String(ticket.ticket_id));
+              if (hit) {
+                dashProgSnaps.push({ ref: hit, snap: Object.assign({}, hit) });
+                Object.assign(hit, patchProg);
+              }
+            });
           }
 
           // Refrescar tarjetas de la vista actual en memoria (< 5 ms)
@@ -1975,6 +2113,21 @@ async function abrirModalProgramar(ticketParam) {
 
           // 3. Sincronización en segundo plano con TeleOpsStore.optimisticMutate
           (async () => {
+            const revertirProgUI_ = () => {
+              Object.assign(ticket, prevProgSnap);
+              dashProgSnaps.forEach(item => { Object.assign(item.ref, item.snap); });
+              if (typeof programacionState_ !== 'undefined' && programacionState_.dataCache) {
+                if (programacionState_.dataCache.asignaciones) {
+                  if (prevAsigCacheSnap) programacionState_.dataCache.asignaciones[ticket.ticket_id] = prevAsigCacheSnap;
+                  else delete programacionState_.dataCache.asignaciones[ticket.ticket_id];
+                }
+                renderizarVistaProgramacion_(programacionState_.dataCache);
+              }
+              if (typeof renderizarVistaTickets_ === 'function') {
+                const esAdmin = !!(typeof estado !== 'undefined' && estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol === 'ADMIN');
+                renderizarVistaTickets_(esAdmin);
+              }
+            };
             try {
               const payload = {
                 ticketId: ticket.ticket_id,
@@ -1989,11 +2142,13 @@ async function abrirModalProgramar(ticketParam) {
                     fn: 'programarTicket',
                     args: [payload],
                     ticketId: ticket.ticket_id,
+                    domain: 'programacion',
+                    domainListField: 'tickets',
+                    domainPk: 'ticket_id',
+                    domainId: ticket.ticket_id,
                     patch: patchProg,
                     onRollback: () => {
-                      if (typeof programacionState_ !== 'undefined' && programacionState_.dataCache) {
-                        programacionState_.dataCache = null;
-                      }
+                      revertirProgUI_();
                     }
                   })
                 : await api('programarTicket', payload);
@@ -2008,6 +2163,7 @@ async function abrirModalProgramar(ticketParam) {
               }
             } catch (errProg) {
               console.error('Error background programarTicket:', errProg);
+              revertirProgUI_();
               if (typeof mostrarToast_ === 'function') {
                 mostrarToast_('⚠️ Error al guardar programación: ' + (errProg.message || errProg));
               }
@@ -2032,107 +2188,342 @@ window.abrirModalProgramar = abrirModalProgramar;
  * Views_Programacion_Bitacora.html — Confirmación de visitas, registro de novedades y trazabilidad histórica.
  * Módulo desacoplado de Views_Programacion (SRP).
  */
+  function seleccionarAsistenciaPosponerUI_(val) {
+    const esSi = val === 'SI';
+    const lblNo = document.getElementById('pospLblNo');
+    const lblSi = document.getElementById('pospLblSi');
+    const cNo = document.getElementById('pospCircNo');
+    const dNo = document.getElementById('pospDotNo');
+    const cSi = document.getElementById('pospCircSi');
+    const dSi = document.getElementById('pospDotSi');
+    const wrapLab = document.getElementById('pospWrapLabores');
+    const lblPend = document.getElementById('pospLblPendiente');
+    if (lblNo) lblNo.className = !esSi ? 'relative flex items-center gap-2.5 p-2.5 rounded-xl border-2 border-amber-500 bg-amber-50 cursor-pointer transition-all' : 'relative flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 cursor-pointer transition-all';
+    if (lblSi) lblSi.className = esSi ? 'relative flex items-center gap-2.5 p-2.5 rounded-xl border-2 border-amber-500 bg-amber-50 cursor-pointer transition-all' : 'relative flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 cursor-pointer transition-all';
+    if (cNo && dNo) {
+      cNo.className = !esSi ? 'w-4 h-4 rounded-full border-2 border-amber-600 bg-amber-600 flex items-center justify-center shrink-0' : 'w-4 h-4 rounded-full border-2 border-slate-300 bg-white flex items-center justify-center shrink-0';
+      dNo.className = !esSi ? 'w-1.5 h-1.5 rounded-full bg-white' : 'w-1.5 h-1.5 rounded-full bg-white opacity-0';
+    }
+    if (cSi && dSi) {
+      cSi.className = esSi ? 'w-4 h-4 rounded-full border-2 border-amber-600 bg-amber-600 flex items-center justify-center shrink-0' : 'w-4 h-4 rounded-full border-2 border-slate-300 bg-white flex items-center justify-center shrink-0';
+      dSi.className = esSi ? 'w-1.5 h-1.5 rounded-full bg-white' : 'w-1.5 h-1.5 rounded-full bg-white opacity-0';
+    }
+    if (wrapLab) wrapLab.classList.toggle('hidden', !esSi);
+    if (lblPend) lblPend.innerHTML = esSi ? '¿Qué quedó pendiente? <span class="text-rose-600">*</span>' : 'Motivo del aplazamiento (opcional)';
+  }
+  window.seleccionarAsistenciaPosponerUI_ = seleccionarAsistenciaPosponerUI_;
+
   /**
-   * CONFIRMAR VISITA OPERATIVA
+   * CONFIRMAR VISITA OPERATIVA (Diseño Compacto Stitch)
    */
   async function confirmarVisitaUI(ticketId, contactoSugerido) {
-    const esquema = construirEsquemaConfirmarVisita(contactoSugerido);
-    esquema.onGuardar = async function (values) {
-      carga(true, 'Confirmando visita...');
+    try {
+      const fnCarga = window.carga || (typeof carga === 'function' ? carga : () => {});
+      const fnApi = window.api || (typeof api === 'function' ? api : null);
+      const tIdEsc = escapeHtml(ticketId || '');
+      const contactoTxt = contactoSugerido ? escapeHtml(String(contactoSugerido).trim()) : 'Contacto registrado';
+
+      const r = await Swal.fire({
+        width: Math.min(460, (window.innerWidth || 600) * 0.96),
+        padding: 0,
+        showConfirmButton: false,
+        showCancelButton: false,
+        showCloseButton: false,
+        focusConfirm: false,
+        customClass: { popup: 'fk-modal-bento' },
+        html: `
+          <div class="teleops-modal-shell-compact font-sans text-slate-800">
+            <div class="teleops-modal-header-compact">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-200 flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-[18px]">check_circle</span>
+                </div>
+                <div class="flex items-center gap-2 flex-wrap min-w-0">
+                  <h3 class="text-sm font-bold text-slate-900 m-0 leading-tight">Confirmar Visita</h3>
+                  <span class="font-mono text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200 px-2 py-0.5 rounded-full">#${tIdEsc}</span>
+                </div>
+              </div>
+              <button type="button" onclick="Swal.close()" class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center cursor-pointer shrink-0" title="Cerrar (Esc)">
+                <span class="material-symbols-outlined text-[18px]">close</span>
+              </button>
+            </div>
+            <div class="teleops-modal-body-scroll p-4 space-y-3 custom-scrollbar">
+              <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11px] font-medium">
+                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                <span>${contactoTxt} • Disponible</span>
+              </div>
+              <div>
+                <label for="confObs" class="block text-xs font-semibold text-slate-700 mb-1.5">Nota adicional (opcional)</label>
+                <textarea id="confObs" rows="2" class="w-full text-xs text-slate-800 bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:bg-white outline-none transition-all resize-none box-border" placeholder="Ej. Ingreso mañana 8:30 AM, portón principal..."></textarea>
+              </div>
+            </div>
+            <div class="teleops-modal-footer-bar">
+              <button type="button" onclick="Swal.close()" class="px-3.5 py-2 text-xs font-medium text-slate-600 hover:text-slate-800 hover:bg-slate-100 rounded-xl cursor-pointer">Cancelar</button>
+              <button type="button" onclick="Swal.clickConfirm()" class="px-4 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-sm flex items-center gap-1.5 cursor-pointer">
+                <span class="material-symbols-outlined text-[16px]">verified</span>
+                <span>Confirmar Visita</span>
+              </button>
+            </div>
+          </div>
+        `,
+        preConfirm: () => ({ observacion: (document.getElementById('confObs')?.value || '').trim() })
+      });
+      if (!r.isConfirmed || !r.value) return;
+      fnCarga(true, 'Confirmando visita...', true);
       try {
-        return await api('confirmarVisitaTicket', ticketId, values);
+        if (!fnApi) throw new Error('API no disponible.');
+        await fnApi('confirmarVisitaTicket', ticketId, r.value);
       } finally {
-        carga(false);
+        fnCarga(false);
       }
-    };
-    const r = await FormKit.abrir(esquema, {});
-    if (r.cancelado) return;
-    await Swal.fire('Éxito', 'Visita confirmada correctamente.', 'success');
-    if (typeof programacionState_ !== 'undefined' && programacionState_.dataCache && programacionState_.dataCache.asignaciones) {
-      if (!programacionState_.dataCache.asignaciones[ticketId]) programacionState_.dataCache.asignaciones[ticketId] = {};
-      programacionState_.dataCache.asignaciones[ticketId].estado_visita = 'Confirmada';
-    }
-    if (typeof dashboardTicketsState !== 'undefined' && Array.isArray(dashboardTicketsState.ticketsActuales)) {
-      const tAct = dashboardTicketsState.ticketsActuales.find(x => String(x.ticket_id) === String(ticketId));
-      if (tAct) tAct.estado_visita = 'Confirmada';
-    }
-    if (typeof vistaProgramar === 'function' && estado && estado.vista === 'programar') {
-      vistaProgramar();
-    } else if (typeof cargarTicketsPaginados === 'function' && estado && estado.vista === 'consultar') {
-      cargarTicketsPaginados();
-    } else if (typeof vistaProgramar === 'function') {
-      vistaProgramar();
-    } else {
-      navegar(estado.vista || 'programar');
+      await Swal.fire('Éxito', 'Visita confirmada correctamente.', 'success');
+      if (typeof programacionState_ !== 'undefined' && programacionState_.dataCache && programacionState_.dataCache.asignaciones) {
+        if (!programacionState_.dataCache.asignaciones[ticketId]) programacionState_.dataCache.asignaciones[ticketId] = {};
+        programacionState_.dataCache.asignaciones[ticketId].estado_visita = 'Confirmada';
+      }
+      if (typeof dashboardTicketsState !== 'undefined' && Array.isArray(dashboardTicketsState.ticketsActuales)) {
+        const tAct = dashboardTicketsState.ticketsActuales.find(x => String(x.ticket_id) === String(ticketId));
+        if (tAct) tAct.estado_visita = 'Confirmada';
+      }
+      if (typeof vistaProgramar === 'function' && estado && estado.vista === 'programar') {
+        vistaProgramar();
+      } else if (typeof window.cargarTicketsDashboard_ === 'function' && estado && estado.vista === 'consultar') {
+        window.cargarTicketsDashboard_(null, true);
+      } else if (typeof vistaProgramar === 'function') {
+        vistaProgramar();
+      } else {
+        navegar(estado.vista || 'programar');
+      }
+    } catch (err) {
+      Swal.fire('Error', String((err && err.message) || err), 'error');
     }
   }
   /**
-   * REGISTRAR NOVEDAD EN VISITA
+   * REGISTRAR NOVEDAD EN VISITA (Diseño Compacto Stitch)
    */
   async function registrarNovedadVisitaUI(ticketId) {
-    const esquema = construirEsquemaNovedadVisita();
-    esquema.onGuardar = async function (values) {
-      carga(true, 'Registrando novedad...');
+    try {
+      const fnCarga = window.carga || (typeof carga === 'function' ? carga : () => {});
+      const fnApi = window.api || (typeof api === 'function' ? api : null);
+      const tIdEsc = escapeHtml(ticketId || '');
+      const chips = ['No contesta', 'Llamar más tarde', 'Reprogramar fecha'];
+
+      const r = await Swal.fire({
+        width: Math.min(460, (window.innerWidth || 600) * 0.96),
+        padding: 0,
+        showConfirmButton: false,
+        showCancelButton: false,
+        showCloseButton: false,
+        focusConfirm: false,
+        customClass: { popup: 'fk-modal-bento' },
+        html: `
+          <div class="teleops-modal-shell-compact font-sans text-slate-800">
+            <div class="teleops-modal-header-compact">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 border border-amber-200 flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-[18px]">report_problem</span>
+                </div>
+                <div class="flex items-center gap-2 flex-wrap min-w-0">
+                  <h3 class="text-sm font-bold text-slate-900 m-0 leading-tight">Novedad de Visita</h3>
+                  <span class="font-mono text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200 px-2 py-0.5 rounded-full">#${tIdEsc}</span>
+                </div>
+              </div>
+              <button type="button" onclick="Swal.close()" class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center cursor-pointer shrink-0" title="Cerrar (Esc)">
+                <span class="material-symbols-outlined text-[18px]">close</span>
+              </button>
+            </div>
+            <div class="teleops-modal-body-scroll p-4 space-y-3 custom-scrollbar">
+              <div class="flex flex-wrap gap-1.5">
+                ${chips.map(c => `<button type="button" onclick="var t=document.getElementById('novMotivo');if(t){t.value=t.value.trim()?(t.value.trim()+'. ${c}'):'${c}';t.focus();}" class="px-2.5 py-1 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-medium cursor-pointer transition-colors">${c}</button>`).join('')}
+              </div>
+              <div>
+                <label for="novMotivo" class="block text-xs font-semibold text-slate-700 mb-1.5">Observación <span class="text-rose-600">*</span></label>
+                <textarea id="novMotivo" rows="3" class="w-full text-xs text-slate-800 bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:bg-white outline-none transition-all resize-none box-border" placeholder="Detalle de la novedad..."></textarea>
+              </div>
+            </div>
+            <div class="teleops-modal-footer-bar">
+              <button type="button" onclick="Swal.close()" class="px-3.5 py-2 text-xs font-medium text-slate-600 hover:text-slate-800 hover:bg-slate-100 rounded-xl cursor-pointer">Cancelar</button>
+              <button type="button" onclick="Swal.clickConfirm()" class="px-4 py-2 text-xs font-semibold text-white bg-amber-600 hover:bg-amber-700 rounded-xl shadow-sm flex items-center gap-1.5 cursor-pointer">
+                <span class="material-symbols-outlined text-[16px]">save</span>
+                <span>Guardar Novedad</span>
+              </button>
+            </div>
+          </div>
+        `,
+        preConfirm: () => {
+          const motivo = (document.getElementById('novMotivo')?.value || '').trim();
+          if (!motivo) {
+            Swal.showValidationMessage('Debe ingresar el detalle de la novedad.');
+            return false;
+          }
+          return { motivo };
+        }
+      });
+      if (!r.isConfirmed || !r.value) return;
+      fnCarga(true, 'Registrando novedad...', true);
       try {
-        return await api('marcarNovedadVisitaTicket', ticketId, values);
+        if (!fnApi) throw new Error('API no disponible.');
+        await fnApi('marcarNovedadVisitaTicket', ticketId, r.value);
       } finally {
-        carga(false);
+        fnCarga(false);
       }
-    };
-    const r = await FormKit.abrir(esquema, {});
-    if (r.cancelado) return;
-    await Swal.fire('Novedad Registrada', 'La visita queda registrada con novedad (Por Confirmar).', 'info');
-    if (typeof programacionState_ !== 'undefined' && programacionState_.dataCache && programacionState_.dataCache.asignaciones) {
-      if (!programacionState_.dataCache.asignaciones[ticketId]) programacionState_.dataCache.asignaciones[ticketId] = {};
-      programacionState_.dataCache.asignaciones[ticketId].estado_visita = 'Por Confirmar';
-    }
-    if (typeof dashboardTicketsState !== 'undefined' && Array.isArray(dashboardTicketsState.ticketsActuales)) {
-      const tAct = dashboardTicketsState.ticketsActuales.find(x => String(x.ticket_id) === String(ticketId));
-      if (tAct) tAct.estado_visita = 'Por Confirmar';
-    }
-    if (typeof vistaProgramar === 'function' && estado && estado.vista === 'programar') {
-      vistaProgramar();
-    } else if (typeof cargarTicketsPaginados === 'function' && estado && estado.vista === 'consultar') {
-      cargarTicketsPaginados();
-    } else if (typeof vistaProgramar === 'function') {
-      vistaProgramar();
-    } else {
-      navegar(estado.vista || 'programar');
+      await Swal.fire('Novedad Registrada', 'La visita queda registrada con novedad (Por Confirmar).', 'info');
+      if (typeof programacionState_ !== 'undefined' && programacionState_.dataCache && programacionState_.dataCache.asignaciones) {
+        if (!programacionState_.dataCache.asignaciones[ticketId]) programacionState_.dataCache.asignaciones[ticketId] = {};
+        programacionState_.dataCache.asignaciones[ticketId].estado_visita = 'Por Confirmar';
+      }
+      if (typeof dashboardTicketsState !== 'undefined' && Array.isArray(dashboardTicketsState.ticketsActuales)) {
+        const tAct = dashboardTicketsState.ticketsActuales.find(x => String(x.ticket_id) === String(ticketId));
+        if (tAct) tAct.estado_visita = 'Por Confirmar';
+      }
+      if (typeof vistaProgramar === 'function' && estado && estado.vista === 'programar') {
+        vistaProgramar();
+      } else if (typeof window.cargarTicketsDashboard_ === 'function' && estado && estado.vista === 'consultar') {
+        window.cargarTicketsDashboard_(null, true);
+      } else if (typeof vistaProgramar === 'function') {
+        vistaProgramar();
+      } else {
+        navegar(estado.vista || 'programar');
+      }
+    } catch (err) {
+      Swal.fire('Error', String((err && err.message) || err), 'error');
     }
   }
   /**
-   * POSPONER TICKET A ESTADO PENDIENTE CON REPORTE DE AVANCE PARCIAL
+   * POSPONER TICKET A ESTADO PENDIENTE CON REPORTE DE AVANCE PARCIAL (Diseño Compacto Stitch)
    */
   async function posponerTicketUI(ticketId) {
-    if (typeof FormKit === 'undefined' || typeof construirEsquemaPosponer !== 'function') {
-      Swal.fire('Error', 'El formulario de aplazamiento no está disponible.', 'error');
-      return;
-    }
-    const esquema = construirEsquemaPosponer();
-    esquema.onGuardar = async function (values) {
-      carga(true, 'Registrando avance y posponiendo ticket...');
+    try {
+      const fnCarga = window.carga || (typeof carga === 'function' ? carga : () => {});
+      const fnApi = window.api || (typeof api === 'function' ? api : null);
+      const tIdEsc = escapeHtml(ticketId || '');
+      if (window.TeleOpsMediaPicker) window.TeleOpsMediaPicker.reset('posponer');
+
+      const r = await Swal.fire({
+        width: Math.min(560, (window.innerWidth || 600) * 0.96),
+        padding: 0,
+        showConfirmButton: false,
+        showCancelButton: false,
+        showCloseButton: false,
+        focusConfirm: false,
+        customClass: { popup: 'fk-modal-bento' },
+        html: `
+          <div class="teleops-modal-shell-compact font-sans text-slate-800">
+            <div class="teleops-modal-header-compact">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 border border-amber-200 flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-[20px]">pause_circle</span>
+                </div>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <h3 class="text-base font-bold text-slate-900 leading-tight m-0">Posponer Visita</h3>
+                    <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold font-mono bg-slate-100 text-slate-600 border border-slate-200">#${tIdEsc}</span>
+                  </div>
+                  <p class="text-xs text-slate-500 mt-0.5 m-0">Registra asistencia y motivo para reprogramar</p>
+                </div>
+              </div>
+              <button type="button" onclick="Swal.close()" class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center cursor-pointer shrink-0" title="Cerrar (Esc)">
+                <span class="material-symbols-outlined text-[18px]">close</span>
+              </button>
+            </div>
+
+            <div class="teleops-modal-body-scroll p-4 sm:p-5 space-y-3 custom-scrollbar">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Asistencia en sitio <span class="text-rose-600">*</span></label>
+                <div class="teleops-grid-2">
+                  <label id="pospLblNo" class="relative flex items-center gap-2.5 p-2.5 rounded-xl border-2 border-amber-500 bg-amber-50 cursor-pointer transition-all">
+                    <input type="radio" name="pospAsistioRadio" value="NO" checked class="sr-only" onchange="window.seleccionarAsistenciaPosponerUI_('NO')">
+                    <span class="material-symbols-outlined text-[18px] text-amber-700 shrink-0">cancel</span>
+                    <div class="min-w-0 flex-1">
+                      <div class="text-xs font-bold text-slate-900 leading-tight">No asistió</div>
+                      <div class="text-[11px] text-slate-500">Inconveniente previo</div>
+                    </div>
+                    <div id="pospCircNo" class="w-4 h-4 rounded-full border-2 border-amber-600 bg-amber-600 flex items-center justify-center shrink-0">
+                      <div id="pospDotNo" class="w-1.5 h-1.5 rounded-full bg-white"></div>
+                    </div>
+                  </label>
+                  <label id="pospLblSi" class="relative flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 cursor-pointer transition-all">
+                    <input type="radio" name="pospAsistioRadio" value="SI" class="sr-only" onchange="window.seleccionarAsistenciaPosponerUI_('SI')">
+                    <span class="material-symbols-outlined text-[18px] text-slate-500 shrink-0">directions_car</span>
+                    <div class="min-w-0 flex-1">
+                      <div class="text-xs font-semibold text-slate-800 leading-tight">Sí asistió</div>
+                      <div class="text-[11px] text-slate-500">Visita parcial</div>
+                    </div>
+                    <div id="pospCircSi" class="w-4 h-4 rounded-full border-2 border-slate-300 bg-white flex items-center justify-center shrink-0">
+                      <div id="pospDotSi" class="w-1.5 h-1.5 rounded-full bg-white opacity-0"></div>
+                    </div>
+                  </label>
+                </div>
+              </div>
+
+              <div id="pospWrapLabores" class="hidden">
+                <label for="pospLabores" class="block text-xs font-semibold text-slate-700 mb-1">Diagnóstico / Avance <span class="text-rose-600">*</span></label>
+                <textarea id="pospLabores" rows="2" class="w-full text-xs text-slate-800 bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:bg-white outline-none resize-none box-border" placeholder="Qué se diagnosticó o instaló en sitio..."></textarea>
+              </div>
+
+              <div>
+                <label id="pospLblPendiente" for="pospMotivo" class="block text-xs font-semibold text-slate-700 mb-1">Motivo del aplazamiento (opcional)</label>
+                <textarea id="pospMotivo" rows="2" class="w-full text-xs text-slate-800 bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:bg-white outline-none resize-none box-border" placeholder="Qué quedó pendiente o razón del aplazamiento..."></textarea>
+              </div>
+
+              <div>
+                <label for="pospFotosInput" class="border border-dashed border-slate-300 hover:border-slate-400 rounded-xl p-2.5 bg-slate-50/50 hover:bg-slate-50 transition-colors flex items-center justify-between gap-2 cursor-pointer">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="material-symbols-outlined text-[18px] text-slate-500">add_photo_alternate</span>
+                    <span class="text-xs font-medium text-slate-700 truncate">Adjuntar fotos <span id="pospFotosCount" class="text-slate-400 text-[11px]">(máx. 3)</span></span>
+                  </div>
+                  <span class="text-[11px] font-semibold text-amber-700 shrink-0">+ Seleccionar</span>
+                  <input type="file" id="pospFotosInput" class="hidden" multiple accept="image/jpeg,image/png,image/webp,image/jpg" onchange="window.TeleOpsMediaPicker && window.TeleOpsMediaPicker.onFiles('posponer', this, 'pospFotosPreview', 'pospFotosCount', 3)">
+                </label>
+                <div id="pospFotosPreview" class="hidden mt-2 flex flex-wrap gap-2"></div>
+              </div>
+            </div>
+
+            <div class="teleops-modal-footer-bar">
+              <button type="button" onclick="Swal.close()" class="px-4 py-2 text-xs font-medium text-slate-600 hover:text-slate-800 hover:bg-slate-100 rounded-xl cursor-pointer">Cancelar</button>
+              <button type="button" onclick="Swal.clickConfirm()" class="px-4 py-2 text-xs font-semibold text-white bg-amber-600 hover:bg-amber-700 rounded-xl shadow-sm flex items-center gap-1.5 cursor-pointer">
+                <span class="material-symbols-outlined text-[16px]">check_circle</span>
+                <span>Posponer y Reprogramar</span>
+              </button>
+            </div>
+          </div>
+        `,
+        preConfirm: async () => {
+          const seAsistio = (document.querySelector('input[name="pospAsistioRadio"]:checked')?.value || 'NO') === 'SI';
+          const laboresRealizadas = (document.getElementById('pospLabores')?.value || '').trim();
+          const motivoPendiente = (document.getElementById('pospMotivo')?.value || '').trim();
+          if (seAsistio && !laboresRealizadas) {
+            Swal.showValidationMessage('Al haber asistido a terreno, debe detallar las labores realizadas.');
+            return false;
+          }
+          if (seAsistio && !motivoPendiente) {
+            Swal.showValidationMessage('Al haber asistido a terreno, debe especificar qué quedó pendiente.');
+            return false;
+          }
+          const evidencias = window.TeleOpsMediaPicker ? await window.TeleOpsMediaPicker.collect('posponer') : [];
+          return { seAsistio, laboresRealizadas, motivoPendiente, evidencias };
+        }
+      });
+      if (!r.isConfirmed || !r.value) return;
+      fnCarga(true, 'Registrando avance y posponiendo ticket...', true);
       try {
-        return await api('posponerTicket', ticketId, {
-          seAsistio: values.seAsistio === 'SI',
-          laboresRealizadas: values.laboresRealizadas,
-          motivoPendiente: values.motivoPendiente,
-          evidencias: values.evidencias
-        });
+        if (!fnApi) throw new Error('API no disponible.');
+        await fnApi('posponerTicket', ticketId, r.value);
       } finally {
-        carga(false);
+        fnCarga(false);
       }
-    };
-    const r = await FormKit.abrir(esquema, {});
-    if (r.cancelado) return;
-    await Swal.fire('Visita Pospuesta', 'El avance y lo pendiente fueron registrados. El ticket está listo para ser reprogramado.', 'success');
-    if (typeof vistaProgramar === 'function' && estado && estado.vista === 'programar') {
-      vistaProgramar();
-    } else if (typeof cargarTicketsPaginados === 'function' && estado && estado.vista === 'consultar') {
-      cargarTicketsPaginados();
-    } else if (typeof vistaProgramar === 'function') {
-      vistaProgramar();
-    } else {
-      navegar('consultar');
+      await Swal.fire('Visita Pospuesta', 'El avance y lo pendiente fueron registrados. El ticket está listo para ser reprogramado.', 'success');
+      if (typeof vistaProgramar === 'function' && estado && estado.vista === 'programar') {
+        vistaProgramar();
+      } else if (typeof window.cargarTicketsDashboard_ === 'function' && estado && estado.vista === 'consultar') {
+        window.cargarTicketsDashboard_(null, true);
+      } else if (typeof vistaProgramar === 'function') {
+        vistaProgramar();
+      } else {
+        navegar('consultar');
+      }
+    } catch (err) {
+      Swal.fire('Error', String((err && err.message) || err), 'error');
     }
   }
   window.posponerTicketUI = posponerTicketUI;
@@ -2152,41 +2543,26 @@ window.abrirModalProgramar = abrirModalProgramar;
     const desdeSmartHub = Boolean(opciones && opciones.desdeSmartHub);
     let ticket = null;
     if (programacionState_.dataCache && Array.isArray(programacionState_.dataCache.tickets)) {
-      ticket = programacionState_.dataCache.tickets.find(x => x.ticket_id === ticketId);
+      ticket = programacionState_.dataCache.tickets.find(x => String(x.ticket_id) === String(ticketId));
     }
     if (!ticket && window.dashboardTicketsState && Array.isArray(window.dashboardTicketsState.ticketsActuales)) {
-      ticket = window.dashboardTicketsState.ticketsActuales.find(x => x.ticket_id === ticketId);
+      ticket = window.dashboardTicketsState.ticketsActuales.find(x => String(x.ticket_id) === String(ticketId));
+    }
+    if (!ticket && typeof _shCacheTickets_ !== 'undefined' && Array.isArray(_shCacheTickets_)) {
+      ticket = _shCacheTickets_.find(x => String(x.ticket_id) === String(ticketId)) || null;
+    }
+    if (!ticket && typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.getTicket === 'function') {
+      ticket = TeleOpsStore.getTicket(ticketId) || null;
     }
     const trazaCache = (programacionState_.dataCache && programacionState_.dataCache.traza_por_ticket && programacionState_.dataCache.traza_por_ticket[ticketId]) || [];
     let listaTraza = [...trazaCache];
-    // Si la traza en caché viene vacía o no tenemos el ticket completo, consultar detalleTicket
-    if (listaTraza.length === 0 || !ticket) {
-      carga(true, 'Consultando traza del ticket...');
-      try {
-        const det = await api('detalleTicket', ticketId);
-        if (det && det.ticket) ticket = det.ticket;
-        if (det && Array.isArray(det.historial)) {
-          listaTraza = det.historial.map(h => ({
-            evento: h.evento || 'REGISTRO',
-            tecnico_nombre: h.tecnico_nombre || '',
-            fecha_programada: h.fecha_programada || '',
-            hora_programada: h.hora_programada || '',
-            estado_visita: h.estado_visita || '',
-            observacion: h.observacion || h.motivo || '',
-            creado_por: h.creado_por || h.usuario || '',
-            fecha_registro: h.fecha_registro || h.fecha || '',
-            evidencias_url: h.evidencias_url || '',
-            puntos_otorgados: h.puntos_otorgados || 0
-          }));
-        }
-      } catch (err) {
-        console.warn('Error cargando traza remota:', err);
-      } finally {
-        carga(false);
-      }
-    }
+    const necesitaFetch = (listaTraza.length === 0 || !ticket);
     // Ordenar de más reciente a más antiguo
-    listaTraza.sort((a, b) => new Date(b.fecha_registro || 0) - new Date(a.fecha_registro || 0));
+    const tsTraza_ = h => {
+      const dt = (typeof parsearFechaUniversal_ === 'function') ? parsearFechaUniversal_(h.fecha_registro) : new Date(h.fecha_registro || 0);
+      return (dt && !isNaN(dt.getTime())) ? dt.getTime() : 0;
+    };
+    listaTraza.sort((a, b) => tsTraza_(b) - tsTraza_(a));
     const estTicket = ticket ? (ticket.estado || '') : '';
     const rawEntNombre = ticket ? (ticket.entidad_nombre || '—') : '—';
     const entNombre = typeof sanearNombreEntidad_ === 'function' ? sanearNombreEntidad_(rawEntNombre, ticket) : rawEntNombre;
@@ -2197,21 +2573,92 @@ window.abrirModalProgramar = abrirModalProgramar;
     const tel = rawTel ? (typeof sanearTelefonoUnico_ === 'function' ? sanearTelefonoUnico_(rawTel) : String(rawTel).split(/\s*[\/\-,;]\s*|\s{2,}/)[0].replace(/[^\d+]/g, '').trim()) : '';
     const badgeEvento = (ev) => {
       ev = String(ev || '').toUpperCase();
-      if (ev === 'ASIGNACION' || ev === 'PROGRAMACION' || ev === 'PROGRAMADO') {
+      if (ev === 'PROGRAMADO' || ev === 'REPROGRAMADO' || ev === 'ASIGNACION' || ev === 'PROGRAMACION') {
         return '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200"><span class="material-symbols-outlined text-[13px]">calendar_month</span> Despacho</span>';
-      } else if (ev === 'CONFIRMACION_VISITA' || ev === 'CONFIRMADA' || ev === 'CONFIRMACION') {
+      } else if (ev === 'VISITA_CONFIRMADA' || ev === 'CONFIRMACION_VISITA' || ev === 'CONFIRMADA' || ev === 'CONFIRMACION') {
         return '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200"><span class="material-symbols-outlined text-[13px]">verified</span> Confirmada</span>';
-      } else if (ev === 'NOVEDAD_VISITA' || ev === 'NOVEDAD' || ev === 'POR CONFIRMAR') {
+      } else if (ev === 'VISITA_NOVEDAD' || ev === 'NOVEDAD_VISITA' || ev === 'NOVEDAD' || ev === 'POR CONFIRMAR' || ev === 'VISITA_PARCIAL_PENDIENTE' || ev === 'POSPOSICION_PREVENTIVA' || ev === 'CIERRE_JORNADA_7PM') {
         return '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200"><span class="material-symbols-outlined text-[13px]">warning</span> Novedad</span>';
-      } else if (ev === 'RECHAZO_AUDITORIA' || ev === 'RECHAZO' || ev === 'RECHAZO_REPROGRAMAR') {
+      } else if (ev === 'RECHAZO_AUDITORIA' || ev === 'RECHAZO' || ev === 'RECHAZO_REPROGRAMAR' || ev === 'RECHAZO_DOCUMENTAL' || ev === 'RECHAZO_EVIDENCIAS' || ev === 'RECHAZO_ACTIVIDAD_INCOMPLETA' || ev === 'FALTA_MATERIAL' || ev === 'FALTA_MATERIAL_BODEGA') {
         return '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-800 border border-rose-200"><span class="material-symbols-outlined text-[13px]">cancel</span> Rechazo</span>';
       } else if (ev === 'SUBSANACION_EVIDENCIAS' || ev === 'SUBSANACION') {
         return '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-sky-800 border border-sky-200"><span class="material-symbols-outlined text-[13px]">edit_document</span> Subsanación</span>';
-      } else if (ev === 'AUDITORIA_APROBADA' || ev === 'CIERRE' || ev === 'APROBADO' || ev === 'CIERRE_AUDITADO') {
+      } else if (ev === 'AUDITORIA_SOLICITADA' || ev === 'AUDITORIA_APROBADA' || ev === 'CIERRE' || ev === 'APROBADO' || ev === 'CIERRE_AUDITADO') {
         return '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300"><span class="material-symbols-outlined text-[13px]">task_alt</span> Aprobado</span>';
       }
       return '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200"><span class="material-symbols-outlined text-[13px]">history</span> ' + escapeHtml(ev) + '</span>';
     };
+    const renderizarListaTrazaHtml_ = (lista, cargando = false) => {
+      if (cargando) {
+        return `
+          <div class="py-8 px-4 text-center bg-slate-50/70 rounded-2xl border border-dashed border-slate-200 flex flex-col items-center justify-center gap-2">
+            <span class="material-symbols-outlined text-2xl text-blue-600 animate-spin">sync</span>
+            <h4 class="text-xs sm:text-sm font-bold text-slate-800">Consultando trazabilidad en vivo...</h4>
+            <p class="text-[11px] text-slate-500">Sincronizando eventos de despacho, visitas y evidencias.</p>
+          </div>
+        `;
+      }
+      if (!Array.isArray(lista) || lista.length === 0) {
+        return `
+          <div class="py-8 px-4 text-center bg-slate-50/70 rounded-2xl border border-dashed border-slate-200 flex flex-col items-center justify-center gap-2">
+            <div class="w-12 h-12 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center">
+              <span class="material-symbols-outlined text-2xl">history_toggle_off</span>
+            </div>
+            <h4 class="text-xs sm:text-sm font-bold text-slate-800">Sin historial de eventos previo</h4>
+            <p class="text-[11px] sm:text-xs text-slate-500 max-w-sm">Esta orden se encuentra en etapa inicial y aún no registra asignaciones a cuadrilla, reprogramaciones ni visitas en terreno.</p>
+          </div>
+        `;
+      }
+      return lista.map((tr, idx) => {
+        const fechaHora = tr.fecha_registro ? (typeof formatearFechaHoraHist_ === 'function' ? formatearFechaHoraHist_(tr.fecha_registro) : String(tr.fecha_registro).slice(0, 16)) : '—';
+        const fProg = sanearFechaProgUI_(tr.fecha_programada);
+        const hProg = sanearHoraProgUI_(tr.hora_programada);
+        const evFotos = String(tr.evidencias_url || '').split(/[\n,]+/).map(u => u.trim()).filter(u => u.startsWith('http:') || u.startsWith('https:'));
+        let fotosItemHtml = '';
+        if (evFotos.length) {
+          fotosItemHtml = '<div class="flex gap-1.5 flex-wrap pt-1">' + evFotos.map((u, i) => `<a href="${escapeHtml(u)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-md text-[10px] font-semibold hover:bg-emerald-100 transition-colors"><span class="material-symbols-outlined text-[12px]">photo_camera</span><span>Foto ${i+1} ↗</span></a>`).join('') + '</div>';
+        }
+        return `
+          <div class="p-3 bg-white rounded-xl border border-slate-200/90 shadow-2xs hover:border-blue-300 transition-all flex flex-col gap-2">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                ${badgeEvento(tr.evento)}
+                ${tr.estado_visita ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold font-mono bg-slate-100 text-slate-600 border border-slate-200/60">${escapeHtml(tr.estado_visita)}</span>` : ''}
+              </div>
+              <span class="font-mono text-[10px] text-slate-400 font-medium">${escapeHtml(fechaHora)}</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-2 text-xs pt-1 border-t border-slate-100 bg-slate-50/50 p-2 rounded-lg">
+              <div class="flex items-center gap-1.5 text-slate-700 min-w-0">
+                <span class="material-symbols-outlined text-sm text-slate-400 shrink-0">engineering</span>
+                <span class="truncate">Cuadrilla: <strong class="text-slate-900">${escapeHtml(tr.tecnico_nombre || 'Sin técnico')}</strong></span>
+              </div>
+              <div class="flex items-center gap-1.5 text-slate-600 min-w-0">
+                <span class="material-symbols-outlined text-sm text-blue-500 shrink-0">calendar_month</span>
+                <span class="truncate">Agenda: <strong class="font-mono text-slate-800">${fProg ? (fProg + (hProg ? ' · ' + hProg : '')) : 'Sin fecha'}</strong></span>
+              </div>
+            </div>
+            ${tr.observacion ? `
+              <div class="p-2 bg-slate-50 rounded-lg text-xs text-slate-700 border-l-2 border-blue-500 break-words">
+                <p class="italic leading-relaxed">"${escapeHtml(tr.observacion)}"</p>
+              </div>
+            ` : ''}
+            ${fotosItemHtml}
+            ${tr.puntos_otorgados ? `
+              <div class="text-right text-xs font-bold text-emerald-700">
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200">
+                  <span class="material-symbols-outlined text-[12px] text-amber-500">stars</span> +${tr.puntos_otorgados} pts liquidados
+                </span>
+              </div>
+            ` : ''}
+            <div class="text-[10px] text-slate-400 flex items-center justify-between pt-0.5">
+              <span class="truncate">Operador: <strong class="text-slate-600">${escapeHtml((typeof obtenerNombreOperadorHistorial_ === 'function') ? obtenerNombreOperadorHistorial_(tr.creado_por) : (tr.creado_por || 'Sistema'))}</strong></span>
+              <span class="font-mono text-[9px] text-slate-400 shrink-0">#${lista.length - idx}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    };
+
     const isMobile = window.innerWidth < 640;
     const modalHtml = `
       <div class="p-3.5 sm:p-5 text-left flex flex-col gap-3 max-h-[90vh] sm:max-h-[85vh] overflow-hidden w-full font-sans">
@@ -2220,11 +2667,11 @@ window.abrirModalProgramar = abrirModalProgramar;
           <div class="min-w-0 pr-1">
             <div class="flex items-center gap-1.5 flex-wrap">
               <span class="font-mono text-sm sm:text-base font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">${escapeHtml(ticketId)}</span>
-              <span class="px-2 py-0.5 rounded-full text-[11px] font-bold font-mono bg-blue-50 text-blue-700 border border-blue-200">${escapeHtml(estTicket)}</span>
-              <span class="text-xs text-slate-500 font-medium truncate inline-flex items-center gap-0.5"><span class="material-symbols-outlined text-[13px] text-blue-600">location_on</span>${escapeHtml(zona)}</span>
+              <span id="trazaHeaderEstado_" class="px-2 py-0.5 rounded-full text-[11px] font-bold font-mono bg-blue-50 text-blue-700 border border-blue-200">${escapeHtml(estTicket)}</span>
+              <span class="text-xs text-slate-500 font-medium inline-flex items-center gap-0.5 min-w-0"><span class="material-symbols-outlined text-[13px] text-blue-600 shrink-0">location_on</span><span id="trazaHeaderZona_" class="truncate">${escapeHtml(zona)}</span></span>
             </div>
-            <h3 class="text-sm sm:text-base font-bold text-slate-900 mt-1 truncate" title="${escapeHtml(entNombre)}">${escapeHtml(entNombre)}</h3>
-            <p class="text-xs text-slate-500 truncate">${escapeHtml(actNombre)}</p>
+            <h3 id="trazaHeaderEnt_" class="text-sm sm:text-base font-bold text-slate-900 mt-1 truncate" title="${escapeHtml(entNombre)}">${escapeHtml(entNombre)}</h3>
+            <p id="trazaHeaderAct_" class="text-xs text-slate-500 truncate">${escapeHtml(actNombre)}</p>
           </div>
           <button type="button" class="min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 flex items-center justify-center text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors shrink-0 outline-none focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 active:scale-95 cursor-pointer" onclick="Swal.close()" title="Cerrar (Esc)">
             <span class="material-symbols-outlined text-lg">close</span>
@@ -2235,11 +2682,11 @@ window.abrirModalProgramar = abrirModalProgramar;
           <div class="flex items-center gap-1.5 min-w-0">
             <span class="material-symbols-outlined text-sm text-blue-600 shrink-0">timeline</span>
             <span class="text-xs font-bold text-slate-700 truncate">Historial de Despacho & Cuadrillas</span>
-            <span class="px-1.5 py-0.2 rounded text-[10px] font-mono font-bold bg-white text-slate-600 border border-slate-200 shrink-0">${listaTraza.length}</span>
+            <span id="trazaCountBadge_" class="px-1.5 py-0.2 rounded text-[10px] font-mono font-bold bg-white text-slate-600 border border-slate-200 shrink-0">${necesitaFetch && !listaTraza.length ? '…' : listaTraza.length}</span>
           </div>
           <div class="flex items-center gap-1.5 flex-wrap">
             ${desdeSmartHub ? `
-              <button type="button" class="px-2.5 py-1 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer shadow-2xs outline-none focus:outline-hidden" onclick="Swal.close(); abrirSmartHub('${escapeHtml(ticketId)}')" title="Regresar a la ficha del ticket">
+              <button type="button" class="px-2.5 py-1 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer shadow-2xs outline-none focus:outline-hidden" onclick="Swal.close(); abrirSmartHub('${escapeJsAttr_(ticketId)}')" title="Regresar a la ficha del ticket">
                 <span class="material-symbols-outlined text-[13px]">arrow_back</span>
                 <span>Ficha SmartHub</span>
               </button>
@@ -2251,82 +2698,27 @@ window.abrirModalProgramar = abrirModalProgramar;
               </button>
             ` : ''}
             ${tel ? `
-              <button type="button" class="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-brand-600 border border-blue-200 rounded-lg text-xs font-mono font-medium flex items-center gap-1 transition-all cursor-pointer shadow-2xs outline-none focus:outline-hidden" onclick="copiarTelefono_(event, '${escapeHtml(tel)}')" title="Click para copiar teléfono">
+              <button type="button" class="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-brand-600 border border-blue-200 rounded-lg text-xs font-mono font-medium flex items-center gap-1 transition-all cursor-pointer shadow-2xs outline-none focus:outline-hidden" onclick="copiarTelefono_(event, '${escapeJsAttr_(tel)}')" title="Click para copiar teléfono">
                 <span class="material-symbols-outlined text-[13px] text-brand-500">call</span>
                 <span>${escapeHtml(tel)}</span>
               </button>
             ` : ''}
             ${!['Cerrado', 'Cancelado', 'Auditar'].includes(estTicket) ? `
-              <button type="button" class="px-2.5 py-1 bg-blue-700 hover:bg-blue-800 text-white rounded-lg text-xs font-bold flex items-center gap-1 transition-all shadow-2xs outline-none focus:outline-hidden cursor-pointer" onclick="Swal.close(); abrirModalProgramar('${escapeHtml(ticketId)}')">
+              <button type="button" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold flex items-center gap-1 transition-all shadow-2xs outline-none focus:outline-hidden cursor-pointer" onclick="Swal.close(); abrirModalProgramar('${escapeJsAttr_(ticketId)}')">
                 <span class="material-symbols-outlined text-[14px]">calendar_month</span>
                 <span>${estTicket === 'Programado' ? 'Reagendar' : 'Agendar'}</span>
               </button>
             ` : ''}
             ${!desdeSmartHub ? `
-              <button type="button" class="px-2.5 py-1 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all outline-none focus:outline-hidden cursor-pointer" onclick="Swal.close(); abrirSmartHub('${escapeHtml(ticketId)}')">
+              <button type="button" class="px-2.5 py-1 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all outline-none focus:outline-hidden cursor-pointer" onclick="Swal.close(); abrirSmartHub('${escapeJsAttr_(ticketId)}')">
                 <span>Ver Ficha</span>
               </button>
             ` : ''}
           </div>
         </div>
         <!-- Timeline de Eventos -->
-        <div class="flex-1 overflow-y-auto pr-1 space-y-2.5 custom-scrollbar max-h-[55vh] sm:max-h-[50vh] touch-scroll-contain">
-          ${listaTraza.length === 0 ? `
-            <div class="py-8 px-4 text-center bg-slate-50/70 rounded-2xl border border-dashed border-slate-200 flex flex-col items-center justify-center gap-2">
-              <div class="w-12 h-12 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center">
-                <span class="material-symbols-outlined text-2xl">history_toggle_off</span>
-              </div>
-              <h4 class="text-xs sm:text-sm font-bold text-slate-800">Sin historial de eventos previo</h4>
-              <p class="text-[11px] sm:text-xs text-slate-500 max-w-sm">Esta orden se encuentra en etapa inicial y aún no registra asignaciones a cuadrilla, reprogramaciones ni visitas en terreno.</p>
-            </div>
-          ` : listaTraza.map((tr, idx) => {
-            const fechaHora = tr.fecha_registro ? (typeof formatearFechaHoraHist_ === 'function' ? formatearFechaHoraHist_(tr.fecha_registro) : String(tr.fecha_registro).slice(0, 16)) : '—';
-            const fProg = sanearFechaProgUI_(tr.fecha_programada);
-            const hProg = sanearHoraProgUI_(tr.hora_programada);
-            const evFotos = String(tr.evidencias_url || '').split(/[\n,]+/).map(u => u.trim()).filter(u => u.startsWith('http:') || u.startsWith('https:'));
-            let fotosItemHtml = '';
-            if (evFotos.length) {
-              fotosItemHtml = '<div class="flex gap-1.5 flex-wrap pt-1">' + evFotos.map((u, i) => `<a href="${escapeHtml(u)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-md text-[10px] font-semibold hover:bg-emerald-100 transition-colors"><span class="material-symbols-outlined text-[12px]">photo_camera</span><span>Foto ${i+1} ↗</span></a>`).join('') + '</div>';
-            }
-            return `
-              <div class="p-3 bg-white rounded-xl border border-slate-200/90 shadow-2xs hover:border-blue-300 transition-all flex flex-col gap-2">
-                <div class="flex items-center justify-between gap-2 flex-wrap">
-                  <div class="flex items-center gap-1.5 flex-wrap">
-                    ${badgeEvento(tr.evento)}
-                    ${tr.estado_visita ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold font-mono bg-slate-100 text-slate-600 border border-slate-200/60">${escapeHtml(tr.estado_visita)}</span>` : ''}
-                  </div>
-                  <span class="font-mono text-[10px] text-slate-400 font-medium">${escapeHtml(fechaHora)}</span>
-                </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-2 text-xs pt-1 border-t border-slate-100 bg-slate-50/50 p-2 rounded-lg">
-                  <div class="flex items-center gap-1.5 text-slate-700 min-w-0">
-                    <span class="material-symbols-outlined text-sm text-slate-400 shrink-0">engineering</span>
-                    <span class="truncate">Cuadrilla: <strong class="text-slate-900">${escapeHtml(tr.tecnico_nombre || 'Sin técnico')}</strong></span>
-                  </div>
-                  <div class="flex items-center gap-1.5 text-slate-600 min-w-0">
-                    <span class="material-symbols-outlined text-sm text-blue-500 shrink-0">calendar_month</span>
-                    <span class="truncate">Agenda: <strong class="font-mono text-slate-800">${fProg ? (fProg + (hProg ? ' · ' + hProg : '')) : 'Sin fecha'}</strong></span>
-                  </div>
-                </div>
-                ${tr.observacion ? `
-                  <div class="p-2 bg-slate-50 rounded-lg text-xs text-slate-700 border-l-2 border-blue-500 break-words">
-                    <p class="italic leading-relaxed">"${escapeHtml(tr.observacion)}"</p>
-                  </div>
-                ` : ''}
-                ${fotosItemHtml}
-                ${tr.puntos_otorgados ? `
-                  <div class="text-right text-xs font-bold text-emerald-700">
-                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200">
-                      <span class="material-symbols-outlined text-[12px] text-amber-500">stars</span> +${tr.puntos_otorgados} pts liquidados
-                    </span>
-                  </div>
-                ` : ''}
-                <div class="text-[10px] text-slate-400 flex items-center justify-between pt-0.5">
-                  <span class="truncate">Operador: <strong class="text-slate-600">${escapeHtml((typeof obtenerNombreOperadorHistorial_ === 'function') ? obtenerNombreOperadorHistorial_(tr.creado_por) : (tr.creado_por || 'Sistema'))}</strong></span>
-                  <span class="font-mono text-[9px] text-slate-400 shrink-0">#${listaTraza.length - idx}</span>
-                </div>
-              </div>
-            `;
-          }).join('')}
+        <div id="trazaEventosBody_" class="flex-1 overflow-y-auto pr-1 space-y-2.5 custom-scrollbar max-h-[55vh] sm:max-h-[50vh] touch-scroll-contain">
+          ${renderizarListaTrazaHtml_(listaTraza, necesitaFetch && listaTraza.length === 0)}
         </div>
       </div>
     `;
@@ -2340,6 +2732,59 @@ window.abrirModalProgramar = abrirModalProgramar;
       customClass: {
         popup: '!m-0 !p-0 !rounded-2xl !border-0 !shadow-2xl w-full max-w-2xl overflow-hidden',
         htmlContainer: '!m-0 !p-0 w-full'
+      },
+      didOpen: () => {
+        if (!necesitaFetch || typeof api !== 'function') return;
+        Promise.resolve()
+          .then(() => api('detalleTicket', ticketId))
+          .then(det => {
+            const bodyEl = document.getElementById('trazaEventosBody_');
+            if (!bodyEl) return;
+            if (det && det.ticket) {
+              const tDet = det.ticket;
+              const estEl = document.getElementById('trazaHeaderEstado_');
+              const zonEl = document.getElementById('trazaHeaderZona_');
+              const entEl = document.getElementById('trazaHeaderEnt_');
+              const actEl = document.getElementById('trazaHeaderAct_');
+              if (estEl && tDet.estado) estEl.textContent = tDet.estado;
+              if (zonEl) zonEl.textContent = tDet.zona || tDet.municipio || 'Sin Zona';
+              if (entEl) {
+                const rawE = tDet.entidad_nombre || '—';
+                const nomE = typeof sanearNombreEntidad_ === 'function' ? sanearNombreEntidad_(rawE, tDet) : rawE;
+                entEl.textContent = nomE;
+                entEl.title = nomE;
+              }
+              if (actEl) actEl.textContent = tDet.actividad_nombre || '—';
+            }
+            const listaRemota = (det && Array.isArray(det.historial))
+              ? det.historial.map(h => ({
+                  evento: h.evento || 'REGISTRO',
+                  tecnico_nombre: h.tecnico_nombre || '',
+                  fecha_programada: h.fecha_programada || '',
+                  hora_programada: h.hora_programada || '',
+                  estado_visita: h.estado_visita || '',
+                  observacion: h.observacion || h.motivo || '',
+                  creado_por: h.creado_por || h.usuario || '',
+                  fecha_registro: h.fecha_registro || h.fecha || '',
+                  evidencias_url: h.evidencias_url || '',
+                  puntos_otorgados: h.puntos_otorgados || 0
+                })).sort((a, b) => tsTraza_(b) - tsTraza_(a))
+              : listaTraza;
+            if (programacionState_.dataCache) {
+              if (!programacionState_.dataCache.traza_por_ticket) programacionState_.dataCache.traza_por_ticket = {};
+              programacionState_.dataCache.traza_por_ticket[ticketId] = listaRemota;
+            }
+            bodyEl.innerHTML = renderizarListaTrazaHtml_(listaRemota, false);
+            const badgeEl = document.getElementById('trazaCountBadge_');
+            if (badgeEl) badgeEl.textContent = String(listaRemota.length);
+          })
+          .catch(err => {
+            console.warn('Error cargando traza remota:', err);
+            const bodyEl = document.getElementById('trazaEventosBody_');
+            if (bodyEl) bodyEl.innerHTML = renderizarListaTrazaHtml_(listaTraza, false);
+            const badgeEl = document.getElementById('trazaCountBadge_');
+            if (badgeEl) badgeEl.textContent = String(listaTraza.length);
+          });
       }
     });
   }
@@ -2354,15 +2799,15 @@ window.abrirModalProgramar = abrirModalProgramar;
       : [];
     const badgeEvento = (ev) => {
       ev = String(ev || '').toUpperCase();
-      if (ev === 'ASIGNACION' || ev === 'PROGRAMACION' || ev === 'PROGRAMADO') {
+      if (ev === 'PROGRAMADO' || ev === 'REPROGRAMADO' || ev === 'ASIGNACION' || ev === 'PROGRAMACION') {
         return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200"><span class="material-symbols-outlined text-[12px]">calendar_month</span> Despacho</span>';
-      } else if (ev === 'CONFIRMACION_VISITA' || ev === 'CONFIRMADA' || ev === 'CONFIRMACION') {
+      } else if (ev === 'VISITA_CONFIRMADA' || ev === 'CONFIRMACION_VISITA' || ev === 'CONFIRMADA' || ev === 'CONFIRMACION') {
         return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200"><span class="material-symbols-outlined text-[12px]">verified</span> Confirmada</span>';
-      } else if (ev === 'NOVEDAD_VISITA' || ev === 'NOVEDAD' || ev === 'POR CONFIRMAR') {
+      } else if (ev === 'VISITA_NOVEDAD' || ev === 'NOVEDAD_VISITA' || ev === 'NOVEDAD' || ev === 'POR CONFIRMAR' || ev === 'VISITA_PARCIAL_PENDIENTE' || ev === 'POSPOSICION_PREVENTIVA' || ev === 'CIERRE_JORNADA_7PM') {
         return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200"><span class="material-symbols-outlined text-[12px]">warning</span> Novedad</span>';
-      } else if (ev === 'RECHAZO_AUDITORIA' || ev === 'RECHAZO') {
+      } else if (ev === 'RECHAZO_AUDITORIA' || ev === 'RECHAZO' || ev === 'RECHAZO_REPROGRAMAR' || ev === 'RECHAZO_DOCUMENTAL' || ev === 'RECHAZO_EVIDENCIAS' || ev === 'RECHAZO_ACTIVIDAD_INCOMPLETA' || ev === 'FALTA_MATERIAL' || ev === 'FALTA_MATERIAL_BODEGA') {
         return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-800 border border-rose-200"><span class="material-symbols-outlined text-[12px]">cancel</span> Rechazo</span>';
-      } else if (ev === 'AUDITORIA_APROBADA' || ev === 'CIERRE' || ev === 'APROBADO') {
+      } else if (ev === 'AUDITORIA_SOLICITADA' || ev === 'SUBSANACION_EVIDENCIAS' || ev === 'SUBSANACION' || ev === 'AUDITORIA_APROBADA' || ev === 'CIERRE' || ev === 'APROBADO' || ev === 'CIERRE_AUDITADO') {
         return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200"><span class="material-symbols-outlined text-[12px]">task_alt</span> Aprobada</span>';
       }
       return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">' + escapeHtml(ev) + '</span>';
@@ -2408,7 +2853,7 @@ window.abrirModalProgramar = abrirModalProgramar;
               <!-- Cabecera de la tarjeta: Ticket, Evento y Estado de Visita -->
               <div class="flex items-center justify-between gap-2 flex-wrap">
                 <div class="flex items-center gap-1.5 flex-wrap">
-                  <span class="font-mono text-xs font-bold text-blue-700 hover:text-blue-900 cursor-pointer hover:underline bg-blue-50/70 px-2 py-0.5 rounded-md border border-blue-100" onclick="Swal.close(); verTrazaDespachoTicket('${escapeHtml(item.ticket_id)}', true)" title="Ver traza">${escapeHtml(item.ticket_id)}</span>
+                  <span class="font-mono text-xs font-bold text-blue-700 hover:text-blue-900 cursor-pointer hover:underline bg-blue-50/70 px-2 py-0.5 rounded-md border border-blue-100" onclick="Swal.close(); verTrazaDespachoTicket('${escapeJsAttr_(item.ticket_id)}', true)" title="Ver traza">${escapeHtml(item.ticket_id)}</span>
                   ${badgeEvento(item.evento)}
                   ${item.estado_visita ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-slate-100 text-slate-600 border border-slate-200/60">${escapeHtml(item.estado_visita)}</span>` : ''}
                 </div>
@@ -2436,7 +2881,7 @@ window.abrirModalProgramar = abrirModalProgramar;
               <!-- Footer de tarjeta: Operador y Botón de Acción -->
               <div class="flex items-center justify-between pt-1 border-t border-slate-100 text-[11px] text-slate-400">
                 <span class="truncate">Operador: <strong class="text-slate-600">${escapeHtml((typeof obtenerNombreOperadorHistorial_ === 'function') ? obtenerNombreOperadorHistorial_(item.creado_por) : (item.creado_por || 'Sistema'))}</strong></span>
-                <button type="button" class="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 active:bg-blue-200 text-blue-700 border border-blue-200/80 rounded-lg text-xs font-semibold cursor-pointer shrink-0 transition-all flex items-center gap-1 shadow-2xs outline-none focus:outline-hidden" onclick="Swal.close(); verTrazaDespachoTicket('${escapeHtml(item.ticket_id)}', true)">
+                <button type="button" class="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 active:bg-blue-200 text-blue-700 border border-blue-200/80 rounded-lg text-xs font-semibold cursor-pointer shrink-0 transition-all flex items-center gap-1 shadow-2xs outline-none focus:outline-hidden" onclick="Swal.close(); verTrazaDespachoTicket('${escapeJsAttr_(item.ticket_id)}', true)">
                   <span>Ver Traza</span>
                   <span class="material-symbols-outlined text-[13px]">arrow_outward</span>
                 </button>

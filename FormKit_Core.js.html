@@ -188,32 +188,49 @@
         if (typeof c.onChange === 'function') {
           try { c.onChange(ctx, valores[nombre]); } catch (e) { console.error('FormKit onChange:', e); }
         }
+        if (typeof esquema.onFieldChange === 'function') {
+          try { esquema.onFieldChange(nombre, valores[nombre], ctx); } catch (e) { console.error('FormKit onFieldChange:', e); }
+        }
       }
 
-      // Precarga de selects dinámicos con endpoint
+      // Precarga instantánea (0ms SWR): usa caché RAM/localStorage o respaldo y revalida en background en didOpen
       const asyncos = campos.filter(c => c.opciones && c.opciones.endpoint);
+      const fkOptsCacheKey = (c) => c.opciones.endpoint + ':' + JSON.stringify(c.opciones.args || []);
       if (asyncos.length) {
-        if (typeof carga === 'function') carga(true, 'Cargando opciones...');
-        try {
-          await Promise.all(asyncos.map(async c => {
-            let lista = [];
-            if (typeof api === 'function') {
-              try { lista = await api(c.opciones.endpoint, ...(c.opciones.args || [])) || []; } catch (e) { lista = []; }
-            }
-            cache[c.nombre] = lista.length ? lista : (c.opciones.respaldo || []);
-          }));
-        } finally { if (typeof carga === 'function') carga(false); }
+        asyncos.forEach(c => {
+          const cKey = fkOptsCacheKey(c);
+          let hit = (window.apiCache && typeof window.apiCache.get === 'function') ? window.apiCache.get(cKey) : null;
+          if (!Array.isArray(hit) || !hit.length) {
+            try {
+              const rawLs = localStorage.getItem('teleops_fk_opts_' + cKey);
+              if (rawLs) {
+                const parsed = JSON.parse(rawLs);
+                if (Array.isArray(parsed) && parsed.length) hit = parsed;
+              }
+            } catch (_) {}
+          }
+          cache[c.nombre] = (Array.isArray(hit) && hit.length) ? hit : (c.opciones.respaldo || []);
+        });
       }
 
       // --- CONSTRUCCIÓN DEL CONTENIDO HTML SEGÚN LAYOUT ---
       const layoutTipo = esquema.layout || 'standard';
+      const tabsCfg = Array.isArray(esquema.tabsConfig) && esquema.tabsConfig.length > 1 ? esquema.tabsConfig : null;
+      const esCompactoCrud = !!(esquema.compactoCrud || tabsCfg);
+      const htmlPorTab = tabsCfg ? tabsCfg.map(() => '') : null;
       let htmlCol1 = '';
       let htmlCol2 = '';
       let colActual = 1;
+      let tabActual = 0;
       let cardAbierta = false;
+      let cardGridAbierto = false;
       let secIndex = 0;
 
       const appendACol = (htmlStr) => {
+        if (htmlPorTab) {
+          htmlPorTab[tabActual] += htmlStr;
+          return;
+        }
         if (layoutTipo === 'bento-7-5' || layoutTipo === 'bento-8-4') {
           if (colActual === 2) htmlCol2 += htmlStr;
           else htmlCol1 += htmlStr;
@@ -223,24 +240,47 @@
       };
 
       const cerrarCard = () => {
+        if (cardGridAbierto) {
+          appendACol('</div>');
+          cardGridAbierto = false;
+        }
         if (cardAbierta) {
           appendACol('</div>');
           cardAbierta = false;
         }
       };
 
+      const SEC_TONES = {
+        blue: 'bg-blue-50 text-blue-700 border border-blue-200/80',
+        sky: 'bg-sky-50 text-sky-700 border border-sky-200/80',
+        orange: 'bg-orange-50 text-[#FF5E14] border border-orange-200/80',
+        emerald: 'bg-emerald-50 text-emerald-700 border border-emerald-200/80',
+        amber: 'bg-amber-50 text-amber-700 border border-amber-200/80',
+        slate: 'bg-slate-100 text-slate-700 border border-slate-200/80'
+      };
+
       campos.forEach(c => {
         c._enSeccionOculta = false;
         if (c.tipo === 'seccion') {
           cerrarCard();
+          if (tabsCfg && typeof c.tabIdx === 'number' && htmlPorTab[c.tabIdx] !== undefined) {
+            tabActual = c.tabIdx;
+          }
           if (c.columna) colActual = Number(c.columna);
           c._secId = 'fk_sec_' + (++secIndex);
-          const cls = 'fk-card' + (c.clase ? ' ' + c.clase : '');
+          c._tabIdx = tabActual;
+          const cls = 'fk-card' + (esCompactoCrud ? ' fk-card-compact' : '') + (c.clase ? ' ' + c.clase : '');
           const stepBadge = c.paso ? `<span class="fk-card-step font-data-mono text-slate-500 text-[11px] font-semibold">${escapeHtml(c.paso)}</span>` : '';
+          const toneCls = (c.tone && SEC_TONES[c.tone]) ? SEC_TONES[c.tone] : '';
+          const iconoHtml = c.icono
+            ? (toneCls
+              ? `<span class="fk-sec-icon-chip ${toneCls}"><span class="material-symbols-outlined text-[15px]">${c.icono}</span></span>`
+              : `<span class="material-symbols-outlined text-[18px] text-primary">${c.icono}</span>`)
+            : '';
           const cardHeader = `
-            <div class="fk-card-header flex items-center justify-between pb-3 border-b border-surface-container/60 mb-1">
+            <div class="fk-card-header flex items-center justify-between pb-2.5 border-b border-surface-container/60 mb-0.5">
               <h4 class="fk-card-title font-headline-sm text-headline-sm text-on-surface font-semibold flex items-center gap-2 m-0">
-                ${c.icono ? `<span class="material-symbols-outlined text-[18px] text-primary">${c.icono}</span>` : ''}
+                ${iconoHtml}
                 <span>${escapeHtml(c.titulo || c.label || '')}</span>
               </h4>
               ${stepBadge}
@@ -248,9 +288,14 @@
           `;
           appendACol('<div class="' + cls + '" data-fk-sec="' + escapeHtml(c._secId) + '">' + cardHeader);
           cardAbierta = true;
+          if (esCompactoCrud) {
+            appendACol('<div class="fk-card-fields-grid">');
+            cardGridAbierto = true;
+          }
           return;
         }
 
+        c._tabIdx = tabActual;
         const def = tipos[c.tipo] || tipos.text;
         const ctl = def.html(c, valores[c.nombre], opcionesDe(c, ctx, cache));
         const ayuda = c.ayudaHtml ? `<div class="form-hint text-slate-500 text-[11px] mt-0.5">${c.ayudaHtml}</div>` : (c.ayuda ? `<small class="form-hint text-slate-500 text-[11px] mt-0.5">${escapeHtml(c.ayuda)}</small>` : '');
@@ -258,7 +303,8 @@
         const reqInit = (c.requerido === true || (esReqFn && c.requerido(ctx)));
         const reqAsterisk = `<span class="fk-req-star text-rose-500 font-data-mono font-bold ml-0.5${reqInit ? '' : ' hidden'}">*</span>`;
         const labelText = typeof c.label === 'function' ? c.label(ctx) : (c.label || c.nombre);
-        const gridClass = c.gridCols ? ` ${c.gridCols}` : '';
+        const fullCls = (esCompactoCrud && c.fullWidth) ? ' fk-col-full' : '';
+        const gridClass = (c.gridCols ? ` ${c.gridCols}` : '') + fullCls;
 
         const fieldHtml = (c.tipo === 'hidden' || def.grupo === false)
           ? ctl
@@ -268,11 +314,17 @@
       });
       cerrarCard();
 
-      // Ensamblaje según Layout Bento (distribución armónica sin huecos vacíos)
+      // Ensamblaje según Layout Bento o Tabs Compactos CRUD
       let cuerpoForm = '';
       const tieneCol2 = !!(htmlCol2 && htmlCol2.trim().length > 0);
 
-      if (layoutTipo === 'bento-7-5') {
+      if (tabsCfg && htmlPorTab) {
+        cuerpoForm = `<div class="w-full text-left">${htmlPorTab.map((panelHtml, idx) => `
+          <div class="fk-tab-panel flex flex-col gap-3.5${idx > 0 ? ' fk-tab-hidden' : ''}" data-fk-tab="${idx}">
+            ${panelHtml}
+          </div>
+        `).join('')}</div>`;
+      } else if (layoutTipo === 'bento-7-5') {
         if (tieneCol2) {
           cuerpoForm = `
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start text-left">
@@ -293,13 +345,13 @@
             </div>
           `;
         } else {
-          cuerpoForm = `<div class="w-full flex flex-col gap-5 text-left">${htmlCol1}</div>`;
+          cuerpoForm = `<div class="w-full flex flex-col gap-4 text-left">${htmlCol1}</div>`;
         }
       } else {
         cuerpoForm = `<div class="modal-form flex flex-col gap-4 text-left">${htmlCol1}</div>`;
       }
 
-      // Topbar e Intro
+      // Topbar, Tabs e Intro
       let introHtml = '';
       if (esquema.introTemplate) {
         const t = document.getElementById(esquema.introTemplate);
@@ -308,15 +360,30 @@
         introHtml = '<div class="fk-intro mb-4">' + String(esquema.intro) + '</div>';
       }
 
+      const esCreacionGuiada = !!(tabsCfg && esquema.modoCreacion);
+      const tabsBarHtml = tabsCfg ? `
+        <div class="fk-tabs-bar" id="fkTabsBar">
+          <div class="fk-tabs-scroll">
+            ${tabsCfg.map((t, idx) => `
+              <button type="button" class="fk-tab-pill${idx === 0 ? ' active' : (esCreacionGuiada ? ' is-locked' : '')}" data-fk-tab-btn="${idx}">
+                <span class="material-symbols-outlined text-[15px]">${escapeHtml(t.icono || 'tab')}</span>
+                <span>${idx + 1}. ${escapeHtml(t.titulo)}</span>
+              </button>
+            `).join('')}
+          </div>
+          <span id="fkTabsStepLabel" class="max-sm:hidden font-data-mono text-[11px] text-slate-500 font-semibold shrink-0">Paso 1 / ${tabsCfg.length}</span>
+        </div>
+      ` : '';
+
       const headerBento = generarHeaderBentoHtml_(esquema, layoutTipo);
-      const footerBento = generarFooterBentoHtml_(esquema);
-      const anchoModal = esquema.width || (layoutTipo === 'bento-7-5' ? 1200 : (layoutTipo === 'bento-8-4' ? 1260 : 640));
+      const footerBento = generarFooterBentoHtml_(esquema, tabsCfg);
+      const anchoModal = esquema.width || (tabsCfg ? 760 : (esCompactoCrud ? 680 : (layoutTipo === 'bento-7-5' ? 1200 : (layoutTipo === 'bento-8-4' ? 1260 : 640))));
 
       const respuesta = await Swal.fire({
         html: `
           <div class="flex flex-col w-full max-h-[90vh] overflow-hidden">
-            <div class="shrink-0">${headerBento}</div>
-            <div class="fk-bento-body p-3.5 sm:p-6 overflow-y-auto flex-1 min-h-0">
+            <div class="shrink-0">${headerBento}${tabsBarHtml}</div>
+            <div class="fk-bento-body p-3.5 sm:p-5 overflow-y-auto flex-1 min-h-0 custom-scrollbar">
               ${introHtml}
               <form id="fkForm" class="w-full">${cuerpoForm}</form>
             </div>
@@ -356,11 +423,8 @@
                 if (badge) {
                   badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Guardado ahora · 0ms';
                 }
-                const toast = document.getElementById('copy-toast');
-                if (toast) {
-                  toast.innerHTML = '<span class="material-symbols-outlined text-[18px]">check_circle</span> Borrador guardado localmente';
-                  toast.classList.add('show');
-                  setTimeout(() => toast.classList.remove('show'), 2000);
+                if (typeof window.mostrarToast_ === 'function') {
+                  window.mostrarToast_('Borrador guardado localmente');
                 }
               } catch (err) {
                 console.error('Error guardando borrador:', err);
@@ -395,27 +459,137 @@
               controles[c.nombre] = container;
             }
           });
-          render();
 
-          // Enlace del botón de confirmación personalizado
+          ctx.setAvisoCampo = function (nombre, tipo, htmlMsg) {
+            const g = grupos[nombre];
+            if (!g) return;
+            let hint = g.querySelector('[data-fk-hint]');
+            if (!tipo || !htmlMsg) {
+              if (hint) { hint.classList.add('hidden'); hint.innerHTML = ''; }
+              return;
+            }
+            if (!hint) {
+              hint = document.createElement('div');
+              hint.setAttribute('data-fk-hint', nombre);
+              g.appendChild(hint);
+            }
+            const pal = tipo === 'error'
+              ? 'bg-rose-50 text-rose-700 border-rose-200'
+              : (tipo === 'warn' ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200');
+            hint.className = 'fk-live-hint mt-1 px-2 py-1 rounded-lg border text-[11px] font-medium flex items-center gap-1.5 ' + pal;
+            hint.innerHTML = htmlMsg;
+          };
+
+          render();
+          if (typeof esquema.onOpen === 'function') {
+            try { esquema.onOpen(ctx); } catch (e) { console.error('FormKit onOpen:', e); }
+          }
+
+          // Revalidación SWR en segundo plano para selects dinámicos sin bloquear la apertura del modal
+          if (asyncos.length && typeof api === 'function') {
+            asyncos.forEach(c => {
+              const cKey = fkOptsCacheKey(c);
+              Promise.resolve()
+                .then(() => api(c.opciones.endpoint, ...(c.opciones.args || [])))
+                .then(lista => {
+                  if (!vivo) return;
+                  const listaFinal = (Array.isArray(lista) && lista.length) ? lista : (c.opciones.respaldo || []);
+                  if (Array.isArray(lista) && lista.length) {
+                    try { localStorage.setItem('teleops_fk_opts_' + cKey, JSON.stringify(lista)); } catch (_) {}
+                  }
+                  const prevJson = JSON.stringify(cache[c.nombre] || []);
+                  const nextJson = JSON.stringify(listaFinal);
+                  if (prevJson !== nextJson) {
+                    cache[c.nombre] = listaFinal;
+                    poblar(c.nombre);
+                  }
+                })
+                .catch(() => {});
+            });
+          }
+
+          // Enlace del botón de confirmación y navegación guiada por pestañas
+          let activeTab = 0;
+          const totalTabs = tabsCfg ? tabsCfg.length : 1;
+          let maxUnlockedTab = esCreacionGuiada ? 0 : (totalTabs - 1);
+          let setActiveTabFn = () => {};
+
+          if (tabsCfg) {
+            const tabPanels = form.querySelectorAll('.fk-tab-panel');
+            const tabBtns = document.querySelectorAll('[data-fk-tab-btn]');
+            const stepLbl = document.getElementById('fkTabsStepLabel');
+            const footStepLbl = document.getElementById('fkFooterStepLabel');
+            const btnPrev = document.getElementById('fk-btn-prev');
+            const btnSubmit = document.getElementById('fk-btn-submit');
+            const scrollBody = document.querySelector('.fk-bento-body');
+
+            const syncTabsUI = () => {
+              tabPanels.forEach((p, idx) => p.classList.toggle('fk-tab-hidden', idx !== activeTab));
+              tabBtns.forEach((b, idx) => {
+                b.classList.toggle('active', idx === activeTab);
+                b.classList.toggle('is-locked', esCreacionGuiada && idx > maxUnlockedTab);
+                b.classList.toggle('is-done', idx < maxUnlockedTab && idx !== activeTab);
+              });
+              const pasoTxt = `Paso ${activeTab + 1} / ${totalTabs}`;
+              if (stepLbl) stepLbl.textContent = pasoTxt;
+              if (footStepLbl) footStepLbl.textContent = pasoTxt;
+              if (btnPrev) btnPrev.classList.toggle('hidden', activeTab === 0);
+              if (btnSubmit) {
+                if (esCreacionGuiada && activeTab < totalTabs - 1) {
+                  const nextTitulo = tabsCfg[activeTab + 1] ? tabsCfg[activeTab + 1].titulo : 'Siguiente';
+                  btnSubmit.innerHTML = `<span>Siguiente: ${escapeHtml(nextTitulo)}</span><span class="material-symbols-outlined text-[18px] text-[#FF5E14]">arrow_forward</span>`;
+                } else {
+                  btnSubmit.innerHTML = `<span class="material-symbols-outlined text-[18px] text-emerald-400">check_circle</span><span>${escapeHtml(esquema.textoGuardar || 'Guardar Registro')}</span>`;
+                }
+              }
+            };
+
+            setActiveTabFn = (idx) => {
+              const targetIdx = Math.max(0, Math.min(totalTabs - 1, idx));
+              if (esCreacionGuiada && targetIdx > maxUnlockedTab) return;
+              activeTab = targetIdx;
+              if (typeof Swal.resetValidationMessage === 'function') Swal.resetValidationMessage();
+              syncTabsUI();
+              if (scrollBody) scrollBody.scrollTop = 0;
+            };
+
+            tabBtns.forEach((b, idx) => {
+              b.onclick = () => setActiveTabFn(idx);
+            });
+            if (btnPrev) {
+              btnPrev.onclick = () => setActiveTabFn(activeTab - 1);
+            }
+            syncTabsUI();
+          }
+
           const btnSubmit = document.getElementById('fk-btn-submit');
           if (btnSubmit) {
             btnSubmit.onclick = async () => {
-              const res = await ejecutarPreConfirm_();
+              if (esCreacionGuiada && activeTab < totalTabs - 1) {
+                const okTab = await validarSoloTabActual_(activeTab);
+                if (!okTab) return;
+                maxUnlockedTab = Math.max(maxUnlockedTab, activeTab + 1);
+                setActiveTabFn(activeTab + 1);
+                return;
+              }
+              const res = await ejecutarPreConfirm_(setActiveTabFn);
               if (res) Swal.close({ isConfirmed: true, value: res });
             };
           }
         }
       });
+      vivo = false;
 
-      async function ejecutarPreConfirm_() {
+      async function validarSoloTabActual_(tabIdx) {
         const f = document.getElementById('fkForm');
         if (!f) return false;
         render();
+        const camposTab = campos.filter(c => c.tipo !== 'seccion' && (c._tabIdx || 0) === tabIdx);
+        return await validarCamposLista_(f, camposTab, Object.fromEntries(new FormData(f)), () => {});
+      }
 
-        const payload = Object.fromEntries(new FormData(f));
-
-        for (const c of campos) {
+      async function validarCamposLista_(f, listaCampos, payload, onErrorTab) {
+        for (const c of listaCampos) {
           if (c._visible === false || c._enSeccionOculta) continue;
           const def = tipos[c.tipo] || tipos.text;
 
@@ -425,6 +599,7 @@
               val = await def.getValue(c, controles[c.nombre], ctx);
               payload[c.nombre] = val;
             } catch (e) {
+              if (typeof c._tabIdx === 'number') onErrorTab(c._tabIdx);
               Swal.showValidationMessage(e.message || 'Error en ' + (c.label || c.nombre));
               return false;
             }
@@ -441,6 +616,7 @@
           if (req) {
             const vacio = Array.isArray(val) ? val.length === 0 : (val === null || val === undefined || String(val).trim() === '');
             if (vacio) {
+              if (typeof c._tabIdx === 'number') onErrorTab(c._tabIdx);
               Swal.showValidationMessage(c.mensajeRequerido || ('Complete el campo "' + (c.label || c.nombre) + '".'));
               return false;
             }
@@ -449,6 +625,7 @@
           if (typeof def.validate === 'function') {
             const err = await def.validate(c, val, ctx);
             if (err) {
+              if (typeof c._tabIdx === 'number') onErrorTab(c._tabIdx);
               Swal.showValidationMessage(err);
               return false;
             }
@@ -457,27 +634,40 @@
           if (typeof c.validador === 'function') {
             const err = await c.validador(val, ctx, c);
             if (err) {
+              if (typeof c._tabIdx === 'number') onErrorTab(c._tabIdx);
               Swal.showValidationMessage(err);
               return false;
             }
           }
         }
 
-        for (const c of campos) {
+        for (const c of listaCampos) {
           if (c._visible === false || c._enSeccionOculta) continue;
           const el = f.elements.namedItem(c.nombre);
           if (el && typeof el.checkValidity === 'function' && !el.checkValidity()) {
+            if (typeof c._tabIdx === 'number') onErrorTab(c._tabIdx);
             Swal.showValidationMessage(el.validationMessage || ('Valor inválido en "' + (c.label || c.nombre) + '".'));
             return false;
           }
         }
+        return true;
+      }
+
+      async function ejecutarPreConfirm_(onErrorTab) {
+        const f = document.getElementById('fkForm');
+        if (!f) return false;
+        render();
+
+        const payload = Object.fromEntries(new FormData(f));
+        const okCampos = await validarCamposLista_(f, campos.filter(c => c.tipo !== 'seccion'), payload, onErrorTab || (() => {}));
+        if (!okCampos) return false;
 
         if (typeof esquema.onGuardar === 'function') {
           const btnSubmit = document.getElementById('fk-btn-submit');
           const originalHtml = btnSubmit ? btnSubmit.innerHTML : '';
           if (btnSubmit) {
             btnSubmit.disabled = true;
-            btnSubmit.innerHTML = '<span class="material-symbols-outlined text-[18px] animate-spin">refresh</span><span>Guardando (LockService)...</span>';
+            btnSubmit.innerHTML = '<span class="material-symbols-outlined text-[18px] animate-spin">refresh</span><span>Guardando...</span>';
           }
           try {
             resultadoGuardado = await esquema.onGuardar(payload, ctx);
@@ -560,7 +750,7 @@
       return `
         <div class="flex flex-col gap-1.5">
           ${badges}
-          <small class="text-secondary text-[11px] mt-1 inline-flex items-center gap-1"><span class="material-symbols-outlined text-[13px] text-secondary">lock</span> Personal registrado en la programación (solo lectura).</small>
+          <small class="text-slate-500 text-[11px] mt-1 inline-flex items-center gap-1"><span class="material-symbols-outlined text-[13px] text-slate-500">lock</span> Personal registrado en la programación (solo lectura).</small>
         </div>
       `;
     },
@@ -579,17 +769,17 @@
             <input type="text" class="form-input fk-nodo-input pl-9 pr-16 font-semibold text-on-surface bg-surface-container-low rounded-lg focus:ring-2 focus:ring-primary-container"
               name="${escapeHtml(c.nombre)}" value="${valorActual}" placeholder="Buscar OLT, POP, Torre o Splitter..." autocomplete="off">
             <div class="absolute right-2 flex items-center gap-1 z-10">
-              <button type="button" class="fk-nodo-clear-btn p-1 text-secondary hover:text-on-surface rounded text-xs" title="Limpiar" style="${v ? '' : 'display:none;'}"><span class="material-symbols-outlined text-[14px]">close</span></button>
-              <button type="button" class="fk-nodo-toggle-btn p-1 px-1.5 bg-surface-container text-secondary hover:text-on-surface rounded text-[11px]" title="Desplegar catálogo"><span class="material-symbols-outlined text-[14px]">expand_more</span></button>
+              <button type="button" class="fk-nodo-clear-btn p-1 text-slate-500 hover:text-on-surface rounded text-xs" title="Limpiar" style="${v ? '' : 'display:none;'}"><span class="material-symbols-outlined text-[14px]">close</span></button>
+              <button type="button" class="fk-nodo-toggle-btn p-1 px-1.5 bg-surface-container text-slate-500 hover:text-on-surface rounded text-[11px]" title="Desplegar catálogo"><span class="material-symbols-outlined text-[14px]">expand_more</span></button>
             </div>
           </div>
           <div class="fk-nodo-dropdown hidden absolute top-full left-0 right-0 mt-1 z-50 bg-surface-container-lowest border border-surface-container-high rounded-xl shadow-xl overflow-hidden">
-            <div class="p-2 px-3 bg-surface-container-low border-b border-surface-container flex justify-between items-center text-[11px] font-bold text-secondary uppercase">
+            <div class="p-2 px-3 bg-surface-container-low border-b border-surface-container flex justify-between items-center text-[11px] font-bold text-slate-600 uppercase">
               <span class="inline-flex items-center gap-1.5"><span class="material-symbols-outlined text-[15px]">cell_tower</span> Catálogo de Infraestructura & Nodos</span>
               <span class="fk-nodo-total-count px-1.5 py-0.5 rounded-full bg-surface-container text-primary font-data-mono">0 disp.</span>
             </div>
             <div class="fk-nodo-items-container max-h-56 overflow-y-auto py-1">
-              <div class="p-4 text-center text-secondary text-xs">Cargando nodos...</div>
+              <div class="p-4 text-center text-slate-500 text-xs">Cargando nodos...</div>
             </div>
           </div>
           <div class="fk-nodo-preview mt-2" style="${v ? '' : 'display:none;'}"></div>
@@ -670,7 +860,7 @@
         if (countBadge) countBadge.textContent = filtrados.length + ' disp.';
         if (!filtrados.length) {
           itemsContainer.innerHTML = `
-            <div class="p-3 text-center text-secondary text-xs">
+            <div class="p-3 text-center text-slate-500 text-xs">
               Sin coincidencias para "<strong>${escapeHtml(filtro)}</strong>"
             </div>
           `;
@@ -683,11 +873,11 @@
           return `
             <div class="fk-nodo-option flex items-center justify-between p-2 px-3 cursor-pointer border-b border-surface-container/40 transition-colors ${esSel ? 'bg-primary-fixed/30 border-l-4 border-l-primary' : 'hover:bg-surface-container-low'}" data-nombre="${escapeHtml(n.nombre)}">
               <div class="flex flex-col min-w-0">
-                <div class="flex items-center gap-1.5">
-                  <span class="font-semibold text-xs text-on-surface truncate inline-flex items-center gap-1"><span class="material-symbols-outlined text-[14px] text-primary">cell_tower</span> ${escapeHtml(n.nombre)}</span>
-                  ${n.infra_id ? `<span class="font-data-mono text-[10px] text-secondary">#${escapeHtml(n.infra_id)}</span>` : ''}
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="font-semibold text-xs text-on-surface inline-flex items-center gap-1 min-w-0"><span class="material-symbols-outlined text-[14px] text-primary shrink-0">cell_tower</span> <span class="truncate">${escapeHtml(n.nombre)}</span></span>
+                  ${n.infra_id ? `<span class="font-data-mono text-[10px] text-slate-500 shrink-0">#${escapeHtml(n.infra_id)}</span>` : ''}
                 </div>
-                <span class="text-[11px] text-secondary truncate inline-flex items-center gap-1">${escapeHtml(n.municipio || '')} · <span class="material-symbols-outlined text-[12px]">location_on</span> ${escapeHtml(n.zona || 'Sin Zona')}</span>
+                <span class="text-[11px] text-slate-500 inline-flex items-center gap-1 min-w-0">${escapeHtml(n.municipio || '')} · <span class="material-symbols-outlined text-[12px] shrink-0">location_on</span> <span class="truncate">${escapeHtml(n.zona || 'Sin Zona')}</span></span>
               </div>
               <span class="px-2 py-0.5 rounded bg-surface-container text-primary font-data-mono text-[10px] font-bold uppercase">${escapeHtml(n.tipo || 'Nodo')}</span>
             </div>
@@ -761,7 +951,11 @@
       }
 
       const clickAfuera = (e) => {
-        if (container && !container.contains(e.target)) cerrarDrop();
+        if (!container || !document.body.contains(container)) {
+          document.removeEventListener('click', clickAfuera);
+          return;
+        }
+        if (!container.contains(e.target)) cerrarDrop();
       };
       document.addEventListener('click', clickAfuera);
 
@@ -779,44 +973,48 @@
    * Generadores Bento: Encabezado y Pie de página para modal FormKit (absorbido de FormKit_Bento)
    */
   function generarHeaderBentoHtml_(esquema, layoutTipo) {
-    return `        <div class="fk-bento-topbar flex items-center justify-between p-3 px-4 sm:p-4 sm:px-6 bg-surface-container-lowest border-b border-surface-container sticky top-0 z-30">
-            <div class="flex items-center gap-3">
-              <span class="w-8 h-8 rounded-lg bg-primary-container text-on-primary flex items-center justify-center font-bold">
-                <span class="material-symbols-outlined text-[20px]">${esquema.icono || 'receipt_long'}</span>
+    const subtituloHeader = esquema.badgeEntidad
+      ? `Catálogo · ${escapeHtml(esquema.badgeEntidad)}`
+      : 'OCA TICS · Gestión Operativa';
+    return `        <div class="fk-top-accent-bar"></div>
+          <div class="fk-bento-topbar flex items-center justify-between p-3 px-4 sm:p-3.5 sm:px-5 bg-surface-container-lowest border-b border-surface-container sticky top-0 z-30">
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="w-9 h-9 rounded-xl bg-[#0B132B] text-white flex items-center justify-center font-bold shrink-0 relative shadow-2xs">
+                <span class="material-symbols-outlined text-[19px]">${esquema.icono || 'receipt_long'}</span>
+                <span class="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#FF5E14] border-2 border-white"></span>
               </span>
-              <div class="flex flex-col text-left">
-                <div class="flex items-center gap-2">
-                  <h3 class="font-headline-sm text-headline-sm text-on-surface font-semibold m-0 leading-tight">${escapeHtml(esquema.titulo || 'Formulario')}</h3>
-                  ${esquema.badgeId ? `<span class="px-2 py-0.5 rounded bg-surface-container text-primary font-data-mono text-xs font-bold">${escapeHtml(esquema.badgeId)}</span>` : ''}
+              <div class="flex flex-col text-left min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h3 class="font-headline-sm text-headline-sm text-on-surface font-bold m-0 leading-tight truncate">${escapeHtml(esquema.titulo || 'Formulario')}</h3>
+                  ${esquema.badgeId ? `<span class="px-2 py-0.5 rounded bg-sky-50 text-sky-800 border border-sky-200 font-data-mono text-[11px] font-bold shrink-0">${escapeHtml(esquema.badgeId)}</span>` : (esquema.badgeEntidad ? `<span class="px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200 text-[10.5px] font-bold shrink-0">${escapeHtml(esquema.badgeEntidad)}</span>` : '')}
                 </div>
                 <div class="flex items-center gap-2">
-                  <span class="text-[11px] text-slate-500">OCA TICS Suite · LockService::MutexEnabled (V8) · <span class="font-data-mono text-slate-700 font-bold">Ctrl+Enter ↵</span></span>
-                  ${layoutTipo === 'bento-7-5' ? `<span id="fkDraftTelemetry" class="text-[11px] text-emerald-600 font-semibold max-sm:hidden inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>Borrador auto-guardado · 0ms</span>` : ''}
+                  <span class="text-[11px] text-slate-500 truncate">${subtituloHeader}</span>
+                  ${layoutTipo === 'bento-7-5' ? `<span id="fkDraftTelemetry" class="text-[11px] text-emerald-600 font-semibold max-sm:hidden inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>Borrador auto-guardado</span>` : ''}
                 </div>
               </div>
             </div>
-            <button type="button" class="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer" onclick="Swal.close()" title="Cerrar">
+            <button type="button" class="min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer shrink-0" onclick="Swal.close()" title="Cerrar">
               <span class="material-symbols-outlined text-[20px]">close</span>
             </button>
           </div>
         `;
   }
 
-  function generarFooterBentoHtml_(esquema) {
-    return `        <div class="fk-bento-footer flex items-center justify-between p-3 px-4 sm:p-4 sm:px-6 bg-surface-container-lowest border-t border-surface-container sticky bottom-0 z-30">
-            <div class="flex items-center gap-2">
-              <button type="button" class="btn-fk-cancel min-h-[44px] px-3 sm:px-4 py-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 text-xs font-semibold transition-colors cursor-pointer" onclick="Swal.close()">
+  function generarFooterBentoHtml_(esquema, tabsCfg) {
+    const tieneTabs = Array.isArray(tabsCfg) && tabsCfg.length > 1;
+    return `        <div class="fk-bento-footer fk-footer-row flex items-center justify-between gap-2 p-3 px-4 sm:p-3.5 sm:px-5 bg-surface-container-lowest border-t border-surface-container sticky bottom-0 z-30">
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" class="btn-fk-cancel min-h-[44px] sm:min-h-0 px-3 py-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 text-xs font-semibold transition-colors cursor-pointer" onclick="Swal.close()">
                 ${escapeHtml(esquema.textoCancelar || 'Cancelar')}
               </button>
+              ${tieneTabs ? `<button type="button" id="fk-btn-prev" class="hidden min-h-[44px] sm:min-h-0 px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1"><span class="material-symbols-outlined text-[15px]">arrow_back</span><span>Anterior</span></button>` : ''}
               ${esquema.botonBorrador ? `<button type="button" id="fk-btn-draft" class="min-h-[44px] px-3 py-2 rounded-lg bg-surface-container text-on-surface text-xs font-semibold hover:bg-surface-container-high transition-colors flex items-center gap-1" title="Guardar borrador en memoria local"><span class="material-symbols-outlined text-[16px]">save</span><span>Guardar Borrador</span></button>` : ''}
             </div>
-            <div class="flex items-center gap-4">
-              <div class="max-sm:hidden flex flex-col text-right">
-                <span class="text-[11px] text-emerald-600 font-semibold">Validación FormKit: Completa</span>
-                <span class="font-data-mono text-[10px] text-slate-400">LockService(30000ms)</span>
-              </div>
-              <button type="button" class="btn-fk-confirm min-h-[44px] px-4 sm:px-5 py-2.5 rounded-lg bg-[#0B132B] text-white text-xs font-bold hover:bg-slate-800 transition-all shadow-md flex items-center gap-2 cursor-pointer" id="fk-btn-submit">
-                <span class="material-symbols-outlined text-[18px]">check_circle</span>
+            <div class="flex items-center gap-3 min-w-0">
+              ${tieneTabs ? `<span id="fkFooterStepLabel" class="sm:hidden font-data-mono text-[11px] text-slate-500 font-semibold shrink-0">Paso 1 / ${tabsCfg.length}</span>` : ''}
+              <button type="button" class="btn-fk-confirm min-h-[44px] sm:min-h-0 px-4 sm:px-5 py-2 rounded-xl bg-[#0B132B] text-white text-xs font-bold hover:bg-slate-800 transition-all shadow-sm flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap" id="fk-btn-submit">
+                <span class="material-symbols-outlined text-[18px] text-emerald-400">check_circle</span>
                 <span>${escapeHtml(esquema.textoGuardar || 'Guardar Registro')}</span>
               </button>
             </div>
@@ -851,7 +1049,7 @@
         const zTec = String(t.zona_cobertura || t.zona || 'Sin Zona').trim();
         const badgeHtml = esZona
           ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-semibold border border-emerald-300"><span class="material-symbols-outlined text-[13px] text-emerald-700">check</span> Zona ${escapeHtml(zTec)}</span>`
-          : `<span class="px-2 py-0.5 rounded-full bg-surface-container text-secondary text-[11px] font-medium border border-surface-container-high">Zona: ${escapeHtml(zTec)}</span>`;
+          : `<span class="px-2 py-0.5 rounded-full bg-surface-container text-slate-600 text-[11px] font-medium border border-surface-container-high">Zona: ${escapeHtml(zTec)}</span>`;
 
         return `
           <label class="fk-tec-item flex items-center justify-between p-2.5 px-3 mb-2 rounded-xl border border-surface-container-high cursor-pointer transition-all hover:bg-surface-container-low select-none ${esZona ? 'bg-surface-container-lowest' : 'bg-surface-container-low/50'}"
@@ -860,7 +1058,7 @@
               <input type="checkbox" class="fk-tec-check w-4 h-4 rounded text-primary-container focus:ring-primary-container" value="${escapeHtml(t.tecnico_id)}">
               <div class="flex flex-col">
                 <span class="font-semibold text-xs text-on-surface inline-flex items-center gap-1.5"><span class="material-symbols-outlined text-[15px] text-primary">engineering</span> ${escapeHtml(t.nombre)}</span>
-                <span class="text-[11px] text-secondary">${escapeHtml(t.especialidad || 'Técnico de Campo')}</span>
+                <span class="text-[11px] text-slate-500">${escapeHtml(t.especialidad || 'Técnico de Campo')}</span>
               </div>
             </div>
             <div>${badgeHtml}</div>
@@ -879,21 +1077,21 @@
           <div class="p-3 bg-surface-container-low border border-surface-container rounded-xl flex items-center justify-between flex-wrap gap-2">
             <div class="flex flex-col">
               <span class="text-xs font-semibold text-on-surface inline-flex items-center gap-1.5"><span class="material-symbols-outlined text-[16px] text-primary">groups</span> Dotación de Personal Requerida: <strong class="text-primary font-bold">${reqDotacion} Técnico(s)</strong></span>
-              <span class="text-[11px] text-secondary">Ajuste la cuadrilla según la complejidad del requerimiento.</span>
+              <span class="text-[11px] text-slate-500">Ajuste la cuadrilla según la complejidad del requerimiento.</span>
             </div>
-            <span class="badge-dotacion-estado px-3 py-1 rounded-full bg-surface-container text-secondary text-xs font-bold font-data-mono">
+            <span class="badge-dotacion-estado px-3 py-1 rounded-full bg-surface-container text-slate-600 text-xs font-bold font-data-mono">
               0 de ${reqDotacion} asignados
             </span>
           </div>
 
           <!-- Bandeja de Chips -->
           <div class="flex flex-col gap-1.5">
-            <div class="flex justify-between items-center text-xs text-secondary font-semibold uppercase tracking-wider">
+            <div class="flex justify-between items-center text-xs text-slate-500 font-semibold uppercase tracking-wider">
               <span>Cuadrilla Seleccionada:</span>
               <span class="text-[11px] lowercase opacity-80">(clic en retirar)</span>
             </div>
             <div class="fk-chips-asig flex flex-wrap gap-1.5 p-2.5 bg-surface-container-lowest border border-dashed border-surface-container-high rounded-xl min-h-[42px] items-center">
-              <span class="fk-chips-empty text-secondary text-xs italic">Ningún técnico asignado todavía.</span>
+              <span class="fk-chips-empty text-slate-500 text-xs italic">Ningún técnico asignado todavía.</span>
             </div>
           </div>
 
@@ -903,19 +1101,19 @@
           <!-- Filtro y Pestañas -->
           <div class="p-2 bg-surface-container-low rounded-xl flex flex-col gap-2">
             <div class="relative flex items-center">
-              <span class="material-symbols-outlined absolute left-2.5 text-[16px] text-secondary pointer-events-none">search</span>
+              <span class="material-symbols-outlined absolute left-2.5 text-[16px] text-slate-500 pointer-events-none">search</span>
               <input type="text" class="fk-tec-busq w-full h-8 pl-8 pr-3 rounded-lg bg-surface-container-lowest text-xs text-on-surface border border-surface-container focus:ring-2 focus:ring-primary" placeholder="Filtrar técnico por nombre o especialidad...">
             </div>
             <div class="flex gap-1.5">
               <button type="button" class="btn-tab-zona flex-1 py-1 px-2 rounded-lg text-xs font-bold bg-primary text-on-primary shadow-xs inline-flex items-center justify-center gap-1" data-tab="zona"><span class="material-symbols-outlined text-[14px]">location_on</span> Zona ${escapeHtml(zTicket)} (${tecsZona.length})</button>
-              <button type="button" class="btn-tab-otros flex-1 py-1 px-2 rounded-lg text-xs font-semibold bg-surface-container-lowest text-secondary border border-surface-container inline-flex items-center justify-center gap-1" data-tab="otros"><span class="material-symbols-outlined text-[14px]">public</span> Otras Zonas (${tecsOtros.length})</button>
-              <button type="button" class="btn-tab-todos flex-1 py-1 px-2 rounded-lg text-xs font-semibold bg-surface-container-lowest text-secondary border border-surface-container inline-flex items-center justify-center gap-1" data-tab="todos"><span class="material-symbols-outlined text-[14px]">groups</span> Todos (${todosLosTecs.length})</button>
+              <button type="button" class="btn-tab-otros flex-1 py-1 px-2 rounded-lg text-xs font-semibold bg-surface-container-lowest text-slate-600 border border-surface-container inline-flex items-center justify-center gap-1" data-tab="otros"><span class="material-symbols-outlined text-[14px]">public</span> Otras Zonas (${tecsOtros.length})</button>
+              <button type="button" class="btn-tab-todos flex-1 py-1 px-2 rounded-lg text-xs font-semibold bg-surface-container-lowest text-slate-600 border border-surface-container inline-flex items-center justify-center gap-1" data-tab="todos"><span class="material-symbols-outlined text-[14px]">groups</span> Todos (${todosLosTecs.length})</button>
             </div>
           </div>
 
           <!-- Listas -->
           <div class="fk-lista-tecs-zona max-h-56 overflow-y-auto pr-1">${htmlZona}</div>
-          <div class="fk-lista-tecs-otros hidden max-h-56 overflow-y-auto pr-1">${htmlOtros || '<div class="p-2 text-xs text-secondary">Sin otros técnicos.</div>'}</div>
+          <div class="fk-lista-tecs-otros hidden max-h-56 overflow-y-auto pr-1">${htmlOtros || '<div class="p-2 text-xs text-slate-500">Sin otros técnicos.</div>'}</div>
         </div>
       `;
     },
@@ -941,7 +1139,7 @@
           const esActiva = b.dataset.tab === nuevaTab;
           b.className = esActiva
             ? 'flex-1 py-1 px-2 rounded-lg text-xs font-bold bg-primary text-on-primary shadow-xs'
-            : 'flex-1 py-1 px-2 rounded-lg text-xs font-semibold bg-surface-container-lowest text-secondary border border-surface-container';
+            : 'flex-1 py-1 px-2 rounded-lg text-xs font-semibold bg-surface-container-lowest text-slate-600 border border-surface-container';
         });
         if (nuevaTab === 'zona') {
           if (listaZona) listaZona.classList.remove('hidden');
@@ -992,7 +1190,7 @@
           const n = seleccionados.length;
           badgeDotacion.textContent = `${n} de ${reqDotacion} asignados`;
           if (n === 0) {
-            badgeDotacion.className = 'badge-dotacion-estado px-3 py-1 rounded-full bg-surface-container text-secondary text-xs font-bold font-data-mono';
+            badgeDotacion.className = 'badge-dotacion-estado px-3 py-1 rounded-full bg-surface-container text-slate-600 text-xs font-bold font-data-mono';
           } else if (n === reqDotacion) {
             badgeDotacion.className = 'badge-dotacion-estado px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold font-data-mono';
             badgeDotacion.innerHTML = `<span class="material-symbols-outlined text-[13px] align-middle">check</span> Dotación Completa (${n}/${reqDotacion})`;
@@ -1007,7 +1205,7 @@
 
         if (chipsBox) {
           if (!itemsData.length) {
-            chipsBox.innerHTML = '<span class="fk-chips-empty text-secondary text-xs italic">Ningún técnico asignado todavía.</span>';
+            chipsBox.innerHTML = '<span class="fk-chips-empty text-slate-500 text-xs italic">Ningún técnico asignado todavía.</span>';
           } else {
             chipsBox.innerHTML = itemsData.map(td => `
               <span class="fk-chip-asig inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold shadow-xs ${td.esZona ? 'bg-blue-100 text-blue-900 border border-blue-300' : 'bg-red-100 text-red-900 border border-red-300'}" data-id="${escapeHtml(td.id)}">
@@ -1051,7 +1249,7 @@
         const item = chk.closest('.fk-tec-item');
         if (item) {
           item.addEventListener('click', (e) => {
-            if (e.target !== chk && !e.target.classList.contains('btn-del-chip')) {
+            if (e.target !== chk && e.target.closest('label') !== item && !e.target.closest('.btn-del-chip')) {
               chk.checked = !chk.checked;
               actualizarUI();
             }
@@ -1196,7 +1394,7 @@
         <div class="fk-entidad-dropdown hidden"></div>
       </div>
       <div class="fk-entidad-preview hidden mt-2"></div>
-      <div class="tf-badges mt-2"><span class="inline-flex items-center gap-1.5 p-2 rounded-lg bg-surface-container-low text-secondary border border-surface-container-high text-xs"><span class="material-symbols-outlined text-[15px]">touch_app</span>Seleccione una entidad para vincular ubicación y teléfono</span></div>
+      <div class="tf-badges mt-2"><span class="inline-flex items-center gap-1.5 p-2 rounded-lg bg-surface-container-low text-slate-500 border border-surface-container-high text-xs"><span class="material-symbols-outlined text-[15px]">touch_app</span>Seleccione una entidad para vincular ubicación y teléfono</span></div>
     `,
     init: (c, container, ctx) => {
       if (!container) return;
@@ -1231,8 +1429,9 @@
         const t1 = sanearTelefonoUnico_(x.telefono || x.telefono_contacto);
         const t2 = sanearTelefonoUnico_(x.telefono_respaldo);
         let tels = '';
-        if (t1) tels += `<span class="cursor-pointer font-bold text-primary underline inline-flex items-center gap-1" onclick="copiarTelefono_(event, '${t1}')"><span class="material-symbols-outlined text-[14px]">call</span>${escapeHtml(t1)}</span>`;
-        if (t2) tels += `<span class="cursor-pointer font-bold text-primary underline ml-2 inline-flex items-center gap-1" onclick="copiarTelefono_(event, '${t2}')"><span class="material-symbols-outlined text-[14px]">call</span>${escapeHtml(t2)}</span>`;
+        const escJsTel = typeof escapeJsAttr_ === 'function' ? escapeJsAttr_ : escapeHtml;
+        if (t1) tels += `<span class="cursor-pointer font-bold text-primary underline inline-flex items-center gap-1" onclick="copiarTelefono_(event, '${escJsTel(t1)}')"><span class="material-symbols-outlined text-[14px]">call</span>${escapeHtml(t1)}</span>`;
+        if (t2) tels += `<span class="cursor-pointer font-bold text-primary underline ml-2 inline-flex items-center gap-1" onclick="copiarTelefono_(event, '${escJsTel(t2)}')"><span class="material-symbols-outlined text-[14px]">call</span>${escapeHtml(t2)}</span>`;
 
         preview.innerHTML = `
           <div class="flex items-center gap-3 p-3 bg-surface-container-low border border-surface-container-high rounded-xl text-xs text-on-surface">
@@ -1240,10 +1439,10 @@
             <div class="flex-1 min-w-0 leading-tight">
               <strong class="text-on-surface font-bold text-sm">${escapeHtml(String(x.nombre || ''))}</strong>
               <small class="text-primary font-data-mono font-bold"> #${escapeHtml(String(x.id || x.cliente_id || x.escuela_id || x.infra_id || ''))}</small><br>
-              <span class="text-secondary inline-flex items-center gap-1 flex-wrap"><span class="material-symbols-outlined text-[14px]">apartment</span> ${escapeHtml(String(x.municipio || 'Sin municipio'))} · <span class="material-symbols-outlined text-[14px]">location_on</span> ${escapeHtml(String(x.zona || 'Sin zona'))}</span>
+              <span class="text-slate-500 inline-flex items-center gap-1 flex-wrap"><span class="material-symbols-outlined text-[14px]">apartment</span> ${escapeHtml(String(x.municipio || 'Sin municipio'))} · <span class="material-symbols-outlined text-[14px]">location_on</span> ${escapeHtml(String(x.zona || 'Sin zona'))}</span>
               ${x.nodo ? `<span class="text-primary font-semibold ml-2 inline-flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">cell_tower</span> ${escapeHtml(String(x.nodo))}</span>` : ''}
             </div>
-            <div class="text-right">${tels || '<span class="text-secondary">Sin teléfono</span>'}</div>
+            <div class="text-right">${tels || '<span class="text-slate-500">Sin teléfono</span>'}</div>
           </div>`;
         preview.classList.remove('hidden');
         if (badges) badges.innerHTML = '';
@@ -1259,19 +1458,19 @@
 
         let cuerpo = '';
         if (!filtrados.length) {
-          cuerpo = `<div class="p-4 text-center text-secondary text-xs flex items-center justify-center gap-1.5"><span class="material-symbols-outlined text-[16px]">search_off</span> No se encontraron coincidencias</div>`;
+          cuerpo = `<div class="p-4 text-center text-slate-500 text-xs flex items-center justify-center gap-1.5"><span class="material-symbols-outlined text-[16px]">search_off</span> No se encontraron coincidencias</div>`;
         } else {
           cuerpo = '<div class="max-h-52 overflow-y-auto py-1">' + filtrados.map((x, i) => `
             <div class="fk-entidad-item flex items-center gap-2.5 p-2.5 px-3 border-b border-surface-container/40 hover:bg-surface-container-low cursor-pointer transition-colors" data-i="${i}">
               <span class="text-base">${iconoDe(tipo)}</span>
               <div class="flex-1 min-w-0">
                 <div class="font-bold text-xs text-on-surface truncate">${escapeHtml(String(x.nombre || ''))} <span class="font-data-mono text-[10px] text-primary">#${escapeHtml(String(x.id || ''))}</span></div>
-                <div class="text-[11px] text-secondary truncate flex items-center gap-1">${escapeHtml(String(x.municipio || ''))} · <span class="material-symbols-outlined text-[12px]">location_on</span> ${escapeHtml(String(x.zona || ''))}</div>
+                <div class="text-[11px] text-slate-500 truncate flex items-center gap-1">${escapeHtml(String(x.municipio || ''))} · <span class="material-symbols-outlined text-[12px]">location_on</span> ${escapeHtml(String(x.zona || ''))}</div>
               </div>
             </div>`).join('') + '</div>';
         }
 
-        let headerHtml = `<div class="p-2 px-3 bg-surface-container-low border-b border-surface-container flex justify-between items-center text-[11px] font-bold text-secondary uppercase"><span>Catálogo de Entidades</span><span class="px-1.5 py-0.5 rounded-full bg-surface-container text-primary font-data-mono">${filtrados.length} disp.</span></div>`;
+        let headerHtml = `<div class="p-2 px-3 bg-surface-container-low border-b border-surface-container flex justify-between items-center text-[11px] font-bold text-slate-600 uppercase"><span>Catálogo de Entidades</span><span class="px-1.5 py-0.5 rounded-full bg-surface-container text-primary font-data-mono">${filtrados.length} disp.</span></div>`;
         if (tipo === 'CLIENTE') {
           headerHtml += `
             <div class="p-2 px-3 bg-emerald-50 border-b border-emerald-200 flex justify-between items-center text-xs">
@@ -1317,7 +1516,7 @@
         catalogoLocal = []; tipoActual = ctx.getVal('tipoEntidad') || ''; inputVal = ''; input.value = '';
         dropdown.innerHTML = ''; ctx.setVal(c.nombre, null); cerrar();
         if (preview) { preview.innerHTML = ''; preview.classList.add('hidden'); }
-        if (badges) badges.innerHTML = '<span class="inline-flex items-center gap-1.5 p-2 rounded-lg bg-surface-container-low text-secondary border border-surface-container-high text-xs"><span class="material-symbols-outlined text-[15px]">touch_app</span>Seleccione una entidad para vincular ubicación y teléfono</span>';
+        if (badges) badges.innerHTML = '<span class="inline-flex items-center gap-1.5 p-2 rounded-lg bg-surface-container-low text-slate-500 border border-surface-container-high text-xs"><span class="material-symbols-outlined text-[15px]">touch_app</span>Seleccione una entidad para vincular ubicación y teléfono</span>';
       };
 
       input.onfocus = async () => {
@@ -1353,7 +1552,14 @@
       };
 
       input.onkeydown = (e) => { if (e.key === 'Escape') cerrar(); };
-      document.addEventListener('click', (e) => { if (container && !container.contains(e.target)) cerrar(); });
+      const clickAfueraEnt = (e) => {
+        if (!container || !document.body.contains(container)) {
+          document.removeEventListener('click', clickAfueraEnt);
+          return;
+        }
+        if (!container.contains(e.target)) cerrar();
+      };
+      document.addEventListener('click', clickAfueraEnt);
 
       const val = ctx.getVal(c.nombre);
       if (val && typeof val === 'object') {
@@ -1420,7 +1626,7 @@
           <div class="w-9 h-9 rounded-lg bg-primary-container text-on-primary flex items-center justify-center font-bold flex-shrink-0"><span class="material-symbols-outlined text-[20px]">cloud_upload</span></div>
           <div class="flex flex-col text-left">
             <span class="text-xs font-bold text-on-surface">Arrastre o seleccione fotos</span>
-            <span class="text-[11px] text-secondary tf-hint">Máx 3 imágenes · Compresión Canvas a 1600px</span>
+            <span class="text-[11px] text-slate-500 tf-hint">Máx 3 imágenes · Compresión Canvas a 1600px</span>
           </div>
         </div>
         <div class="fk-previews flex flex-wrap gap-2 mt-2.5 hidden"></div>
@@ -1600,7 +1806,7 @@
 
       function pintar() {
         let items = ctx.getVal(c.nombre) || [];
-        if (!items.length) { cart.innerHTML = '<div class="text-xs text-secondary py-1">Sin materiales agregados.</div>'; return; }
+        if (!items.length) { cart.innerHTML = '<div class="text-xs text-slate-500 py-1">Sin materiales agregados.</div>'; return; }
         cart.innerHTML = items.map((m, i) => `
           <div class="flex items-center justify-between p-2 px-3 bg-surface-container-low border border-surface-container-high rounded-lg text-xs">
             <span class="font-medium text-on-surface truncate">${escapeHtml(m.nombre)}</span>
@@ -2240,16 +2446,18 @@
       const acts = obtenerActividadesFiltradas();
       const act = acts.find(a => String(a.actividad_id || a.id) === String(st.actividadId));
       if (!act) return 0;
-      const base = Number(act.valor !== undefined ? act.valor : (act.puntos || 0));
-      if (base <= 0) return 0;
-      const nomU = String(act.nombre_actividad || act.descripcion || act.nombre || '').toUpperCase();
-      const tecCli = String((st.entidad && st.entidad.tecnologia) || '').toUpperCase();
-      const esFibra = /FIBRA|FTTH|GPON/.test(nomU) || /FIBRA|FTTH|GPON/.test(tecCli);
-      if (esFibra && !/INSTALAC|ALTA|NUEVA/.test(nomU)) return 0;
+      const base = Number(String(act.valor !== undefined ? act.valor : (act.puntos || 0)).replace(',', '.'));
+      if (!Number.isFinite(base) || base <= 0) return 0;
+      if (st.dominio !== 'ESCUELA') {
+        const nomU = String(act.nombre_actividad || act.nombre || act.descripcion || '').toUpperCase();
+        const tecCli = String((st.entidad && st.entidad.tecnologia) || '').toUpperCase();
+        const esFibra = /FIBRA|FTTH|GPON/.test(nomU) || /FIBRA|FTTH|GPON/.test(tecCli);
+        if (esFibra && !/INSTALAC|ALTA|NUEVA/.test(nomU)) return 0;
+      }
       return Number((base * st.tecnicos).toFixed(1));
     };
 
-    const inferirFamiliaMaterial_ = (variantOrName) => {
+    function inferirFamiliaMaterial_(variantOrName) {
       const targetN = norm(variantOrName);
       if (!targetN) return '';
       const fHit = ST_FAMILIAS_EQUIPOS.find(f =>
@@ -2259,7 +2467,7 @@
         })
       );
       return fHit ? fHit.familia : '';
-    };
+    }
 
     const variantesPorFamilia_ = (familia, actual) => {
       const dbMats = ((typeof estado !== 'undefined' && estado.catalogos && Array.isArray(estado.catalogos.materiales))
@@ -3255,23 +3463,62 @@
             mostrarToast_('✓ Guardando modificaciones de ' + ticketIdEdit + '...');
           }
 
-          // 2. Mutación local optimista en memoria + TeleOpsStore
-          if (typeof TeleOpsStore !== 'undefined' && TeleOpsStore.ticketsMap) {
-            const stCur = TeleOpsStore.getTicket(ticketIdEdit);
-            if (stCur) TeleOpsStore.upsertTickets([Object.assign({}, stCur, payloadEdit, { _optimistic: true })]);
+          // 2. Mutación local optimista en memoria + TeleOpsStore con respaldo completo para rollback
+          const actEditOpt = (!esProgramacionEdit && payloadEdit.actividadId)
+            ? (obtenerActividadesFiltradas().find(a => String(a.actividad_id || a.id) === String(payloadEdit.actividadId)) || null)
+            : null;
+          const actNomOpt = actEditOpt ? String(actEditOpt.nombre_actividad || actEditOpt.nombre || '').trim() : '';
+          const entNomOpt = (!esProgramacionEdit && esIntEd)
+            ? 'LABOR INTERNA'
+            : ((!esProgramacionEdit && st.entidad)
+              ? String(st.entidad.nombre || st.entidad.nombre_completo || st.entidad.sede || st.entidad.establecimiento || '').trim()
+              : '');
+          const descOpt = (!esProgramacionEdit)
+            ? (esIntEd
+              ? st.adminJustificacion.trim()
+              : `CAUSA: ${causasTxtEd}\nPROCEDIMIENTO: ${st.observaciones.trim() ? ('Obs: ' + st.observaciones.trim()) : (st.modo === 'retiro' ? 'Orden de retiro de materiales en sitio' : 'Intervención técnica en sitio')}\nSOLUCION: ${st.solucionOriginal || 'Pendiente intervención en sitio'}`)
+            : '';
+          const patchOpt = { _optimistic: true };
+          if (payloadEdit.personalRequerido) patchOpt.personal_requerido = Number(payloadEdit.personalRequerido);
+          if (!esProgramacionEdit) {
+            if (payloadEdit.tipoTicket) patchOpt.tipo_ticket = payloadEdit.tipoTicket;
+            if (payloadEdit.tipoEntidad) patchOpt.tipo_entidad = payloadEdit.tipoEntidad;
+            if (payloadEdit.entidadId !== undefined) patchOpt.entidad_id = payloadEdit.entidadId;
+            if (entNomOpt) patchOpt.entidad_nombre = entNomOpt;
+            if (esIntEd) patchOpt.zona = 'INTERNA';
+            else if (st.entidad && st.entidad.zona) patchOpt.zona = String(st.entidad.zona).trim();
+            if (payloadEdit.prioridad) patchOpt.prioridad = payloadEdit.prioridad;
+            if (payloadEdit.actividadId) patchOpt.actividad_id = payloadEdit.actividadId;
+            if (actNomOpt) patchOpt.actividad_nombre = actNomOpt;
+            if (descOpt) patchOpt.descripcion = descOpt;
+            if (payloadEdit.materiales !== undefined) patchOpt.materiales = payloadEdit.materiales;
+            if (payloadEdit.estado) patchOpt.estado = payloadEdit.estado;
+            patchOpt.puntos_otorgados = calcularPuntosMostrar();
           }
-          if (typeof dashboardTicketsState !== 'undefined' && Array.isArray(dashboardTicketsState.ticketsActuales)) {
-            const tFound = dashboardTicketsState.ticketsActuales.find(x => x.ticket_id === ticketIdEdit);
-            if (tFound) {
-              if (payloadEdit.prioridad) tFound.prioridad = payloadEdit.prioridad;
-              if (payloadEdit.personalRequerido) tFound.personal_requerido = Number(payloadEdit.personalRequerido);
-              if (payloadEdit.materiales) tFound.materiales = payloadEdit.materiales;
-              if (payloadEdit.actividadId) tFound.actividad_id = payloadEdit.actividadId;
+
+          const prevStoreEditSnap = (typeof TeleOpsStore !== 'undefined' && TeleOpsStore.getTicket) ? TeleOpsStore.getTicket(ticketIdEdit) : null;
+          if (typeof TeleOpsStore !== 'undefined' && TeleOpsStore.upsertTickets && prevStoreEditSnap) {
+            TeleOpsStore.upsertTickets([Object.assign({}, prevStoreEditSnap, patchOpt)]);
+          }
+          const editRollbackSnaps = [];
+          const aplicarPatchOptLista = (arr) => {
+            if (!Array.isArray(arr)) return;
+            const hit = arr.find(x => String(x && x.ticket_id || '') === String(ticketIdEdit));
+            if (hit) {
+              editRollbackSnaps.push({ ref: hit, snap: Object.assign({}, hit) });
+              Object.assign(hit, patchOpt);
             }
-            if (typeof renderizarVistaTickets_ === 'function') {
-              const esAdmin = !!(typeof estado !== 'undefined' && estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol === 'ADMIN');
-              renderizarVistaTickets_(esAdmin);
-            }
+          };
+          if (typeof dashboardTicketsState !== 'undefined') {
+            aplicarPatchOptLista(dashboardTicketsState.ticketsActuales);
+            aplicarPatchOptLista(dashboardTicketsState.ticketsBaseSinBusqueda);
+          }
+          if (typeof programacionState_ !== 'undefined' && programacionState_.dataCache) {
+            aplicarPatchOptLista(programacionState_.dataCache.tickets);
+          }
+          if (typeof renderizarVistaTickets_ === 'function') {
+            const esAdmin = !!(typeof estado !== 'undefined' && estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol === 'ADMIN');
+            renderizarVistaTickets_(esAdmin);
           }
 
           // 3. Sincronización en segundo plano sin bloquear la pantalla
@@ -3282,11 +3529,26 @@
               } else {
                 await api('editarTicket', payloadEdit);
               }
+              if (typeof TeleOpsStore !== 'undefined' && TeleOpsStore.ticketsMap && TeleOpsStore.ticketsMap.has(ticketIdEdit)) {
+                const curSt = TeleOpsStore.ticketsMap.get(ticketIdEdit);
+                if (curSt) delete curSt._optimistic;
+              }
+              if (typeof guardarMesaOfflineCache_ === 'function' && typeof dashboardTicketsState !== 'undefined') {
+                guardarMesaOfflineCache_(dashboardTicketsState.ticketsActuales);
+              }
               if (typeof mostrarToast_ === 'function') {
                 mostrarToast_('✓ Ticket ' + ticketIdEdit + ' actualizado con éxito');
               }
             } catch (errEdit) {
               console.error('Error background edit:', errEdit);
+              editRollbackSnaps.forEach(item => { Object.assign(item.ref, item.snap); });
+              if (typeof TeleOpsStore !== 'undefined' && TeleOpsStore.upsertTickets && prevStoreEditSnap) {
+                TeleOpsStore.upsertTickets([prevStoreEditSnap]);
+              }
+              if (typeof renderizarVistaTickets_ === 'function') {
+                const esAdmin = !!(typeof estado !== 'undefined' && estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol === 'ADMIN');
+                renderizarVistaTickets_(esAdmin);
+              }
               if (typeof mostrarToast_ === 'function') {
                 mostrarToast_('⚠️ Error al actualizar ticket: ' + (errEdit.message || errEdit));
               }
@@ -3346,8 +3608,8 @@
           actividad_id: st.actividadId,
           actividad_nombre: actNom,
           descripcion: descTexto,
-          direccion_servicio: String(st.entidad && (st.entidad.municipio || st.entidad.zona) || '').trim().toLowerCase(),
-          zona: String(st.entidad && st.entidad.zona || '').trim(),
+          direccion_servicio: esInt ? '' : String(st.entidad && (st.entidad.municipio || st.entidad.zona) || '').trim().toLowerCase(),
+          zona: esInt ? 'INTERNA' : String(st.entidad && st.entidad.zona || '').trim(),
           prioridad: st.prioridad,
           estado: 'Creado',
           puntos_otorgados: calcularPuntosMostrar(),
@@ -3398,6 +3660,33 @@
         }
 
         // 5. Sincronización en segundo plano con Google Sheets
+        const revertirCreacionOptimista_ = () => {
+          if (typeof TeleOpsStore !== 'undefined' && TeleOpsStore.ticketsMap) {
+            TeleOpsStore.ticketsMap.delete(tempId);
+          }
+          if (typeof dashboardTicketsState !== 'undefined' && Array.isArray(dashboardTicketsState.ticketsActuales)) {
+            dashboardTicketsState.ticketsActuales = dashboardTicketsState.ticketsActuales.filter(t => t.ticket_id !== tempId);
+            if (Array.isArray(dashboardTicketsState.ticketsBaseSinBusqueda)) {
+              dashboardTicketsState.ticketsBaseSinBusqueda = dashboardTicketsState.ticketsBaseSinBusqueda.filter(t => t.ticket_id !== tempId);
+            }
+            dashboardTicketsState.total = Math.max(0, (dashboardTicketsState.total || 1) - 1);
+            if (typeof estado !== 'undefined' && estado && estado.resumen) {
+              estado.resumen.total = Math.max(0, (estado.resumen.total || 1) - 1);
+              estado.resumen.creados = Math.max(0, (estado.resumen.creados || 1) - 1);
+              estado.resumen.activas = Math.max(0, (estado.resumen.activas || 1) - 1);
+              const elTot = document.getElementById('kpiTotalNum');
+              if (elTot) elTot.textContent = estado.resumen.total;
+              if (typeof actualizarContadoresSidebar_ === 'function') {
+                actualizarContadoresSidebar_(estado.resumen);
+              }
+            }
+            if (typeof renderizarVistaTickets_ === 'function') {
+              const esAdmin = !!(typeof estado !== 'undefined' && estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol === 'ADMIN');
+              renderizarVistaTickets_(esAdmin);
+            }
+          }
+        };
+
         (async () => {
           try {
             let res = null;
@@ -3413,18 +3702,7 @@
                   { icono: 'warning', confirmButtonText: 'Sí, crear nuevo ticket', cancelButtonText: 'Cancelar y revisar', peligro: true }
                 );
                 if (!conf) {
-                  // Revertir ticket optimista
-                  if (typeof dashboardTicketsState !== 'undefined' && Array.isArray(dashboardTicketsState.ticketsActuales)) {
-                    dashboardTicketsState.ticketsActuales = dashboardTicketsState.ticketsActuales.filter(t => t.ticket_id !== tempId);
-                    if (Array.isArray(dashboardTicketsState.ticketsBaseSinBusqueda)) {
-                      dashboardTicketsState.ticketsBaseSinBusqueda = dashboardTicketsState.ticketsBaseSinBusqueda.filter(t => t.ticket_id !== tempId);
-                    }
-                    dashboardTicketsState.total = Math.max(0, (dashboardTicketsState.total || 1) - 1);
-                    if (typeof renderizarVistaTickets_ === 'function') {
-                      const esAdmin = !!(typeof estado !== 'undefined' && estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol === 'ADMIN');
-                      renderizarVistaTickets_(esAdmin);
-                    }
-                  }
+                  revertirCreacionOptimista_();
                   return;
                 }
                 payload.forzarCreacion = true;
@@ -3435,24 +3713,37 @@
             }
 
             const realId = res && res.ticketId;
-            if (realId && typeof dashboardTicketsState !== 'undefined' && Array.isArray(dashboardTicketsState.ticketsActuales)) {
-              const idx = dashboardTicketsState.ticketsActuales.findIndex(t => t.ticket_id === tempId);
-              if (idx >= 0) {
-                dashboardTicketsState.ticketsActuales[idx].ticket_id = realId;
-                delete dashboardTicketsState.ticketsActuales[idx]._esOptimista;
-                delete dashboardTicketsState.ticketsActuales[idx]._sincronizando;
+            if (realId) {
+              if (typeof TeleOpsStore !== 'undefined' && TeleOpsStore.ticketsMap) {
+                const stTmp = TeleOpsStore.ticketsMap.get(tempId) || ticketOpt;
+                TeleOpsStore.ticketsMap.delete(tempId);
+                const realObj = Object.assign({}, stTmp, { ticket_id: realId });
+                delete realObj._esOptimista;
+                delete realObj._sincronizando;
+                TeleOpsStore.upsertTickets([realObj]);
               }
-              if (Array.isArray(dashboardTicketsState.ticketsBaseSinBusqueda)) {
-                const bIdx = dashboardTicketsState.ticketsBaseSinBusqueda.findIndex(t => t.ticket_id === tempId);
-                if (bIdx >= 0) {
-                  dashboardTicketsState.ticketsBaseSinBusqueda[bIdx].ticket_id = realId;
-                  delete dashboardTicketsState.ticketsBaseSinBusqueda[bIdx]._esOptimista;
-                  delete dashboardTicketsState.ticketsBaseSinBusqueda[bIdx]._sincronizando;
+              if (typeof dashboardTicketsState !== 'undefined' && Array.isArray(dashboardTicketsState.ticketsActuales)) {
+                const idx = dashboardTicketsState.ticketsActuales.findIndex(t => t.ticket_id === tempId);
+                if (idx >= 0) {
+                  dashboardTicketsState.ticketsActuales[idx].ticket_id = realId;
+                  delete dashboardTicketsState.ticketsActuales[idx]._esOptimista;
+                  delete dashboardTicketsState.ticketsActuales[idx]._sincronizando;
                 }
-              }
-              if (typeof renderizarVistaTickets_ === 'function') {
-                const esAdmin = !!(typeof estado !== 'undefined' && estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol === 'ADMIN');
-                renderizarVistaTickets_(esAdmin);
+                if (Array.isArray(dashboardTicketsState.ticketsBaseSinBusqueda)) {
+                  const bIdx = dashboardTicketsState.ticketsBaseSinBusqueda.findIndex(t => t.ticket_id === tempId);
+                  if (bIdx >= 0) {
+                    dashboardTicketsState.ticketsBaseSinBusqueda[bIdx].ticket_id = realId;
+                    delete dashboardTicketsState.ticketsBaseSinBusqueda[bIdx]._esOptimista;
+                    delete dashboardTicketsState.ticketsBaseSinBusqueda[bIdx]._sincronizando;
+                  }
+                }
+                if (typeof guardarMesaOfflineCache_ === 'function') {
+                  guardarMesaOfflineCache_(dashboardTicketsState.ticketsActuales);
+                }
+                if (typeof renderizarVistaTickets_ === 'function') {
+                  const esAdmin = !!(typeof estado !== 'undefined' && estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol === 'ADMIN');
+                  renderizarVistaTickets_(esAdmin);
+                }
               }
             }
             if (typeof mostrarToast_ === 'function') {
@@ -3460,17 +3751,7 @@
             }
           } catch (errFinal) {
             console.error('Error background sync crearTicket:', errFinal);
-            if (typeof dashboardTicketsState !== 'undefined' && Array.isArray(dashboardTicketsState.ticketsActuales)) {
-              dashboardTicketsState.ticketsActuales = dashboardTicketsState.ticketsActuales.filter(t => t.ticket_id !== tempId);
-              if (Array.isArray(dashboardTicketsState.ticketsBaseSinBusqueda)) {
-                dashboardTicketsState.ticketsBaseSinBusqueda = dashboardTicketsState.ticketsBaseSinBusqueda.filter(t => t.ticket_id !== tempId);
-              }
-              dashboardTicketsState.total = Math.max(0, (dashboardTicketsState.total || 1) - 1);
-              if (typeof renderizarVistaTickets_ === 'function') {
-                const esAdmin = !!(typeof estado !== 'undefined' && estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol === 'ADMIN');
-                renderizarVistaTickets_(esAdmin);
-              }
-            }
+            revertirCreacionOptimista_();
             const msg = (errFinal && errFinal.message) ? errFinal.message : 'Error al guardar ticket';
             if (typeof mostrarToast_ === 'function') {
               mostrarToast_('⚠️ ' + msg);
@@ -3555,7 +3836,143 @@
     cargarEntidadesSiFalta(st.dominio);
   }
 
+  /**
+   * Selector de imágenes compartido para modales compactos:
+   * - Acumula hasta maxFiles imágenes, comprime via tfRedimensionarImagen (1200px JPEG 0.72),
+   * - Renderiza miniaturas 76x76 con botón quitar y lightbox táctil sin cerrar Swal.
+   */
+  const TeleOpsMediaPicker = (function () {
+    const colas = {};
+
+    function reset(key) {
+      colas[key] = [];
+    }
+
+    function render(key, previewId, countId, maxFiles) {
+      const prev = document.getElementById(previewId);
+      const lbl = countId ? document.getElementById(countId) : null;
+      const cola = Array.isArray(colas[key]) ? colas[key] : [];
+      if (lbl) lbl.textContent = cola.length ? `(${cola.length}/${maxFiles} cargadas)` : `(máx. ${maxFiles})`;
+      if (!prev) return;
+      if (!cola.length) {
+        prev.innerHTML = '';
+        prev.classList.add('hidden');
+        return;
+      }
+      prev.classList.remove('hidden');
+      const esc = (typeof window.escapeHtml === 'function') ? window.escapeHtml : (s => String(s || ''));
+      prev.innerHTML = cola.map((item, i) => {
+        const f = item.file;
+        const nom = esc((f && f.name) || 'foto.jpg');
+        const kb = f ? Math.max(1, Math.round(f.size / 1024)) : 0;
+        return `
+          <div class="relative w-20 h-20 rounded-xl overflow-hidden border border-slate-200 bg-slate-100 shadow-2xs shrink-0" title="${nom} (${kb} KB) · Clic para ampliar">
+            ${item.dataUrl
+              ? `<img src="${item.dataUrl}" alt="${nom}" onclick="window.TeleOpsMediaPicker.ampliar('${key}', ${i})" class="w-full h-full object-cover cursor-pointer"/>`
+              : `<div class="w-full h-full flex items-center justify-center text-slate-400"><span class="material-symbols-outlined text-[20px]">image</span></div>`}
+            <button type="button" onclick="event.stopPropagation(); window.TeleOpsMediaPicker.quitar('${key}', ${i}, '${previewId}', '${countId || ''}', ${maxFiles})" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-slate-900/75 hover:bg-rose-600 text-white flex items-center justify-center cursor-pointer transition-colors" title="Quitar">
+              <span class="material-symbols-outlined text-[13px]">close</span>
+            </button>
+            <div onclick="window.TeleOpsMediaPicker.ampliar('${key}', ${i})" class="absolute inset-x-0 bottom-0 px-1 py-0.5 bg-slate-900/65 text-white text-[9px] truncate font-medium cursor-pointer">${nom}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function onFiles(key, input, previewId, countId, maxFiles = 3) {
+      if (!input || !input.files) return;
+      const nuevos = Array.from(input.files);
+      if (!nuevos.length) return;
+      if (!Array.isArray(colas[key])) colas[key] = [];
+      const disp = maxFiles - colas[key].length;
+      if (disp <= 0 || nuevos.length > disp) {
+        if (typeof window.mostrarToast_ === 'function') {
+          window.mostrarToast_(`Solo se permiten máximo ${maxFiles} imágenes.`);
+        }
+      }
+      nuevos.slice(0, Math.max(0, disp)).forEach(f => {
+        if (colas[key].some(x => x.file && x.file.name === f.name && x.file.size === f.size)) return;
+        const entry = { file: f, dataUrl: '', compressed: null, compresionProm: null };
+        colas[key].push(entry);
+        entry.compresionProm = tfRedimensionarImagen(f).then(res => {
+          if (res && res.base64) {
+            entry.compressed = res;
+            entry.dataUrl = 'data:' + (res.mimeType || 'image/jpeg') + ';base64,' + res.base64;
+            render(key, previewId, countId, maxFiles);
+          }
+        }).catch(() => {
+          const reader = new FileReader();
+          reader.onload = e => {
+            entry.dataUrl = (e && e.target && e.target.result) || '';
+            render(key, previewId, countId, maxFiles);
+          };
+          reader.readAsDataURL(f);
+        });
+      });
+      input.value = '';
+      render(key, previewId, countId, maxFiles);
+    }
+
+    function quitar(key, idx, previewId, countId, maxFiles = 3) {
+      if (!Array.isArray(colas[key])) return;
+      colas[key].splice(idx, 1);
+      render(key, previewId, countId, maxFiles);
+    }
+
+    function ampliar(key, idx) {
+      const cola = Array.isArray(colas[key]) ? colas[key] : [];
+      const item = cola[idx];
+      if (!item || !item.dataUrl) return;
+      const prev = document.getElementById('teleopsMediaLightbox');
+      if (prev) prev.remove();
+      const esc = (typeof window.escapeHtml === 'function') ? window.escapeHtml : (s => String(s || ''));
+      const ov = document.createElement('div');
+      ov.id = 'teleopsMediaLightbox';
+      ov.className = 'fixed inset-0 bg-slate-900/80 flex items-center justify-center p-4';
+      ov.style.zIndex = '999999';
+      ov.onclick = () => ov.remove();
+      ov.innerHTML = `
+        <div class="relative max-w-[92vw] max-h-[88vh] bg-white rounded-2xl p-2 shadow-2xl" onclick="event.stopPropagation()">
+          <button type="button" onclick="document.getElementById('teleopsMediaLightbox')?.remove()" class="absolute -top-3 -right-3 w-8 h-8 rounded-full bg-slate-900 text-white flex items-center justify-center shadow-md cursor-pointer" title="Cerrar">
+            <span class="material-symbols-outlined text-[18px]">close</span>
+          </button>
+          <img src="${item.dataUrl}" alt="${esc((item.file && item.file.name) || 'Vista previa')}" class="max-w-[85vw] max-h-[80vh] rounded-xl object-contain"/>
+        </div>
+      `;
+      document.body.appendChild(ov);
+    }
+
+    async function collect(key) {
+      const cola = Array.isArray(colas[key]) ? colas[key] : [];
+      const out = [];
+      for (let i = 0; i < cola.length; i++) {
+        const item = cola[i];
+        if (item && item.compresionProm) {
+          try { await item.compresionProm; } catch (_) {}
+        }
+        if (item && item.compressed && item.compressed.base64) {
+          out.push(item.compressed);
+          continue;
+        }
+        const f = item && item.file ? item.file : null;
+        if (f) {
+          try {
+            const comp = await tfRedimensionarImagen(f);
+            if (comp && comp.base64) { out.push(comp); continue; }
+          } catch (_) {}
+          const b64 = item.dataUrl ? (item.dataUrl.split(',')[1] || '') : '';
+          if (b64) out.push({ nombre: f.name, mimeType: f.type || 'image/jpeg', base64: b64 });
+        }
+      }
+      return out;
+    }
+
+    return { reset, onFiles, quitar, ampliar, collect };
+  })();
+
   window.abrirModalTicket = abrirModalTicket;
+  window.tfRedimensionarImagen = tfRedimensionarImagen;
+  window.TeleOpsMediaPicker = TeleOpsMediaPicker;
 </script>
 
 <!-- ===== MÓDULO CONSOLIDADO: FormEsquemas_Tickets.js.html ===== -->
@@ -3586,7 +4003,7 @@
     'Creado': ['Programado', 'Cancelado'],
     'Programado': ['Pendiente', 'Auditar', 'Cancelado', 'POSPONER', 'EN_ESPERA', 'PENDIENTE_REPROGRAMACION'],
     'Pendiente': ['Programado', 'Auditar', 'Cancelado', 'POSPONER', 'EN_ESPERA'],
-    'Auditar': ['Cerrado', 'Programado', 'Pendiente', 'PENDIENTE_REPROGRAMACION', 'REVISOR_SOPORTE', 'DEBUILT_PENDIENTE'],
+    'Auditar': ['Cerrado', 'Pendiente', 'PENDIENTE_REPROGRAMACION', 'REVISOR_SOPORTE', 'DEBUILT_PENDIENTE'],
     'PENDIENTE_REPROGRAMACION': ['Programado', 'Cancelado'],
     'REVISOR_SOPORTE': ['Auditar', 'Cancelado'],
     'DEBUILT_PENDIENTE': ['Auditar', 'Cancelado'],
@@ -3598,10 +4015,20 @@
 
   function construirOpcionesEstado(estadoActual, esAdmin) {
     const actual = String(estadoActual || '').trim();
-    if (esAdmin) return ['Creado', 'Programado', 'Pendiente', 'Auditar', 'Cerrado', 'Cancelado', 'PENDIENTE_REPROGRAMACION', 'REVISOR_SOPORTE', 'EN_ESPERA'];
-    const destinos = FLUJO_ESTADOS_TICKET[actual] || [];
-    const lista = [actual];
-    destinos.forEach(d => { if (!lista.includes(d)) lista.push(d); });
+    const actualU = actual.toUpperCase();
+    const destinosBase = esAdmin
+      ? ['Creado', 'Programado', 'Pendiente', 'Auditar', 'Cerrado', 'Cancelado', 'PENDIENTE_REPROGRAMACION', 'REVISOR_SOPORTE', 'EN_ESPERA']
+      : [actual].concat(FLUJO_ESTADOS_TICKET[actual] || []);
+    const lista = [];
+    destinosBase.forEach(d => {
+      const dStr = String(d || '').trim();
+      const dU = dStr.toUpperCase();
+      if (!dStr) return;
+      if (actualU !== 'CERRADO' && dU === 'CERRADO') return;
+      if (actualU === 'AUDITAR' && dU === 'PROGRAMADO') return;
+      if (!lista.includes(dStr)) lista.push(dStr);
+    });
+    if (actual && !lista.includes(actual)) lista.unshift(actual);
     return lista;
   }
 
@@ -3654,6 +4081,8 @@
         clase: g.clase || '',
         visibleSi: g.visibleSi,
         columna: g.columna || 1,
+        tabIdx: typeof g.tabIdx === 'number' ? g.tabIdx : 0,
+        tone: g.tone || '',
         paso: g.paso || '',
         icono: g.icono || ''
       };
@@ -3665,54 +4094,67 @@
     return out;
   }
 
-  // Tarjetas (secciones) por entidad distribuidas en Bento 8:4 (Col 1: Datos principales, Col 2: Estado/Auditoría/Contacto).
-  const GRUPOS_ENTIDAD = {
-    Usuarios: [
-      { titulo: 'Identificación y Credenciales', campos: ['email', 'nombre', 'cedula', 'pin'], columna: 1, icono: 'badge' },
-      { titulo: 'Permisos Operativos', campos: ['rol'], columna: 1, icono: 'admin_panel_settings' },
-      { titulo: 'Control de Estado y Acceso', campos: ['activo'], columna: 2, icono: 'toggle_on' },
-      { titulo: 'Auditoría y Justificación', campos: ['motivo'], columna: 2, icono: 'history_edu' }
-    ],
+  // Pestañas compactas para entidades extensas (mantiene 100% de los campos y secciones reales sin sobrecarga visual).
+  const TABS_ENTIDAD = {
     Clientes: [
-      { titulo: 'Identificación del Cliente', campos: ['nombre_completo', 'numero_abonado', 'documento', 'direccion', 'municipio'], columna: 1, icono: 'person' },
-      { titulo: 'Parámetros de Conectividad', campos: ['tecnologia', 'ancho_banda', 'nodo', 'ip_wan'], columna: 1, icono: 'router' },
-      { titulo: 'Ubicación Cartográfica', campos: ['latitud', 'longitud', 'zona'], columna: 1, icono: 'pin_drop' },
-      { titulo: 'Canales de Contacto', campos: ['telefono', 'telefono_respaldo', 'contacto_respaldo_nombre', 'contacto_respaldo_cargo'], columna: 2, icono: 'contact_phone' },
-      { titulo: 'Estado y Diagnóstico', campos: ['fallas', 'activo'], columna: 2, icono: 'health_and_safety' },
-      { titulo: 'Auditoría', campos: ['motivo'], columna: 2, icono: 'history_edu' }
+      { titulo: 'Identificación y Red', icono: 'person' },
+      { titulo: 'Ubicación y Contacto', icono: 'pin_drop' },
+      { titulo: 'Estado y Auditoría', icono: 'verified' }
     ],
     Escuelas: [
-      { titulo: 'Identificación Institucional', campos: ['codigo_dane', 'establecimiento', 'sede'], columna: 1, icono: 'school' },
-      { titulo: 'Ubicación Geográfica', campos: ['municipio', 'zona', 'zona_sede', 'latitud', 'longitud'], columna: 1, icono: 'map' },
-      { titulo: 'Conectividad y Red', campos: ['tecnologia', 'ancho_banda', 'nodo', 'proveedor_red'], columna: 1, icono: 'wifi' },
-      { titulo: 'Directorio y Contacto', campos: ['telefono', 'contacto_docente', 'telefono_respaldo', 'contacto_respaldo_nombre', 'contacto_respaldo_cargo'], columna: 2, icono: 'call' },
-      { titulo: 'Estado de Servicio', campos: ['fallas', 'activo'], columna: 2, icono: 'checklist' },
-      { titulo: 'Auditoría', campos: ['motivo'], columna: 2, icono: 'history_edu' }
-    ],
-    Actividades: [
-      { titulo: 'Definición de Actividad', campos: ['nombre_actividad', 'descripcion'], columna: 1, icono: 'build' },
-      { titulo: 'Baremo de Puntos y SLA', campos: ['valor', 'horas'], columna: 1, icono: 'timer' },
-      { titulo: 'Clasificación de Alcance', campos: ['tipo_entidad'], columna: 2, icono: 'category' },
-      { titulo: 'Estado y Auditoría', campos: ['activo', 'motivo'], columna: 2, icono: 'verified' }
-    ],
-    Materiales: [
-      { titulo: 'Identificación del Material', campos: ['nombre', 'tipo'], columna: 1, icono: 'inventory_2' },
-      { titulo: 'Especificación Técnica', campos: ['referencia', 'marca', 'tecnologia', 'unidad'], columna: 1, icono: 'precision_manufacturing' },
-      { titulo: 'Control de Inventario', campos: ['activo', 'motivo'], columna: 2, icono: 'inventory' }
+      { titulo: 'Institución y GPS', icono: 'school' },
+      { titulo: 'Red y Contacto', icono: 'wifi' },
+      { titulo: 'Estado y Auditoría', icono: 'verified' }
     ],
     Infraestructura: [
-      { titulo: 'Identificación de Torre / Sitio', campos: ['nombre', 'infraestructura', 'contratista'], columna: 1, icono: 'cell_tower' },
-      { titulo: 'Emplazamiento Geográfico', campos: ['municipio', 'zona', 'latitud', 'longitud'], columna: 1, icono: 'location_on' },
-      { titulo: 'Estructura y Energía', campos: ['altura', 'tipo_sistema_energia', 'depende_de'], columna: 1, icono: 'bolt' },
-      { titulo: 'Contacto de Acceso', campos: ['nombre_contacto', 'telefono_contacto', 'telefono_respaldo', 'contacto_respaldo_nombre', 'contacto_respaldo_cargo'], columna: 2, icono: 'phone_in_talk' },
-      { titulo: 'Operatividad y Estado', campos: ['fallas', 'activo'], columna: 2, icono: 'speed' },
-      { titulo: 'Auditoría', campos: ['motivo'], columna: 2, icono: 'history_edu' }
+      { titulo: 'Torre y Ubicación', icono: 'cell_tower' },
+      { titulo: 'Energía y Contacto', icono: 'bolt' },
+      { titulo: 'Estado y Auditoría', icono: 'verified' }
+    ]
+  };
+
+  // Tarjetas (secciones) por entidad con acentos de color y tabIdx para distribución compacta.
+  const GRUPOS_ENTIDAD = {
+    Usuarios: [
+      { titulo: 'Identificación y Credenciales', campos: ['email', 'nombre', 'cedula', 'pin'], columna: 1, tabIdx: 0, tone: 'blue', icono: 'badge' },
+      { titulo: 'Permisos Operativos', campos: ['rol'], columna: 1, tabIdx: 0, tone: 'sky', icono: 'admin_panel_settings' },
+      { titulo: 'Estado y Auditoría', campos: ['activo', 'motivo'], columna: 2, tabIdx: 0, tone: 'emerald', icono: 'toggle_on' }
+    ],
+    Clientes: [
+      { titulo: 'Identificación del Cliente', campos: ['nombre_completo', 'numero_abonado', 'documento', 'direccion', 'municipio'], columna: 1, tabIdx: 0, tone: 'blue', icono: 'person' },
+      { titulo: 'Parámetros de Conectividad', campos: ['tecnologia', 'ancho_banda', 'nodo', 'ip_wan'], columna: 1, tabIdx: 0, tone: 'sky', icono: 'router' },
+      { titulo: 'Ubicación Cartográfica', campos: ['latitud', 'longitud', 'zona'], columna: 1, tabIdx: 1, tone: 'orange', icono: 'pin_drop' },
+      { titulo: 'Canales de Contacto', campos: ['telefono', 'telefono_respaldo', 'contacto_respaldo_nombre', 'contacto_respaldo_cargo'], columna: 2, tabIdx: 1, tone: 'emerald', icono: 'contact_phone' },
+      { titulo: 'Estado y Diagnóstico', campos: ['fallas', 'activo'], columna: 2, tabIdx: 2, tone: 'slate', icono: 'health_and_safety' },
+      { titulo: 'Auditoría', campos: ['motivo'], columna: 2, tabIdx: 2, tone: 'amber', icono: 'history_edu' }
+    ],
+    Escuelas: [
+      { titulo: 'Identificación Institucional', campos: ['codigo_dane', 'establecimiento', 'sede'], columna: 1, tabIdx: 0, tone: 'blue', icono: 'school' },
+      { titulo: 'Ubicación Geográfica', campos: ['municipio', 'zona', 'zona_sede', 'latitud', 'longitud'], columna: 1, tabIdx: 0, tone: 'orange', icono: 'map' },
+      { titulo: 'Conectividad y Red', campos: ['tecnologia', 'ancho_banda', 'nodo', 'proveedor_red'], columna: 1, tabIdx: 1, tone: 'sky', icono: 'wifi' },
+      { titulo: 'Directorio y Contacto', campos: ['telefono', 'contacto_docente', 'telefono_respaldo', 'contacto_respaldo_nombre', 'contacto_respaldo_cargo'], columna: 2, tabIdx: 1, tone: 'emerald', icono: 'call' },
+      { titulo: 'Estado de Servicio', campos: ['fallas', 'activo'], columna: 2, tabIdx: 2, tone: 'slate', icono: 'checklist' },
+      { titulo: 'Auditoría', campos: ['motivo'], columna: 2, tabIdx: 2, tone: 'amber', icono: 'history_edu' }
+    ],
+    Actividades: [
+      { titulo: 'Definición y Alcance', campos: ['nombre_actividad', 'tipo_entidad', 'descripcion'], columna: 1, tabIdx: 0, tone: 'blue', icono: 'build' },
+      { titulo: 'Baremo, Puntos y Estado', campos: ['valor', 'horas', 'activo', 'motivo'], columna: 1, tabIdx: 0, tone: 'emerald', icono: 'timer' }
+    ],
+    Materiales: [
+      { titulo: 'Identificación del Material', campos: ['nombre', 'tipo', 'referencia', 'marca'], columna: 1, tabIdx: 0, tone: 'orange', icono: 'inventory_2' },
+      { titulo: 'Especificación y Estado', campos: ['tecnologia', 'unidad', 'activo', 'motivo'], columna: 2, tabIdx: 0, tone: 'sky', icono: 'precision_manufacturing' }
+    ],
+    Infraestructura: [
+      { titulo: 'Identificación de Torre / Sitio', campos: ['nombre', 'infraestructura', 'contratista'], columna: 1, tabIdx: 0, tone: 'blue', icono: 'cell_tower' },
+      { titulo: 'Emplazamiento Geográfico', campos: ['municipio', 'zona', 'latitud', 'longitud'], columna: 1, tabIdx: 0, tone: 'orange', icono: 'location_on' },
+      { titulo: 'Estructura y Energía', campos: ['altura', 'tipo_sistema_energia', 'depende_de'], columna: 1, tabIdx: 1, tone: 'sky', icono: 'bolt' },
+      { titulo: 'Contacto de Acceso', campos: ['nombre_contacto', 'telefono_contacto', 'telefono_respaldo', 'contacto_respaldo_nombre', 'contacto_respaldo_cargo'], columna: 2, tabIdx: 1, tone: 'emerald', icono: 'phone_in_talk' },
+      { titulo: 'Operatividad y Estado', campos: ['fallas', 'activo'], columna: 2, tabIdx: 2, tone: 'slate', icono: 'speed' },
+      { titulo: 'Auditoría', campos: ['motivo'], columna: 2, tabIdx: 2, tone: 'amber', icono: 'history_edu' }
     ],
     Tecnicos: [
-      { titulo: 'Identificación Personal', campos: ['cedula', 'nombre', 'email'], columna: 1, icono: 'badge' },
-      { titulo: 'Contacto Directo', campos: ['celular'], columna: 1, icono: 'smartphone' },
-      { titulo: 'Operación y Cuadrilla', campos: ['zona_cobertura', 'especialidad', 'puntaje_actual'], columna: 2, icono: 'groups' },
-      { titulo: 'Estado y Control', campos: ['activo', 'motivo'], columna: 2, icono: 'history_edu' }
+      { titulo: 'Identificación y Contacto', campos: ['cedula', 'nombre', 'email', 'celular'], columna: 1, tabIdx: 0, tone: 'blue', icono: 'badge' },
+      { titulo: 'Operación, Estado y Auditoría', campos: ['zona_cobertura', 'especialidad', 'puntaje_actual', 'activo', 'motivo'], columna: 2, tabIdx: 0, tone: 'emerald', icono: 'groups' }
     ]
   };
 
@@ -3761,7 +4203,11 @@
         tipoReal = 'nodo_infraestructura';
       }
       const labelFinal = (nombre === 'nodo') ? 'Nodo / Rebote de Conexión' : (nombre === 'depende_de') ? 'Depende de / Nodo padre' : etiqueta(nombre);
-      const c = { nombre: nombre, tipo: tipoReal, label: labelFinal, requerido: false };
+      const CAMPOS_FULL_WIDTH = new Set([
+        'nombre_completo', 'direccion', 'nodo', 'depende_de', 'descripcion',
+        'motivo', 'rol', 'sede', 'establecimiento', 'nombre_actividad', 'longitud'
+      ]);
+      const c = { nombre: nombre, tipo: tipoReal, label: labelFinal, requerido: false, fullWidth: CAMPOS_FULL_WIDTH.has(nombre) };
 
       if (nombre === 'nodo' || nombre === 'depende_de') {
         c.ayuda = 'Seleccione o busque la torre, nodo o rebote de infraestructura al cual se conecta el cliente.';
@@ -3790,7 +4236,7 @@
         if (nombre === 'latitud') c.placeholder = 'Ej: 7.125390';
         if (nombre === 'longitud') {
           c.placeholder = 'Ej: -73.119800';
-          c.ayudaHtml = '<button type="button" class="mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-blue-50 hover:bg-blue-100 active:scale-95 text-blue-700 text-xs font-semibold border border-blue-200 transition-all cursor-pointer shadow-2xs" onclick="verificarCoordenadasModal_()"><span class="material-symbols-outlined text-[15px]">pin_drop</span>📍 Verificar Coordenadas en Mapa Leaflet</button>';
+          c.ayudaHtml = '<button type="button" class="mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 active:scale-95 text-blue-700 text-xs font-semibold border border-blue-200 transition-all cursor-pointer shadow-2xs" onclick="verificarCoordenadasModal_()"><span class="material-symbols-outlined text-[15px]">pin_drop</span>Verificar Coordenadas en Mapa Leaflet</button>';
         }
       }
 
@@ -3831,6 +4277,7 @@
       nombre: 'motivo',
       tipo: 'text',
       label: 'Motivo / justificación',
+      fullWidth: true,
       requerido: false,
       requeridoSiEdicion: true,
       mensajeRequerido: 'Indique el motivo del cambio por políticas de auditoría.',
@@ -3838,11 +4285,14 @@
     });
 
     const singular = String(entidad).endsWith('es') ? String(entidad).slice(0, -2) : String(entidad).slice(0, -1);
+    const tabsConfig = TABS_ENTIDAD[entidad] || null;
 
     return {
       titulo: 'Administración de ' + singular,
-      layout: 'bento-8-4',
-      width: 960,
+      layout: 'standard',
+      compactoCrud: true,
+      tabsConfig: tabsConfig,
+      width: tabsConfig ? 760 : 680,
       textoGuardar: 'Guardar Registro',
       campos: conSecciones(campos, GRUPOS_ENTIDAD[entidad] || [])
     };
@@ -4343,7 +4793,7 @@
 
   // ===== EXPOSICIÓN GLOBAL =====
   Object.assign(window, {
-    FLUJO_ESTADOS_TICKET, construirOpcionesEstado, parsearDescripcionTicket,
+    FLUJO_ESTADOS_TICKET, GRUPOS_ENTIDAD, construirOpcionesEstado, parsearDescripcionTicket,
     construirEsquemaEntidad, construirEsquemaEditarTicket, construirEsquemaTicket,
     construirEsquemaProgramar, construirEsquemaCerrar, construirEsquemaAtendido,
     construirEsquemaPosponer, construirEsquemaSubsanarEvidencias,

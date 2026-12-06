@@ -8,71 +8,74 @@
   class="fixed inset-0 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-0 sm:p-4 z-[9000]"
   onclick="if(event.target===this) cerrarModalFrecuenciasNodo();">
   <div id="dialogFrecuenciasNodo"
-    class="bg-white w-full sm:max-w-6xl h-full sm:h-auto sm:max-h-[94vh] sm:rounded-2xl shadow-2xl border border-slate-200 border-t-4 border-t-[#FF5E14] flex flex-col overflow-hidden text-slate-800 animate-in fade-in zoom-in-95 duration-150">
+    class="bg-white w-full sm:max-w-6xl h-full sm:h-auto sm:max-h-[94vh] sm:rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden text-slate-800 animate-in fade-in zoom-in-95 duration-150">
+    <div class="fk-top-accent-bar shrink-0"></div>
 
-    <!-- 1. HEADER COMPACTO RESPONSIVE (LIGHT CORPORATIVO) -->
+    <!-- 1. HEADER COMPACTO CON VIDA TELEOPS -->
     <div
       class="px-3.5 sm:px-5 py-2.5 bg-white border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
       <div class="flex items-center gap-2.5 min-w-0">
         <div
-          class="w-8 h-8 rounded-lg bg-orange-50 border border-orange-200 flex items-center justify-center text-[#FF5E14] shrink-0">
+          class="w-9 h-9 rounded-xl bg-[#0B132B] text-white flex items-center justify-center shadow-2xs shrink-0 relative">
           <span class="material-symbols-outlined text-[18px]">cell_tower</span>
+          <span class="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#FF5E14] border-2 border-white"></span>
         </div>
         <div class="min-w-0">
-          <div class="flex items-center gap-1.5 flex-wrap">
-            <span
-              class="px-1.5 py-0.2 rounded text-[9px] font-mono font-bold uppercase bg-orange-50 text-[#FF5E14] border border-orange-200">OCA
-              TICS &bull; 5 GHz NOC</span>
+          <div class="flex items-center gap-2 flex-wrap">
             <h2
-              class="text-xs sm:text-base font-bold font-['Space_Grotesk',sans-serif] text-slate-900 tracking-tight truncate max-w-[200px] sm:max-w-none"
+              class="text-xs sm:text-base font-bold font-['Space_Grotesk',sans-serif] text-slate-900 tracking-tight truncate max-w-[180px] sm:max-w-none"
               id="lblTituloFrecuencias">
               Torre: <span id="lblNombreTorreHeader" class="text-sky-700 font-mono">Cargando...</span>
             </h2>
             <span id="badgeEstadoGeneralRF"
-              class="max-sm:hidden inline-flex px-2 py-0.2 rounded-full text-[10px] font-mono font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 items-center gap-1">
+              class="max-sm:hidden inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 items-center gap-1">
               <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
               <span id="badgeTextoGeneralRF">Limpio</span>
             </span>
           </div>
+          <p class="text-[10.5px] text-slate-500 leading-tight max-sm:hidden">Monitor de Espectro 5 GHz &amp; Gestión de
+            Canales AP/PTP</p>
         </div>
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
         <button type="button" id="btnSincronizarHojaRF"
-          class="bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs px-2.5 py-1 rounded-lg flex items-center gap-1 cursor-pointer transition-colors shadow-2xs"
+          class="bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs px-2.5 py-1.5 rounded-lg flex items-center gap-1 cursor-pointer transition-colors shadow-2xs"
           onclick="recargarFrecuenciasDesdeHoja_()" title="Sincronizar telemetría de Google Sheets">
           <span class="material-symbols-outlined text-[15px] text-slate-500">sync</span><span
-            class="max-md:hidden inline text-[11px]">Sync</span>
+            class="max-md:hidden inline text-[11px] font-semibold">Sync</span>
         </button>
         <button type="button" id="btnNuevaTorreInfra"
-          class="hidden bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs px-2.5 py-1 rounded-lg items-center gap-1 cursor-pointer transition-colors shadow-2xs"
-          onclick="abrirModalNuevaTorreRF_()">
-          <span>+ Torre</span>
+          class="hidden bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs px-2.5 py-1.5 rounded-lg items-center gap-1 cursor-pointer transition-colors shadow-2xs font-semibold"
+          onclick="abrirModalNuevaTorreRF_()" title="Crear nuevo nodo en Catálogo de Infraestructura">
+          <span class="material-symbols-outlined text-[15px] text-[#0B132B]">domain_add</span><span>+ Torre</span>
         </button>
         <button type="button" id="btnNuevoEnlaceRF"
-          class="hidden bg-[#FF5E14] hover:bg-[#ea580c] text-white text-xs px-2.5 py-1 rounded-lg items-center gap-1 shadow-xs cursor-pointer font-semibold transition-all"
-          onclick="abrirFormularioFrecuencia_()">
+          class="hidden bg-[#FF5E14] hover:bg-[#ea580c] text-white text-xs px-3 py-1.5 rounded-lg items-center gap-1 shadow-xs cursor-pointer font-semibold transition-all"
+          onclick="abrirFormularioFrecuencia_()" title="Agregar nuevo enlace AP/PTP a esta torre">
           <span class="material-symbols-outlined text-[15px]">add</span><span>AP</span>
         </button>
         <button type="button"
-          class="min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 rounded-lg bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-500 flex items-center justify-center cursor-pointer transition-colors ml-1"
+          class="min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 rounded-lg bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-500 flex items-center justify-center cursor-pointer transition-colors ml-0.5"
           onclick="cerrarModalFrecuenciasNodo()" title="Cerrar modal">
           <span class="material-symbols-outlined text-[18px]">close</span>
         </button>
       </div>
     </div>
 
-    <!-- 2. SUB-BARRA: BUSCADOR DE TORRE REACTIVO + MICRO-KPIS (LIGHT) -->
+    <!-- 2. SUB-BARRA UNIFICADA: BUSCADOR DE TORRE + MICRO-KPIS -->
     <div id="barraSubHeaderFrecuencias"
-      class="p-2.5 sm:p-3 bg-slate-50 border-b border-slate-200 shrink-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+      class="px-3 sm:px-5 py-2 bg-slate-50 border-b border-slate-200 shrink-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
       <!-- Selector de Torre con buscador -->
       <div class="w-full sm:w-80 relative">
         <div class="relative">
+          <span
+            class="material-symbols-outlined absolute left-2.5 top-2 text-[15px] text-[#FF5E14] pointer-events-none">cell_tower</span>
           <input type="text" id="inputBuscarTorreRF"
-            class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 pr-8 text-xs font-semibold font-mono text-slate-800 placeholder:text-slate-400 shadow-2xs focus:ring-2 focus:ring-[#FF5E14] focus:outline-none"
-            placeholder="Escribe para buscar torre o nodo..." onfocus="mostrarDropdownTorresRF_(true)"
+            class="w-full bg-white border border-slate-300 rounded-lg pl-8 pr-8 py-1.5 text-xs font-semibold font-mono text-slate-800 placeholder:text-slate-400 shadow-2xs focus:ring-2 focus:ring-[#FF5E14] focus:outline-none"
+            placeholder="Buscar torre o nodo..." onfocus="mostrarDropdownTorresRF_(true)"
             oninput="filtrarTorresReactivoRF_(this.value)" autocomplete="off">
           <span class="absolute right-2.5 top-2 text-slate-400 pointer-events-none"><span
-              class="material-symbols-outlined text-[14px]">expand_more</span></span>
+              class="material-symbols-outlined text-[15px]">expand_more</span></span>
           <div id="dropdownTorresRF"
             class="hidden absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-xl max-h-60 overflow-y-auto divide-y divide-slate-100 z-50">
           </div>
@@ -80,170 +83,71 @@
         <span id="lblConteoNodosActivos" class="hidden">399 Nodos</span>
       </div>
 
-      <!-- Quick KPI Cards Grid: 4 Columnas Compactas -->
+      <!-- Quick KPI Chips Compactos -->
       <div class="grid grid-cols-4 gap-1.5 w-full sm:w-auto font-mono text-center">
-        <div class="bg-white border border-slate-200 rounded-lg py-1 px-1.5 shadow-2xs">
+        <div class="bg-white border border-slate-200 rounded-lg py-1 px-2.5 shadow-2xs">
           <span class="text-[9px] uppercase font-bold text-slate-500 block leading-tight">Radios</span>
           <span class="text-xs font-bold text-slate-800 leading-tight"><span id="kpiRadiosActivos">0</span>/<span
               id="kpiRadiosTotal" class="text-slate-400 font-normal">0</span></span>
         </div>
-        <div class="bg-rose-50 border border-rose-200 rounded-lg py-1 px-1.5 shadow-2xs" id="boxKpiRojo">
+        <div class="bg-rose-50 border border-rose-200 rounded-lg py-1 px-2.5 shadow-2xs" id="boxKpiRojo">
           <span class="text-[9px] uppercase font-bold text-rose-700 block leading-tight">Críticas</span>
           <span class="text-xs font-extrabold text-rose-700 leading-tight" id="kpiColisionesRojo">0</span>
         </div>
-        <div class="bg-amber-50 border border-amber-200 rounded-lg py-1 px-1.5 shadow-2xs" id="boxKpiNaranja">
+        <div class="bg-amber-50/90 border border-amber-200 rounded-lg py-1 px-2.5 shadow-2xs" id="boxKpiNaranja">
           <span class="text-[9px] uppercase font-bold text-amber-700 block leading-tight">Leves</span>
           <span class="text-xs font-extrabold text-amber-700 leading-tight" id="kpiAdvertenciasNaranja">0</span>
         </div>
-        <div class="bg-sky-50 border border-sky-200 rounded-lg py-1 px-1.5 shadow-2xs">
-          <span class="text-[9px] uppercase font-bold text-[#FF5E14] block leading-tight">Ocupado</span>
-          <span class="text-xs font-bold text-sky-800 leading-tight"><span id="kpiAnchoBandaTotal">0</span> <span
+        <div class="bg-sky-50 border border-sky-200 rounded-lg py-1 px-2.5 shadow-2xs">
+          <span class="text-[9px] uppercase font-bold text-sky-700 block leading-tight">Ocupado</span>
+          <span class="text-xs font-bold text-sky-900 leading-tight"><span id="kpiAnchoBandaTotal">0</span> <span
               class="text-[9px] text-slate-500 font-normal">MHz</span></span>
         </div>
       </div>
     </div>
 
     <!-- 3. PESTAÑAS SEGMENTADAS PARA MÓVIL (sm:hidden flex) -->
-    <div class="sm:hidden px-2 pt-2 pb-1.5 shrink-0 bg-slate-100 border-b border-slate-200">
-      <div class="flex bg-slate-200/80 p-0.5 rounded-xl gap-0.5 select-none font-semibold text-xs text-slate-600">
+    <div class="sm:hidden px-2.5 pt-2 pb-1.5 shrink-0 bg-slate-100 border-b border-slate-200">
+      <div class="flex bg-slate-200/80 p-0.5 rounded-xl gap-1 select-none font-semibold text-xs text-slate-600">
         <button type="button" id="tabRfBtnRadios"
-          class="flex-1 py-1.5 px-1.5 rounded-lg bg-[#FF5E14] text-white shadow-xs flex items-center justify-center gap-1 cursor-pointer transition-all font-semibold"
+          class="flex-1 py-2 px-2 rounded-lg bg-[#FF5E14] text-white shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all font-semibold"
           onclick="conmutarTabRfMovil_('radios')">
-          <span class="material-symbols-outlined text-[15px]">cell_wifi</span>
+          <span class="material-symbols-outlined text-[16px]">cell_wifi</span>
           <span>Radios (<span id="lblTabCountRadios">0</span>)</span>
         </button>
         <button type="button" id="tabRfBtnEspectro"
-          class="flex-1 py-1.5 px-1.5 rounded-lg text-slate-600 hover:text-slate-900 flex items-center justify-center gap-1 cursor-pointer transition-all"
+          class="flex-1 py-2 px-2 rounded-lg text-slate-600 hover:text-slate-900 flex items-center justify-center gap-1.5 cursor-pointer transition-all font-semibold"
           onclick="conmutarTabRfMovil_('espectro')">
-          <span class="material-symbols-outlined text-[15px]">waterfall_chart</span>
-          <span>Espectro</span>
+          <span class="material-symbols-outlined text-[16px]">waterfall_chart</span>
+          <span>Espectro 5 GHz</span>
         </button>
       </div>
     </div>
 
-    <!-- 4. CONTENIDO PRINCIPAL SCROLLABLE (FLEX-1 CON SCROLL SUAVE) -->
+    <!-- 4. CONTENIDO PRINCIPAL SCROLLABLE -->
     <div id="bodyScrollableFrecuencias" class="p-2.5 sm:p-4 overflow-y-auto space-y-3 flex-1 bg-slate-50">
 
-      <!-- SECCIÓN 1 (HERO EN PC): ANALIZADOR DE ESPECTRO RF — CAMPANAS AIRVIEW -->
+      <!-- SECCIÓN 1: ANALIZADOR DE ESPECTRO RF — CAMPANAS AIRVIEW (2 FILAS COMPACTAS) -->
       <section id="seccionTabEspectro"
-        class="max-sm:hidden block bg-white rounded-xl border border-slate-200 p-3 sm:p-4 shadow-xs relative text-slate-800 transition-all">
+        class="max-sm:hidden block bg-white rounded-xl border border-slate-200 p-3 sm:p-3.5 shadow-xs relative text-slate-800 transition-all">
+        <!-- Fila 1: Título + Zona Activa + Switch Sincronizar + Leyenda + Maximizar -->
         <div
-          class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2 pb-2 border-b border-slate-100">
-          <div class="flex items-center gap-2">
-            <span class="material-symbols-outlined text-[#FF5E14] text-[18px]">equalizer</span>
+          class="flex flex-col lg:flex-row lg:items-center justify-between gap-2 mb-2 pb-2 border-b border-slate-100">
+          <div class="flex items-center gap-2 flex-wrap min-w-0">
+            <span class="material-symbols-outlined text-[#FF5E14] text-[18px] shrink-0">equalizer</span>
             <h3 class="text-xs font-bold uppercase tracking-wider font-['Space_Grotesk',sans-serif] text-slate-900">
-              Analizador de Espectro 5 GHz &mdash; AirView</h3>
-          </div>
-          <div class="flex items-center gap-2 sm:gap-3 text-[10px] font-mono text-slate-600 shrink-0 flex-wrap">
-            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-500"></span> Colisión</span>
-            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-500"></span> Leve</span>
-            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-              Limpio</span>
-            <button type="button" id="btnMaximizarEspectro" onclick="conmutarMaximizarEspectroRF_()"
-              class="ml-1 px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 flex items-center gap-1.5 cursor-pointer transition-all text-[11px] font-semibold"
-              title="Maximizar / Reducir gráfico">
-              <span class="material-symbols-outlined text-[15px]" id="icnMaximizarEspectro">fullscreen</span>
-              <span id="lblMaximizarEspectro">Maximizar</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- BARRA DE BÚSQUEDA Y FILTROS DE ESTADO UNIFICADA (JUNTO AL GRÁFICO Y FILTROS) -->
-        <div
-          class="flex flex-col md:flex-row md:items-center justify-between gap-2 mb-2.5 p-1.5 sm:p-2 rounded-xl bg-slate-50 border border-slate-200/80">
-          <!-- Input de búsqueda reactiva instantánea -->
-          <div class="relative flex-1">
-            <span class="material-symbols-outlined absolute left-2.5 top-2 text-[15px] text-slate-400">search</span>
-            <input type="text" id="rfSearchInput" oninput="filtrarRadiosPorTextoRF_(this.value)"
-              class="w-full h-8 pl-8 pr-3 rounded-lg bg-white border border-slate-200 text-xs font-mono text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#FF5E14] transition-colors"
-              placeholder="Buscar por AP, frecuencia o canal...">
-          </div>
-
-          <!-- Filtros de Severidad (Todos, Críticos, Leves, Limpios, OFF) -->
-          <div class="flex flex-wrap items-center gap-1 text-[10px] font-mono">
-            <button type="button" id="btnFltTodos"
-              class="btn-flt-rf px-2.5 py-1 rounded-md bg-[#FF5E14] text-white font-bold flex items-center gap-1 cursor-pointer shadow-2xs"
-              onclick="aplicarFiltroRF_('TODOS', this)">
-              <span>Todos</span> <span class="px-1.5 py-0.2 rounded bg-black/20 text-[9px]" id="cntFltTodos">0</span>
-            </button>
-            <button type="button" id="btnFltRojo"
-              class="btn-flt-rf px-2 py-1 rounded-md bg-white hover:bg-slate-50 text-rose-700 border border-slate-200 flex items-center gap-1 cursor-pointer"
-              onclick="aplicarFiltroRF_('ROJO', this)">
-              <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span> <span>Críticos</span> (<span
-                id="cntFltRojo">0</span>)
-            </button>
-            <button type="button" id="btnFltNaranja"
-              class="btn-flt-rf px-2 py-1 rounded-md bg-white hover:bg-slate-50 text-amber-700 border border-slate-200 flex items-center gap-1 cursor-pointer"
-              onclick="aplicarFiltroRF_('NARANJA', this)">
-              <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> <span>Leves</span> (<span
-                id="cntFltNaranja">0</span>)
-            </button>
-            <button type="button" id="btnFltVerde"
-              class="btn-flt-rf px-2 py-1 rounded-md bg-white hover:bg-slate-50 text-emerald-700 border border-slate-200 flex items-center gap-1 cursor-pointer"
-              onclick="aplicarFiltroRF_('VERDE', this)">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> <span>Limpios</span> (<span
-                id="cntFltVerde">0</span>)
-            </button>
-            <button type="button" id="btnFltApagados"
-              class="btn-flt-rf px-2 py-1 rounded-md bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 cursor-pointer"
-              onclick="aplicarFiltroRF_('APAGADO', this)">
-              OFF (<span id="cntFltApagados">0</span>)
-            </button>
-          </div>
-        </div>
-
-        <!-- Barra de Enfoque por Zonas Espectrales (Zoom por Banda) -->
-        <div class="flex flex-wrap items-center justify-between gap-1.5 mb-2 text-[11px] font-mono select-none">
-          <div class="flex flex-wrap items-center gap-1">
-            <span class="text-[10px] text-slate-500 uppercase font-bold flex items-center gap-0.5 mr-1">
-              <span class="material-symbols-outlined text-[13px] text-[#FF5E14]">filter_center_focus</span> Zona:
-            </span>
-            <button type="button" onclick="cambiarZoomEspectroRF_('TODAS')" id="btnZoom_TODAS"
-              class="px-2 py-0.5 rounded-lg border font-bold text-[10px] bg-[#FF5E14] border-orange-400 text-white shadow-xs transition-all cursor-pointer">🌐
-              Todo 5G</button>
-            <button type="button" onclick="cambiarZoomEspectroRF_('UNII-1-2A')" id="btnZoom_UNII-1-2A"
-              class="px-2 py-0.5 rounded-lg border font-bold text-[10px] bg-white border-slate-200 text-slate-700 hover:border-[#FF5E14] hover:text-[#FF5E14] transition-all cursor-pointer">UNII-1/2A
-              (5.1-5.35G)</button>
-            <button type="button" onclick="cambiarZoomEspectroRF_('UNII-2C')" id="btnZoom_UNII-2C"
-              class="px-2 py-0.5 rounded-lg border font-bold text-[10px] bg-white border-slate-200 text-slate-700 hover:border-[#FF5E14] hover:text-[#FF5E14] transition-all cursor-pointer">UNII-2C
-              (5.35-5.7G)</button>
-            <button type="button" onclick="cambiarZoomEspectroRF_('UNII-3')" id="btnZoom_UNII-3"
-              class="px-2 py-0.5 rounded-lg border font-bold text-[10px] bg-white border-slate-200 text-slate-700 hover:border-[#FF5E14] hover:text-[#FF5E14] transition-all cursor-pointer">UNII-3
-              (5.7-5.8G)</button>
-            <button type="button" onclick="cambiarZoomEspectroRF_('UNII-5')" id="btnZoom_UNII-5"
-              class="px-2 py-0.5 rounded-lg border font-bold text-[10px] bg-white border-slate-200 text-slate-700 hover:border-[#FF5E14] hover:text-[#FF5E14] transition-all cursor-pointer">UNII-5
-              (5.9-6.4G)</button>
-            <button type="button" onclick="restablecerZoomEspectroRF_()" id="btnResetBoxRF"
-              class="hidden px-2 py-0.5 rounded-lg border font-bold text-[10px] bg-sky-50 border-sky-200 text-sky-800 shadow-2xs transition-all items-center gap-1 cursor-pointer">
-              <span id="chipCustomTxtRF">🔍 Rango Seleccionado</span>
-              <span class="text-sky-700 hover:text-slate-900 text-[12px] ml-0.5 font-bold">✕</span>
-            </button>
-          </div>
-          <div class="shrink-0 max-md:hidden flex items-center gap-2 text-[10px] text-slate-500">
-            <span class="flex items-center gap-0.5"><span
-                class="material-symbols-outlined text-[13px] text-[#FF5E14]">crop</span> Arrastra para ampliar</span>
-            <span class="text-slate-300">|</span>
-            <span>Doble clic:</span>
-            <span class="text-sky-700 font-semibold">Restablecer</span>
-          </div>
-        </div>
-
-        <!-- Inspector de Zona Activa y Switch de Sincronización -->
-        <div id="inspectorZonaEspectral"
-          class="mb-2 p-1.5 sm:p-2 rounded-xl bg-slate-50 border border-slate-200 text-[11px] font-mono flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div class="flex items-center gap-2 min-w-0">
-            <span class="w-2 h-2 rounded-full bg-[#FF5E14] shrink-0"></span>
-            <span class="text-slate-500 font-bold uppercase text-[9px] sm:text-[10px]">Zona:</span>
-            <span id="lblTituloZonaActiva" class="font-bold text-slate-800 truncate">Espectro Completo (5050 - 6420
-              MHz)</span>
+              Analizador AirView 5 GHz</h3>
+            <span id="lblTituloZonaActiva"
+              class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-[10px] font-mono font-bold text-slate-700 truncate max-w-[240px]">4900
+              - 6400 MHz</span>
             <span id="lblConteoRadiosZonaActiva"
-              class="px-2 py-0.2 rounded-full bg-white border border-slate-300 text-slate-700 text-[10px] font-bold shrink-0">0
+              class="px-2 py-0.5 rounded-full bg-orange-50 border border-orange-200 text-[#FF5E14] text-[10px] font-mono font-bold shrink-0">0
               Radios</span>
           </div>
-          <div class="flex items-center gap-2 shrink-0">
-            <!-- Switch interactivo tipo toggle para sincronizar tarjetas con el zoom -->
+
+          <div class="flex items-center gap-2 sm:gap-3 text-[10px] font-mono text-slate-600 shrink-0 flex-wrap">
             <button type="button" id="btnSwitchSincronizarZona" onclick="conmutarSincronizarZonaRF_()"
-              class="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer transition-all shadow-2xs bg-orange-50 border-orange-300 text-orange-900"
+              class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border text-[10.5px] font-semibold cursor-pointer transition-all shadow-2xs bg-orange-50 border-orange-300 text-orange-900"
               title="Al estar activo, las tarjetas de abajo se sincronizan con la zona que estás mirando en el gráfico">
               <div id="switchTrackSincronizar"
                 class="w-7 h-4 bg-[#FF5E14] rounded-full p-0.5 transition-colors relative flex items-center">
@@ -252,10 +156,89 @@
               </div>
               <span id="lblSwitchSincronizarTxt">Filtrar tarjetas por zoom</span>
             </button>
+            <span class="max-md:hidden flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-500"></span>
+              Colisión</span>
+            <span class="max-md:hidden flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-500"></span>
+              Leve</span>
+            <span class="max-md:hidden flex items-center gap-1"><span
+                class="w-2 h-2 rounded-full bg-emerald-500"></span> Limpio</span>
+            <button type="button" id="btnMaximizarEspectro" onclick="conmutarMaximizarEspectroRF_()"
+              class="px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 flex items-center gap-1 cursor-pointer transition-all text-[11px] font-semibold"
+              title="Maximizar / Reducir gráfico">
+              <span class="material-symbols-outlined text-[15px]" id="icnMaximizarEspectro">fullscreen</span>
+              <span id="lblMaximizarEspectro">Maximizar</span>
+            </button>
           </div>
         </div>
 
-        <!-- Contenedor del Espectro SVG AirView (Lienzo técnico limpio corporativo) -->
+        <!-- Fila 2 Unificada: Búsqueda + Filtros Severidad + Zoom UNII -->
+        <div id="inspectorZonaEspectral"
+          class="flex flex-col xl:flex-row xl:items-center justify-between gap-2 mb-2.5 p-1.5 rounded-xl bg-slate-50 border border-slate-200/80">
+          <!-- Búsqueda + Filtros -->
+          <div class="flex flex-col sm:flex-row sm:items-center gap-1.5 flex-1 min-w-0">
+            <div class="relative flex-1 min-w-[160px]">
+              <span
+                class="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-[15px] text-slate-400">search</span>
+              <input type="text" id="rfSearchInput" oninput="filtrarRadiosPorTextoRF_(this.value)"
+                class="w-full h-7 pl-8 pr-2.5 rounded-lg bg-white border border-slate-200 text-xs font-mono text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#FF5E14] transition-colors"
+                placeholder="Buscar AP, MHz o canal...">
+            </div>
+            <div class="flex flex-wrap items-center gap-1 text-[10px] font-mono shrink-0">
+              <button type="button" id="btnFltTodos"
+                class="btn-flt-rf px-2 py-1 rounded-lg bg-[#FF5E14] text-white font-bold flex items-center gap-1 cursor-pointer shadow-2xs"
+                onclick="aplicarFiltroRF_('TODOS', this)">
+                <span>Todos</span> <span class="px-1 rounded bg-black/20 text-[9px]" id="cntFltTodos">0</span>
+              </button>
+              <button type="button" id="btnFltRojo"
+                class="btn-flt-rf px-2 py-1 rounded-lg bg-white hover:bg-slate-50 text-rose-700 border border-slate-200 flex items-center gap-1 cursor-pointer"
+                onclick="aplicarFiltroRF_('ROJO', this)">
+                <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span> <span>Críticos</span> (<span
+                  id="cntFltRojo">0</span>)
+              </button>
+              <button type="button" id="btnFltNaranja"
+                class="btn-flt-rf px-2 py-1 rounded-lg bg-white hover:bg-slate-50 text-amber-700 border border-slate-200 flex items-center gap-1 cursor-pointer"
+                onclick="aplicarFiltroRF_('NARANJA', this)">
+                <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> <span>Leves</span> (<span
+                  id="cntFltNaranja">0</span>)
+              </button>
+              <button type="button" id="btnFltVerde"
+                class="btn-flt-rf px-2 py-1 rounded-lg bg-white hover:bg-slate-50 text-emerald-700 border border-slate-200 flex items-center gap-1 cursor-pointer"
+                onclick="aplicarFiltroRF_('VERDE', this)">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> <span>Limpios</span> (<span
+                  id="cntFltVerde">0</span>)
+              </button>
+              <button type="button" id="btnFltApagados"
+                class="btn-flt-rf px-2 py-1 rounded-lg bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 cursor-pointer"
+                onclick="aplicarFiltroRF_('APAGADO', this)">
+                OFF (<span id="cntFltApagados">0</span>)
+              </button>
+            </div>
+          </div>
+
+          <!-- Zoom UNII Compacto en la misma barra (4900 - 6400 MHz) -->
+          <div class="flex flex-wrap items-center gap-1 text-[10px] font-mono select-none shrink-0">
+            <button type="button" onclick="cambiarZoomEspectroRF_('TODAS')" id="btnZoom_TODAS"
+              class="px-2 py-1 rounded-lg border font-bold text-[10px] bg-[#FF5E14] border-orange-400 text-white shadow-xs transition-all cursor-pointer">Todo
+              (4.9-6.4)</button>
+            <button type="button" onclick="cambiarZoomEspectroRF_('UNII-0')" id="btnZoom_UNII-0"
+              class="px-2 py-1 rounded-lg border font-bold text-[10px] bg-white border-slate-200 text-slate-700 hover:border-[#FF5E14] hover:text-[#FF5E14] transition-all cursor-pointer">Sub-5G</button>
+            <button type="button" onclick="cambiarZoomEspectroRF_('UNII-1-2A')" id="btnZoom_UNII-1-2A"
+              class="px-2 py-1 rounded-lg border font-bold text-[10px] bg-white border-slate-200 text-slate-700 hover:border-[#FF5E14] hover:text-[#FF5E14] transition-all cursor-pointer">UNII-1/2A</button>
+            <button type="button" onclick="cambiarZoomEspectroRF_('UNII-2C')" id="btnZoom_UNII-2C"
+              class="px-2 py-1 rounded-lg border font-bold text-[10px] bg-white border-slate-200 text-slate-700 hover:border-[#FF5E14] hover:text-[#FF5E14] transition-all cursor-pointer">UNII-2C</button>
+            <button type="button" onclick="cambiarZoomEspectroRF_('UNII-3')" id="btnZoom_UNII-3"
+              class="px-2 py-1 rounded-lg border font-bold text-[10px] bg-white border-slate-200 text-slate-700 hover:border-[#FF5E14] hover:text-[#FF5E14] transition-all cursor-pointer">UNII-3</button>
+            <button type="button" onclick="cambiarZoomEspectroRF_('UNII-5')" id="btnZoom_UNII-5"
+              class="px-2 py-1 rounded-lg border font-bold text-[10px] bg-white border-slate-200 text-slate-700 hover:border-[#FF5E14] hover:text-[#FF5E14] transition-all cursor-pointer">UNII-4/5</button>
+            <button type="button" onclick="restablecerZoomEspectroRF_()" id="btnResetBoxRF"
+              class="hidden px-2 py-1 rounded-lg border font-bold text-[10px] bg-sky-50 border-sky-200 text-sky-800 shadow-2xs transition-all items-center gap-1 cursor-pointer">
+              <span id="chipCustomTxtRF">Rango</span>
+              <span class="text-sky-700 hover:text-slate-900 font-bold">✕</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Contenedor del Espectro SVG AirView -->
         <div class="w-full overflow-x-auto rounded-xl bg-white border border-slate-200 shadow-xs">
           <div id="contenedorPistasEspectro"
             class="relative min-w-[700px] sm:min-w-0 flex flex-col justify-center cursor-crosshair">
@@ -263,7 +246,6 @@
               <div class="text-center text-xs text-slate-500 py-10 font-mono">Seleccione una torre para graficar las
                 campanas de emisión espectral.</div>
             </div>
-            <!-- Caja de selección flotante visual (Overlay Marquee) -->
             <div id="selectionMarqueeRF"
               class="hidden absolute top-2 bottom-8 border-2 border-[#FF5E14] bg-[#FF5E14]/15 pointer-events-none rounded transition-none z-20">
               <div id="marqueeBadgeRF"
@@ -273,15 +255,20 @@
             </div>
           </div>
         </div>
-        <span class="sm:hidden text-[9px] text-slate-500 font-mono text-center block mt-1.5">Desliza horizontalmente
-          para explorar el espectro de la zona activa.</span>
+        <div class="flex items-center justify-between mt-1.5 text-[10px] font-mono text-slate-400">
+          <span class="sm:hidden">Desliza horizontalmente para explorar el espectro.</span>
+          <span class="max-sm:hidden flex items-center gap-1"><span
+              class="material-symbols-outlined text-[12px] text-[#FF5E14]">crop</span> Arrastra sobre el gráfico para
+            ampliar • Doble clic para restablecer</span>
+          <span class="max-sm:hidden">Clic en una campana para ubicar el radio</span>
+        </div>
       </section>
 
-      <!-- SECCIÓN 2: TARJETAS DE RADIOS AP (ALTA DENSIDAD) -->
+      <!-- SECCIÓN 2: TARJETAS DE RADIOS AP -->
       <div id="seccionTabRadios" class="space-y-2">
         <div class="flex items-center justify-between pb-1 border-b border-slate-200 text-xs font-bold text-slate-800">
           <div class="flex items-center gap-1.5">
-            <span class="material-symbols-outlined text-[16px] text-slate-500">router</span>
+            <span class="material-symbols-outlined text-[16px] text-[#0B132B]">router</span>
             <span>Radios AP / PTP</span>
             <span id="lblConteoTarjetasVisibles"
               class="px-2 py-0.2 rounded-full bg-slate-200 text-slate-700 text-[10px] font-mono font-bold">0</span>
@@ -289,7 +276,6 @@
           <span id="lblResumenFiltroActivo" class="text-[10px] font-mono text-slate-500 font-normal"></span>
         </div>
 
-        <!-- Vista Tarjetas de Alta Densidad con Mini-Barra (Auto-Responsive: 1 col móvil, 2 cols tablet, 3-4 cols escritorio) -->
         <div id="contenedorTarjetasFrecuenciasMovil" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
           <div class="col-span-full py-8 text-center text-slate-400 text-xs italic">Cargando enlaces de
             radiofrecuencia...</div>
@@ -300,9 +286,9 @@
     <!-- 5. FOOTER STICKY COMPACTO -->
     <div class="px-3.5 sm:px-5 py-2.5 bg-white border-t border-slate-200 flex items-center justify-between shrink-0">
       <div class="text-[10px] sm:text-[11px] text-slate-500 truncate mr-2 flex items-center gap-1.5">
-        <span class="w-1.5 h-1.5 rounded-full bg-[#FF5E14]"></span>
-        <span class="font-mono font-bold text-slate-700">OCATICS</span>
-        <span class="text-slate-400">&bull; Master RF Spectrum Suite</span>
+        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+        <span class="font-mono font-semibold text-slate-700">TeleOps NOC</span>
+        <span class="text-slate-400">&bull; Espectro 5 GHz</span>
       </div>
       <button type="button"
         class="text-xs font-semibold px-4 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 cursor-pointer transition-colors"
@@ -311,70 +297,164 @@
   </div>
 </div>
 
-<!-- Modal 1: Crear / Editar Frecuencia AP/PTP (Solo NOC / Admin) -->
+<!-- Modal 1: Crear / Editar Enlace AP/PTP (+ AP) — Diseño Compacto TeleOps Boutique -->
 <div id="modalFormularioFrecuencia"
-  class="fixed inset-0 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 z-[99999]"
+  class="fixed inset-0 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4 z-[9650]"
   onclick="if(event.target===this) cerrarFormularioFrecuencia_();">
   <div
-    class="bg-white rounded-2xl shadow-2xl border border-slate-200 border-t-4 border-t-[#FF5E14] w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-    <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 text-slate-800 flex items-center justify-between">
-      <h3 class="text-sm font-bold font-['Space_Grotesk',sans-serif] text-slate-900 flex items-center gap-2"><span
-          class="material-symbols-outlined text-[18px] text-[#FF5E14]">settings_input_antenna</span> <span
-          id="lblTituloFormFrec">Nuevo Enlace de Radiofrecuencia</span></h3>
-      <button type="button" class="min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center cursor-pointer transition-colors"
-        onclick="cerrarFormularioFrecuencia_()" title="Cerrar"><span
-          class="material-symbols-outlined text-[18px]">close</span></button>
+    class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95 duration-150 flex flex-col max-h-[92vh]">
+    <div class="fk-top-accent-bar shrink-0"></div>
+    <div
+      class="px-4 py-3 bg-white border-b border-slate-200 text-slate-800 flex items-center justify-between gap-2 shrink-0">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div
+          class="w-9 h-9 rounded-xl bg-[#0B132B] text-white flex items-center justify-center shadow-2xs shrink-0 relative">
+          <span class="material-symbols-outlined text-[18px]">settings_input_antenna</span>
+          <span class="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#FF5E14] border-2 border-white"></span>
+        </div>
+        <div class="min-w-0">
+          <h3 class="text-sm font-bold font-['Space_Grotesk',sans-serif] text-slate-900 leading-tight truncate"
+            id="lblTituloFormFrec">Nuevo Enlace AP / PTP</h3>
+          <p class="text-[11px] text-slate-500 leading-tight truncate" id="lblSubtituloFormFrec">Asignación de canal y
+            detección de interferencias</p>
+        </div>
+      </div>
+      <button type="button"
+        class="min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center cursor-pointer transition-colors shrink-0"
+        onclick="cerrarFormularioFrecuencia_()" title="Cerrar">
+        <span class="material-symbols-outlined text-[18px]">close</span>
+      </button>
     </div>
-    <form id="formFrecuenciaNodo" class="p-4 space-y-3" onsubmit="guardarFrecuenciaNodoUI(event)">
+
+    <form id="formFrecuenciaNodo" class="p-3.5 sm:p-4 space-y-3 overflow-y-auto bg-slate-50/60"
+      onsubmit="guardarFrecuenciaNodoUI(event)">
       <input type="hidden" id="frecForm_id" value="">
-      <div>
-        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Torre / Nodo:</label>
-        <input type="text" id="frecForm_nodo" required
-          class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-semibold text-slate-800"
-          placeholder="Ej. TORRE ANDES">
-      </div>
-      <div>
-        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Nombre del AP / Enlace:</label>
-        <input type="text" id="frecForm_ap" required
-          class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs font-semibold text-slate-800"
-          placeholder="Ej. AP CLIENTES CURITI">
-      </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Ancho de Canal (MHz):</label>
-          <select id="frecForm_canal"
-            class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs font-semibold text-slate-800"
-            onchange="recalcularMinMaxForm_()">
-            <option value="10">10 MHz</option>
-            <option value="20" selected>20 MHz</option>
-            <option value="40">40 MHz</option>
-            <option value="50">50 MHz</option>
-            <option value="80">80 MHz</option>
-          </select>
-        </div>
-        <div>
-          <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Frecuencia Central (MHz):</label>
-          <input type="number" id="frecForm_frec" required min="4000" max="7000" step="5"
-            class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs font-semibold text-slate-800 font-mono"
-            placeholder="Ej. 5180" oninput="recalcularMinMaxForm_()">
-        </div>
-      </div>
-      <div class="grid grid-cols-2 gap-3 bg-slate-50 p-2 rounded-lg border border-slate-200">
-        <div><span class="text-[10px] text-slate-500 uppercase font-semibold">Min (MHz):</span>
-          <div id="frecForm_min_display" class="font-mono text-xs font-bold text-slate-700">—</div>
-        </div>
-        <div><span class="text-[10px] text-slate-500 uppercase font-semibold">Max (MHz):</span>
-          <div id="frecForm_max_display" class="font-mono text-xs font-bold text-slate-700">—</div>
-        </div>
-      </div>
-      <div>
-        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Referencia Equipo / Radio:</label>
-        <input type="text" id="frecForm_ref"
-          class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs font-semibold text-slate-800"
-          placeholder="Ej. MikroTik NetMetal 5 / LiteBeam 5AC">
-      </div>
       <input type="hidden" id="frecForm_estado" value="ACTIVO">
-      <div class="pt-2 flex items-center justify-between gap-2 border-t border-slate-100">
+
+      <!-- Card 1: Torre, AP y Equipo -->
+      <div class="bg-white rounded-xl border border-slate-200/90 p-3 space-y-2.5 shadow-2xs">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-end">
+          <div>
+            <label class="block text-[10.5px] font-bold text-slate-600 uppercase tracking-wide mb-1">Torre / Nodo
+              *</label>
+            <input type="text" id="frecForm_nodo" required
+              class="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#FF5E14]"
+              placeholder="Ej. TORRE PLAYON">
+          </div>
+          <div>
+            <label class="block text-[10.5px] font-bold text-slate-600 uppercase tracking-wide mb-1">Estado del
+              Radio</label>
+            <div class="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-slate-100 border border-slate-200">
+              <button type="button" id="btnFrecEstadoActivo" onclick="setEstadoFormFrec_('ACTIVO')"
+                class="py-1 px-2 rounded-md text-[11px] font-bold bg-emerald-600 text-white shadow-2xs cursor-pointer transition-all">Activo</button>
+              <button type="button" id="btnFrecEstadoInactivo" onclick="setEstadoFormFrec_('INACTIVO')"
+                class="py-1 px-2 rounded-md text-[11px] font-semibold text-slate-600 hover:text-slate-800 cursor-pointer transition-all">Apagado</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[10.5px] font-bold text-slate-600 uppercase tracking-wide mb-1">Nombre del AP /
+              Enlace *</label>
+            <input type="text" id="frecForm_ap" required
+              class="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#FF5E14]"
+              placeholder="Ej. AP SECTORIAL NORTE">
+          </div>
+          <div>
+            <label class="block text-[10.5px] font-bold text-slate-600 uppercase tracking-wide mb-1">Equipo /
+              Radio</label>
+            <input type="text" id="frecForm_ref" list="dlEquiposRF"
+              class="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#FF5E14]"
+              placeholder="Ej. Rocket Prism 5AC">
+            <datalist id="dlEquiposRF">
+              <option value="Ubiquiti Rocket Prism 5AC">
+              <option value="Ubiquiti AirFiber 5XHD">
+              <option value="Ubiquiti LiteBeam 5AC">
+              <option value="Ubiquiti PowerBeam 5AC">
+              <option value="Ubiquiti LTU Rocket">
+              <option value="MikroTik NetMetal 5">
+              <option value="Mimosa B5c / C5c">
+              <option value="Cambium ePMP 3000">
+            </datalist>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <label class="block text-[10.5px] font-bold text-slate-600 uppercase tracking-wide">IP / URL de Antena
+              (Acceso Web)</label>
+            <span class="text-[10px] font-mono text-slate-400">Por defecto usa https://</span>
+          </div>
+          <div class="relative">
+            <span
+              class="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-[15px] text-slate-400">lan</span>
+            <input type="text" id="frecForm_ip"
+              class="w-full bg-white border border-slate-200 rounded-lg pl-8 pr-2.5 py-1.5 text-xs font-mono font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#FF5E14]"
+              placeholder="Ej. 172.16.96.2 o http://172.16.96.2:8080">
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 2: Parámetros RF + Telemetría en Vivo -->
+      <div class="bg-white rounded-xl border border-slate-200/90 p-3 space-y-2.5 shadow-2xs">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-[#0B132B] flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-[#FF5E14]"></span> Configuración de Espectro
+          </span>
+          <button type="button" onclick="sugerirFrecuenciaLibreRF_()"
+            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-700 text-[10.5px] font-semibold cursor-pointer transition-colors"
+            title="Busca una frecuencia libre sin colisiones en esta torre">
+            <span class="material-symbols-outlined text-[13px]">auto_fix_high</span>
+            <span>Sugerir libre</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[10.5px] font-bold text-slate-600 uppercase tracking-wide mb-1">Ancho (BW)
+              *</label>
+            <select id="frecForm_canal"
+              class="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#FF5E14]"
+              onchange="recalcularMinMaxForm_()">
+              <option value="10">10 MHz</option>
+              <option value="20" selected>20 MHz</option>
+              <option value="40">40 MHz</option>
+              <option value="50">50 MHz</option>
+              <option value="80">80 MHz</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[10.5px] font-bold text-slate-600 uppercase tracking-wide mb-1">Frec. Central (MHz)
+              *</label>
+            <input type="number" id="frecForm_frec" required min="4000" max="7000" step="5"
+              class="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-bold font-mono text-sky-800 focus:outline-none focus:ring-2 focus:ring-[#FF5E14]"
+              placeholder="5180" oninput="recalcularMinMaxForm_()">
+          </div>
+        </div>
+
+        <!-- Telemetría Espectral en Vivo -->
+        <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200 space-y-2">
+          <div class="flex items-center justify-between text-[10.5px] font-mono">
+            <span class="text-slate-500">Ocupación: <strong id="frecForm_min_display" class="text-slate-800">—</strong>
+              – <strong id="frecForm_max_display" class="text-slate-800">—</strong></span>
+            <span id="frecForm_unii_display"
+              class="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-bold text-[#0B132B]">Sin
+              frecuencia</span>
+          </div>
+          <div class="h-1.5 w-full bg-slate-200/80 rounded-full relative overflow-hidden">
+            <div id="frecForm_minibar" class="absolute h-full rounded-full bg-emerald-500 transition-all"
+              style="left: 0%; width: 0%;"></div>
+          </div>
+          <div id="frecForm_colision_preview"
+            class="text-[10.5px] font-mono text-emerald-700 flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-[14px]">check_circle</span>
+            <span>Ingresa frecuencia para verificar colisiones en la torre.</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="pt-1 flex items-center justify-between gap-2">
         <div>
           <button type="button" id="btnEliminarFrecModal"
             class="hidden text-xs font-semibold px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg cursor-pointer transition-all items-center gap-1"
@@ -383,67 +463,16 @@
             <span>Eliminar AP</span>
           </button>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2 ml-auto">
           <button type="button"
-            class="inline-flex items-center justify-center px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 transition-all cursor-pointer"
+            class="inline-flex items-center justify-center px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 transition-all cursor-pointer"
             onclick="cerrarFormularioFrecuencia_()">Cancelar</button>
           <button type="submit" id="btnGuardarFrecForm"
-            class="inline-flex items-center justify-center text-xs font-semibold px-4 py-1.5 bg-[#FF5E14] hover:bg-[#ea580c] active:scale-95 text-white rounded-lg shadow-md shadow-[#FF5E14]/20 cursor-pointer transition-all">Guardar
-            Enlace</button>
+            class="inline-flex items-center justify-center gap-1 text-xs font-bold px-4 py-2 bg-[#0B132B] hover:bg-slate-900 active:scale-95 text-white rounded-xl shadow-md cursor-pointer transition-all">
+            <span>Guardar Enlace</span>
+            <span class="material-symbols-outlined text-[15px] text-[#FF5E14]">arrow_forward</span>
+          </button>
         </div>
-      </div>
-    </form>
-  </div>
-</div>
-
-<!-- Modal 2: Crear Nueva Torre / Infraestructura Sincronizada -->
-<div id="modalNuevaTorreInfra"
-  class="fixed inset-0 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 z-[99999]"
-  onclick="if(event.target===this) cerrarModalNuevaTorreRF_();">
-  <div
-    class="bg-white rounded-2xl shadow-2xl border border-slate-200 border-t-4 border-t-[#FF5E14] w-full max-w-md overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-    <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 text-slate-800 flex items-center justify-between">
-      <h3 class="text-sm font-bold font-['Space_Grotesk',sans-serif] text-slate-900 flex items-center gap-2"><span
-          class="material-symbols-outlined text-[18px] text-[#FF5E14]">domain_add</span> <span>Nueva Torre / Nodo
-          Infraestructura</span></h3>
-      <button type="button" class="min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center cursor-pointer transition-colors"
-        onclick="cerrarModalNuevaTorreRF_()" title="Cerrar"><span class="material-symbols-outlined text-[18px]">close</span></button>
-    </div>
-    <form id="formNuevaTorreInfra" class="p-4 space-y-3" onsubmit="guardarNuevaTorreInfraUI(event)">
-      <div>
-        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Nombre de la Torre o Nodo:</label>
-        <input type="text" id="torreForm_nombre" required
-          class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs font-semibold text-slate-800"
-          placeholder="Ej. TORRE LAS PALMAS">
-      </div>
-      <div>
-        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Municipio:</label>
-        <input type="text" id="torreForm_municipio" required
-          class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs font-semibold text-slate-800"
-          placeholder="Ej. CURITI">
-      </div>
-      <div>
-        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Tipo de Infraestructura:</label>
-        <select id="torreForm_tipo"
-          class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs font-semibold text-slate-800">
-          <option value="TORRES" selected>TORRES</option>
-          <option value="NODOS">NODOS</option>
-          <option value="REBOTES">REBOTES</option>
-          <option value="SALTOS">SALTOS</option>
-        </select>
-      </div>
-      <div
-        class="p-2 bg-slate-50 rounded-lg border border-slate-200 text-[11px] text-slate-500 flex items-center gap-1.5">
-        <span class="material-symbols-outlined text-[15px] text-amber-500">lightbulb</span><span>Se creará la entidad en
-          <strong>BD_INFRAESTRUCTURA</strong> y luego podrás agregarle sus frecuencias AP/PTP de inmediato.</span>
-      </div>
-      <div class="pt-2 flex justify-end gap-2">
-        <button type="button"
-          class="inline-flex items-center justify-center px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 transition-all cursor-pointer"
-          onclick="cerrarModalNuevaTorreRF_()">Cancelar</button>
-        <button type="submit" id="btnGuardarTorreInfraForm"
-          class="inline-flex items-center justify-center text-xs font-semibold px-4 py-1.5 bg-[#FF5E14] hover:bg-[#ea580c] active:scale-95 text-white rounded-lg shadow-md shadow-[#FF5E14]/20 cursor-pointer transition-all">Crear
-          Torre y Continuar</button>
       </div>
     </form>
   </div>
@@ -470,30 +499,35 @@
     const todos = estadoFrecuenciasRF_.enlaces || [];
     if (todos.length === 0) {
       mount.innerHTML = `
-      <div class="text-center text-xs text-slate-500 py-10 flex flex-col items-center justify-center gap-2.5 font-mono cursor-pointer group" onclick="abrirFormularioFrecuencia_()">
-        <div class="w-12 h-12 rounded-2xl bg-orange-50 border border-orange-200 flex items-center justify-center text-[#FF5E14] group-hover:scale-110 transition-transform shadow-xs">
+      <div class="text-center text-xs text-slate-500 py-10 flex flex-col items-center justify-center gap-2.5 font-mono ${puedeEditar ? 'cursor-pointer group' : ''}" ${puedeEditar ? 'onclick="abrirFormularioFrecuencia_()"' : ''}>
+        <div class="w-12 h-12 rounded-2xl bg-orange-50 border border-orange-200 flex items-center justify-center text-[#FF5E14] ${puedeEditar ? 'group-hover:scale-110' : ''} transition-transform shadow-xs">
           <span class="material-symbols-outlined text-2xl">settings_input_antenna</span>
         </div>
         <div class="space-y-0.5 text-center">
           <div class="font-bold text-slate-800 text-sm">Esta infraestructura aún no tiene radios asignados</div>
-          <div class="text-xs text-slate-400 font-sans">Haz clic aquí o en el botón para registrar el primer radio AP o PTP</div>
+          <div class="text-xs text-slate-400 font-sans">${puedeEditar ? 'Haz clic aquí o en el botón para registrar el primer radio AP o PTP' : 'Aún no hay equipos AP/PTP configurados en esta torre.'}</div>
         </div>
+        ${puedeEditar ? `
         <button type="button" onclick="abrirFormularioFrecuencia_(); event.stopPropagation();" class="mt-1 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#FF5E14] hover:bg-orange-600 active:scale-95 text-white font-semibold text-xs shadow-md shadow-orange-500/20 cursor-pointer transition-all">
           <span class="material-symbols-outlined text-[16px]">add</span>
           <span>+ Agregar el primer radio AP/PTP a esta torre</span>
-        </button>
+        </button>` : ''}
       </div>`;
       return;
     }
 
     const cfg = obtenerRangoActivoRF_();
+    const lblTitZona = document.getElementById('lblTituloZonaActiva');
+    const lblCntZona = document.getElementById('lblConteoRadiosZonaActiva');
+    if (lblTitZona) lblTitZona.textContent = cfg.label;
     if (!enlaces || enlaces.length === 0) {
+      if (lblCntZona) lblCntZona.textContent = '0 Radios';
       mount.innerHTML = `
       <div class="text-center text-xs text-slate-500 py-10 font-mono flex flex-col items-center justify-center gap-2">
         <span>No hay enlaces en la ventana de frecuencia (${cfg.label}).</span>
-        <button type="button" onclick="abrirFormularioFrecuencia_()" class="text-[#FF5E14] font-semibold text-xs hover:underline cursor-pointer">
+        ${puedeEditar ? `<button type="button" onclick="abrirFormularioFrecuencia_()" class="text-[#FF5E14] font-semibold text-xs hover:underline cursor-pointer">
           + Agregar radio en este rango (${cfg.min}-${cfg.max} MHz)
-        </button>
+        </button>` : ''}
       </div>`;
       return;
     }
@@ -502,46 +536,23 @@
     const isZoomed = estadoFrecuenciasRF_.zoomBanda !== 'TODAS' || !!estadoFrecuenciasRF_.customRango;
     const esMax = !!estadoFrecuenciasRF_.espectroMaximizada;
 
-    // Dimensiones dinámicas calibradas: entre más espacio, más ancho y armónico
+    // Dimensiones dinámicas calibradas según densidad espectral
     const svgW = esMax ? 1600 : 1200;
-    const svgH = esMax ? 340 : 230;
-    const yBase = svgH - 32;
+    const bandTopH = 22;
 
     const toX = (f) => Math.max(16, Math.min(svgW - 16, ((f - minFrec) / range) * svgW));
 
-    // 1. BANDAS UNII CON ACENTOS CORPORATIVOS PROFESIONALES
+    // 1. BANDAS UNII REDISTRIBUIDAS CONTIGUAS SOBRE 4900 - 6400 MHz
     const bandas = [
-      { id: 'UNII-1-2A', nombre: 'UNII-1 / 2A (5100-5350)', f1: 5050, f2: 5350, bg: 'rgba(240, 249, 255, 0.65)', headerBg: '#e0f2fe', textCol: '#0369a1', borderCol: '#bae6fd' },
-      { id: 'UNII-2C', nombre: 'UNII-2C DFS / Ext (5350-5725)', f1: 5350, f2: 5725, bg: 'rgba(241, 245, 249, 0.72)', headerBg: '#e2e8f0', textCol: '#0B132B', borderCol: '#cbd5e1' },
-      { id: 'UNII-3', nombre: 'UNII-3 (5725-5850)', f1: 5725, f2: 5850, bg: 'rgba(255, 251, 235, 0.65)', headerBg: '#fef3c7', textCol: '#b45309', borderCol: '#fde68a' },
-      { id: 'UNII-5', nombre: 'UNII-5 / 6G (5850-6420)', f1: 5850, f2: 6420, bg: 'rgba(236, 253, 245, 0.65)', headerBg: '#d1fae5', textCol: '#047857', borderCol: '#a7f3d0' }
+      { id: 'UNII-0', nombre: 'Sub-5G (4900-5150)', f1: Math.min(minFrec, 4900), f2: 5150, bg: 'rgba(243, 232, 255, 0.40)', headerBg: '#ede9fe', textCol: '#6d28d9', borderCol: '#ddd6fe' },
+      { id: 'UNII-1-2A', nombre: 'UNII-1/2A (5150-5350)', f1: 5150, f2: 5350, bg: 'rgba(240, 249, 255, 0.55)', headerBg: '#e0f2fe', textCol: '#0369a1', borderCol: '#bae6fd' },
+      { id: 'UNII-2C', nombre: 'UNII-2C DFS (5350-5725)', f1: 5350, f2: 5725, bg: 'rgba(241, 245, 249, 0.65)', headerBg: '#e2e8f0', textCol: '#0B132B', borderCol: '#cbd5e1' },
+      { id: 'UNII-3', nombre: 'UNII-3 (5.72-5.85)', f1: 5725, f2: 5850, bg: 'rgba(255, 251, 235, 0.55)', headerBg: '#fef3c7', textCol: '#b45309', borderCol: '#fde68a' },
+      { id: 'UNII-5', nombre: 'UNII-4 / 5 (5850-6400)', f1: 5850, f2: Math.max(maxFrec, 6400), bg: 'rgba(236, 253, 245, 0.55)', headerBg: '#d1fae5', textCol: '#047857', borderCol: '#a7f3d0' }
     ];
+    const bandasVisibles = bandas.filter(b => b.f2 > minFrec && b.f1 < maxFrec);
 
-    const bandasVisibles = bandas.filter(b => b.f2 >= minFrec && b.f1 <= maxFrec);
-    const bandasSvg = bandasVisibles.map(b => {
-      const x1 = toX(Math.max(b.f1, minFrec)), x2 = toX(Math.min(b.f2, maxFrec)), w = Math.max(1, x2 - x1);
-      return `
-      <rect x="${x1.toFixed(1)}" y="0" width="${w.toFixed(1)}" height="${yBase}" fill="${b.bg}" stroke="${b.borderCol}" stroke-width="0.75"/>
-      <rect x="${x1.toFixed(1)}" y="0" width="${w.toFixed(1)}" height="20" fill="${b.headerBg}" class="cursor-pointer" onclick="cambiarZoomEspectroRF_('${b.id}')"/>
-      <text x="${(x1 + w / 2).toFixed(1)}" y="14" text-anchor="middle" font-size="9" font-family="'JetBrains Mono', monospace" font-weight="700" fill="${b.textCol}" letter-spacing="0.5" class="cursor-pointer" onclick="cambiarZoomEspectroRF_('${b.id}')">${b.nombre}</text>
-    `;
-    }).join('');
-
-    // 2. GRID Y TICKS DE FRECUENCIA VERTICALES
-    const ticks = [];
-    const startTick = Math.ceil(minFrec / cfg.tickStep) * cfg.tickStep;
-    for (let t = startTick; t <= maxFrec; t += cfg.tickStep) ticks.push(t);
-
-    const gridSvg = ticks.map(t => {
-      const x = toX(t);
-      return `
-      <line x1="${x.toFixed(1)}" y1="20" x2="${x.toFixed(1)}" y2="${yBase}" stroke="#e2e8f0" stroke-dasharray="2,3"/>
-      <line x1="${x.toFixed(1)}" y1="${yBase}" x2="${x.toFixed(1)}" y2="${yBase + 5}" stroke="#64748b" stroke-width="1.2"/>
-      <text x="${x.toFixed(1)}" y="${yBase + 16}" text-anchor="middle" font-size="9" font-family="'JetBrains Mono', monospace" fill="#64748b" font-weight="600">${t}</text>
-    `;
-    }).join('');
-
-    // 3. RADIOS VISIBLES EN ESTA VENTANA ESPECTRAL
+    // 2. RADIOS VISIBLES EN ESTA VENTANA ESPECTRAL
     const radiosVisibles = enlaces.filter(f => {
       const canal = Number(f.canal_mhz || 20), frec = Number(f.frecuencia_mhz || 5180);
       const ini = f.ini_mhz != null ? f.ini_mhz : (frec - canal / 2);
@@ -549,23 +560,35 @@
       return fin >= minFrec && ini <= maxFrec;
     });
 
-    // Ordenar de menor a mayor frecuencia para staggering determinista
-    const radiosOrdenados = [...radiosVisibles].sort((a, b) => {
-      return Number(a.frecuencia_mhz || 0) - Number(b.frecuencia_mhz || 0);
-    });
+    const radiosOrdenados = [...radiosVisibles].sort((a, b) => Number(a.frecuencia_mhz || 0) - Number(b.frecuencia_mhz || 0));
 
     // Actualizar Inspector de Zona
-    const lblTitZona = document.getElementById('lblTituloZonaActiva');
-    const lblCntZona = document.getElementById('lblConteoRadiosZonaActiva');
-    if (lblTitZona) lblTitZona.textContent = cfg.label;
-    if (lblCntZona) lblCntZona.textContent = `${radiosOrdenados.length} Radios en esta zona`;
+    if (lblCntZona) lblCntZona.textContent = `${radiosOrdenados.length} Radios`;
+    if (radiosOrdenados.length === 0) {
+      mount.innerHTML = `
+      <div class="text-center text-xs text-slate-500 py-10 font-mono flex flex-col items-center justify-center gap-2">
+        <span>No hay enlaces visibles en la ventana actual (${cfg.min}-${cfg.max} MHz).</span>
+        <button type="button" onclick="restablecerZoomEspectroRF_()" class="text-[#FF5E14] font-semibold text-xs hover:underline cursor-pointer">
+          Ver espectro completo
+        </button>
+      </div>`;
+      return;
+    }
 
-    // Alturas proporcionadas y balanceadas (máximo 140px en max, 100px en normal)
-    const alturas = esMax ? [90, 115, 140, 100, 125] : [60, 80, 100, 70, 90];
+    // Alturas proporcionadas de los arcos OFDM reales
+    const alturas = esMax ? [84, 108, 128, 96, 118] : [54, 72, 90, 62, 82];
 
-    // 4. MOTOR ANTI-COLISIÓN DE ETIQUETAS FLOTANTES (STAGGERED MULTI-TIER)
+    // 3. MOTOR ANTI-COLISIÓN AVANZADO (CARRILES DINÁMICOS + DESPLAZAMIENTO X SUAVE — 0 SOLAPES)
+    const maxTiers = 24;
+    const tierStep = 23;
+    const badgeH = 20;
+    const minPaddingX = 6;
+    const xOffsets = [0, -24, 24, -48, 48, -72, 72, -96, 96];
     const placedLabels = [];
-    const domosSvg = radiosOrdenados.map((f, i) => {
+    const layoutRadios = [];
+    let maxTierUsed = 0;
+
+    radiosOrdenados.forEach((f, i) => {
       const canal = Number(f.canal_mhz || 20);
       const frec = Number(f.frecuencia_mhz || 5180);
       const ini = f.ini_mhz != null ? f.ini_mhz : (frec - canal / 2);
@@ -573,34 +596,84 @@
       const xIni = toX(ini), xFin = toX(fin), xMid = toX(frec);
 
       const wReal = Math.max(1, xFin - xIni);
-      // Ancho visual armónico del domo (faldas suaves de radioemisión OFDM)
-      const wDomo = Math.max(isZoomed ? 48 : (esMax ? 34 : 26), wReal * 1.35);
-      const xLeft = xMid - wDomo / 2;
-      const xRight = xMid + wDomo / 2;
-
+      const wDomo = Math.max(isZoomed ? 46 : (esMax ? 34 : 26), wReal * 1.35);
       const hDomo = alturas[i % alturas.length];
-      const yTop = yBase - hDomo;
 
       const { canal: chStr } = calcularCanalYUniiRF_(frec);
-      const nombreCorto = (f.ap_nombre || '').replace(/^(AP|PTP)\s+/i, '').slice(0, 13);
-      const badgeW = Math.max(76, Math.min(108, nombreCorto.length * 6.6 + 24));
-      const badgeH = 22;
-      const badgeLeft = xMid - badgeW / 2;
-      const badgeRight = xMid + badgeW / 2;
+      const compacto = !isZoomed && radiosOrdenados.length >= 22;
+      const maxChars = compacto ? 10 : 14;
+      const nombreCorto = (f.ap_nombre || '').replace(/^(AP|PTP)\s+/i, '').slice(0, maxChars);
+      const badgeW = compacto
+        ? Math.max(66, Math.min(88, nombreCorto.length * 6.0 + 18))
+        : Math.max(76, Math.min(112, nombreCorto.length * 6.4 + 22));
 
-      // Asignación de Tier anti-colisión
-      let tier = 0;
-      const minPadding = 8;
-      for (let t = 0; t < 6; t++) {
-        const collides = placedLabels.some(l => l.tier === t && (badgeLeft < l.right + minPadding && badgeRight > l.left - minPadding));
-        if (!collides) {
-          tier = t;
-          break;
+      let elegidoTier = -1;
+      let elegidoLeft = Math.max(6, Math.min(svgW - badgeW - 6, xMid - badgeW / 2));
+
+      for (let t = 0; t < maxTiers && elegidoTier < 0; t++) {
+        for (let oi = 0; oi < xOffsets.length; oi++) {
+          const candLeft = Math.max(6, Math.min(svgW - badgeW - 6, (xMid + xOffsets[oi]) - badgeW / 2));
+          const candRight = candLeft + badgeW;
+          const choca = placedLabels.some(l => l.tier === t && candLeft < l.right + minPaddingX && candRight > l.left - minPaddingX);
+          if (!choca) {
+            elegidoTier = t;
+            elegidoLeft = candLeft;
+            break;
+          }
         }
       }
-      placedLabels.push({ left: badgeLeft, right: badgeRight, tier });
+      if (elegidoTier < 0) elegidoTier = maxTiers - 1;
+      if (elegidoTier > maxTierUsed) maxTierUsed = elegidoTier;
 
-      const badgeY = Math.max(22, yTop - 12 - (tier * 24));
+      placedLabels.push({ left: elegidoLeft, right: elegidoLeft + badgeW, tier: elegidoTier });
+      layoutRadios.push({ f, canal, frec, xMid, wDomo, hDomo, chStr, nombreCorto, badgeW, badgeLeft: elegidoLeft, tier: elegidoTier });
+    });
+
+    const maxDomoH = Math.max(...alturas);
+    const labelZoneH = (maxTierUsed + 1) * tierStep + badgeH + 14;
+    const minSvgH = esMax ? 340 : 245;
+    const svgH = Math.max(minSvgH, bandTopH + labelZoneH + maxDomoH + 34);
+    const yBase = svgH - 30;
+
+    const bandasSvg = bandasVisibles.map(b => {
+      const x1 = toX(Math.max(b.f1, minFrec)), x2 = toX(Math.min(b.f2, maxFrec)), w = Math.max(1, x2 - x1);
+      return `
+      <rect x="${x1.toFixed(1)}" y="0" width="${w.toFixed(1)}" height="${yBase}" fill="${b.bg}" stroke="${b.borderCol}" stroke-width="0.75"/>
+      <rect x="${x1.toFixed(1)}" y="0" width="${w.toFixed(1)}" height="${bandTopH}" fill="${b.headerBg}" class="cursor-pointer" onclick="cambiarZoomEspectroRF_('${b.id}')"/>
+      <text x="${(x1 + w / 2).toFixed(1)}" y="14.5" text-anchor="middle" font-size="9" font-family="'JetBrains Mono', monospace" font-weight="700" fill="${b.textCol}" letter-spacing="0.4" class="cursor-pointer" onclick="cambiarZoomEspectroRF_('${b.id}')">${b.nombre}</text>
+    `;
+    }).join('');
+
+    // Guías sutiles de nivel dBm para profundidad técnica
+    const dbmGuides = [
+      { label: '-45 dBm', y: yBase - maxDomoH },
+      { label: '-65 dBm', y: yBase - Math.round(maxDomoH * 0.66) },
+      { label: '-85 dBm', y: yBase - Math.round(maxDomoH * 0.32) }
+    ].map(g => `
+      <line x1="0" y1="${g.y}" x2="${svgW}" y2="${g.y}" stroke="#cbd5e1" stroke-dasharray="3,4" stroke-width="0.7" opacity="0.65"/>
+      <text x="6" y="${g.y - 3}" font-size="7.5" font-family="'JetBrains Mono', monospace" fill="#94a3b8" font-weight="600">${g.label}</text>
+    `).join('');
+
+    // Grid vertical de frecuencias
+    const ticks = [];
+    const startTick = Math.ceil(minFrec / cfg.tickStep) * cfg.tickStep;
+    for (let t = startTick; t <= maxFrec; t += cfg.tickStep) ticks.push(t);
+
+    const gridSvg = ticks.map(t => {
+      const x = toX(t);
+      return `
+      <line x1="${x.toFixed(1)}" y1="${bandTopH}" x2="${x.toFixed(1)}" y2="${yBase}" stroke="#e2e8f0" stroke-dasharray="2,3"/>
+      <line x1="${x.toFixed(1)}" y1="${yBase}" x2="${x.toFixed(1)}" y2="${yBase + 5}" stroke="#64748b" stroke-width="1.2"/>
+      <text x="${x.toFixed(1)}" y="${yBase + 16}" text-anchor="middle" font-size="9" font-family="'JetBrains Mono', monospace" fill="#64748b" font-weight="600">${t}</text>
+    `;
+    }).join('');
+
+    const domosSvg = layoutRadios.map(({ f, canal, frec, xMid, wDomo, hDomo, chStr, nombreCorto, badgeW, badgeLeft, tier }) => {
+      const xLeft = xMid - wDomo / 2;
+      const xRight = xMid + wDomo / 2;
+      const yTop = yBase - hDomo;
+      const badgeY = Math.max(bandTopH + 4, yBase - maxDomoH - badgeH - 10 - (tier * tierStep));
+      const badgeAnchorX = badgeLeft + badgeW / 2;
 
       let strokeCol = '#059669', fillGrad = 'url(#gradAirViewVerde)', labelText = '#065f46';
       if (!f.esta_activo) {
@@ -611,35 +684,26 @@
         strokeCol = '#d97706'; fillGrad = 'url(#gradAirViewAmbar)'; labelText = '#92400e';
       }
 
-      // Curva Gaussiana armónica (Cubic Bezier de pendiente suave)
-      const cp1x = xLeft + wDomo * 0.32, cp1y = yTop + (yBase - yTop) * 0.08;
-      const cp2x = xRight - wDomo * 0.32, cp2y = yTop + (yBase - yTop) * 0.08;
+      // Curva OFDM armónica (Arco real proporcional al canal)
+      const cp1x = xLeft + wDomo * 0.30, cp1y = yTop + (yBase - yTop) * 0.06;
+      const cp2x = xRight - wDomo * 0.30, cp2y = yTop + (yBase - yTop) * 0.06;
       const pathD = `M ${xLeft.toFixed(1)} ${yBase} C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${xRight.toFixed(1)} ${yBase} Z`;
 
-      // Leader Line conectando la píldora elevada con el ápice del domo
-      let leaderLine = '';
-      if (badgeY + badgeH < yTop - 2) {
-        leaderLine = `<line x1="${xMid.toFixed(1)}" y1="${(badgeY + badgeH).toFixed(1)}" x2="${xMid.toFixed(1)}" y2="${yTop.toFixed(1)}" stroke="${strokeCol}" stroke-width="1.2" stroke-dasharray="2,2" opacity="0.6"/>`;
-      }
+      const leaderLine = `<line x1="${badgeAnchorX.toFixed(1)}" y1="${(badgeY + badgeH).toFixed(1)}" x2="${xMid.toFixed(1)}" y2="${yTop.toFixed(1)}" stroke="${strokeCol}" stroke-width="1.1" stroke-dasharray="2,2" opacity="0.58"/>`;
 
       return `
-      <g class="cursor-pointer group pointer-events-auto transition-opacity hover:opacity-90" data-frec-id="${escRF_(f.frecuencia_id)}" onclick="abrirAPDesdeArcoRF_('${escRF_(f.frecuencia_id)}', event)">
-        <title>${escRF_(f.ap_nombre)} | ${frec} MHz (${chStr}) | BW: ${canal} MHz | Estado: ${f.nivel_alerta} (Clic para enfocar o editar)</title>
-        <!-- Envolvente Espectral de Radiofrecuencia -->
-        <path d="${pathD}" fill="${fillGrad}" stroke="${strokeCol}" stroke-width="${f.nivel_alerta === 'ROJO' ? '2' : '1.3'}" opacity="0.88"/>
-        <!-- Eje vertical de frecuencia central -->
+      <g class="cursor-pointer group pointer-events-auto transition-opacity hover:opacity-90" data-frec-id="${escRF_(f.frecuencia_id)}" onclick="abrirAPDesdeArcoRF_('${escJsRF_(f.frecuencia_id)}', event)">
+        <title>${escRF_(f.ap_nombre)} | ${frec} MHz (${chStr}) | BW: ${canal} MHz | Estado: ${f.nivel_alerta} (Clic para enfocar)</title>
+        <path d="${pathD}" fill="${fillGrad}" stroke="${strokeCol}" stroke-width="${f.nivel_alerta === 'ROJO' ? '2' : '1.4'}" opacity="0.9"/>
         <line x1="${xMid.toFixed(1)}" y1="${yTop.toFixed(1)}" x2="${xMid.toFixed(1)}" y2="${yBase}" stroke="${strokeCol}" stroke-dasharray="1.5,2.5" stroke-width="0.9" opacity="0.35"/>
-        <!-- Baliza luminosa en el pico -->
         <circle cx="${xMid.toFixed(1)}" cy="${yTop.toFixed(1)}" r="2.8" fill="${strokeCol}"/>
         <circle cx="${xMid.toFixed(1)}" cy="${yTop.toFixed(1)}" r="1.2" fill="#ffffff"/>
-        <!-- Línea guía vertical (Leader Line) -->
         ${leaderLine}
-        <!-- Píldora Flotante Técnica Anti-Colisión -->
         <g transform="translate(${badgeLeft.toFixed(1)}, ${badgeY.toFixed(1)})">
-          <rect x="0" y="0" width="${badgeW}" height="${badgeH}" rx="5" fill="#ffffff" stroke="${strokeCol}" stroke-width="1.2" filter="drop-shadow(0 2px 4px rgba(0,0,0,0.06))"/>
-          <circle cx="8" cy="11" r="2.5" fill="${strokeCol}"/>
-          <text x="14" y="9.5" font-size="7.5" font-family="'JetBrains Mono', monospace" font-weight="700" fill="${labelText}">${escRF_(nombreCorto)}</text>
-          <text x="14" y="18" font-size="6.8" font-family="'JetBrains Mono', monospace" font-weight="600" fill="#64748b">${frec}M · ${canal}M</text>
+          <rect x="0" y="0" width="${badgeW}" height="${badgeH}" rx="5" fill="#ffffff" stroke="${strokeCol}" stroke-width="1.15" filter="drop-shadow(0 2px 4px rgba(0,0,0,0.06))"/>
+          <circle cx="7.5" cy="10" r="2.3" fill="${strokeCol}"/>
+          <text x="13" y="8.8" font-size="7.3" font-family="'JetBrains Mono', monospace" font-weight="700" fill="${labelText}">${escRF_(nombreCorto)}</text>
+          <text x="13" y="16.8" font-size="6.6" font-family="'JetBrains Mono', monospace" font-weight="600" fill="#64748b">${frec}M · ${canal}M</text>
         </g>
       </g>
     `;
@@ -648,13 +712,14 @@
     mount.innerHTML = `
     <svg viewBox="0 0 ${svgW} ${svgH}" width="100%" height="${svgH}" class="select-none overflow-visible">
       <defs>
-        <linearGradient id="gradAirViewVerde" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#10b981" stop-opacity="0.48"/><stop offset="100%" stop-color="#10b981" stop-opacity="0.04"/></linearGradient>
-        <linearGradient id="gradAirViewRojo" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f43f5e" stop-opacity="0.55"/><stop offset="100%" stop-color="#f43f5e" stop-opacity="0.05"/></linearGradient>
-        <linearGradient id="gradAirViewAmbar" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f59e0b" stop-opacity="0.48"/><stop offset="100%" stop-color="#f59e0b" stop-opacity="0.04"/></linearGradient>
-        <linearGradient id="gradAirViewGris" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#64748b" stop-opacity="0.3"/><stop offset="100%" stop-color="#64748b" stop-opacity="0.03"/></linearGradient>
+        <linearGradient id="gradAirViewVerde" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#10b981" stop-opacity="0.46"/><stop offset="100%" stop-color="#10b981" stop-opacity="0.04"/></linearGradient>
+        <linearGradient id="gradAirViewRojo" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f43f5e" stop-opacity="0.54"/><stop offset="100%" stop-color="#f43f5e" stop-opacity="0.05"/></linearGradient>
+        <linearGradient id="gradAirViewAmbar" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f59e0b" stop-opacity="0.46"/><stop offset="100%" stop-color="#f59e0b" stop-opacity="0.04"/></linearGradient>
+        <linearGradient id="gradAirViewGris" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#64748b" stop-opacity="0.28"/><stop offset="100%" stop-color="#64748b" stop-opacity="0.03"/></linearGradient>
       </defs>
       <rect x="0" y="0" width="${svgW}" height="${svgH}" fill="#ffffff"/>
       ${bandasSvg}
+      ${dbmGuides}
       ${gridSvg}
       <line x1="0" y1="${yBase}" x2="${svgW}" y2="${yBase}" stroke="#94a3b8" stroke-width="1.5"/>
       ${domosSvg}
@@ -677,6 +742,11 @@
   function escRF_(s) {
     return s == null ? '' : String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
+  function escJsRF_(s) {
+    if (typeof escapeJsAttr_ === 'function') return escapeJsAttr_(s);
+    const js = String(s == null ? '' : s).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\r/g, '\\r').replace(/\n/g, '\\n');
+    return escRF_(js);
+  }
   window.escRF_ = escRF_;
 
   let estadoFrecuenciasRF_ = {
@@ -693,15 +763,44 @@
   window.estadoFrecuenciasRF_ = estadoFrecuenciasRF_;
 
   const RANGOS_ZOOM_RF_ = {
-    'TODAS': { min: 5050, max: 6420, label: 'Espectro Completo (5.1 - 6.4 GHz)', tickStep: 100 },
-    'UNII-1-2A': { min: 5050, max: 5370, label: 'UNII-1 / 2A (5100 - 5350 MHz)', tickStep: 20 },
-    'UNII-2C': { min: 5340, max: 5740, label: 'UNII-2C DFS / Ext (5350 - 5725 MHz)', tickStep: 25 },
-    'UNII-3': { min: 5710, max: 5880, label: 'UNII-3 Outdoor (5725 - 5850 MHz)', tickStep: 20 },
-    'UNII-5': { min: 5850, max: 6420, label: 'UNII-5 / 6G Ext (5850 - 6420 MHz)', tickStep: 50 }
+    'TODAS': { min: 4900, max: 6400, label: 'Espectro Completo (4900 - 6400 MHz)', tickStep: 100 },
+    'UNII-0': { min: 4900, max: 5150, label: 'Sub-5G / Licenciada (4900 - 5150 MHz)', tickStep: 25 },
+    'UNII-1-2A': { min: 5150, max: 5350, label: 'UNII-1 / 2A (5150 - 5350 MHz)', tickStep: 20 },
+    'UNII-2C': { min: 5350, max: 5725, label: 'UNII-2C DFS (5350 - 5725 MHz)', tickStep: 25 },
+    'UNII-3': { min: 5725, max: 5850, label: 'UNII-3 Outdoor (5725 - 5850 MHz)', tickStep: 15 },
+    'UNII-5': { min: 5850, max: 6400, label: 'UNII-4 / 5 (5850 - 6400 MHz)', tickStep: 50 }
   };
 
   function calcTickStepRF_(span) { return span <= 80 ? 10 : span <= 160 ? 20 : span <= 300 ? 25 : span <= 600 ? 50 : 100; }
-  function obtenerRangoActivoRF_() { return (estadoFrecuenciasRF_.zoomBanda === 'CUSTOM' && estadoFrecuenciasRF_.customRango) ? estadoFrecuenciasRF_.customRango : (RANGOS_ZOOM_RF_[estadoFrecuenciasRF_.zoomBanda] || RANGOS_ZOOM_RF_['TODAS']); }
+  function obtenerRangoActivoRF_() {
+    if (estadoFrecuenciasRF_.zoomBanda === 'CUSTOM' && estadoFrecuenciasRF_.customRango) {
+      return estadoFrecuenciasRF_.customRango;
+    }
+    const base = RANGOS_ZOOM_RF_[estadoFrecuenciasRF_.zoomBanda] || RANGOS_ZOOM_RF_['TODAS'];
+    if (estadoFrecuenciasRF_.zoomBanda !== 'TODAS' && RANGOS_ZOOM_RF_[estadoFrecuenciasRF_.zoomBanda]) {
+      return base;
+    }
+    const todos = estadoFrecuenciasRF_.enlaces || [];
+    let minReal = 4900;
+    let maxReal = 6400;
+    todos.forEach(f => {
+      const canal = Number(f.canal_mhz || 20), frec = Number(f.frecuencia_mhz || 0);
+      if (!frec) return;
+      const ini = f.ini_mhz != null ? Number(f.ini_mhz) : (frec - canal / 2);
+      const fin = f.fin_mhz != null ? Number(f.fin_mhz) : (frec + canal / 2);
+      if (ini < minReal) minReal = Math.floor((ini - 20) / 50) * 50;
+      if (fin > maxReal) maxReal = Math.ceil((fin + 20) / 50) * 50;
+    });
+    minReal = Math.max(4000, minReal);
+    maxReal = Math.min(7000, maxReal);
+    if (minReal === 4900 && maxReal === 6400) return base;
+    return {
+      min: minReal,
+      max: maxReal,
+      label: `Espectro Completo (${minReal} - ${maxReal} MHz)`,
+      tickStep: calcTickStepRF_(maxReal - minReal)
+    };
+  }
   function notificarRF_(msg, esError) {
     if (typeof Swal !== 'undefined' && Swal.fire) Swal.mixin({ toast: true, position: 'bottom-end', showConfirmButton: false, timer: 3000 }).fire({ icon: esError ? 'error' : 'success', title: msg });
     else if (typeof mostrarToast_ === 'function') mostrarToast_(msg);
@@ -710,11 +809,12 @@
   function calcularCanalYUniiRF_(frec) {
     const f = Number(frec || 0);
     if (f <= 0) return { canal: '—', unii: '—' };
-    let unii = f >= 5050 && f < 5250 ? 'UNII-1' :
-      f >= 5250 && f < 5350 ? 'UNII-2A' :
-        f >= 5350 && f <= 5725 ? 'UNII-2C DFS' :
-          f > 5725 && f <= 5850 ? 'UNII-3' :
-            f > 5850 ? 'UNII-5 / 6G' : 'Sub-5G';
+    let unii = f < 4900 ? 'Sub-4.9G' :
+      f < 5150 ? 'UNII-0 / Sub-5G' :
+        f < 5250 ? 'UNII-1' :
+          f < 5350 ? 'UNII-2A' :
+            f <= 5725 ? 'UNII-2C DFS' :
+              f <= 5850 ? 'UNII-3' : 'UNII-4 / 5';
     let ch = Math.round((f - 5000) / 5);
     return { canal: ch > 0 && ch < 200 ? `CH ${ch}` : `${f} MHz`, unii };
   }
@@ -726,11 +826,11 @@
     modal.classList.add('flex');
 
     const rol = (window.estado && estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol) || '';
-    const puedeEditar = ['ADMIN', 'NOC', 'JEFE_NOC'].includes(rol);
+    const puedeEditar = ['ADMIN', 'NOC', 'JEFE_NOC', 'SOPORTE', 'JEFE_SOPORTE'].includes(rol);
     const btnNuevo = document.getElementById('btnNuevoEnlaceRF');
     const btnTorre = document.getElementById('btnNuevaTorreInfra');
-    if (btnNuevo) btnNuevo.className = puedeEditar ? 'bg-[#FF5E14] hover:bg-[#ea580c] active:scale-95 text-white text-xs px-2.5 py-1 rounded-lg flex items-center gap-1 shadow-xs cursor-pointer font-semibold transition-all' : 'hidden';
-    if (btnTorre) btnTorre.className = puedeEditar ? 'max-sm:hidden inline-flex bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs px-2.5 py-1 rounded-lg items-center gap-1 cursor-pointer transition-colors shadow-2xs' : 'hidden';
+    if (btnNuevo) btnNuevo.className = puedeEditar ? 'bg-[#FF5E14] hover:bg-[#ea580c] active:scale-95 text-white text-xs px-3 py-1.5 rounded-lg inline-flex items-center gap-1 shadow-xs cursor-pointer font-semibold transition-all' : 'hidden';
+    if (btnTorre) btnTorre.className = puedeEditar ? 'inline-flex bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs px-2.5 py-1.5 rounded-lg items-center gap-1 cursor-pointer transition-colors shadow-2xs font-semibold' : 'hidden';
 
     conmutarTabRfMovil_('radios');
     cargarResumenNodosRF_(nodoNombreSugerido);
@@ -757,30 +857,70 @@
     if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
   }
 
+  function resolverNodoInicialRF_(nodos, nodoInicial) {
+    if (!Array.isArray(nodos) || nodos.length === 0) return '';
+    const buscar = String(nodoInicial || '').trim().toLowerCase();
+    if (buscar) {
+      const hallado = nodos.find(n => String(n.nombre || '').toLowerCase().includes(buscar));
+      if (hallado) return hallado.nombre;
+    }
+    return nodos[0].nombre;
+  }
+
   async function cargarResumenNodosRF_(nodoInicial) {
     try {
+      let swrPintadoNodo = '';
       if (typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.getDomain === 'function') {
         const swrRes = TeleOpsStore.getDomain('frecuencias_nodos');
         if (swrRes && swrRes.ok && Array.isArray(swrRes.nodos) && swrRes.nodos.length) {
           estadoFrecuenciasRF_.nodos = swrRes.nodos;
+          const conteoSwr = document.getElementById('lblConteoNodosActivos');
+          if (conteoSwr) conteoSwr.textContent = `${swrRes.nodos.length} Nodos / Torres`;
+          const nodoSwr = resolverNodoInicialRF_(swrRes.nodos, nodoInicial);
+          if (nodoSwr) {
+            const datosSwr = (swrRes.nodo_inicial === nodoSwr && swrRes.datos_nodo_inicial)
+              ? swrRes.datos_nodo_inicial
+              : TeleOpsStore.getDomain('frecuencias:' + String(nodoSwr).toUpperCase());
+            if (datosSwr && datosSwr.ok && Array.isArray(datosSwr.frecuencias)) {
+              swrPintadoNodo = nodoSwr;
+              estadoFrecuenciasRF_.nodoActual = nodoSwr;
+              const inp = document.getElementById('inputBuscarTorreRF');
+              if (inp) inp.value = nodoSwr;
+              const lblH = document.getElementById('lblNombreTorreHeader');
+              if (lblH) lblH.textContent = nodoSwr;
+              aplicarEstadoNodoEnUIRF_(nodoSwr, datosSwr);
+            }
+          }
         }
       }
-      const fnLlamar = typeof window.api === 'function' ? () => window.api('obtenerResumenNodosFrecuencias') : () => new Promise((res, rej) => google.script.run.withSuccessHandler(res).withFailureHandler(rej).obtenerResumenNodosFrecuencias());
+
+      const fnLlamar = typeof window.api === 'function'
+        ? () => window.api('obtenerResumenNodosFrecuencias', nodoInicial || '')
+        : () => new Promise((res, rej) => google.script.run.withSuccessHandler(res).withFailureHandler(rej).obtenerResumenNodosFrecuencias(nodoInicial || ''));
       const res = await fnLlamar();
       if (!res || !res.ok) return notificarRF_(res && res.error ? res.error : 'Error al cargar resumen de torres.', true);
+      if (typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.setDomain === 'function') { TeleOpsStore.setDomain('frecuencias_nodos', res, false); }
 
       estadoFrecuenciasRF_.nodos = res.nodos || [];
       const conteoEl = document.getElementById('lblConteoNodosActivos');
       if (conteoEl) conteoEl.textContent = `${estadoFrecuenciasRF_.nodos.length} Nodos / Torres`;
 
-      let nodoSeleccionar = '';
-      const buscar = String(nodoInicial || '').trim().toLowerCase();
-      if (buscar) {
-        const hallado = estadoFrecuenciasRF_.nodos.find(n => n.nombre.toLowerCase().includes(buscar));
-        if (hallado) nodoSeleccionar = hallado.nombre;
+      const nodoSeleccionar = resolverNodoInicialRF_(estadoFrecuenciasRF_.nodos, nodoInicial);
+      if (nodoSeleccionar) {
+        if (res.datos_nodo_inicial && res.datos_nodo_inicial.ok && String(res.nodo_inicial || '') === String(nodoSeleccionar)) {
+          estadoFrecuenciasRF_.nodoActual = nodoSeleccionar;
+          const input = document.getElementById('inputBuscarTorreRF');
+          if (input) input.value = nodoSeleccionar;
+          const lblHeader = document.getElementById('lblNombreTorreHeader');
+          if (lblHeader) lblHeader.textContent = nodoSeleccionar;
+          mostrarDropdownTorresRF_(false);
+          aplicarEstadoNodoEnUIRF_(nodoSeleccionar, res.datos_nodo_inicial);
+        } else if (swrPintadoNodo !== nodoSeleccionar) {
+          seleccionarNodoRF_(nodoSeleccionar);
+        } else {
+          cambiarNodoSeleccionadoRF(nodoSeleccionar);
+        }
       }
-      if (!nodoSeleccionar && estadoFrecuenciasRF_.nodos.length > 0) nodoSeleccionar = estadoFrecuenciasRF_.nodos[0].nombre;
-      if (nodoSeleccionar) seleccionarNodoRF_(nodoSeleccionar);
     } catch (err) {
       notificarRF_('Error contactando servidor: ' + (err && err.message ? err.message : err), true);
     }
@@ -821,13 +961,15 @@
     dd.innerHTML = filtrados.map(n => {
       let badgeColor = n.colisiones_rojo > 0 ? 'bg-rose-50 text-rose-700 border-rose-200' : n.advertencias_naranja > 0 ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200';
       let badgeTxt = n.colisiones_rojo > 0 ? `${n.colisiones_rojo} crítico(s)` : n.advertencias_naranja > 0 ? `${n.advertencias_naranja} leve(s)` : 'Limpio';
-      return `<div class="px-3.5 py-2 hover:bg-slate-50 cursor-pointer flex items-center justify-between text-xs transition-colors" onclick="seleccionarNodoRF_('${escRF_(n.nombre)}')"><div><span class="font-bold text-slate-800 font-mono">${escRF_(n.nombre)}</span>${n.municipio ? `<span class="text-[10px] text-slate-500 ml-1.5">(${escRF_(n.municipio)})</span>` : ''}<span class="text-[10px] px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 font-mono ml-1">${escRF_(n.tipo || 'TORRE')}</span></div><div class="flex items-center gap-2"><span class="text-[10px] text-slate-500 font-mono">${n.total_aps} APs</span><span class="text-[10px] px-1.5 py-0.5 rounded-full border font-semibold ${badgeColor}">${badgeTxt}</span></div></div>`;
+      return `<div class="px-3.5 py-2 hover:bg-slate-50 cursor-pointer flex items-center justify-between text-xs transition-colors" onclick="seleccionarNodoRF_('${escJsRF_(n.nombre)}')"><div><span class="font-bold text-slate-800 font-mono">${escRF_(n.nombre)}</span>${n.municipio ? `<span class="text-[10px] text-slate-500 ml-1.5">(${escRF_(n.municipio)})</span>` : ''}<span class="text-[10px] px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 font-mono ml-1">${escRF_(n.tipo || 'TORRE')}</span></div><div class="flex items-center gap-2"><span class="text-[10px] text-slate-500 font-mono">${n.total_aps} APs</span><span class="text-[10px] px-1.5 py-0.5 rounded-full border font-semibold ${badgeColor}">${badgeTxt}</span></div></div>`;
     }).join('');
     dd.classList.remove('hidden');
   }
 
+  let _rfNodoSeq_ = 0;
   async function cambiarNodoSeleccionadoRF(nombreNodo) {
     if (!nombreNodo) return;
+    const reqSeq = ++_rfNodoSeq_;
     estadoFrecuenciasRF_.nodoActual = nombreNodo;
 
     const lblHeader = document.getElementById('lblNombreTorreHeader');
@@ -853,10 +995,15 @@
     try {
       const fnLlamar = typeof window.api === 'function' ? () => window.api('obtenerFrecuenciasPorNodo', nombreNodo) : () => new Promise((res, rej) => google.script.run.withSuccessHandler(res).withFailureHandler(rej).obtenerFrecuenciasPorNodo(nombreNodo));
       const res = await fnLlamar();
+      if (reqSeq !== _rfNodoSeq_) return;
       if (!res || !res.ok) return notificarRF_(res && res.error ? res.error : 'Error cargando frecuencias.', true);
+      if (typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.setDomain === 'function') {
+        TeleOpsStore.setDomain(domKeyRF, res, false);
+      }
       estadoFrecuenciasRF_.enlaces = res.frecuencias || [];
       renderizarVisualizadorRF_(res);
     } catch (err) {
+      if (reqSeq !== _rfNodoSeq_) return;
       notificarRF_('Fallo consultando nodo: ' + (err && err.message ? err.message : err), true);
     }
   }
@@ -932,7 +1079,7 @@
     if (btnRst) { btnRst.classList.add('hidden'); btnRst.classList.remove('inline-flex'); }
     if (!RANGOS_ZOOM_RF_[key]) key = 'TODAS';
     estadoFrecuenciasRF_.zoomBanda = key;
-    ['TODAS', 'UNII-1-2A', 'UNII-2C', 'UNII-3', 'UNII-5'].forEach(k => {
+    ['TODAS', 'UNII-0', 'UNII-1-2A', 'UNII-2C', 'UNII-3', 'UNII-5'].forEach(k => {
       const btn = document.getElementById('btnZoom_' + k);
       if (btn) btn.className = k === key ? 'px-2 py-0.5 rounded-lg border font-bold text-[10px] bg-[#FF5E14] border-orange-400 text-white shadow-xs transition-all cursor-pointer' : 'px-2 py-0.5 rounded-lg border font-bold text-[10px] bg-white border-slate-200 text-slate-700 hover:border-[#FF5E14] hover:text-[#FF5E14] transition-all cursor-pointer';
     });
@@ -947,7 +1094,7 @@
   function aplicarZoomPersonalizadoRF_(f1, f2) {
     estadoFrecuenciasRF_.zoomBanda = 'CUSTOM';
     estadoFrecuenciasRF_.customRango = { min: f1, max: f2, label: `Área (${f1} - ${f2} MHz)`, tickStep: calcTickStepRF_(f2 - f1) };
-    ['TODAS', 'UNII-1-2A', 'UNII-2C', 'UNII-3', 'UNII-5'].forEach(k => {
+    ['TODAS', 'UNII-0', 'UNII-1-2A', 'UNII-2C', 'UNII-3', 'UNII-5'].forEach(k => {
       const btn = document.getElementById('btnZoom_' + k);
       if (btn) btn.className = 'px-2 py-0.5 rounded-lg border font-bold text-[10px] bg-white border-slate-200 text-slate-700 hover:border-[#FF5E14] hover:text-[#FF5E14] transition-all cursor-pointer';
     });
@@ -1088,7 +1235,7 @@
       if (filtro === 'NARANJA' && f.nivel_alerta !== 'NARANJA') return false;
       if (filtro === 'VERDE' && f.nivel_alerta !== 'VERDE') return false;
       if (filtro === 'APAGADO' && f.esta_activo) return false;
-      if (estadoFrecuenciasRF_.filtrarSoloZona && cfg) {
+      if (estadoFrecuenciasRF_.filtrarSoloZona && estadoFrecuenciasRF_.zoomBanda !== 'TODAS' && cfg) {
         const canal = Number(f.canal_mhz || 20), frec = Number(f.frecuencia_mhz || 5180);
         const ini = f.ini_mhz != null ? f.ini_mhz : (frec - canal / 2);
         const fin = f.fin_mhz != null ? f.fin_mhz : (frec + canal / 2);
@@ -1098,14 +1245,15 @@
         const match = (f.ap_nombre && f.ap_nombre.toLowerCase().includes(q)) ||
           String(f.frecuencia_mhz).includes(q) ||
           String(f.canal_mhz).includes(q) ||
-          (f.referencia_equipo && f.referencia_equipo.toLowerCase().includes(q));
+          (f.referencia_equipo && f.referencia_equipo.toLowerCase().includes(q)) ||
+          (f.ip_antena && String(f.ip_antena).toLowerCase().includes(q));
         if (!match) return false;
       }
       return true;
     });
 
     const rol = (window.estado && estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol) || '';
-    const puedeEditar = ['ADMIN', 'NOC', 'JEFE_NOC'].includes(rol);
+    const puedeEditar = ['ADMIN', 'NOC', 'JEFE_NOC', 'SOPORTE', 'JEFE_SOPORTE'].includes(rol);
 
     // 1. ANALIZADOR DE ESPECTRO RF AIRVIEW (CURVAS / CAMPANAS ESPECTRALES)
     renderizarCampanasAirViewRF_(filtrados, puedeEditar);
@@ -1128,9 +1276,9 @@
     const contMovil = document.getElementById('contenedorTarjetasFrecuenciasMovil');
     if (contMovil) {
       if (todos.length === 0) {
-        contMovil.innerHTML = `<div class="col-span-full py-8 text-center text-slate-500 text-xs flex flex-col items-center justify-center gap-2.5 p-4 rounded-xl border border-dashed border-slate-200 bg-slate-50/50 cursor-pointer hover:border-[#FF5E14]/40 hover:bg-orange-50/20 transition-all" onclick="abrirFormularioFrecuencia_()"><span class="text-slate-500 font-medium">Sin radios registrados aún en esta torre.</span><button type="button" onclick="abrirFormularioFrecuencia_(); event.stopPropagation();" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#FF5E14] text-[#FF5E14] hover:bg-orange-50 font-semibold text-xs cursor-pointer transition-all shadow-2xs"><span class="material-symbols-outlined text-[15px]">add</span><span>+ Agregar Radio AP / PTP</span></button></div>`;
+        contMovil.innerHTML = `<div class="col-span-full py-8 text-center text-slate-500 text-xs flex flex-col items-center justify-center gap-2.5 p-4 rounded-xl border border-dashed border-slate-200 bg-slate-50/50 ${puedeEditar ? 'cursor-pointer hover:border-[#FF5E14]/40 hover:bg-orange-50/20' : ''} transition-all" ${puedeEditar ? 'onclick="abrirFormularioFrecuencia_()"' : ''}><span class="text-slate-500 font-medium">Sin radios registrados aún en esta torre.</span>${puedeEditar ? '<button type="button" onclick="abrirFormularioFrecuencia_(); event.stopPropagation();" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#FF5E14] text-[#FF5E14] hover:bg-orange-50 font-semibold text-xs cursor-pointer transition-all shadow-2xs"><span class="material-symbols-outlined text-[15px]">add</span><span>+ Agregar Radio AP / PTP</span></button>' : ''}</div>`;
       } else if (filtrados.length === 0) {
-        contMovil.innerHTML = `<div class="col-span-full py-8 text-center text-slate-500 text-xs flex flex-col items-center justify-center gap-2"><span class="text-slate-400 italic">No hay enlaces que coincidan con la búsqueda o filtro activo.</span><div class="flex items-center gap-2"><button type="button" onclick="aplicarFiltroRF_('TODOS'); restablecerZoomEspectroRF_();" class="text-xs text-sky-600 hover:underline cursor-pointer">Ver todos los radios</button><span class="text-slate-300">&bull;</span><button type="button" onclick="abrirFormularioFrecuencia_()" class="text-xs text-[#FF5E14] hover:underline font-semibold cursor-pointer">+ Agregar nuevo radio</button></div></div>`;
+        contMovil.innerHTML = `<div class="col-span-full py-8 text-center text-slate-500 text-xs flex flex-col items-center justify-center gap-2"><span class="text-slate-400 italic">No hay enlaces que coincidan con la búsqueda o filtro activo.</span><div class="flex items-center gap-2"><button type="button" onclick="aplicarFiltroRF_('TODOS'); restablecerZoomEspectroRF_();" class="text-xs text-sky-600 hover:underline cursor-pointer">Ver todos los radios</button>${puedeEditar ? '<span class="text-slate-300">&bull;</span><button type="button" onclick="abrirFormularioFrecuencia_()" class="text-xs text-[#FF5E14] hover:underline font-semibold cursor-pointer">+ Agregar nuevo radio</button>' : ''}</div></div>`;
       } else {
         const minScale = 4900;
         const maxScale = 6400;
@@ -1146,66 +1294,77 @@
           let miniWidth = Math.max(3.5, Math.min(100 - miniLeft, ((fin - ini) / rangeScale) * 100));
 
           let badgeDiagnostico = '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Limpio</span>';
-          let miniBarColor = 'bg-emerald-500', txtEstado = 'Limpio', txtEstadoClass = 'text-emerald-700';
+          let miniBarColor = 'bg-emerald-500';
+          let cardFrame = 'border-slate-200 hover:border-[#FF5E14]/50';
           if (!f.esta_activo) {
             badgeDiagnostico = '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200"><span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>Apagado</span>';
-            miniBarColor = 'bg-slate-400'; txtEstado = 'OFF'; txtEstadoClass = 'text-slate-500';
+            miniBarColor = 'bg-slate-400';
+            cardFrame = 'border-slate-200 opacity-80 hover:opacity-100';
           } else if (f.nivel_alerta === 'ROJO') {
-            badgeDiagnostico = '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200 animate-pulse"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>Colisión</span>';
-            miniBarColor = 'bg-rose-500 shadow-xs shadow-rose-500/50'; txtEstado = 'Colisión'; txtEstadoClass = 'text-rose-700';
+            badgeDiagnostico = '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>Colisión</span>';
+            miniBarColor = 'bg-rose-500 shadow-xs shadow-rose-500/50';
+            cardFrame = 'border-rose-300 ring-1 ring-rose-200/70';
           } else if (f.nivel_alerta === 'NARANJA') {
             badgeDiagnostico = '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>Solapado</span>';
-            miniBarColor = 'bg-amber-500'; txtEstado = 'Solapado'; txtEstadoClass = 'text-amber-700';
+            miniBarColor = 'bg-amber-500';
+            cardFrame = 'border-amber-300 ring-1 ring-amber-200/70';
           }
-          const switchColor = f.esta_activo ? 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border-emerald-200' : 'text-slate-500 bg-slate-100 hover:bg-slate-200 border-slate-200';
 
-          const { canal: chStr, unii } = calcularCanalYUniiRF_(frec);
+          const { unii } = calcularCanalYUniiRF_(frec);
 
           const colisionesHtml = (f.colisiones || []).length > 0 ? `
-          <div class="mt-1 pt-1.5 border-t border-slate-100 text-[10px] font-mono space-y-1">
+          <div class="pt-1 border-t border-slate-100 text-[10px] font-mono space-y-1">
             ${(f.colisiones || []).map(c => `
-              <div class="flex items-center justify-between text-rose-700 bg-rose-50 px-2 py-1 rounded border border-rose-200">
-                <span class="truncate">⚡ Conflicto con <strong>${escRF_(c.ap_objetivo)}</strong> (${c.frecuencia_objetivo}M)</span>
+              <div class="flex items-center justify-between text-amber-800 bg-amber-50/70 px-2 py-1 rounded-lg border border-amber-200/80">
+                <span class="truncate">⚠ Conflicto con <strong>${escRF_(c.ap_objetivo)}</strong> (${c.frecuencia_objetivo}M)</span>
                 <span class="font-bold shrink-0 ml-1">-${c.solapamiento_mhz}MHz</span>
               </div>
             `).join('')}
           </div>
         ` : '';
 
+          const ipAntena = String(f.ip_antena || '').trim();
+          const urlAntena = ipAntena ? normalizarUrlAntenaRF_(ipAntena) : '';
+
           return `
-          <div id="card_rf_${escRF_(f.frecuencia_id)}" class="bg-white rounded-xl border border-slate-200 p-3 shadow-xs flex flex-col gap-2 text-left hover:border-[#FF5E14]/50 hover:shadow-md transition-all text-slate-800">
-            <div class="flex items-center justify-between gap-2">
+          <div id="card_rf_${escRF_(f.frecuencia_id)}" class="bg-white rounded-xl border ${cardFrame} p-3 shadow-xs flex flex-col gap-2 text-left hover:shadow-md transition-all text-slate-800">
+            <div class="flex items-start justify-between gap-2">
               <div class="flex items-center gap-2 min-w-0">
-                <span class="w-6 h-6 rounded-lg bg-orange-50 border border-orange-200 text-[#FF5E14] flex items-center justify-center shrink-0">
-                  <span class="material-symbols-outlined text-[14px]">sensors</span>
+                <span class="w-7 h-7 rounded-lg bg-orange-50 border border-orange-200 text-[#FF5E14] flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-[15px]">sensors</span>
                 </span>
-                <span class="font-bold text-xs text-slate-800 truncate" title="${escRF_(f.ap_nombre)}">${escRF_(f.ap_nombre)}</span>
+                <div class="min-w-0">
+                  <div class="font-bold text-xs text-slate-900 truncate leading-tight" title="${escRF_(f.ap_nombre)}">${escRF_(f.ap_nombre)}</div>
+                  <div class="text-[10px] text-slate-500 truncate font-mono leading-tight">
+                    ${escRF_(f.referencia_equipo || 'Radio Estándar')}${ipAntena ? ` · <span class="text-sky-700 font-semibold">${escRF_(ipAntena)}</span>` : ''}
+                  </div>
+                </div>
               </div>
               <div class="flex items-center gap-1 shrink-0">
-                <span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-slate-100 text-slate-700 border border-slate-200">BW: ${canal} MHz</span>
+                ${urlAntena ? `
+                  <button type="button" class="w-9 h-9 sm:w-8 sm:h-8 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 flex items-center justify-center cursor-pointer transition-colors" onclick="abrirAntenaAPRF_('${escJsRF_(f.frecuencia_id)}', event)" title="Abrir antena: ${escRF_(urlAntena)}"><span class="material-symbols-outlined text-[15px]">open_in_new</span></button>
+                ` : `
+                  <button type="button" class="w-9 h-9 sm:w-8 sm:h-8 rounded-lg bg-slate-50 hover:bg-orange-50 text-slate-400 hover:text-[#FF5E14] border border-dashed border-slate-300 hover:border-[#FF5E14] flex items-center justify-center cursor-pointer transition-colors" onclick="abrirAntenaAPRF_('${escJsRF_(f.frecuencia_id)}', event)" title="Sin IP asignada · Clic para agregar IP de la antena"><span class="material-symbols-outlined text-[15px]">add_link</span></button>
+                `}
                 ${puedeEditar ? `
-                  <button type="button" class="w-6 h-6 rounded bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center cursor-pointer transition-colors" onclick="abrirFormularioFrecuencia_('${escRF_(f.frecuencia_id)}')" title="Editar enlace"><span class="material-symbols-outlined text-[13px]">edit</span></button>
-                  <button type="button" class="w-6 h-6 rounded bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 flex items-center justify-center cursor-pointer transition-colors" onclick="eliminarRadioAPUI_('${escRF_(f.frecuencia_id)}', '${escRF_(f.ap_nombre)}')" title="Eliminar radio AP"><span class="material-symbols-outlined text-[13px]">delete</span></button>
+                  <button type="button" class="w-9 h-9 sm:w-8 sm:h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center cursor-pointer transition-colors" onclick="abrirFormularioFrecuencia_('${escJsRF_(f.frecuencia_id)}')" title="Editar enlace"><span class="material-symbols-outlined text-[15px]">edit</span></button>
+                  <button type="button" class="w-9 h-9 sm:w-8 sm:h-8 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 flex items-center justify-center cursor-pointer transition-colors" onclick="eliminarRadioAPUI_('${escJsRF_(f.frecuencia_id)}', '${escJsRF_(f.ap_nombre)}')" title="Eliminar radio AP"><span class="material-symbols-outlined text-[15px]">delete</span></button>
                 ` : ''}
               </div>
             </div>
             <div class="space-y-1">
-              <div class="flex items-center justify-between text-[10px] font-mono text-slate-500">
-                <span>Posición: <strong class="text-slate-800">${ini}-${fin} MHz</strong> <span class="text-[9px] text-slate-400">(${unii})</span></span>
-                <span class="${txtEstadoClass} font-bold">${txtEstado}</span>
+              <div class="flex items-center justify-between gap-2 text-[10.5px] font-mono">
+                <span class="font-bold text-slate-700">${ini}-${fin} MHz</span>
+                <div>${badgeDiagnostico}</div>
               </div>
               <div class="h-1.5 w-full bg-slate-100 rounded-full relative overflow-hidden border border-slate-200">
                 <div class="absolute h-full rounded-full ${miniBarColor}" style="left: ${miniLeft.toFixed(1)}%; width: ${miniWidth.toFixed(1)}%;"></div>
               </div>
             </div>
             <div class="grid grid-cols-3 gap-1.5 p-1.5 bg-slate-50 rounded-lg text-center font-mono border border-slate-100">
-              <div><span class="text-[8px] text-slate-400 font-bold block uppercase">Frecuencia</span><span class="text-xs font-bold text-sky-700">${frec} MHz</span></div>
-              <div><span class="text-[8px] text-slate-400 font-bold block uppercase">Ancho (BW)</span><span class="text-xs font-bold text-slate-800">${canal} MHz</span></div>
+              <div><span class="text-[8px] text-slate-400 font-bold block uppercase">Centro</span><span class="text-xs font-bold text-sky-700">${frec} MHz</span></div>
+              <div><span class="text-[8px] text-slate-400 font-bold block uppercase">Ancho</span><span class="text-xs font-bold text-slate-800">${canal} MHz</span></div>
               <div><span class="text-[8px] text-slate-400 font-bold block uppercase">Banda</span><span class="text-[10px] font-bold text-orange-600 truncate block">${unii}</span></div>
-            </div>
-            <div class="flex items-center justify-between gap-2 text-xs pt-0.5">
-              <span class="text-[10px] text-slate-500 truncate flex items-center gap-1 font-mono"><span class="material-symbols-outlined text-[12px] text-slate-400">router</span>${escRF_(f.referencia_equipo || 'Estándar')}</span>
-              <div>${badgeDiagnostico}</div>
             </div>
             ${colisionesHtml}
           </div>
@@ -1215,12 +1374,17 @@
     }
   }
 
+  const _rfMutEnCurso_ = new Set();
+
   async function conmutarEstadoRadioUI_(frecId, activar) {
     if (!frecId) return;
+    const frecKey = String(frecId);
+    if (_rfMutEnCurso_.has(frecKey)) return;
+    _rfMutEnCurso_.add(frecKey);
     const nuevoVal = activar ? 'SI' : 'NO';
     const prevEnlaces = estadoFrecuenciasRF_.enlaces ? JSON.parse(JSON.stringify(estadoFrecuenciasRF_.enlaces)) : null;
     if (Array.isArray(estadoFrecuenciasRF_.enlaces)) {
-      const apObj = estadoFrecuenciasRF_.enlaces.find(x => String(x.frecuencia_id) === String(frecId));
+      const apObj = estadoFrecuenciasRF_.enlaces.find(x => String(x.frecuencia_id) === frecKey);
       if (apObj) {
         apObj.activo = nuevoVal;
         apObj.esta_activo = !!activar;
@@ -1237,42 +1401,50 @@
     } catch (err) {
       if (prevEnlaces) { estadoFrecuenciasRF_.enlaces = prevEnlaces; renderizarPistasYTablaRF_(); }
       notificarRF_('Error cambiando energía del radio: ' + (err && err.message ? err.message : err), true);
+    } finally {
+      _rfMutEnCurso_.delete(frecKey);
     }
   }
 
   async function eliminarRadioAPUI_(frecId, apNombre) {
     if (!frecId) return;
-    const nombreTxt = apNombre || frecId;
-    let confirmado = false;
-    if (typeof Swal !== 'undefined') {
-      const resSwal = await Swal.fire({
-        title: '¿Eliminar Radio AP?',
-        html: `¿Estás seguro de eliminar el enlace <strong>${escRF_(nombreTxt)}</strong>?<br><span class="text-xs text-slate-500">Esta acción liberará de inmediato el canal en el espectro.</span>`,
-        icon: 'warning',
-        showCancelButton: true,
-        confirmButtonText: 'Sí, eliminar AP',
-        cancelButtonText: 'Cancelar',
-        confirmButtonColor: '#e11d48',
-        cancelButtonColor: '#64748b'
-      });
-      confirmado = resSwal.isConfirmed;
-    } else {
-      confirmado = confirm(`¿Estás seguro de eliminar el enlace "${nombreTxt}"?`);
-    }
-    if (!confirmado) return;
-
-    const nodoKey = estadoFrecuenciasRF_?.nodoActual ? ('frecuencias_' + String(estadoFrecuenciasRF_.nodoActual)) : null;
-    const prevEnlaces = Array.isArray(estadoFrecuenciasRF_?.enlaces) ? estadoFrecuenciasRF_.enlaces.slice() : null;
-    const prevDom = (nodoKey && typeof TeleOpsStore !== 'undefined') ? TeleOpsStore.getDomain(nodoKey) : null;
-    if (prevEnlaces) {
-      estadoFrecuenciasRF_.enlaces = prevEnlaces.filter(e => String(e.frec_id) !== String(frecId));
-      renderizarPistasYTablaRF_();
-      if (prevDom && Array.isArray(prevDom.enlaces)) {
-        TeleOpsStore.setDomain(nodoKey, Object.assign({}, prevDom, { enlaces: estadoFrecuenciasRF_.enlaces }), false);
-      }
-    }
-
+    const frecKey = String(frecId);
+    if (_rfMutEnCurso_.has(frecKey)) return;
+    _rfMutEnCurso_.add(frecKey);
+    let prevEnlaces = null;
+    let prevDom = null;
+    let nodoKey = null;
     try {
+      const nombreTxt = apNombre || frecId;
+      let confirmado = false;
+      if (typeof Swal !== 'undefined') {
+        const resSwal = await Swal.fire({
+          title: '¿Eliminar Radio AP?',
+          html: `¿Estás seguro de eliminar el enlace <strong>${escRF_(nombreTxt)}</strong>?<br><span class="text-xs text-slate-500">Esta acción liberará de inmediato el canal en el espectro.</span>`,
+          icon: 'warning',
+          showCancelButton: true,
+          confirmButtonText: 'Sí, eliminar AP',
+          cancelButtonText: 'Cancelar',
+          confirmButtonColor: '#e11d48',
+          cancelButtonColor: '#64748b'
+        });
+        confirmado = resSwal.isConfirmed;
+      } else {
+        confirmado = confirm(`¿Estás seguro de eliminar el enlace "${nombreTxt}"?`);
+      }
+      if (!confirmado) return;
+
+      nodoKey = estadoFrecuenciasRF_?.nodoActual ? ('frecuencias:' + String(estadoFrecuenciasRF_.nodoActual).toUpperCase()) : null;
+      prevEnlaces = Array.isArray(estadoFrecuenciasRF_?.enlaces) ? estadoFrecuenciasRF_.enlaces.slice() : null;
+      prevDom = (nodoKey && typeof TeleOpsStore !== 'undefined') ? TeleOpsStore.getDomain(nodoKey) : null;
+      if (prevEnlaces) {
+        estadoFrecuenciasRF_.enlaces = prevEnlaces.filter(e => String(e.frecuencia_id || e.frec_id || '') !== frecKey);
+        renderizarPistasYTablaRF_();
+        if (prevDom && Array.isArray(prevDom.frecuencias)) {
+          TeleOpsStore.setDomain(nodoKey, Object.assign({}, prevDom, { frecuencias: estadoFrecuenciasRF_.enlaces }), false);
+        }
+      }
+
       const fnLlamar = typeof window.api === 'function' ? () => window.api('eliminarRadioAP', frecId) : () => new Promise((res, rej) => google.script.run.withSuccessHandler(res).withFailureHandler(rej).eliminarRadioAP(frecId));
       const res = await fnLlamar();
       if (!res || !res.ok) throw new Error((res && res.error) ? res.error : 'No se pudo eliminar el radio AP.');
@@ -1286,6 +1458,8 @@
         if (prevDom && nodoKey && typeof TeleOpsStore !== 'undefined') TeleOpsStore.setDomain(nodoKey, prevDom, false);
       }
       notificarRF_('Error eliminando radio AP: ' + (err && err.message ? err.message : err), true);
+    } finally {
+      _rfMutEnCurso_.delete(frecKey);
     }
   }
 
@@ -1296,38 +1470,121 @@
     eliminarRadioAPUI_(frecId, apNombre);
   }
 
-  function abrirModalNuevaTorreRF_() {
-    const m = document.getElementById('modalNuevaTorreInfra'), f = document.getElementById('formNuevaTorreInfra');
-    if (m && f) { f.reset(); m.classList.remove('hidden'); m.classList.add('flex'); }
-  }
-  function cerrarModalNuevaTorreRF_() {
-    const m = document.getElementById('modalNuevaTorreInfra');
-    if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
+  async function abrirModalNuevaTorreRF_() {
+    if (typeof construirEsquemaEntidad !== 'function' || typeof FormKit === 'undefined' || typeof FormKit.abrir !== 'function') {
+      return notificarRF_('El formulario maestro de Infraestructura no está disponible.', true);
+    }
+    const esquema = construirEsquemaEntidad('Infraestructura');
+    esquema.titulo = 'Crear Nodo de Infraestructura';
+    esquema.icono = 'cell_tower';
+    esquema.badgeEntidad = 'Infraestructura';
+    esquema.badgeId = '';
+    esquema.modoCreacion = true;
+    esquema.textoGuardar = 'Crear Infraestructura';
+    if (typeof vincularDetectorDuplicadosCrud_ === 'function') {
+      vincularDetectorDuplicadosCrud_(esquema, 'Infraestructura', false, '');
+    }
+    esquema.onGuardar = async function (values) {
+      const payload = Object.assign({}, values);
+      if (typeof carga === 'function') carga(true, 'Guardando nodo de infraestructura...');
+      try { return await api('guardarEntidadAdmin', 'Infraestructura', payload); }
+      finally { if (typeof carga === 'function') carga(false); }
+    };
+
+    const r = await FormKit.abrir(esquema, {});
+    if (!r || r.cancelado) return;
+
+    const nombreCreado = String((r.values && r.values.nombre) || '').trim().toUpperCase();
+    if (typeof invalidarCatalogosFrontend_ === 'function') invalidarCatalogosFrontend_('Infraestructura');
+    if (typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.invalidateDomain === 'function') {
+      TeleOpsStore.invalidateDomain('admin_');
+      TeleOpsStore.invalidateDomain('frecuencias_nodos');
+    }
+    notificarRF_(`Infraestructura ${nombreCreado || (r.resultado && r.resultado.id) || ''} creada con éxito.`, false);
+    if (typeof adminState !== 'undefined' && adminState.entidad === 'Infraestructura' && document.getElementById('adminTableContainer') && typeof cargarPaginaAdmin === 'function') {
+      cargarPaginaAdmin(adminState.pagina || 1);
+    }
+    await cargarResumenNodosRF_(nombreCreado);
+    if (nombreCreado) abrirFormularioFrecuencia_();
   }
 
-  async function guardarNuevaTorreInfraUI(event) {
-    if (event) event.preventDefault();
-    const btn = document.getElementById('btnGuardarTorreInfraForm');
-    if (btn) btn.disabled = true;
-    const datos = { nombre: document.getElementById('torreForm_nombre').value, municipio: document.getElementById('torreForm_municipio').value, infraestructura: document.getElementById('torreForm_tipo').value };
-    try {
-      const fnLlamar = typeof window.api === 'function' ? () => window.api('crearNodoInfraestructuraRF', datos) : () => new Promise((res, rej) => google.script.run.withSuccessHandler(res).withFailureHandler(rej).crearNodoInfraestructuraRF(datos));
-      const res = await fnLlamar();
-      if (btn) btn.disabled = false;
-      if (!res || !res.ok) return notificarRF_(res && res.error ? res.error : 'No se pudo crear la infraestructura.', true);
-      notificarRF_('Infraestructura creada con éxito.', false);
-      cerrarModalNuevaTorreRF_();
-      await cargarResumenNodosRF_(res.nombre);
-      abrirFormularioFrecuencia_();
-    } catch (err) {
-      if (btn) btn.disabled = false;
-      notificarRF_('Error al registrar torre: ' + (err && err.message ? err.message : err), true);
+  function cerrarModalNuevaTorreRF_() {
+    if (typeof Swal !== 'undefined' && typeof Swal.close === 'function' && document.querySelector('.fk-modal-bento')) {
+      Swal.close();
     }
   }
 
-  function abrirFormularioFrecuencia_(frecId) {
+  function setEstadoFormFrec_(estadoVal) {
+    const activo = String(estadoVal || 'ACTIVO').toUpperCase() !== 'INACTIVO';
+    const hidden = document.getElementById('frecForm_estado');
+    if (hidden) hidden.value = activo ? 'ACTIVO' : 'INACTIVO';
+    const bAct = document.getElementById('btnFrecEstadoActivo');
+    const bInact = document.getElementById('btnFrecEstadoInactivo');
+    if (bAct) bAct.className = activo ? 'py-1 px-2 rounded-md text-[11px] font-bold bg-emerald-600 text-white shadow-2xs cursor-pointer transition-all' : 'py-1 px-2 rounded-md text-[11px] font-semibold text-slate-600 hover:text-slate-800 cursor-pointer transition-all';
+    if (bInact) bInact.className = !activo ? 'py-1 px-2 rounded-md text-[11px] font-bold bg-slate-700 text-white shadow-2xs cursor-pointer transition-all' : 'py-1 px-2 rounded-md text-[11px] font-semibold text-slate-600 hover:text-slate-800 cursor-pointer transition-all';
+  }
+
+  function sugerirFrecuenciaLibreRF_() {
+    const canal = Number(document.getElementById('frecForm_canal')?.value || 20);
+    const editId = document.getElementById('frecForm_id')?.value || '';
+    const ocupados = (estadoFrecuenciasRF_.enlaces || []).filter(e => e.esta_activo && String(e.frecuencia_id || '') !== String(editId)).map(e => {
+      const c = Number(e.canal_mhz || 20), f = Number(e.frecuencia_mhz || 0);
+      return { ini: e.ini_mhz != null ? Number(e.ini_mhz) : (f - c / 2), fin: e.fin_mhz != null ? Number(e.fin_mhz) : (f + c / 2) };
+    });
+    const half = canal / 2;
+    const step = canal >= 40 ? 20 : 10;
+    const bandasPreferidas = [[5160, 5330], [5490, 5710], [5735, 5840], [5880, 6200]];
+    let libre = null;
+    for (let b = 0; b < bandasPreferidas.length && libre === null; b++) {
+      for (let f = bandasPreferidas[b][0]; f <= bandasPreferidas[b][1]; f += step) {
+        const ini = f - half, fin = f + half;
+        const choca = ocupados.some(o => ini < o.fin && fin > o.ini);
+        if (!choca) { libre = f; break; }
+      }
+    }
+    const inp = document.getElementById('frecForm_frec');
+    if (inp && libre !== null) {
+      inp.value = libre;
+      recalcularMinMaxForm_();
+    } else {
+      notificarRF_('Espectro saturado en esta torre para BW ' + canal + ' MHz.', true);
+    }
+  }
+
+  function normalizarUrlAntenaRF_(raw) {
+    let s = String(raw == null ? '' : raw).trim().replace(/\s+/g, '');
+    if (!s) return '';
+    const sep = ':' + '/' + '/';
+    const reProto = new RegExp('^https?' + sep, 'i');
+    const reSoloHost = new RegExp('^https?' + sep + '[^/]+$', 'i');
+    if (!reProto.test(s)) {
+      s = 'https' + sep + s;
+    }
+    if (reSoloHost.test(s)) s += '/';
+    return s;
+  }
+
+  function abrirAntenaAPRF_(frecId, evt) {
+    if (evt && typeof evt.stopPropagation === 'function') evt.stopPropagation();
+    const apObj = (estadoFrecuenciasRF_.enlaces || []).find(x => String(x.frecuencia_id) === String(frecId));
+    const rawIp = apObj ? String(apObj.ip_antena || '').trim() : '';
+    if (rawIp) {
+      const url = normalizarUrlAntenaRF_(rawIp);
+      if (url) window.open(url, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    const rol = (window.estado && estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol) || '';
+    const puedeEditar = ['ADMIN', 'NOC', 'JEFE_NOC', 'SOPORTE', 'JEFE_SOPORTE'].includes(rol);
+    if (puedeEditar) {
+      abrirFormularioFrecuencia_(frecId, true);
+    } else {
+      notificarRF_('Este AP aún no tiene IP configurada. Solicita a NOC registrarla.', true);
+    }
+  }
+
+  function abrirFormularioFrecuencia_(frecId, focusIp) {
     const modal = document.getElementById('modalFormularioFrecuencia'), form = document.getElementById('formFrecuenciaNodo');
-    const lblTitulo = document.getElementById('lblTituloFormFrec'), elEstado = document.getElementById('frecForm_estado');
+    const lblTitulo = document.getElementById('lblTituloFormFrec'), lblSub = document.getElementById('lblSubtituloFormFrec');
     const btnEliminar = document.getElementById('btnEliminarFrecModal');
     if (!modal || !form) return;
     form.reset();
@@ -1337,20 +1594,29 @@
       const e = estadoFrecuenciasRF_.enlaces.find(x => x.frecuencia_id === frecId);
       if (e) {
         if (lblTitulo) lblTitulo.textContent = `Editar Enlace: ${e.ap_nombre}`;
+        if (lblSub) lblSub.textContent = `${e.nodo_nombre || estadoFrecuenciasRF_.nodoActual || 'Torre'} • Modificación de canal`;
         const setV = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
         setV('frecForm_id', e.frecuencia_id || ''); setV('frecForm_nodo', e.nodo_nombre || ''); setV('frecForm_ap', e.ap_nombre || '');
         setV('frecForm_canal', String(e.canal_mhz || '20')); setV('frecForm_frec', e.frecuencia_mhz || ''); setV('frecForm_ref', e.referencia_equipo || '');
-        if (elEstado) elEstado.value = 'ACTIVO';
+        setV('frecForm_ip', e.ip_antena || '');
+        setEstadoFormFrec_(e.esta_activo === false ? 'INACTIVO' : 'ACTIVO');
       }
       if (btnEliminar) { btnEliminar.classList.remove('hidden'); btnEliminar.classList.add('inline-flex'); }
     } else {
-      if (lblTitulo) lblTitulo.textContent = 'Nuevo Enlace de Radiofrecuencia';
-      if (elEstado) elEstado.value = 'ACTIVO';
+      if (lblTitulo) lblTitulo.textContent = 'Nuevo Enlace AP / PTP';
+      if (lblSub) lblSub.textContent = `${estadoFrecuenciasRF_.nodoActual || 'Torre activa'} • Asignación de canal 5 GHz`;
+      setEstadoFormFrec_('ACTIVO');
       if (btnEliminar) { btnEliminar.classList.add('hidden'); btnEliminar.classList.remove('inline-flex'); }
     }
     recalcularMinMaxForm_();
     modal.classList.remove('hidden');
     modal.classList.add('flex');
+    if (focusIp) {
+      setTimeout(() => {
+        const elIp = document.getElementById('frecForm_ip');
+        if (elIp) { elIp.focus(); elIp.select(); }
+      }, 60);
+    }
   }
   function cerrarFormularioFrecuencia_() {
     const modal = document.getElementById('modalFormularioFrecuencia');
@@ -1362,28 +1628,152 @@
   window.eliminarDesdeModalFrecuencia_ = eliminarDesdeModalFrecuencia_;
 
   function recalcularMinMaxForm_() {
-    const canal = Number(document.getElementById('frecForm_canal').value || 20), frec = Number(document.getElementById('frecForm_frec').value || 0);
-    const elMin = document.getElementById('frecForm_min_display'), elMax = document.getElementById('frecForm_max_display'), half = canal / 2;
-    if (elMin) elMin.textContent = frec > 0 ? `${frec - half} MHz` : '—';
-    if (elMax) elMax.textContent = frec > 0 ? `${frec + half} MHz` : '—';
+    const canal = Number(document.getElementById('frecForm_canal')?.value || 20);
+    const frec = Number(document.getElementById('frecForm_frec')?.value || 0);
+    const editId = document.getElementById('frecForm_id')?.value || '';
+    const elMin = document.getElementById('frecForm_min_display');
+    const elMax = document.getElementById('frecForm_max_display');
+    const elUnii = document.getElementById('frecForm_unii_display');
+    const elBar = document.getElementById('frecForm_minibar');
+    const elPrev = document.getElementById('frecForm_colision_preview');
+    const half = canal / 2;
+    const ini = frec > 0 ? frec - half : 0;
+    const fin = frec > 0 ? frec + half : 0;
+
+    if (elMin) elMin.textContent = frec > 0 ? `${ini} MHz` : '—';
+    if (elMax) elMax.textContent = frec > 0 ? `${fin} MHz` : '—';
+
+    if (frec <= 0) {
+      if (elUnii) elUnii.textContent = 'Sin frecuencia';
+      if (elBar) { elBar.style.left = '0%'; elBar.style.width = '0%'; }
+      if (elPrev) {
+        elPrev.className = 'text-[10.5px] font-mono text-slate-500 flex items-center gap-1.5';
+        elPrev.innerHTML = '<span class="material-symbols-outlined text-[14px]">info</span><span>Ingresa frecuencia o usa "Sugerir libre".</span>';
+      }
+      return;
+    }
+
+    const { canal: chStr, unii } = calcularCanalYUniiRF_(frec);
+    if (elUnii) elUnii.textContent = `${unii} • ${chStr}`;
+
+    const minScale = 4900, rangeScale = 6400 - 4900;
+    const leftPct = Math.max(0, Math.min(100, ((ini - minScale) / rangeScale) * 100));
+    const widthPct = Math.max(3.5, Math.min(100 - leftPct, ((fin - ini) / rangeScale) * 100));
+
+    const choques = (estadoFrecuenciasRF_.enlaces || []).filter(e => {
+      if (!e.esta_activo || String(e.frecuencia_id || '') === String(editId)) return false;
+      const c2 = Number(e.canal_mhz || 20), f2 = Number(e.frecuencia_mhz || 0);
+      const i2 = e.ini_mhz != null ? Number(e.ini_mhz) : (f2 - c2 / 2);
+      const fx2 = e.fin_mhz != null ? Number(e.fin_mhz) : (f2 + c2 / 2);
+      return ini < fx2 && fin > i2;
+    });
+
+    if (choques.length > 0) {
+      const exacto = choques.some(e => Math.abs(Number(e.frecuencia_mhz) - frec) < 10);
+      if (elBar) {
+        elBar.style.left = `${leftPct.toFixed(1)}%`;
+        elBar.style.width = `${widthPct.toFixed(1)}%`;
+        elBar.className = `absolute h-full rounded-full transition-all ${exacto ? 'bg-rose-500' : 'bg-amber-500'}`;
+      }
+      if (elPrev) {
+        elPrev.className = `text-[10.5px] font-mono flex items-center gap-1.5 font-semibold ${exacto ? 'text-rose-700' : 'text-amber-700'}`;
+        elPrev.innerHTML = `<span class="material-symbols-outlined text-[14px]">warning</span><span class="truncate">Solapa con ${choques.map(x => escRF_(x.ap_nombre) + ' (' + x.frecuencia_mhz + 'M)').slice(0, 2).join(', ')}</span>`;
+      }
+    } else {
+      if (elBar) {
+        elBar.style.left = `${leftPct.toFixed(1)}%`;
+        elBar.style.width = `${widthPct.toFixed(1)}%`;
+        elBar.className = 'absolute h-full rounded-full bg-emerald-500 transition-all';
+      }
+      if (elPrev) {
+        elPrev.className = 'text-[10.5px] font-mono text-emerald-700 flex items-center gap-1.5 font-semibold';
+        elPrev.innerHTML = '<span class="material-symbols-outlined text-[14px]">check_circle</span><span>Canal despejado sin interferencias en esta torre.</span>';
+      }
+    }
+  }
+
+  function aplicarEstadoNodoEnUIRF_(nombreNodo, resNodo) {
+    if (!resNodo || !resNodo.ok) return;
+    estadoFrecuenciasRF_.enlaces = resNodo.frecuencias || [];
+    const domKeyRF = 'frecuencias:' + String(nombreNodo || 'TODOS').toUpperCase();
+    if (typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.setDomain === 'function') {
+      TeleOpsStore.setDomain(domKeyRF, resNodo, false);
+    }
+    renderizarVisualizadorRF_(resNodo);
   }
 
   async function guardarFrecuenciaNodoUI(event) {
     if (event) event.preventDefault();
     const btn = document.getElementById('btnGuardarFrecForm');
-    if (btn) btn.disabled = true;
     const esAct = (document.getElementById('frecForm_estado')?.value || 'ACTIVO') === 'ACTIVO', val = (id) => document.getElementById(id)?.value || '';
-    const datos = { frecuencia_id: val('frecForm_id'), nodo_nombre: val('frecForm_nodo'), ap_nombre: val('frecForm_ap'), canal_mhz: Number(val('frecForm_canal') || 20), frecuencia_mhz: Number(val('frecForm_frec') || 0), referencia_equipo: val('frecForm_ref'), estado: esAct ? 'ACTIVO' : 'INACTIVO', activo: esAct ? 'SI' : 'NO' };
+    const datos = { frecuencia_id: val('frecForm_id').trim(), nodo_nombre: val('frecForm_nodo').trim(), ap_nombre: val('frecForm_ap').trim(), canal_mhz: Number(val('frecForm_canal') || 20), frecuencia_mhz: Number(val('frecForm_frec') || 0), referencia_equipo: val('frecForm_ref').trim(), ip_antena: val('frecForm_ip').trim(), estado: esAct ? 'ACTIVO' : 'INACTIVO', activo: esAct ? 'SI' : 'NO' };
+
+    const esEdicion = !!datos.frecuencia_id && String(datos.nodo_nombre || '').toUpperCase() === String(estadoFrecuenciasRF_.nodoActual || '').toUpperCase();
+    const enlacesBackup = esEdicion ? (estadoFrecuenciasRF_.enlaces || []).map(e => Object.assign({}, e)) : null;
+
+    const btnSync = document.getElementById('btnSincronizarHojaRF');
+    const iconSync = btnSync ? btnSync.querySelector('.material-symbols-outlined') : null;
+
+    if (esEdicion) {
+      // Actualización optimista inmediata (~1ms) en UI mientras persiste en segundo plano
+      const medio = datos.canal_mhz / 2;
+      const enlacesOpt = (estadoFrecuenciasRF_.enlaces || []).map(e => {
+        if (String(e.frecuencia_id) !== String(datos.frecuencia_id)) return e;
+        return Object.assign({}, e, {
+          ap_nombre: datos.ap_nombre.toUpperCase(),
+          canal_mhz: datos.canal_mhz,
+          frecuencia_mhz: datos.frecuencia_mhz,
+          min_mhz: datos.frecuencia_mhz - medio,
+          max_mhz: datos.frecuencia_mhz + medio,
+          ini_mhz: datos.frecuencia_mhz - medio,
+          fin_mhz: datos.frecuencia_mhz + medio,
+          referencia_equipo: datos.referencia_equipo,
+          ip_antena: datos.ip_antena,
+          estado: datos.estado,
+          activo: datos.activo,
+          esta_activo: datos.activo === 'SI' && datos.estado !== 'INACTIVO'
+        });
+      });
+      estadoFrecuenciasRF_.enlaces = enlacesOpt;
+      cerrarFormularioFrecuencia_();
+      renderizarPistasYTablaRF_();
+      destacarRadioCardRF_(datos.frecuencia_id);
+      notificarRF_('Guardando cambios en base de datos...', false);
+      if (iconSync) iconSync.classList.add('animate-spin');
+    } else if (btn) {
+      btn.disabled = true;
+    }
+
     try {
       const fnLlamar = typeof window.api === 'function' ? () => window.api('guardarFrecuenciaNodo', datos) : () => new Promise((res, rej) => google.script.run.withSuccessHandler(res).withFailureHandler(rej).guardarFrecuenciaNodo(datos));
       const res = await fnLlamar();
       if (btn) btn.disabled = false;
-      if (!res || !res.ok) return notificarRF_(res && res.error ? res.error : 'No se pudo guardar la frecuencia.', true);
+      if (iconSync) iconSync.classList.remove('animate-spin');
+
+      if (!res || !res.ok) {
+        if (esEdicion && enlacesBackup) {
+          estadoFrecuenciasRF_.enlaces = enlacesBackup;
+          renderizarPistasYTablaRF_();
+        }
+        return notificarRF_(res && res.error ? res.error : 'No se pudo guardar la frecuencia.', true);
+      }
+
+      if (!esEdicion) cerrarFormularioFrecuencia_();
       notificarRF_('Frecuencia guardada exitosamente.', false);
-      cerrarFormularioFrecuencia_();
-      cambiarNodoSeleccionadoRF(datos.nodo_nombre);
+      if (typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.invalidateDomain === 'function') { TeleOpsStore.invalidateDomain('frecuencias_nodos'); }
+
+      if (res.datos_nodo && res.datos_nodo.ok) {
+        aplicarEstadoNodoEnUIRF_(datos.nodo_nombre, res.datos_nodo);
+      } else {
+        cambiarNodoSeleccionadoRF(datos.nodo_nombre);
+      }
     } catch (err) {
       if (btn) btn.disabled = false;
+      if (iconSync) iconSync.classList.remove('animate-spin');
+      if (esEdicion && enlacesBackup) {
+        estadoFrecuenciasRF_.enlaces = enlacesBackup;
+        renderizarPistasYTablaRF_();
+      }
       notificarRF_('Error al guardar enlace: ' + (err && err.message ? err.message : err), true);
     }
   }
@@ -1393,6 +1783,13 @@
     if (icon) icon.classList.add('animate-spin');
     notificarRF_('Sincronizando con Google Sheets...', false);
     try {
+      const invCacheRF_ = (k) => { if (window.apiCache && typeof window.apiCache.invalidate === 'function') { try { window.apiCache.invalidate(k); } catch (_) { } } };
+      invCacheRF_('obtenerResumenNodosFrecuencias');
+      invCacheRF_('obtenerFrecuenciasPorNodo');
+      if (typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.invalidateDomain === 'function') {
+        TeleOpsStore.invalidateDomain('frecuencias');
+        TeleOpsStore.invalidateDomain('frecuencias_nodos');
+      }
       await cargarResumenNodosRF_(estadoFrecuenciasRF_.nodoActual);
       notificarRF_('Datos sincronizados con la hoja.', false);
     } finally {
@@ -1400,14 +1797,43 @@
     }
   }
 
+  let _rfPrecargaHecha = false, _rfPrecargaIntentos = 0;
+  function programarPrecargaRF_() {
+    if (_rfPrecargaHecha || _rfPrecargaIntentos >= 3) return;
+    _rfPrecargaIntentos++;
+    setTimeout(() => {
+      try {
+        if (_rfPrecargaHecha) return;
+        const rol = (window.estado && estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol) || '';
+        if (!rol) { programarPrecargaRF_(); return; }
+        if (!['ADMIN', 'NOC', 'JEFE_NOC', 'SOPORTE', 'JEFE_SOPORTE'].includes(String(rol).toUpperCase())) { _rfPrecargaHecha = true; return; }
+        const modal = document.getElementById('modalFrecuenciasNodo');
+        if (modal && !modal.classList.contains('hidden')) { _rfPrecargaHecha = true; return; }
+        const yaCache = (typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.getDomain === 'function')
+          ? TeleOpsStore.getDomain('frecuencias_nodos') : null;
+        if (yaCache && yaCache.ok && yaCache.datos_nodo_inicial) { _rfPrecargaHecha = true; return; }
+        if (typeof window.api === 'function') {
+          _rfPrecargaHecha = true;
+          window.api('obtenerResumenNodosFrecuencias', '').then(res => { if (res && res.ok && typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.setDomain === 'function') TeleOpsStore.setDomain('frecuencias_nodos', res, false); }).catch(() => { _rfPrecargaHecha = false; });
+        }
+      } catch (_) { }
+    }, _rfPrecargaIntentos === 1 ? 3500 : 5000);
+  }
+  if (document.readyState === 'complete' || document.readyState === 'interactive') {
+    programarPrecargaRF_();
+  } else {
+    document.addEventListener('DOMContentLoaded', programarPrecargaRF_);
+  }
+
   // Exponer funciones globales en window
   Object.assign(window, {
     abrirModalFrecuenciasNodo, cerrarModalFrecuenciasNodo, cambiarNodoSeleccionadoRF,
     seleccionarNodoRF_, filtrarTorresReactivoRF_, mostrarDropdownTorresRF_,
     aplicarFiltroRF_, filtrarRadiosPorTextoRF_, conmutarEstadoRadioUI_, eliminarRadioAPUI_, eliminarDesdeModalFrecuencia_, abrirModalNuevaTorreRF_,
-    cerrarModalNuevaTorreRF_, guardarNuevaTorreInfraUI, abrirFormularioFrecuencia_,
+    cerrarModalNuevaTorreRF_, abrirFormularioFrecuencia_, setEstadoFormFrec_, sugerirFrecuenciaLibreRF_,
     cerrarFormularioFrecuencia_, recalcularMinMaxForm_, guardarFrecuenciaNodoUI,
     recargarFrecuenciasDesdeHoja_, conmutarTabRfMovil_, destacarRadioCardRF_, abrirAPDesdeArcoRF_,
+    abrirAntenaAPRF_, normalizarUrlAntenaRF_,
     cambiarZoomEspectroRF_, conmutarMaximizarEspectroRF_, filtrarCardsPorZonaActualRF_,
     conmutarSincronizarZonaRF_, actualizarSwitchSincronizarUI_,
     restablecerZoomEspectroRF_, aplicarZoomPersonalizadoRF_

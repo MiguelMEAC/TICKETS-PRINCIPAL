@@ -177,7 +177,10 @@
       }
       aplicarRespuestaPaginaAdmin_(r);
     } catch (err) {
+      if (seq !== adminReqSeq) return;
       if (contenedor && !cacheHit) contenedor.innerHTML = `<div class="col-span-full text-center py-10 text-rose-500 font-semibold text-xs">Error cargando datos: ${escapeHtml(err.message)}</div>`;
+    } finally {
+      if (seq === adminReqSeq) mostrarSpinnerTablaAdmin_(false);
     }
   }
 
@@ -307,7 +310,7 @@
       const sItem = String(item);
       const act = (sItem === val) ? 'active' : '';
       html += `
-        <button type="button" ${dataAttr}="${escapeHtml(sItem)}" class="chip-filter-btn ${act} w-full truncate" onclick="${fnClick}('${escapeHtml(sItem)}')">
+        <button type="button" ${dataAttr}="${escapeHtml(sItem)}" class="chip-filter-btn ${act} w-full truncate" onclick="${fnClick}('${escapeJsAttr_(sItem)}')">
           <span class="material-symbols-outlined text-[15px] text-blue-500">${icono}</span>
           <span class="truncate text-left">${escapeHtml(sItem)}</span>
         </button>
@@ -616,7 +619,7 @@ window.actualizarSelectorEspecifico = actualizarSelectorEspecifico;
     if (campo === 'telefono' || campo === 'celular' || campo === 'telefono_contacto' || campo === 'telefono_respaldo') {
       const telLimpio = String(str).trim().replace(/[^0-9 +()\-]/g, '');
       if (!telLimpio) return '<span class="text-slate-400">—</span>';
-      return `<button type="button" class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-50 hover:bg-blue-100 text-primary font-mono text-[11px] font-medium border border-blue-200/50 transition-colors" onclick="copiarTelefono_(event, '${escapeHtml(telLimpio.replace(/'/g, "\\'"))}')" title="Click para copiar número"><span class="material-symbols-outlined text-xs">call</span>${escapeHtml(str)}</button>`;
+      return `<button type="button" class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-50 hover:bg-blue-100 text-primary font-mono text-[11px] font-medium border border-blue-200/50 transition-colors" onclick="copiarTelefono_(event, '${escapeJsAttr_(telLimpio)}')" title="Click para copiar número"><span class="material-symbols-outlined text-xs">call</span>${escapeHtml(str)}</button>`;
     }
     if (campo === 'nombre_completo' || campo === 'nombre' || campo === 'sede') {
       return `<strong class="text-slate-900 dark:text-white font-bold">${escapeHtml(str)}</strong>`;
@@ -774,14 +777,14 @@ window.actualizarSelectorEspecifico = actualizarSelectorEspecifico;
       let telBtnHtml = '';
       if (tel) {
         telBtnHtml = `
-          <button type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/60 dark:hover:bg-blue-900/60 text-primary dark:text-blue-300 font-mono text-[11px] font-medium border border-blue-200/50 dark:border-blue-800/50 transition-colors" onclick="copiarTelefono_(event, '${escapeHtml(tel.replace(/'/g, "\\'"))}')" title="Click para copiar teléfono">
+          <button type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/60 dark:hover:bg-blue-900/60 text-primary dark:text-blue-300 font-mono text-[11px] font-medium border border-blue-200/50 dark:border-blue-800/50 transition-colors" onclick="copiarTelefono_(event, '${escapeJsAttr_(tel)}')" title="Click para copiar teléfono">
             <span class="material-symbols-outlined text-xs">call</span>
             <span>${escapeHtml(tel)}</span>
           </button>
         `;
       } else if (telResp) {
         telBtnHtml = `
-          <button type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/60 dark:hover:bg-blue-900/60 text-primary dark:text-blue-300 font-mono text-[11px] font-medium border border-blue-200/50 dark:border-blue-800/50 transition-colors" onclick="copiarTelefono_(event, '${escapeHtml(telResp.replace(/'/g, "\\'"))}')" title="Click para copiar respaldo">
+          <button type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/60 dark:hover:bg-blue-900/60 text-primary dark:text-blue-300 font-mono text-[11px] font-medium border border-blue-200/50 dark:border-blue-800/50 transition-colors" onclick="copiarTelefono_(event, '${escapeJsAttr_(telResp)}')" title="Click para copiar respaldo">
             <span class="material-symbols-outlined text-xs">call</span>
             <span>${escapeHtml(telResp)}</span>
           </button>
@@ -800,10 +803,10 @@ window.actualizarSelectorEspecifico = actualizarSelectorEspecifico;
             <span class="material-symbols-outlined text-sm">edit</span>
           </button>
           ${activo ? `
-          <button type="button" class="p-1 rounded text-rose-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors" title="Baja Lógica" onclick='bajaAdmin("${entidad}", "${String(r[clave]).replace(/"/g, '&quot;')}")'>
+          <button type="button" class="p-1 rounded text-rose-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors" title="Baja Lógica" onclick="bajaAdmin('${escapeJsAttr_(entidad)}', '${escapeJsAttr_(r[clave])}')">
             <span class="material-symbols-outlined text-sm">delete</span>
           </button>` : `
-          <button type="button" class="p-1 rounded text-emerald-500 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors" title="Reactivar registro" onclick='activarAdmin("${entidad}", "${String(r[clave]).replace(/"/g, '&quot;')}")'>
+          <button type="button" class="p-1 rounded text-emerald-500 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors" title="Reactivar registro" onclick="activarAdmin('${escapeJsAttr_(entidad)}', '${escapeJsAttr_(r[clave])}')">
             <span class="material-symbols-outlined text-sm">restore_from_trash</span>
           </button>`}
         </div>
@@ -860,7 +863,7 @@ window.actualizarSelectorEspecifico = actualizarSelectorEspecifico;
     $('#adminPagination').innerHTML = `
       <div class="flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400 pt-3 pb-8">
         <div class="flex items-center gap-3 font-mono text-[11px] flex-wrap">
-          <span>Mostrando <strong class="text-slate-800 dark:text-slate-200">${desde} a ${hasta}</strong> de <strong class="text-primary font-bold">${totalRegs}</strong> ${escapeHtml(meta.singular.toLowerCase())}s registrados</span>
+          <span>Mostrando <strong class="text-slate-800 dark:text-slate-200">${desde} a ${hasta}</strong> de <strong class="text-primary font-bold">${totalRegs}</strong> ${escapeHtml((meta.plural || (meta.singular + 's')).toLowerCase())}</span>
           <span class="text-slate-300 dark:text-slate-700">|</span>
           <label class="inline-flex items-center gap-1.5 font-sans font-medium text-slate-600 dark:text-slate-400">
             <span>Ver:</span>
@@ -935,66 +938,233 @@ window.restablecerFiltrosAdmin_ = restablecerFiltrosAdmin_;
  * Módulo desacoplado de Views_Admin (SRP).
  */
   function verModalAdmin(entidad, jsonStr) {
-    const r = JSON.parse(decodeURIComponent(jsonStr));
-    const cfg = ADMIN_CONFIG[entidad];
+    let r = null;
+    try {
+      r = JSON.parse(decodeURIComponent(jsonStr));
+    } catch (errParse) {
+      if (typeof Swal !== 'undefined') Swal.fire('Error', 'No se pudo leer la ficha del registro.', 'error');
+      return;
+    }
+    const cfg = ADMIN_CONFIG[entidad] || { clave: 'id', campos: [] };
     const meta = ENTIDAD_META[entidad] || { icono: 'badge', singular: entidad.slice(0, -1) };
+    const idVal = String(r[cfg.clave] || '');
+    const esActivo = String(r.activo || 'SI').toUpperCase() !== 'NO';
 
-    let htmlCampos = `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs font-sans">`;
-    htmlCampos += `<div class="sm:col-span-2 bg-blue-50/70 border border-blue-200 p-3 rounded-xl flex items-center justify-between">
-      <div>
-        <span class="text-slate-500 text-[10.5px] font-bold uppercase tracking-wider block">Identificador Clave (${escapeHtml(cfg.clave)})</span>
-        <strong class="font-mono text-blue-900 text-sm sm:text-base">${escapeHtml(String(r[cfg.clave] || ''))}</strong>
-      </div>
-      <span class="material-symbols-outlined text-blue-600 text-2xl">key</span>
-    </div>`;
+    const CAMPO_TITULO_ENTIDAD = {
+      Clientes: 'nombre_completo',
+      Escuelas: 'sede',
+      Actividades: 'nombre_actividad',
+      Infraestructura: 'nombre',
+      Usuarios: 'nombre',
+      Materiales: 'nombre',
+      Tecnicos: 'nombre'
+    };
+    const campoTitulo = CAMPO_TITULO_ENTIDAD[entidad] || 'nombre';
+    const heroNombre = String(r[campoTitulo] || r.establecimiento || idVal || 'Sin nombre').trim();
+    const subInstitucion = (entidad === 'Escuelas' && r.establecimiento && String(r.establecimiento).trim() && String(r.establecimiento).trim() !== heroNombre)
+      ? String(r.establecimiento).trim()
+      : '';
 
-    cfg.campos.forEach(c => {
-      const etiqueta = LABELS_COLUMNAS[c[0]] || c[0];
-      const val = formatearCeldaAdmin(c[0], r[c[0]]);
-      htmlCampos += `<div class="bg-white border border-slate-200 p-2.5 rounded-xl shadow-2xs">
-        <span class="text-slate-400 text-[10px] font-bold uppercase tracking-wider block">${escapeHtml(etiqueta)}</span>
-        <div class="mt-1 font-semibold text-slate-800 truncate">${val}</div>
-      </div>`;
+    const geoPartes = [r.municipio, r.zona_sede || r.zona || r.zona_cobertura].map(x => String(x || '').trim()).filter(Boolean);
+    const geoUnico = geoPartes.filter((v, i, a) => a.indexOf(v) === i).join(' · ');
+    const chipSecundario = geoUnico
+      || (entidad === 'Usuarios' && r.rol ? String(r.rol).replace(/_/g, ' ') : '')
+      || (entidad === 'Actividades' && r.tipo_entidad ? String(r.tipo_entidad) : '')
+      || (entidad === 'Materiales' && r.tipo ? String(r.tipo) : '')
+      || (entidad === 'Tecnicos' && r.especialidad ? String(r.especialidad) : '');
+
+    const TONES_DETALLE = {
+      blue: 'bg-blue-50 text-blue-700 border border-blue-200/80',
+      sky: 'bg-sky-50 text-sky-700 border border-sky-200/80',
+      orange: 'bg-orange-50 text-[#FF5E14] border border-orange-200/80',
+      emerald: 'bg-emerald-50 text-emerald-700 border border-emerald-200/80',
+      amber: 'bg-amber-50 text-amber-700 border border-amber-200/80',
+      slate: 'bg-slate-100 text-slate-700 border border-slate-200/80'
+    };
+
+    const camposOcultosDetalle = new Set([cfg.clave, 'activo', 'motivo', 'pin', campoTitulo, 'fallas']);
+    if (entidad === 'Escuelas' && !subInstitucion && r.establecimiento) camposOcultosDetalle.add('establecimiento');
+
+    const gruposBase = (typeof window !== 'undefined' && window.GRUPOS_ENTIDAD && Array.isArray(window.GRUPOS_ENTIDAD[entidad]))
+      ? window.GRUPOS_ENTIDAD[entidad]
+      : [{ titulo: 'Información General', campos: cfg.campos.map(c => c[0]), tone: 'blue', icono: meta.icono || 'info' }];
+
+    const camposUsados = new Set();
+    const gruposConCampos = [];
+    gruposBase.forEach(g => {
+      const lista = (g.campos || []).filter(n => {
+        if (camposUsados.has(n) || camposOcultosDetalle.has(n)) return false;
+        return cfg.campos.some(c => c[0] === n);
+      });
+      lista.forEach(n => camposUsados.add(n));
+      if (lista.length) gruposConCampos.push({ titulo: g.titulo, icono: g.icono || 'info', tone: g.tone || 'blue', campos: lista });
     });
-    htmlCampos += `</div>`;
+    const extras = cfg.campos.map(c => c[0]).filter(n => !camposUsados.has(n) && !camposOcultosDetalle.has(n));
+    if (extras.length) {
+      gruposConCampos.push({ titulo: 'Otros Datos', icono: 'list_alt', tone: 'slate', campos: extras });
+    }
+
+    const tarjetasHtmlArr = [];
+    const latNum = parseFloat(r.latitud);
+    const lngNum = parseFloat(r.longitud);
+    const tieneGpsValido = !isNaN(latNum) && !isNaN(lngNum) && !(latNum === 0 && lngNum === 0);
+    const fallasVal = (r.fallas !== undefined && r.fallas !== null && String(r.fallas).trim() !== '') ? Number(r.fallas) : null;
+
+    gruposConCampos.forEach(g => {
+      const filas = [];
+      let gpsRenderizado = false;
+      g.campos.forEach(nombreCampo => {
+        if ((nombreCampo === 'latitud' || nombreCampo === 'longitud') && tieneGpsValido) {
+          if (!gpsRenderizado) {
+            gpsRenderizado = true;
+            filas.push(`
+              <div class="col-span-2 py-1.5 flex items-center justify-between gap-2 flex-wrap${filas.length ? ' border-t border-slate-100' : ''}">
+                <div class="min-w-0">
+                  <span class="text-slate-400 text-[10px] font-bold uppercase tracking-wider block leading-tight">Coordenadas GPS</span>
+                  <span class="font-mono text-xs font-semibold text-slate-800">${escapeHtml(latNum.toFixed(6))}, ${escapeHtml(lngNum.toFixed(6))}</span>
+                </div>
+                <button type="button" id="btnVerMapaDetalleCrud" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[11px] font-semibold transition-colors cursor-pointer shrink-0">
+                  <span class="material-symbols-outlined text-[14px]">pin_drop</span>
+                  <span>Ver Mapa</span>
+                </button>
+              </div>
+            `);
+          }
+          return;
+        }
+        const valRaw = r[nombreCampo];
+        if (valRaw === undefined || valRaw === null || String(valRaw).trim() === '') return;
+        const etiqueta = LABELS_COLUMNAS[nombreCampo] || nombreCampo;
+        const valHtml = formatearCeldaAdmin(nombreCampo, valRaw);
+        const esLargo = ['direccion', 'descripcion', 'nombre_actividad', 'establecimiento', 'nodo', 'depende_de', 'contacto_docente', 'contacto_respaldo_nombre'].includes(nombreCampo);
+        filas.push(`
+          <div class="${esLargo ? 'col-span-2 ' : ''}py-1 px-0.5 min-w-0">
+            <span class="text-slate-400 text-[10px] font-bold uppercase tracking-wider block leading-tight">${escapeHtml(etiqueta)}</span>
+            <div class="mt-0.5 text-xs font-semibold text-slate-800 break-words leading-snug">${valHtml}</div>
+          </div>
+        `);
+      });
+
+      if (!filas.length) return;
+      const chipCls = TONES_DETALLE[g.tone] || TONES_DETALLE.blue;
+      tarjetasHtmlArr.push({
+        peso: filas.length + 1,
+        html: `
+        <section class="bg-white border border-slate-200/90 rounded-xl p-2.5 px-3 shadow-2xs flex flex-col gap-1.5">
+          <div class="flex items-center gap-1.5 pb-1.5 border-b border-slate-100">
+            <span class="fk-sec-icon-chip ${chipCls}">
+              <span class="material-symbols-outlined text-[14px]">${escapeHtml(g.icono)}</span>
+            </span>
+            <h4 class="text-[10.5px] font-bold uppercase tracking-wider text-slate-700 m-0 truncate">${escapeHtml(g.titulo)}</h4>
+          </div>
+          <div class="grid grid-cols-2 gap-x-3 gap-y-2">${filas.join('')}</div>
+        </section>
+      `
+      });
+    });
+
+    let bloquesHtml = `<div class="bg-white border border-slate-200 rounded-xl p-4 text-center text-xs text-slate-500">Este registro solo tiene su identificador base configurado.</div>`;
+    if (tarjetasHtmlArr.length === 1) {
+      bloquesHtml = `<div class="grid grid-cols-1 gap-2.5">${tarjetasHtmlArr[0].html}</div>`;
+    } else if (tarjetasHtmlArr.length > 1) {
+      const colIzq = [], colDer = [];
+      let pesoIzq = 0, pesoDer = 0;
+      tarjetasHtmlArr.forEach(item => {
+        if (pesoIzq <= pesoDer) { colIzq.push(item.html); pesoIzq += item.peso; }
+        else { colDer.push(item.html); pesoDer += item.peso; }
+      });
+      bloquesHtml = `
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-start">
+          <div class="flex flex-col gap-2.5">${colIzq.join('')}</div>
+          <div class="flex flex-col gap-2.5">${colDer.join('')}</div>
+        </div>
+      `;
+    }
 
     Swal.fire({
       showConfirmButton: false,
       showCloseButton: false,
       padding: 0,
       customClass: { popup: 'fk-modal-bento' },
-      width: Math.min(680, window.innerWidth * 0.94),
+      width: Math.min(820, window.innerWidth * 0.96),
       html: `
-        <div class="flex flex-col text-left font-sans select-none overflow-hidden rounded-2xl">
+        <div class="flex flex-col max-h-[90vh] text-left font-sans select-none overflow-hidden rounded-2xl">
+          <div class="fk-top-accent-bar"></div>
           <!-- Topbar Boutique -->
-          <div class="fk-bento-topbar flex items-center justify-between p-3.5 px-4 sm:px-5 bg-white border-b border-slate-200 sticky top-0 z-10">
-            <div class="flex items-center gap-2.5">
-              <div class="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 border border-blue-200 flex items-center justify-center shadow-2xs shrink-0">
-                <span class="material-symbols-outlined text-[20px]">${meta.icono || 'badge'}</span>
+          <div class="fk-bento-topbar flex items-center justify-between p-3 px-4 sm:p-3.5 sm:px-5 bg-white border-b border-slate-200 sticky top-0 z-10 shrink-0">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-9 h-9 rounded-xl bg-[#0B132B] text-white flex items-center justify-center shadow-2xs shrink-0 relative">
+                <span class="material-symbols-outlined text-[19px]">${meta.icono || 'badge'}</span>
+                <span class="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#FF5E14] border-2 border-white"></span>
               </div>
-              <div>
-                <h3 class="text-sm font-bold text-slate-900 leading-tight">Detalle de ${escapeHtml(meta.singular)}</h3>
-                <p class="text-[11px] font-mono text-slate-500 leading-tight">Catálogo Administrativo · Registro Inmutable</p>
+              <div class="min-w-0">
+                <h3 class="text-sm font-bold text-slate-900 leading-tight truncate">Detalle de ${escapeHtml(meta.singular)}</h3>
+                <p class="text-[11px] text-slate-500 leading-tight truncate">Catálogo de ${escapeHtml(entidad)}</p>
               </div>
             </div>
-            <button type="button" class="min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer" onclick="Swal.close()" title="Cerrar">
+            <button type="button" class="min-h-[44px] min-w-[44px] sm:w-8 sm:h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer shrink-0" onclick="Swal.close()" title="Cerrar">
               <span class="material-symbols-outlined text-[20px]">close</span>
             </button>
           </div>
 
           <!-- Body -->
-          <div class="p-4 sm:p-5 bg-slate-50/50 max-h-[70vh] overflow-y-auto">
-            ${htmlCampos}
+          <div class="p-3 sm:p-4 bg-slate-50/80 flex-1 min-h-0 overflow-y-auto custom-scrollbar space-y-2.5">
+            <!-- Hero Identity Card -->
+            <div class="bg-white border border-blue-200/80 rounded-xl p-2.5 px-3 shadow-2xs">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex items-center gap-1.5 flex-wrap min-w-0">
+                  <button type="button" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-800 font-mono text-[11px] font-bold cursor-pointer transition-colors" onclick="if (typeof copiarAlPortapapelesSeguro_ === 'function') copiarAlPortapapelesSeguro_('${escapeJsAttr_(idVal)}', this, 'Identificador copiado');" title="Copiar identificador">
+                    <span>${escapeHtml(idVal)}</span>
+                    <span class="material-symbols-outlined text-[12px]">content_copy</span>
+                  </button>
+                  ${chipSecundario ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200/80 text-amber-800 text-[10.5px] font-semibold"><span class="material-symbols-outlined text-[12px]">${geoUnico ? 'location_on' : 'label'}</span><span>${escapeHtml(chipSecundario)}</span></span>` : ''}
+                  ${fallasVal !== null && !isNaN(fallasVal) ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-semibold ${fallasVal > 0 ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'bg-slate-100 text-slate-600 border border-slate-200'}"><span class="material-symbols-outlined text-[12px]">${fallasVal > 0 ? 'warning' : 'check_circle'}</span><span>${fallasVal} ${fallasVal === 1 ? 'falla' : 'fallas'}</span></span>` : ''}
+                </div>
+                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold shrink-0 ${esActivo ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200'}">
+                  <span class="w-1.5 h-1.5 rounded-full ${esActivo ? 'bg-emerald-500' : 'bg-rose-500'}"></span>
+                  ${esActivo ? 'Activo' : 'Inactivo'}
+                </span>
+              </div>
+              <h4 class="mt-1.5 text-sm sm:text-base font-bold text-slate-900 leading-snug break-words">${escapeHtml(heroNombre)}</h4>
+              ${subInstitucion ? `<p class="mt-0.5 text-xs text-slate-500 break-words">${escapeHtml(subInstitucion)}</p>` : ''}
+            </div>
+
+            ${bloquesHtml}
           </div>
 
           <!-- Footer -->
-          <div class="fk-bento-footer flex items-center justify-end p-3 px-4 sm:px-5 bg-white border-t border-slate-200">
-            <button type="button" class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 transition-all cursor-pointer" onclick="Swal.close()">
-              Cerrar Detalle
+          <div class="fk-bento-footer fk-footer-row flex items-center justify-between gap-2 p-2.5 px-4 sm:p-3 sm:px-5 bg-white border-t border-slate-200">
+            <button type="button" class="min-h-[44px] sm:min-h-0 px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer" onclick="Swal.close()">
+              Cerrar
+            </button>
+            <button type="button" id="btnEditarDesdeDetalleAdmin" class="min-h-[44px] sm:min-h-0 px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#0B132B] hover:bg-slate-800 transition-all cursor-pointer inline-flex items-center gap-1.5 shadow-sm">
+              <span class="material-symbols-outlined text-[16px] text-[#00A8E8]">edit</span>
+              <span>Editar ${escapeHtml(meta.singular)}</span>
             </button>
           </div>
         </div>
-      `
+      `,
+      didOpen: () => {
+        const btnMapa = document.getElementById('btnVerMapaDetalleCrud');
+        if (btnMapa && tieneGpsValido && typeof mostrarMiniMapaModal === 'function') {
+          btnMapa.onclick = () => mostrarMiniMapaModal({
+            lat: latNum,
+            lng: lngNum,
+            ticketId: idVal,
+            titulo: heroNombre,
+            subtitulo: `Catálogo de ${entidad}`,
+            zona: geoUnico || 'Cobertura',
+            direccion: r.direccion || ''
+          });
+        }
+        const btnEdit = document.getElementById('btnEditarDesdeDetalleAdmin');
+        if (btnEdit) {
+          btnEdit.onclick = () => {
+            Swal.close();
+            setTimeout(() => abrirModalEntidad(entidad, jsonStr), 60);
+          };
+        }
+      }
     });
   }
 
@@ -1036,7 +1206,7 @@ window.restablecerFiltrosAdmin_ = restablecerFiltrosAdmin_;
       'JEFE_NOC': ['Clientes', 'Escuelas', 'Infraestructura', 'Actividades', 'Materiales', 'Tecnicos'],
       'PROGRAMACION': ['Clientes', 'Escuelas', 'Infraestructura', 'Actividades', 'Materiales', 'Tecnicos'],
       'NOC': ['Clientes', 'Escuelas', 'Infraestructura', 'Materiales'],
-      'SOPORTE': ['Clientes', 'Escuelas', 'Materiales']
+      'SOPORTE': ['Clientes', 'Escuelas', 'Infraestructura', 'Materiales']
     };
     const permitidas = tabsPermitidasPorRol[rolActual] || ['Clientes'];
     if (!permitidas.includes(entidad)) {
@@ -1205,7 +1375,7 @@ window.restablecerFiltrosAdmin_ = restablecerFiltrosAdmin_;
                 <span class="material-symbols-outlined text-primary text-[20px]">tune</span>
                 <h2 class="text-base sm:text-lg font-bold text-slate-900 tracking-tight">Filtros de Catálogo</h2>
               </div>
-              <p class="text-xs text-slate-400 mt-0.5">${escapeHtml(meta.nombre)} · Segmentación avanzada</p>
+              <p class="text-xs text-slate-400 mt-0.5">${escapeHtml(meta.titulo || meta.singular || entidad)} · Segmentación avanzada</p>
             </div>
             <div class="flex items-center gap-2">
               <button type="button" class="text-xs text-slate-400 hover:text-slate-900 font-medium underline underline-offset-4 decoration-slate-200 hover:decoration-slate-500 transition-colors cursor-pointer" onclick="resetearTodosFiltrosAdmin_()">
@@ -1345,14 +1515,6 @@ window.restablecerFiltrosAdmin_ = restablecerFiltrosAdmin_;
       };
     }
 
-    $('#adminInactivos').onchange = (e) => {
-      adminState.inactivos = e.target.checked;
-      adminState.busqueda = valorBusquedaAdmin_();
-      adminState.pagina = 1;
-      pintarContadorLocalAdmin_(valorBusquedaAdmin_());
-      cargarPaginaAdmin(1);
-    };
-
     await Promise.all([cargarIndiceAdmin(), cargarPaginaAdmin(1)]);
     pintarContadorLocalAdmin_(valorBusquedaAdmin_());
   }
@@ -1368,14 +1530,129 @@ window.vistaAdminSeccion = vistaAdminSeccion;
   // Modularizado para desacoplar las vistas de catálogos de los flujos de modificación y auditoría.
 
   /**
+   * Conecta detector en vivo de duplicados contra el índice en memoria (0 ms) para cualquier catálogo CRUD.
+   */
+  function vincularDetectorDuplicadosCrud_(esquema, entidad, edicion, idActual) {
+    if (!esquema || !entidad) return esquema;
+    const REGLAS_DUP = {
+      Usuarios: { email: 'exact', nombre: 'soft' },
+      Clientes: { nombre_completo: 'soft', numero_abonado: 'exact', documento: 'exact' },
+      Escuelas: { codigo_dane: 'exact', sede: 'soft' },
+      Infraestructura: { nombre: 'strict_name' },
+      Actividades: { nombre_actividad: 'strict_name' },
+      Materiales: { nombre: 'strict_name', referencia: 'exact' },
+      Tecnicos: { cedula: 'exact', nombre: 'soft' }
+    };
+    const reglas = REGLAS_DUP[entidad];
+    if (!reglas) return esquema;
+
+    let indiceLocal = (typeof adminState !== 'undefined' && adminState.entidad === entidad && adminState.indiceListo && Array.isArray(adminState.indice))
+      ? adminState.indice.slice()
+      : null;
+
+    if (!indiceLocal && typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.getDomain === 'function') {
+      const hit = TeleOpsStore.getDomain('admin_idx:' + entidad);
+      if (hit && Array.isArray(hit.indices)) indiceLocal = hit.indices.slice();
+    }
+
+    const cargarIndiceSilencioso = (ctx) => {
+      if (indiceLocal || typeof api !== 'function') return;
+      api('obtenerIndiceEntidadAdmin', entidad).then(res => {
+        if (res && Array.isArray(res.indices)) {
+          indiceLocal = res.indices;
+          if (typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.setDomain === 'function') {
+            TeleOpsStore.setDomain('admin_idx:' + entidad, res, false);
+          }
+          if (ctx && typeof ctx.getVal === 'function') {
+            Object.keys(reglas).forEach(campo => evaluarCampo(campo, ctx.getVal(campo), ctx));
+          }
+        }
+      }).catch(() => {});
+    };
+
+    const escReg = (s) => String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const evaluarCampo = (nombre, valorRaw, ctx) => {
+      const modo = reglas[nombre];
+      if (!modo || !ctx || typeof ctx.setAvisoCampo !== 'function') return;
+      const normFn = typeof normalizarBusquedaCliente === 'function'
+        ? normalizarBusquedaCliente
+        : (s) => String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+      const q = normFn(valorRaw);
+      const minLen = (nombre === 'email') ? 5 : (modo === 'exact' ? 4 : 4);
+      if (!q || q.length < minLen || !Array.isArray(indiceLocal)) {
+        ctx.setAvisoCampo(nombre, null);
+        return;
+      }
+
+      const candidatos = indiceLocal.filter(it => !edicion || String(it.i || '') !== String(idActual || ''));
+      if (modo === 'exact') {
+        const reToken = new RegExp('(?:^|\\s)' + escReg(q) + '(?:$|\\s)');
+        const hit = candidatos.find(it => String(it.t || '').trim() === q || reToken.test(String(it.t || '')));
+        if (hit) {
+          const estTxt = hit.e === 0 ? 'Inactivo — puedes reactivarlo en vez de duplicar' : 'Activo en catálogo';
+          ctx.setAvisoCampo(nombre, 'error', `<span class="material-symbols-outlined text-[14px] shrink-0">warning</span><span>Posible duplicado: ya registrado en <strong>${escapeHtml(hit.i)}</strong> (${estTxt}).</span>`);
+        } else {
+          ctx.setAvisoCampo(nombre, 'ok', `<span class="material-symbols-outlined text-[14px] shrink-0">check_circle</span><span>Sin duplicados en el catálogo.</span>`);
+        }
+        return;
+      }
+
+      const tokens = q.split(/\s+/).filter(Boolean);
+      const exactHit = candidatos.find(it => {
+        const t = String(it.t || '').trim();
+        const sinId = t.replace(new RegExp('^' + escReg(normFn(it.i)) + '\\s*'), '').trim();
+        return sinId === q || t === q;
+      });
+      if (exactHit) {
+        const estTxt = exactHit.e === 0 ? 'Inactivo' : 'Activo';
+        ctx.setAvisoCampo(nombre, modo === 'strict_name' ? 'error' : 'warn', `<span class="material-symbols-outlined text-[14px] shrink-0">warning</span><span>Ya existe un registro idéntico: <strong>${escapeHtml(exactHit.i)}</strong> (${estTxt}).</span>`);
+        return;
+      }
+
+      const parciales = candidatos.filter(it => tokens.length > 0 && tokens.every(tk => String(it.t || '').includes(tk)));
+      if (parciales.length > 0 && q.length >= 5) {
+        const muestra = parciales.slice(0, 2).map(x => escapeHtml(x.i)).join(', ');
+        ctx.setAvisoCampo(nombre, 'warn', `<span class="material-symbols-outlined text-[14px] shrink-0">info</span><span>Coincide con ${parciales.length} registro(s) existente(s) (${muestra}).</span>`);
+      } else if (modo === 'strict_name') {
+        ctx.setAvisoCampo(nombre, 'ok', `<span class="material-symbols-outlined text-[14px] shrink-0">check_circle</span><span>Nombre disponible en el catálogo.</span>`);
+      } else {
+        ctx.setAvisoCampo(nombre, null);
+      }
+    };
+
+    esquema.onOpen = (ctx) => {
+      cargarIndiceSilencioso(ctx);
+      if (edicion && ctx && typeof ctx.getVal === 'function') {
+        Object.keys(reglas).forEach(campo => {
+          if (ctx.getVal(campo)) evaluarCampo(campo, ctx.getVal(campo), ctx);
+        });
+      }
+    };
+    esquema.onFieldChange = (nombre, val, ctx) => {
+      if (reglas[nombre]) evaluarCampo(nombre, val, ctx);
+    };
+    return esquema;
+  }
+  window.vincularDetectorDuplicadosCrud_ = vincularDetectorDuplicadosCrud_;
+
+  /**
    * Abre el modal de alta o edición para una entidad maestra usando FormKit y FormEsquemas_Entidades.
    */
   async function abrirModalEntidad(entidad, jsonDatos = null) {
     const cfg = ADMIN_CONFIG[entidad];
-    const datos = jsonDatos ? JSON.parse(decodeURIComponent(jsonDatos)) : {};
+    let datos = {};
+    if (jsonDatos) {
+      try {
+        datos = JSON.parse(decodeURIComponent(jsonDatos));
+      } catch (errParse) {
+        if (typeof Swal !== 'undefined') Swal.fire('Error', 'Datos de edición corruptos o inválidos.', 'error');
+        return;
+      }
+    }
     const edicion = Boolean(jsonDatos);
 
     const esquema = construirEsquemaEntidad(entidad);
+    const meta = ENTIDAD_META[entidad] || { icono: 'dataset', singular: entidad.slice(0, -1) };
     const NOMBRES_SINGULAR = {
       'Clientes': 'Cliente',
       'Tecnicos': 'Técnico',
@@ -1384,6 +1661,10 @@ window.vistaAdminSeccion = vistaAdminSeccion;
     };
     const nombreSingular = NOMBRES_SINGULAR[entidad] || String(entidad).replace(/s$/, '');
     esquema.titulo = (edicion ? 'Editar ' : 'Crear ') + nombreSingular;
+    esquema.icono = meta.icono || 'dataset';
+    esquema.badgeEntidad = entidad;
+    esquema.badgeId = edicion ? String(datos[cfg.clave] || '') : '';
+    esquema.modoCreacion = !edicion;
     esquema.textoGuardar = edicion ? 'Guardar Cambios' : 'Crear Registro';
     if (edicion) {
       esquema.campos.forEach(c => {
@@ -1392,6 +1673,7 @@ window.vistaAdminSeccion = vistaAdminSeccion;
         if (c.nombre === 'motivo') c.placeholder = 'Obligatorio para justificar cambios';
       });
     }
+    vincularDetectorDuplicadosCrud_(esquema, entidad, edicion, edicion ? datos[cfg.clave] : '');
 
     esquema.onGuardar = async function (values) {
       const payload = Object.assign({}, values);
@@ -1557,7 +1839,11 @@ window.vistaAdminSeccion = vistaAdminSeccion;
           const cnt = $('#auditContador');
           if (cnt) { cnt.classList.remove('hidden'); cnt.innerHTML = `<span class="admin-badge-dot"></span> <span class="material-symbols-outlined text-[13px] align-middle">receipt_long</span> ${filas.length} registro${filas.length !== 1 ? 's' : ''}`; }
           if (cont) {
-            cont.innerHTML = `<table class="table-dense"><thead><tr><th>Fecha / Hora</th><th>Usuario</th><th>Acción</th><th>Referencia (ID)</th></tr></thead><tbody>${filas.map(x => `<tr class="hover:bg-surface-container-low transition-colors"><td><span class="data-mono text-xs">${new Date(x.fecha).toLocaleString('es-CO')}</span></td><td>${escapeHtml(x.usuario_email)}</td><td><span class="badge bg-slate-200 text-slate-800">${escapeHtml(x.accion)}</span></td><td><strong class="data-mono">${escapeHtml(x.entidad_id)}</strong></td></tr>`).join('') || '<tr><td colspan="4" class="text-center p-6 text-slate-400">No hay registros de auditoría.</td></tr>'}</tbody></table>`;
+            cont.innerHTML = `<table class="table-dense"><thead><tr><th>Fecha / Hora</th><th>Usuario</th><th>Acción</th><th>Referencia (ID)</th></tr></thead><tbody>${filas.map(x => {
+              const dtAud = x.fecha ? new Date(x.fecha) : null;
+              const fStr = (dtAud && !isNaN(dtAud.getTime())) ? dtAud.toLocaleString('es-CO') : String(x.fecha || '—');
+              return `<tr class="hover:bg-surface-container-low transition-colors"><td><span class="data-mono text-xs">${escapeHtml(fStr)}</span></td><td>${escapeHtml(x.usuario_email)}</td><td><span class="badge bg-slate-200 text-slate-800">${escapeHtml(x.accion)}</span></td><td><strong class="data-mono">${escapeHtml(x.entidad_id)}</strong></td></tr>`;
+            }).join('') || '<tr><td colspan="4" class="text-center p-6 text-slate-400">No hay registros de auditoría.</td></tr>'}</tbody></table>`;
           }
         } catch (e) {
           if (seq !== audSeq) return;
@@ -1604,6 +1890,10 @@ window.vistaAdminSeccion = vistaAdminSeccion;
           <option value="Creado">Creado</option>
           <option value="Programado">Programado</option>
           <option value="Pendiente">Pendiente</option>
+          <option value="Auditar">Auditar</option>
+          <option value="PENDIENTE_REPROGRAMACION">Pend. Reprogramación</option>
+          <option value="REVISOR_SOPORTE">Revisor Soporte</option>
+          <option value="EN_ESPERA">En Espera</option>
           <option value="Cerrado">Cerrado</option>
           <option value="Cancelado">Cancelado</option>
         </select>
@@ -1612,10 +1902,13 @@ window.vistaAdminSeccion = vistaAdminSeccion;
           <option value="Baja">Baja</option>
           <option value="Media">Media</option>
           <option value="Alta">Alta</option>
+          <option value="Crítica">Crítica</option>
         </select>
         <select id="tkAdminTipo" class="admin-zone-select">
           <option value="">Tipo: Todos</option>
           <option value="CLIENTE">Cliente</option>
+          <option value="ESCUELA">Escuela</option>
+          <option value="INFRAESTRUCTURA">Infraestructura</option>
           <option value="INTERNO">Interno</option>
         </select>
         <select id="tkAdminZona" class="admin-zone-select"><option value="">Zona: Todas</option></select>
@@ -1685,12 +1978,12 @@ window.vistaAdminSeccion = vistaAdminSeccion;
                       <td class="data-mono font-bold text-primary">${escapeHtml(t.ticket_id)}</td>
                       <td>
                         <div class="font-semibold text-on-surface">${escapeHtml(typeof sanearNombreEntidad_ === 'function' ? sanearNombreEntidad_(t.entidad_nombre, t) : t.entidad_nombre)}</div>
-                        <div class="text-[11px] text-secondary">${escapeHtml(t.actividad_nombre || '')}</div>
+                        <div class="text-[11px] text-slate-500">${escapeHtml(t.actividad_nombre || '')}</div>
                       </td>
                       <td><span class="badge ${escapeHtml(t.estado)}">${escapeHtml(t.estado)}</span></td>
                       <td class="text-right">
                         <button class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 text-slate-700 text-xs font-semibold shadow-2xs transition-all cursor-pointer active:scale-95" onclick='editarTicketAdminUI(decodeURIComponent("${encodeURIComponent(JSON.stringify(t)).replace(/'/g, '%27')}"))'>Editar</button>
-                        <button class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-semibold shadow-2xs transition-all cursor-pointer active:scale-95" onclick='cancelarTicketAdminUI("${escapeHtml(t.ticket_id)}")'>Cancelar</button>
+                        <button class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-semibold shadow-2xs transition-all cursor-pointer active:scale-95" onclick="cancelarTicketAdminUI('${escapeJsAttr_(t.ticket_id)}')">Cancelar</button>
                       </td>
                     </tr>
                   `;
@@ -1711,7 +2004,7 @@ window.vistaAdminSeccion = vistaAdminSeccion;
 
           pc.innerHTML = `
             <div class="flex items-center justify-between w-full px-2 flex-wrap gap-2 text-xs">
-              <div class="flex items-center gap-2 text-secondary flex-wrap">
+              <div class="flex items-center gap-2 text-slate-600 flex-wrap">
                 <span>Mostrando <strong class="data-mono font-bold text-on-surface">${desde} - ${hasta}</strong> de <strong class="data-mono font-bold text-primary">${totalRegs}</strong> tickets</span>
                 <span class="text-slate-300">|</span>
                 <label class="inline-flex items-center gap-1.5 font-medium">
@@ -1856,23 +2149,123 @@ window.vistaAdminSeccion = vistaAdminSeccion;
   }
 
   /**
-   * Abre modal de cancelación administrativa para un ticket.
+   * Abre modal de cancelación administrativa para un ticket (Diseño Compacto Stitch).
    */
   async function cancelarTicketAdminUI(ticketId) {
-    const esquema = construirEsquemaAnular();
-    esquema.titulo = 'Cancelar Ticket ' + ticketId;
+    try {
+      const fnCarga = window.carga || (typeof carga === 'function' ? carga : () => {});
+      const fnApi = window.api || (typeof api === 'function' ? api : null);
+      const tIdEsc = escapeHtml(ticketId || '');
+      if (window.TeleOpsMediaPicker) window.TeleOpsMediaPicker.reset('cancelar');
+      const chips = ['Cliente no disponible', 'Datos erróneos', 'Duplicado', 'Fuerza mayor'];
 
-    esquema.onGuardar = async function (values) {
-      carga(true, 'Cancelando ticket...');
-      try { return await api('cancelarTicketAdmin', ticketId, values.motivo, values.evidencias || []); }
-      finally { carga(false); }
-    };
+      const r = await Swal.fire({
+        width: Math.min(520, (window.innerWidth || 600) * 0.96),
+        padding: 0,
+        showConfirmButton: false,
+        showCancelButton: false,
+        showCloseButton: false,
+        focusConfirm: false,
+        customClass: { popup: 'fk-modal-bento' },
+        html: `
+          <div class="teleops-modal-shell-compact font-sans text-slate-800">
+            <div class="teleops-modal-header-compact">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 border border-rose-200 flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-[20px]">cancel</span>
+                </div>
+                <div class="flex items-center gap-2 flex-wrap min-w-0">
+                  <h3 class="text-base font-bold text-slate-900 leading-tight m-0">Cancelar Ticket</h3>
+                  <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold font-mono bg-slate-100 text-slate-600 border border-slate-200">#${tIdEsc}</span>
+                </div>
+              </div>
+              <button type="button" onclick="Swal.close()" class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center cursor-pointer shrink-0" title="Cerrar (Esc)">
+                <span class="material-symbols-outlined text-[18px]">close</span>
+              </button>
+            </div>
 
-    const r = await FormKit.abrir(esquema, {});
-    if (r.cancelado) return;
+            <div class="teleops-modal-body-scroll p-4 sm:p-5 space-y-3 custom-scrollbar">
+              <div class="flex flex-wrap gap-1.5">
+                ${chips.map(c => `<button type="button" onclick="var t=document.getElementById('cancMotivo');if(t){t.value=t.value.trim()?(t.value.trim()+'. ${c}'):'${c}';t.focus();}" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-200 text-[11px] font-medium cursor-pointer transition-colors">${c}</button>`).join('')}
+              </div>
+              <div>
+                <label for="cancMotivo" class="block text-xs font-semibold text-slate-700 mb-1">Motivo de cancelación <span class="text-rose-600">*</span></label>
+                <textarea id="cancMotivo" rows="3" class="w-full text-xs text-slate-800 bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:bg-white outline-none resize-none box-border" placeholder="Detalle el motivo técnico o administrativo..."></textarea>
+              </div>
+              <div>
+                <label for="cancFotosInput" class="border border-dashed border-slate-300 hover:border-rose-300 rounded-xl p-2.5 bg-slate-50/50 hover:bg-rose-50/30 transition-colors flex items-center justify-between gap-2 cursor-pointer">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="material-symbols-outlined text-[18px] text-slate-500">add_photo_alternate</span>
+                    <span class="text-xs font-medium text-slate-700 truncate">Adjuntar soporte <span id="cancFotosCount" class="text-slate-400 text-[11px]">(opcional, máx. 3)</span></span>
+                  </div>
+                  <span class="text-[11px] font-semibold text-rose-600 shrink-0">+ Subir</span>
+                  <input type="file" id="cancFotosInput" class="hidden" multiple accept="image/jpeg,image/png,image/webp,image/jpg" onchange="window.TeleOpsMediaPicker && window.TeleOpsMediaPicker.onFiles('cancelar', this, 'cancFotosPreview', 'cancFotosCount', 3)">
+                </label>
+                <div id="cancFotosPreview" class="hidden mt-2 flex flex-wrap gap-2"></div>
+              </div>
+            </div>
 
-    await Swal.fire('Ticket cancelado', `El ticket ${ticketId} fue cancelado exitosamente.`, 'success');
-    navegar('consultar');
+            <div class="teleops-modal-footer-bar">
+              <button type="button" onclick="Swal.close()" class="px-4 py-2 text-xs font-medium text-slate-600 hover:text-slate-800 hover:bg-slate-100 rounded-xl cursor-pointer">Volver</button>
+              <button type="button" onclick="Swal.clickConfirm()" class="px-4 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl shadow-sm flex items-center gap-1.5 cursor-pointer">
+                <span class="material-symbols-outlined text-[16px]">delete_forever</span>
+                <span>Confirmar Cancelación</span>
+              </button>
+            </div>
+          </div>
+        `,
+        preConfirm: async () => {
+          const motivo = (document.getElementById('cancMotivo')?.value || '').trim();
+          if (!motivo) {
+            Swal.showValidationMessage('Debe indicar el motivo de la cancelación.');
+            return false;
+          }
+          const evidencias = window.TeleOpsMediaPicker ? await window.TeleOpsMediaPicker.collect('cancelar') : [];
+          return { motivo, evidencias };
+        }
+      });
+
+      if (!r.isConfirmed || !r.value) return;
+      fnCarga(true, 'Cancelando ticket...', true);
+      try {
+        if (!fnApi) throw new Error('API no disponible.');
+        await fnApi('cancelarTicketAdmin', ticketId, r.value.motivo, r.value.evidencias || []);
+      } finally {
+        fnCarga(false);
+      }
+
+      if (typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.getTicket === 'function' && typeof TeleOpsStore.upsertTickets === 'function') {
+        const prevStC = TeleOpsStore.getTicket(ticketId);
+        if (prevStC) TeleOpsStore.upsertTickets([Object.assign({}, prevStC, { estado: 'Cancelado', puntos_otorgados: 0 })]);
+      }
+      if (typeof dashboardTicketsState !== 'undefined') {
+        if (Array.isArray(dashboardTicketsState.ticketsActuales)) {
+          dashboardTicketsState.ticketsActuales = dashboardTicketsState.ticketsActuales.filter(x => String(x && x.ticket_id || '') !== String(ticketId));
+        }
+        if (Array.isArray(dashboardTicketsState.ticketsBaseSinBusqueda)) {
+          dashboardTicketsState.ticketsBaseSinBusqueda = dashboardTicketsState.ticketsBaseSinBusqueda.filter(x => String(x && x.ticket_id || '') !== String(ticketId));
+        }
+        dashboardTicketsState.total = Array.isArray(dashboardTicketsState.ticketsActuales) ? dashboardTicketsState.ticketsActuales.length : 0;
+      }
+      if (typeof programacionState_ !== 'undefined' && programacionState_.dataCache && Array.isArray(programacionState_.dataCache.tickets)) {
+        programacionState_.dataCache.tickets = programacionState_.dataCache.tickets.filter(x => String(x && x.ticket_id || '') !== String(ticketId));
+      }
+      await Swal.fire('Ticket cancelado', `El ticket ${ticketId} fue cancelado exitosamente.`, 'success');
+      const vActCancel = (typeof estado !== 'undefined' && estado && estado.vista) ? estado.vista : 'consultar';
+      if (vActCancel === 'programar' && typeof vistaProgramar === 'function') {
+        vistaProgramar();
+      } else if (vActCancel === 'auditoria' && typeof vistaAuditoria === 'function') {
+        vistaAuditoria();
+      } else if (vActCancel === 'admin_tickets' || (typeof document !== 'undefined' && document.getElementById('tkAdminTabla'))) {
+        if (typeof vistaAdminTickets === 'function') vistaAdminTickets();
+      } else if (typeof window.cargarTicketsDashboard_ === 'function') {
+        window.cargarTicketsDashboard_(null, true);
+      } else if (typeof navegar === 'function') {
+        navegar('consultar');
+      }
+    } catch (err) {
+      Swal.fire('Error', String((err && err.message) || err), 'error');
+    }
   }
 
   /**
@@ -1901,11 +2294,9 @@ window.vistaAdminSeccion = vistaAdminSeccion;
         estado.catalogos = {};
       }
     }
-    if (window.apiCache && typeof window.apiCache === 'object') {
-      Object.keys(window.apiCache).forEach(k => {
-        if (k.includes('obtenerCatalogos') || k.includes('obtenerOpcionesSelect') || (entidad && k.includes(entidad))) {
-          delete window.apiCache[k];
-        }
+    if (window.apiCache && typeof window.apiCache.invalidate === 'function') {
+      ['obtenerCatalogo', 'obtenerCatalogos', 'obtenerOpcionesSelect', 'listarEntidadAdminPaginado', 'obtenerIndiceEntidadAdmin', 'obtenerNodosInfraestructura', 'obtenerResumenNodosFrecuencias'].forEach(fn => {
+        window.apiCache.invalidate(fn);
       });
     }
   }

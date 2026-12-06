@@ -233,8 +233,25 @@
       ].join('');
     }
 
+    const mapaEstadosExtendidos = {
+      'PENDIENTE_REPROGRAMACION': 2,
+      'EN_ESPERA': 2,
+      'POSPONER': 2,
+      'REVISOR_SOPORTE': 3,
+      'DEBUILT_PENDIENTE': 3
+    };
+    const etiquetasEstadosExtendidos = {
+      'PENDIENTE_REPROGRAMACION': 'Pendiente de Reprogramación',
+      'EN_ESPERA': 'En Espera',
+      'POSPONER': 'Pospuesto',
+      'REVISOR_SOPORTE': 'En Revisión Soporte',
+      'DEBUILT_PENDIENTE': 'Pendiente Debuilt'
+    };
     const idxActual = estados.findIndex(e => e.toUpperCase() === estNorm.toUpperCase());
-    const idxValido = idxActual >= 0 ? idxActual : 0;
+    const idxExtendido = mapaEstadosExtendidos[estNorm.toUpperCase()];
+    const idxValido = idxActual >= 0 ? idxActual : (idxExtendido !== undefined ? idxExtendido : 0);
+    const esEstadoExtendido = idxActual < 0 && idxExtendido !== undefined;
+    const etiquetaEstadoExtendido = esEstadoExtendido ? (etiquetasEstadosExtendidos[estNorm.toUpperCase()] || estNorm) : '';
 
     let extraTag = '';
     let extraTagMobile = '';
@@ -333,7 +350,7 @@
         '    </div>',
         '    <div class="flex items-center justify-between text-[11px] pt-1 border-t border-slate-100">',
         '      <span class="text-slate-400 font-medium">Etapa ' + (idxValido + 1) + ' de 5:</span>',
-        '      <span class="font-bold ' + mobTxtCol + ' flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full ' + mobDotCol + '"></span>' + curEst + extraTagMobile + '</span>',
+        '      <span class="font-bold ' + mobTxtCol + ' flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full ' + mobDotCol + '"></span>' + curEst + (etiquetaEstadoExtendido ? ' <span class="ml-1 px-1.5 py-0.2 rounded text-[10px] font-semibold bg-slate-200 text-slate-700">' + etiquetaEstadoExtendido + '</span>' : '') + extraTagMobile + '</span>',
         '    </div>',
         '  </div>',
       '  <!-- Vista Tablet/Desktop Expandida (max-sm:hidden previene conflictos con .hidden) -->',
@@ -560,39 +577,136 @@
 
 
   /**
-   * SUBSANAR EVIDENCIAS Y REENVIAR A AUDITORÍA (SOPORTE)
+   * SUBSANAR EVIDENCIAS Y REENVIAR A AUDITORÍA (SOPORTE) — Diseño Compacto Stitch
    */
   async function subsanarEvidenciasTicketUI(ticketId, evidenciasPrevias) {
-    if (typeof FormKit === 'undefined' || typeof construirEsquemaSubsanarEvidencias !== 'function') {
-      Swal.fire('Error', 'El formulario de subsanación no está disponible.', 'error');
-      return;
-    }
-    const esquema = construirEsquemaSubsanarEvidencias(evidenciasPrevias);
-    esquema.onGuardar = async function (values) {
-      carga(true, 'Subsanando evidencias y reenviando a auditoría...');
-      try {
-        return await api('subsanarEvidenciasTicket', ticketId, {
-          evidencias: values.evidencias || [],
-          evidenciasUrl: values.evidenciasUrl || '',
-          notas: values.notas || ''
-        });
-      } finally {
-        carga(false);
+    try {
+      const fnCarga = window.carga || (typeof carga === 'function' ? carga : () => {});
+      const fnApi = window.api || (typeof api === 'function' ? api : null);
+      const tIdEsc = escapeHtml(ticketId || '');
+      if (window.TeleOpsMediaPicker) window.TeleOpsMediaPicker.reset('subsanar');
+
+      if (!evidenciasPrevias) {
+        const tkStore = (window._smartHubTicketActual && String(window._smartHubTicketActual.ticket_id) === String(ticketId))
+          ? window._smartHubTicketActual
+          : ((typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.getTicket === 'function') ? TeleOpsStore.getTicket(ticketId) : null);
+        if (tkStore && tkStore.evidencias_url) evidenciasPrevias = tkStore.evidencias_url;
       }
-    };
+      const urlsPrev = String(evidenciasPrevias || '').split(/[\n,]+/).map(u => u.trim()).filter(u => u.startsWith('http:') || u.startsWith('https:'));
+      const htmlPrev = urlsPrev.length ? `
+        <div>
+          <div class="text-[11px] font-semibold text-slate-600 mb-1.5">Evidencias actuales (${urlsPrev.length})</div>
+          <div class="flex flex-wrap gap-1.5">
+            ${urlsPrev.map((u, i) => {
+              const thumb = (typeof obtenerDriveThumbnail_ === 'function') ? obtenerDriveThumbnail_(u, 80) : u;
+              return `<a href="${escapeHtml(u)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-slate-50 hover:bg-blue-50 border border-slate-200 text-[11px] font-medium text-slate-700 hover:text-blue-700 transition-colors">
+                <img src="${thumb}" class="w-4 h-4 rounded object-cover" onerror="this.style.display='none';"/>
+                <span>Foto ${i + 1}</span>
+                <span class="material-symbols-outlined text-[12px]">open_in_new</span>
+              </a>`;
+            }).join('')}
+          </div>
+        </div>
+      ` : '';
 
-    const r = await FormKit.abrir(esquema, {});
-    if (r.cancelado) return;
+      const r = await Swal.fire({
+        width: Math.min(540, (window.innerWidth || 600) * 0.96),
+        padding: 0,
+        showConfirmButton: false,
+        showCancelButton: false,
+        showCloseButton: false,
+        focusConfirm: false,
+        customClass: { popup: 'fk-modal-bento' },
+        html: `
+          <div class="teleops-modal-shell-compact font-sans text-slate-800">
+            <div class="teleops-modal-header-compact">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 border border-blue-200 flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-[20px]">edit_note</span>
+                </div>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <h3 class="text-base font-bold text-slate-900 leading-tight m-0">Subsanar Evidencias</h3>
+                    <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold font-mono bg-slate-100 text-slate-600 border border-slate-200">#${tIdEsc}</span>
+                  </div>
+                  <p class="text-xs text-slate-500 mt-0.5 m-0">Evidencias pendientes para auditoría</p>
+                </div>
+              </div>
+              <button type="button" onclick="Swal.close()" class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center cursor-pointer shrink-0" title="Cerrar (Esc)">
+                <span class="material-symbols-outlined text-[18px]">close</span>
+              </button>
+            </div>
 
-    await Swal.fire('Evidencias Subsanadas', 'El ticket fue actualizado y retornado a Auditoría exitosamente.', 'success');
-    if (typeof cargarTicketsPaginados === 'function' && typeof estado !== 'undefined' && estado && estado.vista === 'consultar') {
-      cargarTicketsPaginados();
-    } else if (typeof vistaProgramar === 'function' && typeof estado !== 'undefined' && estado && estado.vista === 'programar') {
-      vistaProgramar();
-    } else if (typeof vistaAuditoria === 'function' && typeof estado !== 'undefined' && estado && estado.vista === 'auditoria') {
-      vistaAuditoria();
-    } else if (typeof navegar === 'function') {
-      navegar((estado && estado.vista) || 'consultar');
+            <div class="teleops-modal-body-scroll p-4 sm:p-5 space-y-3 custom-scrollbar">
+              ${htmlPrev}
+              <div>
+                <label for="subsFotosInput" class="border border-dashed border-slate-300 hover:border-blue-400 rounded-xl p-2.5 bg-slate-50/50 hover:bg-blue-50/20 transition-colors flex items-center justify-between gap-2 cursor-pointer">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="material-symbols-outlined text-[18px] text-blue-600">add_photo_alternate</span>
+                    <span class="text-xs font-medium text-slate-700 truncate">Subir nuevas fotos <span id="subsFotosCount" class="text-slate-400 text-[11px]">(máx. 3)</span></span>
+                  </div>
+                  <span class="text-[11px] font-semibold text-blue-600 shrink-0">+ Adjuntar</span>
+                  <input type="file" id="subsFotosInput" class="hidden" multiple accept="image/jpeg,image/png,image/webp,image/jpg" onchange="window.TeleOpsMediaPicker && window.TeleOpsMediaPicker.onFiles('subsanar', this, 'subsFotosPreview', 'subsFotosCount', 3)">
+                </label>
+                <div id="subsFotosPreview" class="hidden mt-2 flex flex-wrap gap-2"></div>
+              </div>
+
+              <div>
+                <label for="subsUrl" class="block text-xs font-semibold text-slate-700 mb-1">Enlace Drive adicional (opcional)</label>
+                <div class="relative flex items-center">
+                  <span class="material-symbols-outlined absolute left-2.5 text-slate-400 text-[16px] pointer-events-none">link</span>
+                  <input id="subsUrl" type="url" class="w-full pl-8 pr-3 py-2 text-xs text-slate-800 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white outline-none box-border" placeholder="https://drive.google.com/..."/>
+                </div>
+              </div>
+
+              <div>
+                <label for="subsNotas" class="block text-xs font-semibold text-slate-700 mb-1">Notas para el auditor <span class="text-rose-600">*</span></label>
+                <textarea id="subsNotas" rows="3" class="w-full text-xs text-slate-800 bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:bg-white outline-none resize-none box-border" placeholder="Aclara qué evidencia se adjuntó o resuelve la observación..."></textarea>
+              </div>
+            </div>
+
+            <div class="teleops-modal-footer-bar">
+              <button type="button" onclick="Swal.close()" class="px-4 py-2 text-xs font-medium text-slate-600 hover:text-slate-800 hover:bg-slate-100 rounded-xl cursor-pointer">Cancelar</button>
+              <button type="button" onclick="Swal.clickConfirm()" class="px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-sm flex items-center gap-1.5 cursor-pointer">
+                <span class="material-symbols-outlined text-[16px]">send</span>
+                <span>Reenviar a Auditoría</span>
+              </button>
+            </div>
+          </div>
+        `,
+        preConfirm: async () => {
+          const notas = (document.getElementById('subsNotas')?.value || '').trim();
+          if (!notas) {
+            Swal.showValidationMessage('Ingrese una breve nota de subsanación para el auditor.');
+            return false;
+          }
+          const evidenciasUrl = (document.getElementById('subsUrl')?.value || '').trim();
+          const evidencias = window.TeleOpsMediaPicker ? await window.TeleOpsMediaPicker.collect('subsanar') : [];
+          return { evidencias, evidenciasUrl, notas };
+        }
+      });
+
+      if (!r.isConfirmed || !r.value) return;
+      fnCarga(true, 'Subsanando evidencias y reenviando a auditoría...', true);
+      try {
+        if (!fnApi) throw new Error('API no disponible.');
+        await fnApi('subsanarEvidenciasTicket', ticketId, r.value);
+      } finally {
+        fnCarga(false);
+      }
+
+      await Swal.fire('Evidencias Subsanadas', 'El ticket fue actualizado y retornado a Auditoría exitosamente.', 'success');
+      if (typeof window.cargarTicketsDashboard_ === 'function' && typeof estado !== 'undefined' && estado && estado.vista === 'consultar') {
+        window.cargarTicketsDashboard_(null, true);
+      } else if (typeof vistaProgramar === 'function' && typeof estado !== 'undefined' && estado && estado.vista === 'programar') {
+        vistaProgramar();
+      } else if (typeof vistaAuditoria === 'function' && typeof estado !== 'undefined' && estado && estado.vista === 'auditoria') {
+        vistaAuditoria();
+      } else if (typeof navegar === 'function') {
+        navegar((estado && estado.vista) || 'consultar');
+      }
+    } catch (err) {
+      Swal.fire('Error', String((err && err.message) || err), 'error');
     }
   }
   window.subsanarEvidenciasTicketUI = subsanarEvidenciasTicketUI;
@@ -657,7 +771,7 @@ function renderizarSmartHubModalHtml_(p) {
         '      </div>',
         '    </div>',
         '  </div>',
-        (puedeSubsanarBanner ? '  <button class="px-3 py-1.5 rounded-lg text-[11px] font-bold text-white bg-amber-600 hover:bg-amber-700 shadow-xs transition-colors shrink-0 flex items-center gap-1" onclick=\'Swal.close(); subsanarEvidenciasTicketUI("' + tId + '", "' + escapeHtml(t.evidencias_url || '') + '")\' type="button"><span class="material-symbols-outlined text-[14px]">edit_note</span><span>Subsanar y Enviar a Auditar</span></button>' : ''),
+        (puedeSubsanarBanner ? '  <button class="px-3 py-1.5 rounded-lg text-[11px] font-bold text-white bg-amber-600 hover:bg-amber-700 shadow-xs transition-colors shrink-0 flex items-center gap-1" onclick="Swal.close(); subsanarEvidenciasTicketUI(\'' + escapeJsAttr_(t.ticket_id || '') + '\')" type="button"><span class="material-symbols-outlined text-[14px]">edit_note</span><span>Subsanar y Enviar a Auditar</span></button>' : ''),
         '</div>'
       ].join('');
     } else if (esRechazoCampo) {
@@ -675,7 +789,7 @@ function renderizarSmartHubModalHtml_(p) {
         '      </div>',
         '    </div>',
         '  </div>',
-        (puedeProgramarBanner ? '  <button class="px-3 py-1.5 rounded-lg text-[11px] font-bold text-white bg-brand-600 hover:bg-brand-700 shadow-xs transition-colors shrink-0 flex items-center gap-1" onclick=\'Swal.close(); abrirModalProgramar("' + tId + '")\' type="button"><span class="material-symbols-outlined text-[14px]">calendar_month</span><span>Reprogramar Visita</span></button>' : ''),
+        (puedeProgramarBanner ? '  <button class="px-3 py-1.5 rounded-lg text-[11px] font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-xs transition-colors shrink-0 flex items-center gap-1" onclick=\'Swal.close(); abrirModalProgramar("' + tId + '")\' type="button"><span class="material-symbols-outlined text-[14px]">calendar_month</span><span>Reprogramar Visita</span></button>' : ''),
         '</div>'
       ].join('');
     } else if (esVisitaParcial) {
@@ -804,7 +918,7 @@ function renderizarSmartHubModalHtml_(p) {
 
     // Personal Técnico
     const tecAsignado = escapeHtml(t.tecnico_asignado || 'Por asignar');
-    const tecReq = t.tecnicos_requeridos || 1;
+    const tecReq = Math.max(1, Number(t.personal_requerido || t.tecnicos_requeridos || 1));
 
     // Contacto Directo de la Sede / Entidad
     const contactosHtml = renderizarGlobitosContactoSmartHub_(t);
@@ -814,26 +928,28 @@ function renderizarSmartHubModalHtml_(p) {
     const esRechazoEvid = (t.ultimo_evento === 'RECHAZO_EVIDENCIAS' || t.ultimo_evento === 'RECHAZO_DOCUMENTAL' || t.estado === 'REVISOR_SOPORTE' || t.estado === 'DEBUILT_PENDIENTE');
     let btnSubsanar = '';
     if (esRechazoEvid && ['ADMIN', 'SOPORTE', 'NOC', 'JEFE_SOPORTE', 'JEFE_NOC'].includes(rol)) {
-      btnSubsanar = '<button class="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-white bg-amber-600 hover:bg-amber-700 shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-amber-500 cursor-pointer active:scale-95" onclick=\'Swal.close(); subsanarEvidenciasTicketUI("' + tId + '", "' + escapeHtml(t.evidencias_url || '') + '")\' type="button"><span class="material-symbols-outlined text-[15px]">edit_note</span><span>Subsanar Evidencias</span></button>';
+      btnSubsanar = '<button class="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-white bg-amber-600 hover:bg-amber-700 shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-amber-500 cursor-pointer active:scale-95" onclick="Swal.close(); subsanarEvidenciasTicketUI(\'' + escapeJsAttr_(t.ticket_id || '') + '\')" type="button"><span class="material-symbols-outlined text-[15px]">edit_note</span><span>Subsanar Evidencias</span></button>';
     }
 
     const esProgramableHub = ['Creado', 'Pendiente', 'PENDIENTE_REPROGRAMACION', 'EN_ESPERA', 'POSPONER'].includes(t.estado);
     if (['ADMIN', 'PROGRAMACION', 'JEFE_SOPORTE', 'JEFE_NOC'].includes(rol) && esProgramableHub) {
       const lblAgendar = (t.estado === 'PENDIENTE_REPROGRAMACION' || t.ultimo_evento === 'RECHAZO_REPROGRAMAR' || t.ultimo_evento === 'RECHAZO_ACTIVIDAD_INCOMPLETA') ? 'Reprogramar Visita' : ((t.ultimo_evento === 'VISITA_PARCIAL_PENDIENTE' || t.estado === 'EN_ESPERA' || t.estado === 'POSPONER') ? 'Reagendar Visita' : 'Agendar Visita');
+      const clsAgendarHub = t.estado === 'PENDIENTE_REPROGRAMACION' ? 'bg-rose-600 hover:bg-rose-700' : (t.estado === 'Pendiente' ? 'bg-amber-600 hover:bg-amber-700' : 'bg-blue-600 hover:bg-blue-700');
       btnPrincipal = [
         btnSubsanar,
-        '<button class="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-white ' + (t.estado === 'PENDIENTE_REPROGRAMACION' ? 'bg-rose-600 hover:bg-rose-700' : 'bg-brand-600 hover:bg-brand-700') + ' shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-1 active:scale-[0.99] cursor-pointer" onclick=\'Swal.close(); setTimeout(() => abrirModalProgramar("' + tId + '"), 150)\' type="button"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5" stroke-linecap="round" stroke-linejoin="round"></path></svg><span>' + lblAgendar + '</span></button>'
+        '<button class="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-white ' + clsAgendarHub + ' shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-1 active:scale-[0.99] cursor-pointer" onclick=\'Swal.close(); setTimeout(() => abrirModalProgramar("' + tId + '"), 150)\' type="button"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5" stroke-linecap="round" stroke-linejoin="round"></path></svg><span>' + lblAgendar + '</span></button>'
       ].filter(Boolean).join('');
     } else if (t.estado === 'Programado') {
       const puedeEnviarAuditar = ['ADMIN', 'SOPORTE', 'NOC', 'JEFE_SOPORTE', 'JEFE_NOC'].includes(rol);
+      const puedeGestionarVisita = ['ADMIN', 'PROGRAMACION', 'SOPORTE', 'NOC', 'JEFE_SOPORTE', 'JEFE_NOC'].includes(rol);
       const btnAtender = puedeEnviarAuditar ? '<button class="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-xs sm:text-[13px] font-bold text-white bg-orange-600 hover:bg-orange-700 shadow-md shadow-orange-500/20 transition-all focus:outline-none focus:ring-2 focus:ring-orange-500 active:scale-[0.99] cursor-pointer" onclick=\'Swal.close(); setTimeout(() => (window.marcarComoAtendidoUI ? window.marcarComoAtendidoUI("' + tId + '") : (typeof marcarComoAtendidoUI === "function" ? marcarComoAtendidoUI("' + tId + '") : null)), 150)\' type="button"><span class="material-symbols-outlined text-[16px]">construction</span><span>Marcar como Atendido</span></button>' : '';
       const esConf = (t.estado_visita === 'Confirmada');
       btnPrincipal = [
         btnSubsanar,
         btnAtender,
-        !esConf ? '<button class="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer active:scale-95" onclick=\'Swal.close(); setTimeout(() => (window.confirmarVisitaUI ? window.confirmarVisitaUI("' + tId + '") : confirmarVisitaUI("' + tId + '")), 150)\' type="button"><span class="material-symbols-outlined text-[15px]">check_circle</span><span>Confirmar Visita</span></button>' : '',
-        '<button class="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 transition-colors cursor-pointer active:scale-95" onclick=\'Swal.close(); setTimeout(() => (window.registrarNovedadVisitaUI ? window.registrarNovedadVisitaUI("' + tId + '") : registrarNovedadVisitaUI("' + tId + '")), 150)\' type="button"><span class="material-symbols-outlined text-[15px]">report_problem</span><span>Registrar Novedad</span></button>',
-        '<button class="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 transition-colors cursor-pointer active:scale-95" onclick=\'Swal.close(); setTimeout(() => (window.posponerTicketUI ? window.posponerTicketUI("' + tId + '") : posponerTicketUI("' + tId + '")), 150)\' type="button"><span class="material-symbols-outlined text-[15px]">pause_circle</span><span>Posponer a Pendiente</span></button>'
+        (puedeGestionarVisita && !esConf) ? '<button class="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer active:scale-95" onclick=\'Swal.close(); setTimeout(() => (window.confirmarVisitaUI ? window.confirmarVisitaUI("' + tId + '") : confirmarVisitaUI("' + tId + '")), 150)\' type="button"><span class="material-symbols-outlined text-[15px]">check_circle</span><span>Confirmar Visita</span></button>' : '',
+        puedeGestionarVisita ? '<button class="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 transition-colors cursor-pointer active:scale-95" onclick=\'Swal.close(); setTimeout(() => (window.registrarNovedadVisitaUI ? window.registrarNovedadVisitaUI("' + tId + '") : registrarNovedadVisitaUI("' + tId + '")), 150)\' type="button"><span class="material-symbols-outlined text-[15px]">report_problem</span><span>Registrar Novedad</span></button>' : '',
+        puedeGestionarVisita ? '<button class="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 transition-colors cursor-pointer active:scale-95" onclick=\'Swal.close(); setTimeout(() => (window.posponerTicketUI ? window.posponerTicketUI("' + tId + '") : posponerTicketUI("' + tId + '")), 150)\' type="button"><span class="material-symbols-outlined text-[15px]">pause_circle</span><span>Posponer a Pendiente</span></button>' : ''
       ].filter(Boolean).join('');
     } else if (t.estado === 'Auditar') {
       if (['ADMIN', 'JEFE_SOPORTE', 'JEFE_NOC', 'PROGRAMACION'].includes(rol)) {
@@ -842,7 +958,7 @@ function renderizarSmartHubModalHtml_(p) {
           btnSubsanar,
           '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full">' +
             '<button class="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition-all cursor-pointer active:scale-95 shadow-2xs whitespace-nowrap" onclick=\'Swal.close(); setTimeout(() => (window.rechazarTicketUI ? window.rechazarTicketUI("' + tId + '") : (typeof rechazarTicketUI === "function" ? rechazarTicketUI("' + tId + '") : null)), 150)\' type="button" title="Rechazar auditoría por evidencias o calidad"><span class="material-symbols-outlined text-[15px]">cancel</span><span>Rechazar</span></button>' +
-            '<button class="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-bold text-white bg-emerald-700 hover:bg-emerald-800 shadow-sm transition-all cursor-pointer active:scale-95 whitespace-nowrap" onclick=\'Swal.close(); setTimeout(() => (window.aprobarYCerrarUI ? window.aprobarYCerrarUI("' + tId + '") : (typeof aprobarYCerrarUI === "function" ? aprobarYCerrarUI("' + tId + '") : (window.aprobarAuditoriaInlineUI_ ? window.aprobarAuditoriaInlineUI_("' + tId + '") : null))), 150)\' type="button" title="Auditar fotos, calidad y certificar cierre"><span class="material-symbols-outlined text-[15px]">verified</span><span>' + lblAprobarHub + '</span></button>' +
+            '<button class="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm transition-all cursor-pointer active:scale-95 whitespace-nowrap" onclick=\'Swal.close(); setTimeout(() => (window.aprobarYCerrarUI ? window.aprobarYCerrarUI("' + tId + '") : (typeof aprobarYCerrarUI === "function" ? aprobarYCerrarUI("' + tId + '") : (window.aprobarAuditoriaInlineUI_ ? window.aprobarAuditoriaInlineUI_("' + tId + '") : null))), 150)\' type="button" title="Auditar fotos, calidad y certificar cierre"><span class="material-symbols-outlined text-[15px]">verified</span><span>' + lblAprobarHub + '</span></button>' +
           '</div>'
         ].filter(Boolean).join('');
       } else {
@@ -854,7 +970,8 @@ function renderizarSmartHubModalHtml_(p) {
         '<div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-center text-xs text-amber-900 shadow-2xs"><div class="font-bold flex items-center justify-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span><span class="material-symbols-outlined text-[15px] text-amber-600">photo_camera</span><span>Pendiente de Subsanación Documental</span></div><div class="text-[11px] text-amber-700 mt-1">Soporte técnico debe completar las evidencias requeridas por auditoría para retornar el ticket a certificación.</div></div>'
       ].filter(Boolean).join('');
     } else if (t.estado === 'Cerrado') {
-      btnPrincipal = '<div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-center text-xs text-emerald-900 shadow-2xs"><div class="font-bold flex items-center justify-center gap-1.5"><span class="material-symbols-outlined text-[15px] text-emerald-600">task_alt</span><span>Ticket Finalizado y Liquidado</span></div><div class="text-[11px] text-emerald-700 mt-1 font-bold">+' + puntos + ' pts otorgados</div></div>';
+      const lblPtsCerradoHub = Number(puntos) > 0 ? ('+' + puntos + ' pts otorgados') : '0 pts (Regla #7)';
+      btnPrincipal = '<div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-center text-xs text-emerald-900 shadow-2xs"><div class="font-bold flex items-center justify-center gap-1.5"><span class="material-symbols-outlined text-[15px] text-emerald-600">task_alt</span><span>Ticket Finalizado y Liquidado</span></div><div class="text-[11px] text-emerald-700 mt-1 font-bold">' + lblPtsCerradoHub + '</div></div>';
     }
 
     const jsonTicketEncoded = encodeURIComponent(JSON.stringify(t)).replace(/'/g, '%27');
@@ -872,11 +989,15 @@ function renderizarSmartHubModalHtml_(p) {
     } else if (bloqueadoEnAuditar) {
       btnEditar = '<button class="text-slate-400 cursor-not-allowed opacity-80 flex items-center gap-1" disabled title="Ticket en Auditoría. Solo Jefatura o un Administrador pueden modificarlo." type="button"><span class="material-symbols-outlined text-[14px]">lock</span><span>En Auditoría (Bloqueado)</span></button>';
     } else if (puedeOperar) {
-      btnEditar = '<button class="text-slate-600 hover:text-slate-900 hover:underline flex items-center gap-1 transition-colors cursor-pointer" onclick=\'Swal.close(); editarTicketAdminUI(decodeURIComponent("' + jsonTicketEncoded + '"))\' type="button"><span class="material-symbols-outlined text-[14px]">edit</span><span>Editar Ticket</span></button>';
+      const lblBtnEditar = (rol === 'PROGRAMACION') ? 'Editar Personal Requerido' : 'Editar Ticket';
+      const titleBtnEditar = (rol === 'PROGRAMACION') ? 'Programación solo puede ajustar la cantidad de técnicos requeridos' : 'Editar información del ticket';
+      btnEditar = '<button class="text-slate-600 hover:text-slate-900 hover:underline flex items-center gap-1 transition-colors cursor-pointer" onclick=\'Swal.close(); editarTicketAdminUI(decodeURIComponent("' + jsonTicketEncoded + '"))\' title="' + titleBtnEditar + '" type="button"><span class="material-symbols-outlined text-[14px]">edit</span><span>' + lblBtnEditar + '</span></button>';
     }
 
     let btnCancelar = '';
-    if (!['Cerrado', 'Cancelado'].includes(t.estado) && puedeOperar) {
+    const estHubU = String(t.estado || '').trim().toUpperCase();
+    const puedeCancelarEstado = puedeOperar && (estHubU !== 'AUDITAR' || puedeEditarCerrado);
+    if (!['CERRADO', 'CANCELADO'].includes(estHubU) && puedeCancelarEstado) {
       btnCancelar = '<button class="text-rose-600 hover:text-rose-800 hover:underline flex items-center gap-1 transition-colors cursor-pointer" onclick=\'Swal.close(); cancelarTicketAdminUI("' + tId + '")\' type="button"><span class="material-symbols-outlined text-[14px]">cancel</span><span>Cancelar Ticket</span></button>';
     }
 
@@ -1080,10 +1201,9 @@ function renderizarSmartHubModalHtml_(p) {
       '      </button>',
       '    </div>',
       '    <div id="smarthub-timeline-full-container" class="py-2">',
-      '      <div class="py-10 text-center text-slate-400 text-xs flex items-center justify-center gap-2">',
-      '        <span class="inline-block w-4 h-4 border-2 border-brand-500 border-t-transparent rounded-full animate-spin"></span>',
-      '        Cargando bitácora de trazabilidad...',
-      '      </div>',
+           (Array.isArray(t.historial) && t.historial.length
+              ? renderizarTimelineHistorialHtml_(t.historial, t)
+              : '<div class="py-10 text-center text-slate-400 text-xs flex items-center justify-center gap-2"><span class="inline-block w-4 h-4 border-2 border-brand-500 border-t-transparent rounded-full animate-spin"></span>Cargando bitácora de trazabilidad...</div>'),
       '    </div>',
       '  </div>',
       '  <!-- END: Tab 2 - Trazabilidad -->',
@@ -1168,13 +1288,20 @@ window.renderizarSmartHubModalHtml_ = renderizarSmartHubModalHtml_;
         }
         return null;
       };
+      const buscarEnStore_ = () => {
+        if (typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.getTicket === 'function') {
+          const tkSt = TeleOpsStore.getTicket(param);
+          if (tkSt) return Object.assign({}, tkSt);
+        }
+        return null;
+      };
       const ordenFuentes = vistaAct === 'consultar'
-        ? [buscarEnDashboard_, buscarEnProg_, buscarEnSmartHub_, buscarEnBodega_]
+        ? [buscarEnDashboard_, buscarEnProg_, buscarEnSmartHub_, buscarEnBodega_, buscarEnStore_]
         : (vistaAct === 'programar'
-          ? [buscarEnProg_, buscarEnDashboard_, buscarEnSmartHub_, buscarEnBodega_]
+          ? [buscarEnProg_, buscarEnDashboard_, buscarEnSmartHub_, buscarEnBodega_, buscarEnStore_]
           : (vistaAct === 'bodega'
-            ? [buscarEnBodega_, buscarEnDashboard_, buscarEnProg_, buscarEnSmartHub_]
-            : [buscarEnSmartHub_, buscarEnDashboard_, buscarEnProg_, buscarEnBodega_]));
+            ? [buscarEnBodega_, buscarEnDashboard_, buscarEnProg_, buscarEnSmartHub_, buscarEnStore_]
+            : [buscarEnSmartHub_, buscarEnDashboard_, buscarEnProg_, buscarEnBodega_, buscarEnStore_]));
       for (const fn of ordenFuentes) {
         if (!t) t = fn();
       }
@@ -1227,7 +1354,8 @@ window.renderizarSmartHubModalHtml_ = renderizarSmartHubModalHtml_;
     window._smartHubTicketActual = t;
 
     const rol = (estado && estado.sesion && estado.sesion.usuario && estado.sesion.usuario.rol) || '';
-    const tId = escapeHtml(t.ticket_id || '');
+    const rawIdHub = String(t.ticket_id || '');
+    const tId = escapeHtml(rawIdHub);
     const rawEntNom = t.entidad_nombre || 'Ticket';
     const entNom = escapeHtml(typeof sanearNombreEntidad_ === 'function' ? sanearNombreEntidad_(rawEntNom, t) : rawEntNom);
     const rawEntUpper_ = String(t.tipo_entidad || t.entidad_tipo || '').toUpperCase().trim();
@@ -1235,8 +1363,9 @@ window.renderizarSmartHubModalHtml_ = renderizarSmartHubModalHtml_;
     if (tipoNormHub_ && t.tipo_ticket !== tipoNormHub_) t.tipo_ticket = tipoNormHub_;
     const tipoTicket = escapeHtml(tipoNormHub_);
     const fCreacion = escapeHtml(t.fecha_creacion || 'N/A');
-    let puntos = Number(t.puntos_otorgados || 0);
-    if (!puntos) {
+    const tienePuntosFijos = t.puntos_otorgados !== undefined && t.puntos_otorgados !== null && t.puntos_otorgados !== '';
+    let puntos = tienePuntosFijos ? Number(t.puntos_otorgados) : 0;
+    if (!tienePuntosFijos && tipoNormHub_ !== 'INTERNO' && t.estado !== 'Cerrado') {
       const normId_ = v => String(v == null ? '' : v).trim().toLowerCase();
       const acts = (estado && estado.catalogos && estado.catalogos.actividades) || [];
       const aObj = acts.find(x => normId_(x.actividad_id) === normId_(t.actividad_id) || (x.nombre_actividad && normId_(x.nombre_actividad) === normId_(t.actividad_nombre)) || (x.nombre && normId_(x.nombre) === normId_(t.actividad_nombre)));
@@ -1257,25 +1386,61 @@ window.renderizarSmartHubModalHtml_ = renderizarSmartHubModalHtml_;
     setTimeout(async () => {
       try {
         if (typeof estaOffline_ === 'function' && estaOffline_()) {
-          const statusEl = document.getElementById('smarthub-historial-status');
-          if (statusEl) statusEl.innerHTML = '<span class="text-amber-700 text-xs flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">cloud_off</span> Consulta en modo local</span>';
+          const histOffline = (t && Array.isArray(t.historial)) ? t.historial : [];
+          const totalEventosOff = histOffline.length;
+          const badgeTabOff = document.getElementById('badgeTabSmartHubEventos');
+          if (badgeTabOff) badgeTabOff.textContent = String(totalEventosOff);
+          const btnEvBadgeOff = document.getElementById('btnEventosBadgeSmartHub');
+          if (btnEvBadgeOff) btnEvBadgeOff.textContent = `${totalEventosOff} ${totalEventosOff === 1 ? 'evento' : 'eventos'}`;
+          const timelineFullElOff = document.getElementById('smarthub-timeline-full-container');
+          if (timelineFullElOff) {
+            timelineFullElOff.innerHTML = histOffline.length
+              ? renderizarTimelineHistorialHtml_(histOffline, t)
+              : '<div class="py-10 px-4 text-center text-slate-500 text-xs flex flex-col items-center justify-center gap-2"><span class="material-symbols-outlined text-[22px] text-amber-500">cloud_off</span><span class="font-semibold">Modo offline</span><span class="text-slate-400">No hay bitácora disponible en caché para este ticket.</span></div>';
+          }
           return;
         }
-        const d = await api('detalleTicket', tId);
+        const d = await api('detalleTicket', rawIdHub);
         const hist = (d && d.historial) ? d.historial : [];
         if (t && Array.isArray(hist)) t.historial = hist;
+        if (d && d.ticket) {
+          if (typeof TeleOpsStore !== 'undefined' && TeleOpsStore.upsertTickets) {
+            TeleOpsStore.upsertTickets([d.ticket]);
+          }
+          if (typeof dashboardTicketsState !== 'undefined' && Array.isArray(dashboardTicketsState.ticketsActuales)) {
+            const idxDash = dashboardTicketsState.ticketsActuales.findIndex(x => String(x.ticket_id) === rawIdHub);
+            if (idxDash >= 0) Object.assign(dashboardTicketsState.ticketsActuales[idxDash], d.ticket);
+          }
+        }
         if (d && d.ticket && !opts._refreshedFromServer) {
-          const estSrv = String(d.ticket.estado || '').trim();
-          const estLoc = String(t.estado || '').trim();
-          if (estSrv && estSrv !== estLoc) {
+          const s = d.ticket;
+          const normMatStr_ = v => {
+            if (Array.isArray(v)) return JSON.stringify(v);
+            if (typeof v === 'string' && v.trim().startsWith('[')) {
+              try { return JSON.stringify(JSON.parse(v)); } catch (_) {}
+            }
+            return String(v || '').trim();
+          };
+          const cambioRelevante =
+            String(s.estado || '').trim() !== String(t.estado || '').trim() ||
+            Number(s.puntos_otorgados || 0) !== Number(t.puntos_otorgados || 0) ||
+            String(s.prioridad || '').trim() !== String(t.prioridad || '').trim() ||
+            String(s.actividad_id || '').trim() !== String(t.actividad_id || '').trim() ||
+            String(s.actividad_nombre || '').trim() !== String(t.actividad_nombre || '').trim() ||
+            String(s.descripcion || '').trim() !== String(t.descripcion || '').trim() ||
+            normMatStr_(s.materiales) !== normMatStr_(t.materiales) ||
+            String(s.evidencias_url || '').trim() !== String(t.evidencias_url || '').trim() ||
+            String(s.fecha_programada || '').trim() !== String(t.fecha_programada || '').trim() ||
+            String(s.hora_programada || '').trim() !== String(t.hora_programada || '').trim() ||
+            String(s.tecnico_asignado || '').trim() !== String(t.tecnico_asignado || '').trim();
+          if (cambioRelevante) {
             const modalVivo = document.getElementById('ticket-modal');
-            if (modalVivo && window._smartHubTicketActual && String(window._smartHubTicketActual.ticket_id) === String(tId)) {
+            if (modalVivo && window._smartHubTicketActual && String(window._smartHubTicketActual.ticket_id) === rawIdHub) {
               const merged = Object.assign({}, t, d.ticket, { historial: hist });
               return abrirSmartHub(merged, Object.assign({}, opts, { _refreshedFromServer: true }));
             }
           }
         }
-        const statusEl = document.getElementById('smarthub-historial-status');
         const tecEl = document.getElementById('smarthub-tecnico-asignado');
 
         // Actualizar de forma unificada contador del tab y botón de bitácora desde el mismo arreglo
@@ -1302,66 +1467,13 @@ window.renderizarSmartHubModalHtml_ = renderizarSmartHubModalHtml_;
           tecEl.className = 'font-semibold text-slate-900';
           if (t) t.tecnico_asignado = tecNombre;
           if (typeof dashboardTicketsState !== 'undefined' && Array.isArray(dashboardTicketsState.ticketsActuales)) {
-            const tkEncontrado = dashboardTicketsState.ticketsActuales.find(x => String(x.ticket_id) === String(tId));
+            const tkEncontrado = dashboardTicketsState.ticketsActuales.find(x => String(x.ticket_id) === rawIdHub);
             if (tkEncontrado) tkEncontrado.tecnico_asignado = tecNombre;
           }
         }
 
-        if (statusEl) {
-          if (hist.length > 0) {
-            // Filtrar eventos representativos de visitas e intervenciones
-            const asignacionesVisitas = hist.filter(h => ['PROGRAMADO', 'REPROGRAMADO', 'VISITA_PARCIAL_PENDIENTE', 'RECHAZO_REPROGRAMAR', 'RECHAZO_AUDITORIA', 'RECHAZO_EVIDENCIAS', 'SUBSANACION_EVIDENCIAS', 'AUDITORIA_SOLICITADA', 'CIERRE_AUDITADO'].includes(h.evento));
-
-            if (asignacionesVisitas.length > 0) {
-              let htmlVisitas = '<div class="space-y-1 text-left">';
-              asignacionesVisitas.forEach((h, idx) => {
-                const ev = h.evento;
-                let colorTag = 'bg-slate-100 text-slate-700 border-slate-200';
-                let nombreTag = 'Programado';
-                if (ev === 'RECHAZO_REPROGRAMAR' || ev === 'RECHAZO_AUDITORIA') {
-                  colorTag = 'bg-rose-50 text-rose-700 border-rose-200'; nombreTag = 'Rechazo Campo';
-                } else if (ev === 'RECHAZO_EVIDENCIAS') {
-                  colorTag = 'bg-amber-50 text-amber-800 border-amber-200'; nombreTag = 'Falta Evidencia';
-                } else if (ev === 'VISITA_PARCIAL_PENDIENTE') {
-                  colorTag = 'bg-sky-50 text-sky-800 border-sky-200'; nombreTag = 'Parcial / Pendiente';
-                } else if (ev === 'REPROGRAMADO') {
-                  colorTag = 'bg-amber-50 text-amber-800 border-amber-200'; nombreTag = 'Reprogramado';
-                } else if (ev === 'SUBSANACION_EVIDENCIAS') {
-                  colorTag = 'bg-sky-50 text-sky-800 border-sky-200'; nombreTag = 'Subsanado';
-                } else if (ev === 'AUDITORIA_SOLICITADA') {
-                  colorTag = 'bg-sky-50 text-sky-800 border-sky-200'; nombreTag = 'Atendido';
-                } else if (ev === 'CIERRE_AUDITADO') {
-                  colorTag = 'bg-emerald-50 text-emerald-700 border-emerald-200'; nombreTag = 'Cerrado';
-                }
-                const fh = typeof formatearFechaHoraHist_ === 'function' ? formatearFechaHoraHist_(h.fecha_programada, h.hora_programada) : (h.fecha_programada || '');
-                htmlVisitas += `
-                  <div class="flex items-center justify-between gap-1 text-[11px] py-0.5 border-b border-slate-100 last:border-0">
-                    <div class="min-w-0 truncate">
-                      <span class="font-bold text-slate-800">#${idx + 1}</span>
-                      <span class="text-slate-700 ml-1 truncate font-medium">${escapeHtml(h.tecnico_nombre || tecNombre || 'Cuadrilla')}</span>
-                      ${fh ? `<span class="text-slate-400 font-mono text-[10px] ml-1">(${escapeHtml(fh)})</span>` : ''}
-                    </div>
-                    <span class="px-1.5 py-0.2 rounded font-bold text-[9px] border ${colorTag} shrink-0">${nombreTag}</span>
-                  </div>
-                `;
-              });
-              htmlVisitas += '</div>';
-              statusEl.innerHTML = htmlVisitas;
-            } else {
-              const ultimo = hist[hist.length - 1];
-              statusEl.innerHTML = '<span class="font-semibold text-slate-800">' + escapeHtml(ultimo.evento) + '</span> &bull; <span class="text-slate-600">' + escapeHtml(ultimo.tecnico_nombre || tecNombre || 'Técnico') + '</span>';
-            }
-          } else if (tecNombre) {
-            statusEl.innerHTML = '<span class="font-semibold text-slate-800">PROGRAMADO</span> &bull; <span class="text-slate-600">' + escapeHtml(tecNombre) + '</span>';
-          } else {
-            statusEl.textContent = 'Sin actividades o visitas registradas.';
-          }
-        }
       } catch (err) {
-        const statusEl = document.getElementById('smarthub-historial-status');
-        if (statusEl && statusEl.textContent === 'Consultando historial...') {
-          statusEl.textContent = 'Sin actividades registradas todavía.';
-        }
+        // Silencioso: timeline conserva el estado previo
       }
     }, 50);
   }
@@ -1370,57 +1482,115 @@ window.renderizarSmartHubModalHtml_ = renderizarSmartHubModalHtml_;
    * Cierre operativo formal de la orden
    */
   async function abrirModalCerrar(ticketId) {
-    carga(true, 'Consultando orden y técnicos asignados...');
-    let tecnicosAsignados = [];
-    try {
-      if (typeof estaOffline_ === 'function' && estaOffline_()) {
-        throw new Error('Offline (red no disponible)');
-      }
-      const d = await api('detalleTicket', ticketId);
-      const historial = (d && d.historial) || [];
-
-      // Buscar las asignaciones del último evento de programación
-      const progs = historial.filter(h => h.evento === 'PROGRAMADO' || h.evento === 'REPROGRAMADO');
+    const extraerTecnicosDesdeHistorial_ = (historial) => {
+      const resTecs = [];
+      const hArr = Array.isArray(historial) ? historial : [];
+      const progs = hArr.filter(h => h.evento === 'PROGRAMADO' || h.evento === 'REPROGRAMADO');
       if (progs.length > 0) {
-        progs.sort((a, b) => new Date(b.fecha_registro) - new Date(a.fecha_registro));
-        const ultFecha = new Date(progs[0].fecha_registro).getTime();
-        const ultimos = progs.filter(h => Math.abs(new Date(h.fecha_registro).getTime() - ultFecha) < 5000 && h.tecnico_id);
+        const tsCierreSH_ = h => {
+          const dt = (typeof parsearFechaUniversal_ === 'function') ? parsearFechaUniversal_(h.fecha_registro) : new Date(h.fecha_registro || 0);
+          return (dt && !isNaN(dt.getTime())) ? dt.getTime() : 0;
+        };
+        progs.sort((a, b) => tsCierreSH_(b) - tsCierreSH_(a));
+        const ultFecha = tsCierreSH_(progs[0]);
+        const ultimos = progs.filter(h => Math.abs(tsCierreSH_(h) - ultFecha) < 5000 && h.tecnico_id);
         const vistos = new Set();
         ultimos.forEach(h => {
           if (!vistos.has(h.tecnico_id)) {
             vistos.add(h.tecnico_id);
-            tecnicosAsignados.push({ id: h.tecnico_id, nombre: h.tecnico_nombre || h.tecnico_id });
+            resTecs.push({ id: h.tecnico_id, nombre: h.tecnico_nombre || h.tecnico_id });
           }
         });
       }
-
-      // Si no hubo evento explícito, buscar los que tengan estado_visita === 'Programado'
-      if (!tecnicosAsignados.length) {
-        const activos = historial.filter(h => h.estado_visita === 'Programado' && h.tecnico_id);
+      if (!resTecs.length) {
+        const activos = hArr.filter(h => h.estado_visita === 'Programado' && h.tecnico_id);
         const vistos = new Set();
         activos.forEach(h => {
           if (!vistos.has(h.tecnico_id)) {
             vistos.add(h.tecnico_id);
-            tecnicosAsignados.push({ id: h.tecnico_id, nombre: h.tecnico_nombre || h.tecnico_id });
+            resTecs.push({ id: h.tecnico_id, nombre: h.tecnico_nombre || h.tecnico_id });
           }
         });
       }
-    } catch (e) {
-      console.warn('Extrayendo técnicos locales para cierre:', e);
+      return resTecs;
+    };
+
+    const resolverTecLocalPorNombre_ = (nombreRaw) => {
+      const catTecs = (typeof estado !== 'undefined' && estado.catalogos && Array.isArray(estado.catalogos.tecnicos))
+        ? estado.catalogos.tecnicos
+        : [];
+      return String(nombreRaw || '').split(/[,+]/).map(s => s.trim()).filter(Boolean).map(nom => {
+        const nomUp = nom.toUpperCase();
+        const match = catTecs.find(ct => String(ct.nombre || '').trim().toUpperCase() === nomUp);
+        return {
+          id: (match && match.tecnico_id) ? match.tecnico_id : 'TEC_LOCAL',
+          nombre: (match && match.nombre) ? match.nombre : nom
+        };
+      });
+    };
+
+    const extraerTecnicosLocales_ = () => {
+      const out = [];
+      const seenNom = new Set();
+      const pushUnique = (item) => {
+        if (!item || (!item.id && !item.nombre)) return;
+        const k = String(item.nombre || item.id).trim().toUpperCase();
+        if (!k || seenNom.has(k)) return;
+        seenNom.add(k);
+        out.push(item);
+      };
+
+      const asSources = [];
       if (typeof _shCacheAsignaciones_ !== 'undefined' && _shCacheAsignaciones_[ticketId]) {
-        const as = _shCacheAsignaciones_[ticketId];
-        if (as.tecnico_id || as.tecnico_nombre) {
-          tecnicosAsignados.push({ id: as.tecnico_id || 'TEC_LOCAL', nombre: as.tecnico_nombre || 'Técnico Asignado' });
-        }
+        asSources.push(_shCacheAsignaciones_[ticketId]);
       }
-      if (!tecnicosAsignados.length && typeof _shCacheTickets_ !== 'undefined') {
-        const tk = _shCacheTickets_.find(x => String(x.ticket_id) === String(ticketId));
+      if (typeof programacionState_ !== 'undefined' && programacionState_.dataCache && programacionState_.dataCache.asignaciones && programacionState_.dataCache.asignaciones[ticketId]) {
+        asSources.push(programacionState_.dataCache.asignaciones[ticketId]);
+      }
+      for (const as of asSources) {
+        if (as.tecnico_id && as.tecnico_nombre && !String(as.tecnico_nombre).includes(',')) {
+          pushUnique({ id: as.tecnico_id, nombre: as.tecnico_nombre });
+        } else if (as.tecnico_nombre) {
+          resolverTecLocalPorNombre_(as.tecnico_nombre).forEach(pushUnique);
+        } else if (as.tecnico_id) {
+          pushUnique({ id: as.tecnico_id, nombre: as.tecnico_id });
+        }
+        if (out.length) return out;
+      }
+
+      const tkSources = [];
+      if (typeof _shCacheTickets_ !== 'undefined' && Array.isArray(_shCacheTickets_)) {
+        tkSources.push(_shCacheTickets_.find(x => String(x.ticket_id) === String(ticketId)));
+      }
+      if (typeof dashboardTicketsState !== 'undefined' && Array.isArray(dashboardTicketsState.ticketsActuales)) {
+        tkSources.push(dashboardTicketsState.ticketsActuales.find(x => String(x.ticket_id) === String(ticketId)));
+      }
+      if (typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.getTicket === 'function') {
+        tkSources.push(TeleOpsStore.getTicket(ticketId));
+      }
+      for (const tk of tkSources) {
         if (tk && tk.tecnico_asignado) {
-          tecnicosAsignados.push({ id: 'TEC_LOCAL', nombre: tk.tecnico_asignado });
+          resolverTecLocalPorNombre_(tk.tecnico_asignado).forEach(pushUnique);
+          if (out.length) return out;
         }
       }
-    } finally {
-      carga(false);
+      return out;
+    };
+
+    let tecnicosAsignados = extraerTecnicosLocales_();
+    const tuvoTecnicosLocales = tecnicosAsignados.length > 0;
+    const estaOff = (typeof estaOffline_ === 'function' && estaOffline_());
+
+    if (!tuvoTecnicosLocales && !estaOff) {
+      carga(true, 'Consultando orden y técnicos asignados...');
+      try {
+        const d = await api('detalleTicket', ticketId);
+        tecnicosAsignados = extraerTecnicosDesdeHistorial_((d && d.historial) || []);
+      } catch (e) {
+        console.warn('Error consultando técnicos remotos para cierre:', e);
+      } finally {
+        carga(false);
+      }
     }
 
     if (!tecnicosAsignados.length) {
@@ -1435,10 +1605,37 @@ window.renderizarSmartHubModalHtml_ = renderizarSmartHubModalHtml_;
     const esquema = construirEsquemaCerrar(tecnicosAsignados);
     esquema.titulo = 'Cerrar Orden ' + ticketId;
 
+    if (tuvoTecnicosLocales && !estaOff && typeof api === 'function') {
+      esquema.onOpen = () => {
+        Promise.resolve()
+          .then(() => api('detalleTicket', ticketId))
+          .then(d => {
+            const reales = extraerTecnicosDesdeHistorial_((d && d.historial) || []);
+            if (!reales.length) return;
+            tecnicosAsignados.splice(0, tecnicosAsignados.length, ...reales);
+            const cont = document.querySelector('[data-fk="tecnicoIds"]');
+            if (!cont) return;
+            const listBox = cont.querySelector('.flex.flex-col.gap-1\\.5');
+            if (!listBox) return;
+            const badges = reales.map(t => `
+              <div class="flex items-center gap-2 p-2 px-3 bg-blue-50 border border-blue-200 rounded-lg text-xs font-semibold text-blue-900">
+                <span class="material-symbols-outlined text-[16px] text-blue-600">engineering</span>
+                <span>${escapeHtml(t.nombre || t.id)}</span>
+              </div>
+            `).join('');
+            listBox.innerHTML = `${badges}<small class="text-slate-500 text-[11px] mt-1 inline-flex items-center gap-1"><span class="material-symbols-outlined text-[13px] text-slate-500">lock</span> Personal registrado en la programación (solo lectura).</small>`;
+          })
+          .catch(() => {});
+      };
+    }
+
     esquema.onGuardar = async function (values) {
+      const idsReales = tecnicosAsignados
+        .map(t => t.id)
+        .filter(id => String(id || '').trim().toUpperCase() !== 'TEC_LOCAL');
       const payload = Object.assign({
         ticketId: ticketId,
-        tecnicoIds: tecnicosAsignados.map(t => t.id)
+        tecnicoIds: idsReales.length ? idsReales : undefined
       }, values, {
         evidencias: values.evidencias || []
       });
@@ -1537,7 +1734,7 @@ window.renderizarSmartHubModalHtml_ = renderizarSmartHubModalHtml_;
           </div>
           <h3 class="text-base font-bold text-on-surface">${esTecnico_ ? 'No tienes órdenes programadas para hoy' : 'No hay órdenes programadas pendientes para hoy'}</h3>
           <p class="text-xs text-on-surface-variant max-w-md mx-auto mt-1 mb-4">${esTecnico_ ? 'Tu agenda de campo se encuentra al día. Consulta con Programación para nuevas asignaciones.' : 'Todas las cuadrillas han completado sus servicios o aún no se han asignado turnos en la agenda.'}</p>
-          ${esTecnico_ ? '' : '<button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 active:scale-95 text-white text-xs font-semibold shadow-xs transition-all cursor-pointer" onclick="navegar(\'programar\')">Abrir Agenda y Programar</button>'}
+          ${esTecnico_ ? '' : '<button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-semibold shadow-xs transition-all cursor-pointer" onclick="navegar(\'programar\')">Abrir Agenda y Programar</button>'}
         </div>
       `;
       return;
@@ -1578,7 +1775,7 @@ window.renderizarSmartHubModalHtml_ = renderizarSmartHubModalHtml_;
       </label>
     ` : '';
     const btnAgendaHtml = puedeVerAgenda_ ? `
-      <button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 active:scale-95 text-white text-xs font-semibold shadow-xs transition-all cursor-pointer" onclick="navegar('programar')">
+      <button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-semibold shadow-xs transition-all cursor-pointer" onclick="navegar('programar')">
         <span class="material-symbols-outlined text-[16px]">calendar_month</span> Ver Agenda
       </button>
     ` : '';

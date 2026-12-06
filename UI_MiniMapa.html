@@ -126,7 +126,7 @@ async function mostrarMiniMapaModal(opts = {}) {
           <div class="min-w-0 flex-1">
             <div class="font-semibold text-slate-800 leading-tight truncate">${escapeHtml(direccion)}</div>
             <div class="text-[11px] text-slate-500 mt-0.5 flex items-center gap-2 flex-wrap">
-              ${telefono ? `<span class="inline-flex items-center gap-1 font-mono font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 px-1.5 py-0.5 rounded cursor-pointer transition-colors" onclick="copiarTelefonoMiniMapa_('${escapeHtml(telefono)}')"><span class="material-symbols-outlined text-[12px]">call</span>${escapeHtml(telefono)}</span>` : ''}
+              ${telefono ? `<span class="inline-flex items-center gap-1 font-mono font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 px-1.5 py-0.5 rounded cursor-pointer transition-colors" onclick="copiarTelefonoMiniMapa_('${escapeJsAttr_(telefono)}')"><span class="material-symbols-outlined text-[12px]">call</span>${escapeHtml(telefono)}</span>` : ''}
               <span class="text-slate-400 truncate">${escapeHtml(subtitulo)}</span>
             </div>
           </div>
@@ -234,12 +234,13 @@ function _inicializarLeafletMiniMapa_(lat, lng, titulo, ticketId) {
     </div>
   `);
 
-  setTimeout(() => {
-    if (_miniMapInstance) {
-      _miniMapInstance.invalidateSize();
-      if (_miniMapDestMarker) _miniMapDestMarker.openPopup();
-    }
-  }, 200);
+  [80, 260, 500].forEach((ms, idx) => {
+    setTimeout(() => {
+      if (!_miniMapInstance) return;
+      _miniMapInstance.invalidateSize(true);
+      if (idx === 1 && _miniMapDestMarker) _miniMapDestMarker.openPopup();
+    }, ms);
+  });
 }
 
 function centrarMiniMapaDestino_(lat, lng) {
@@ -337,7 +338,7 @@ function activarUbicacionTecnicoMiniMapa_(callbackExito) {
         'BARBOSA': { lat: 5.9328, lng: -73.6166, nombre: 'Base Barbosa' },
         'VELEZ': { lat: 6.0125, lng: -73.6738, nombre: 'Base Vélez' },
         'MONIQUIRA': { lat: 5.8756, lng: -73.5714, nombre: 'Base Moniquirá' },
-        'GUEIPSA': { lat: 5.9989, lng: -73.5756, nombre: 'Base Güepsa' },
+        'GUEPSA': { lat: 5.9989, lng: -73.5756, nombre: 'Base Güepsa' },
         'CIMITARRA': { lat: 6.3122, lng: -73.9525, nombre: 'Base Cimitarra' }
       };
       const baseSel = basesZonas[zNorm] || { lat: 5.9328, lng: -73.6166, nombre: 'Base Central Barbosa' };
