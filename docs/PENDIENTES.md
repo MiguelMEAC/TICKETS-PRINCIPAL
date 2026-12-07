@@ -1,6 +1,6 @@
 # Roadmap Operativo y Backlog de Mejoras Futuras
 ### Sistema de Gestión de Tickets · TeleOps OCA TICS
-**Última actualización:** Noviembre 2026 (Auditoría Continua M01–M125 · Wave 18 · v106 / @106)
+**Última actualización:** Diciembre 2026 (Wave 19 Completada · Optimización Auditoría/Flota/Puntos · v195 / @195)
 
 ---
 
@@ -9,7 +9,7 @@
 El sistema se encuentra en un estado robusto, seguro y altamente optimizado tras la ejecución integral de consolidación, motor reactivo, eliminación de escaneos lineales O(N) y blindaje operativo:
 
 - [x] **Seguridad P0:** Desacoplamiento total de `eval()`, protección por whitelist `API_PUBLICA_`, validación obligatoria de HMAC y eliminación de passwords hardcodeados o bypasses.
-- [x] **RBAC & Fugas de Datos:** Aislamiento estricto de vistas y DTOs de `BODEGA` (`sanitizarTicketPorRol_`/`proyectarTicketsPorRol_`, incluyendo tickets de retiro con dirección reservada y GPS/teléfonos ofuscados) y `TECNICO` (solo lectura de sus asignaciones). Rol `PROGRAMACION` habilitado para rechazar en Auditoría y gestionar Flota & Combustible.
+- [x] **RBAC & Fugas de Datos:** Aislamiento estricto de vistas y DTOs de `BODEGA` (`sanitizarTicketPorRol_`/`proyectarTicketsPorRol_`, incluyendo tickets de retiro con dirección reservada y GPS/teléfonos ofuscados) y `TECNICO` (solo lectura de sus asignaciones). Rol `PROGRAMACION` habilitado con permisos completos en Auditoría (aprobar y rechazar) y gestión de Flota & Combustible.
 - [x] **Integridad y Cascada de Datos:** Modelo relacional normalizado. Cascada automática de nombres de nodos en `Infraestructura` hacia `Clientes`, `Escuelas` y `Frecuencias_Nodos`. Homologación canónica de unidades (`UND`/`MTS`/`KIT`) y zonas (`EL CARMEN DE CHUCURI`).
 - [x] **Fluidez Extrema (`~1ms` UI + O(1) Backend):** Motor `window.TeleOpsStore` multi-dominio con lectura RAM O(1), hidratación `localStorage` SWR (Tickets, Programación, SmartHub, Auditoría, Bodega, Combustible, Frecuencias, Admin, Reportes), Optimistic UI con rollback, `obtenerBootstrapInicial` + `obtenerDeltaSync`, índice de filas O(1) en `Core.gs` (`leerFilaPorIdO1_`, `tableCachedO1_`), **0 llamadas** `readTable_(` / `getDataRange(` en los 9 `.gs` y liberación micro-atómica de `conLock_()`.
 - [x] **Consolidación Arquitectónica (62 -> 27 Módulos de Runtime):** Arquitectura unificada en **9 `.gs` + 18 `.html`** con 17 `include()` en `Index.html` (`Migraciones_Historicas.gs` archivado en `tools/migraciones/`, fuera de la raíz de Clasp).
@@ -17,11 +17,11 @@ El sistema se encuentra en un estado robusto, seguro y altamente optimizado tras
 - [x] **Módulo Integral de Flota & Combustible:** Gestión interactiva de tarjetas por vehículo, odómetros de salida/llegada, tanqueos y cálculo de rendimiento consolidado.
 - [x] **Aislamiento Offline Multi-Usuario:** Separación estricta de cachés locales en `localStorage` para prevenir contaminación de datos entre técnicos y administradores que compartan navegador.
 
+- [x] **Wave 19 & Optimizaciones `@191`–`@195`:** Prioridad normalizada en modal Despachar Orden (`Views_Programacion.html`), `formatearEstadoLegible_` unificado en todas las vistas/notificaciones/tarjetas, blindaje de `UI_CentroNotificaciones.html` y `UI_MiniMapa.html`, Auditoría en 1 solo RPC + dominio SWR `'auditoria'` con invalidación automática, caché consolidada de Flota (`180s` servidor / `120s` cliente), fast-path O(1) de fechas/mes en `Liquidacion_Puntos`, precarga silenciosa por rol en arranque, reset de validación en `FormKit_Core.js.html` y bloqueo anti-doble-clic en bajas/reactivaciones de `Views_Admin.html`.
+
 ---
 
-## 2. Backlog de Mejoras Futuras y Siguientes Pasadas Kaizen (Wave 19+)
-
-- [ ] **Wave 19 (Auditoría Crítico Interno — Modales Secundarios & Detalle):** Unificar formato de prioridad (`Crítica` vs `CRITICA`) en modal `Despachar Orden` (`Views_Programacion.html`), auditar el visor de historial/detalle de ticket (`Modal Detalle Ticket`), reporte de Bonificaciones (`Views_Reportes.html`) y Centro de Notificaciones en vivo (`UI_CentroNotificaciones.html`) bajo CDP móvil + desktop.
+## 2. Backlog de Mejoras Futuras y Siguientes Pasadas Kaizen (Wave 20+)
 
 Las siguientes iniciativas representan oportunidades de evolución técnica y operativa para futuras iteraciones:
 

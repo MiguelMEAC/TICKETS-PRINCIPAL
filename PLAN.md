@@ -292,3 +292,69 @@ npx.cmd @google/clasp push --force
 
 # 3. Verificar en navegador (0 errores de consola + probar rol PROGRAMACION en Auditoría)
 ```
+
+
+---
+
+## Iteración 1 · Pulido Integral y Cero Fallos (Completada · v192)
+
+- [x] **Tarea 1 — Blindaje de rollback optimista:**
+  - `App_Core.js.html`: `patchDomainItem` y `optimisticMutate` guardan `prevItemRef`/`prevItemSnap` para restaurar en sitio referencias compartidas al fallar `api()`.
+  - `Views_Programacion.html`: `abrirModalProgramar` / `revertirProgUI_` restaura el ticket vivo en `programacionState_.dataCache.tickets` y re-vincula `dataCache` con `TeleOpsStore.getDomain('programacion')`.
+  - `Views_Combustible.html`: `enviarKmInicialFlota_` y `enviarKmFinalFlota_` restauran el vehículo en `flotaState.vehiculos` en `onRollback` (incluyendo limpieza de `_optimisticKm`) y re-renderizan KPIs y tarjetas.
+- [x] **Tarea 2 — Estados extendidos legibles y auditoría de escapado HTML:**
+  - `App_Core.js.html`: añadido helper global `formatearEstadoLegible_` (`window.formatearEstadoLegible_`).
+  - `Views_SmartHub.html`, `Views_Programacion.html`, `Views_Auditoria.html`, `Views_Dashboard.html`: sustituidas etiquetas crudas con guiones bajos (`PENDIENTE_REPROGRAMACION`, `REVISOR_SOPORTE`, `DEBUILT_PENDIENTE`, `EN_ESPERA`, `POSPONER`) por texto legible escapado; 0 atributos `onclick`/`title`/`data-*` sin escape.
+- [x] **Tarea 3 — Documentación, limpieza y despliegue:**
+  - `git status -s` limpio de archivos temporales; suites `ronda1_front.mjs` (7/7), `ronda1_back.mjs` (16/16) y `ronda_auditoria_v190.mjs` (6/6) aprobadas con 0 fallos.
+
+
+---
+
+## Iteración 2: Modales Secundarios, Notificaciones y Paridad Visual (`@193`) — Completada
+- **[x] Tarea 1 (`Views_Programacion.html`):** Normalización NFD + case-insensitive de prioridad (`Crítica`, `Alta`, `Media`, `Baja`) en `renderizarModalProgramarHtml` con badges y colores alineados a SmartHub/Dashboard (sin clases CSS nuevas ni colisiones globales).
+- **[x] Tarea 2 (`UI_CentroNotificaciones.html`, `Views_Bodega.html`, `UI_TicketCard.html`):** `formatearEstadoLegible_` aplicado en estado de notificaciones, modal/toast de falta de material en Bodega y fallback de `UI_TicketCard.html` (`Views_Reportes.html` auditado sin estados crudos de ticket).
+- **[x] Tarea 3 (`UI_CentroNotificaciones.html`, `UI_MiniMapa.html`):**
+  - Notificaciones: guardia offline (`navigator.onLine` / `estaOffline_`), bloqueo in-flight (`_notifCargando_`), cooldown de 3s en `toggle`, recuperación en `finally` para evitar placeholder colgado, no-op en marcar leídas vacías/duplicadas y guard global `window.__teleopsNotifPollInterval_`.
+  - Mini-Mapa: validación estricta de coordenadas (`Number.isFinite`, rangos `[-90,90]`/`[-180,180]`, rechazo `0,0` y `NaN` sin romper `0` válido), limpieza previa de `_miniMapInstance` y `_leaflet_id`, cancelación de timers de `invalidateSize`/`openPopup` con identidad `mapRef`, y guardia post-`await fetch` en `trazarRutaSugeridaMiniMapa_` con `clearTimeout` en `finally`.
+- **Validación:** `ronda1_front.mjs` (7/7, `missingCssCount: 0`, `dupConstLet: []`), `ronda1_back.mjs` (16/16), `ronda_auditoria_v190.mjs` (6/6).
+
+
+---
+
+## Iteración 3: Optimización de Carga (Auditoría, Gasolina y Puntos) (`@194`) — Completada
+- **[x] Tarea 1 (`Views_Auditoria.html`):** Eliminado `api('listarProgramacion')` de `vistaAuditoria` (1 solo RPC `listarTicketsPaginado`); `auditoriaAsignacionesCache_` se construye desde campos enriquecidos del ticket con fallback a `TeleOpsStore.getDomain('programacion')`, y los tickets se persisten con `TeleOpsStore.upsertTickets` + `TeleOpsStore.setDomain('auditoria', ..., true)`.
+- **[x] Tarea 2 (`Modulo_Combustible.gs`, `App_Core.js.html`):** Caché consolidada en `CacheService` para `obtenerDatosInicialesFlota` (`flota_init_<ver>_<hoy>_<flag>`, TTL 180s, invalidación automática vía `flota_ver_v1` en `publicarEstadoFlotaTrasMutacion_`/`invalidarCacheFlota_`), y `FUNCIONES_CACHEABLES.obtenerDatosInicialesFlota` elevado de `20s` a `120s`.
+- **[x] Tarea 3 (`Catalogos_Admin.gs`):** Fast-path O(1) para fechas ISO (`^\d{4}-\d{2}-\d{2}`) sin instanciar `Date`/`Utilities.formatDate` y pre-filtro O(1) por `row.mes === mesObjetivo` en `calcularAcumuladoPuntosReporte_` y `detalleLiquidacionTecnico`.
+- **[x] Tarea 4 (`App_Core.js.html`):** Precarga silenciosa (`programarPrecargaSilenciosaPorRol_`, 3.5s post-boot, solo online) en `TeleOpsStore` por rol para Auditoría, Flota y Puntos del mes actual.
+- **Validación:** `ronda1_front.mjs` (7/7, `missingCssCount: 0`, `dupConstLet: []`), `ronda1_back.mjs` (16/16), `ronda_auditoria_v190.mjs` (6/6), `bench_stress_despues.mjs` (0 regresiones: Auditoría `0.86ms`, ReportePuntos warm `0.86ms`).
+
+
+---
+
+## Iteración 2: Modales Secundarios, Notificaciones y Paridad Visual (`@193`) — Completada
+- **[x] Tarea 1 (`Views_Programacion.html`):** Normalización NFD + case-insensitive de prioridad (`Crítica`, `Alta`, `Media`, `Baja`) en `renderizarModalProgramarHtml` con badges y colores alineados a SmartHub/Dashboard (sin clases CSS nuevas ni colisiones globales).
+- **[x] Tarea 2 (`UI_CentroNotificaciones.html`, `Views_Bodega.html`, `UI_TicketCard.html`):** `formatearEstadoLegible_` aplicado en estado de notificaciones, modal/toast de falta de material en Bodega y fallback de `UI_TicketCard.html` (`Views_Reportes.html` auditado sin estados crudos de ticket).
+- **[x] Tarea 3 (`UI_CentroNotificaciones.html`, `UI_MiniMapa.html`):**
+  - Notificaciones: guardia offline (`navigator.onLine` / `estaOffline_`), bloqueo in-flight (`_notifCargando_`), cooldown de 3s en `toggle`, recuperación en `finally` para evitar placeholder colgado, no-op en marcar leídas vacías/duplicadas y guard global `window.__teleopsNotifPollInterval_`.
+  - Mini-Mapa: validación estricta de coordenadas (`Number.isFinite`, rangos `[-90,90]`/`[-180,180]`, rechazo `0,0` y `NaN` sin romper `0` válido), limpieza previa de `_miniMapInstance` y `_leaflet_id`, cancelación de timers de `invalidateSize`/`openPopup` con identidad `mapRef`, y guardia post-`await fetch` en `trazarRutaSugeridaMiniMapa_` con `clearTimeout` en `finally`.
+- **Validación:** `ronda1_front.mjs` (7/7, `missingCssCount: 0`, `dupConstLet: []`), `ronda1_back.mjs` (16/16), `ronda_auditoria_v190.mjs` (6/6).
+
+
+---
+
+## Iteración 3: Optimización de Carga (Auditoría, Gasolina y Puntos) (`@194`) — Completada
+- **[x] Tarea 1 (`Views_Auditoria.html`):** Eliminado `api('listarProgramacion')` de `vistaAuditoria` (1 solo RPC `listarTicketsPaginado`); `auditoriaAsignacionesCache_` se construye desde campos enriquecidos del ticket con fallback a `TeleOpsStore.getDomain('programacion')`, y los tickets se persisten con `TeleOpsStore.upsertTickets` + `TeleOpsStore.setDomain('auditoria', ..., true)`.
+- **[x] Tarea 2 (`Modulo_Combustible.gs`, `App_Core.js.html`):** Caché consolidada en `CacheService` para `obtenerDatosInicialesFlota` (`flota_init_<ver>_<hoy>_<flag>`, TTL 180s, invalidación automática vía `flota_ver_v1` en `publicarEstadoFlotaTrasMutacion_`/`invalidarCacheFlota_`), y `FUNCIONES_CACHEABLES.obtenerDatosInicialesFlota` elevado de `20s` a `120s`.
+- **[x] Tarea 3 (`Catalogos_Admin.gs`):** Fast-path O(1) para fechas ISO (`^\d{4}-\d{2}-\d{2}`) sin instanciar `Date`/`Utilities.formatDate` y pre-filtro O(1) por `row.mes === mesObjetivo` en `calcularAcumuladoPuntosReporte_` y `detalleLiquidacionTecnico`.
+- **[x] Tarea 4 (`App_Core.js.html`):** Precarga silenciosa (`programarPrecargaSilenciosaPorRol_`, 3.5s post-boot, solo online) en `TeleOpsStore` por rol para Auditoría, Flota y Puntos del mes actual.
+- **Validación:** `ronda1_front.mjs` (7/7, `missingCssCount: 0`, `dupConstLet: []`), `ronda1_back.mjs` (16/16), `ronda_auditoria_v190.mjs` (6/6), `bench_stress_despues.mjs` (0 regresiones: Auditoría `0.86ms`, ReportePuntos warm `0.86ms`).
+
+
+---
+
+## Iteración 4: Blindaje SWR Final, CRUDs y Cierre Documental (`@195`) — Completada
+- **[x] Tarea 1 (`App_Core.js.html`):** Invalidación automática del dominio SWR `'auditoria'` en `TeleOpsStore` siempre que `invalidarLista` incluya `'listarTicketsPaginado'` o `'listarProgramacion'`.
+- **[x] Tarea 2 (`FormKit_Core.js.html`, `Views_Admin.html`):** Limpieza inmediata de mensajes de validación SweetAlert (`Swal.resetValidationMessage()`) en `alCambiar`, y bloqueo in-flight por registro (`window.__adminMutandoIds_`) en `bajaAdmin`, `activarAdmin` y `mutarEstadoEntidadAdminO1_` para evitar mutaciones duplicadas por doble clic.
+- **[x] Tarea 3 (`README.md`, `docs/PENDIENTES.md`, `PLAN.md`):** Documentación operativa sincronizada con `@195`, Wave 19 marcada como completada, permisos completos de `PROGRAMACION` en Auditoría y optimizaciones `@191`–`@195` registradas.
+- **Validación:** `ronda1_front.mjs` (7/7, `missingCssCount: 0`, `dupConstLet: []`), `ronda1_back.mjs` (16/16), `ronda_auditoria_v190.mjs` (6/6).

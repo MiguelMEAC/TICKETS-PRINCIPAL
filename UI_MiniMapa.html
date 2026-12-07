@@ -17,24 +17,49 @@ let _miniMapUserCoords = null;
 let _miniMapDestCoords = null;
 let _miniMapTransportMode = 'moto';
 let _miniMapLastRouteData = null;
+let _miniMapInitTimers_ = [];
+
+function _cancelarTimersMiniMapa_() {
+  while (_miniMapInitTimers_.length) {
+    clearTimeout(_miniMapInitTimers_.pop());
+  }
+}
+
+function _parsearCoordMiniMapa_(v) {
+  if (v === null || v === undefined || v === '') return NaN;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : NaN;
+}
+
+function _sonCoordsValidasMiniMapa_(la, lo) {
+  return Number.isFinite(la) && Number.isFinite(lo) &&
+    la >= -90 && la <= 90 && lo >= -180 && lo <= 180 &&
+    !(la === 0 && lo === 0);
+}
 
 /**
  * Abre el Mini Mapa Interactivo in-app sin expulsar al usuario fuera de la plataforma.
  */
 async function mostrarMiniMapaModal(opts = {}) {
-  let lat = Number(opts.lat || opts.latitud);
-  let lng = Number(opts.lng || opts.longitud);
-  if ((isNaN(lat) || isNaN(lng) || (lat === 0 && lng === 0)) && typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.getTicket === 'function') {
+  const rawLat = (opts.lat !== undefined && opts.lat !== null && opts.lat !== '') ? opts.lat : opts.latitud;
+  const rawLng = (opts.lng !== undefined && opts.lng !== null && opts.lng !== '') ? opts.lng : opts.longitud;
+  let lat = _parsearCoordMiniMapa_(rawLat);
+  let lng = _parsearCoordMiniMapa_(rawLng);
+  if (!_sonCoordsValidasMiniMapa_(lat, lng) && typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.getTicket === 'function') {
     const tkMem = TeleOpsStore.getTicket(opts.ticketId || opts.idTicket || opts.ticket_id);
     if (tkMem) {
-      lat = Number(tkMem.latitud || lat || 0);
-      lng = Number(tkMem.longitud || lng || 0);
+      const memLat = _parsearCoordMiniMapa_(tkMem.latitud);
+      const memLng = _parsearCoordMiniMapa_(tkMem.longitud);
+      if (_sonCoordsValidasMiniMapa_(memLat, memLng)) {
+        lat = memLat;
+        lng = memLng;
+      }
     }
   }
 
-  if (isNaN(lat) || isNaN(lng) || (lat === 0 && lng === 0)) {
+  if (!_sonCoordsValidasMiniMapa_(lat, lng)) {
     if (typeof Swal !== 'undefined') {
-      Swal.fire('Coordenadas No Disponibles', 'Esta orden no posee coordenadas geográficas registradas en la hoja ni en el catálogo de clientes.', 'info');
+      Swal.fire('Coordenadas No Disponibles', 'Esta orden no posee coordenadas geográficas válidas registradas en la hoja ni en el catálogo de clientes.', 'info');
     }
     return;
   }
@@ -168,12 +193,13 @@ async function mostrarMiniMapaModal(opts = {}) {
       _inicializarLeafletMiniMapa_(lat, lng, titulo, ticketId);
     },
     willClose: () => {
+      _cancelarTimersMiniMapa_();
       _limpiarRutaYUbicacionMiniMapa_();
       if (_miniMapInstance) {
         try { _miniMapInstance.remove(); } catch (_) {}
         _miniMapInstance = null;
-        _miniMapTileLayer = null;
       }
+      _miniMapTileLayer = null;
     }
   });
 }
@@ -189,6 +215,18 @@ function _inicializarLeafletMiniMapa_(lat, lng, titulo, ticketId) {
   const container = document.getElementById('miniMapLeafletDiv');
   if (!container) return;
 
+  _cancelarTimersMiniMapa_();
+  if (_miniMapInstance) {
+    try { _limpiarRutaYUbicacionMiniMapa_(); } catch (_) {}
+    try { _miniMapInstance.remove(); } catch (_) {}
+    _miniMapInstance = null;
+    _miniMapTileLayer = null;
+  }
+  if (container._leaflet_id) {
+    try { delete container._leaflet_id; } catch (_) {}
+    container.innerHTML = '';
+  }
+
   _miniMapIsDark = false;
   const tileUrl = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 
@@ -196,6 +234,7 @@ function _inicializarLeafletMiniMapa_(lat, lng, titulo, ticketId) {
     zoomControl: true,
     attributionControl: false
   }).setView([lat, lng], 15);
+  const mapRef = _miniMapInstance;
 
   _miniMapTileLayer = L.tileLayer(tileUrl, {
     maxZoom: 19
@@ -235,11 +274,12 @@ function _inicializarLeafletMiniMapa_(lat, lng, titulo, ticketId) {
   `);
 
   [80, 260, 500].forEach((ms, idx) => {
-    setTimeout(() => {
-      if (!_miniMapInstance) return;
+    const tid = setTimeout(() => {
+      if (!_miniMapInstance || _miniMapInstance !== mapRef) return;
       _miniMapInstance.invalidateSize(true);
       if (idx === 1 && _miniMapDestMarker) _miniMapDestMarker.openPopup();
     }, ms);
+    _miniMapInitTimers_.push(tid);
   });
 }
 
@@ -445,14 +485,17 @@ async function trazarRutaSugeridaMiniMapa_() {
   // Intentar cálculo con OSRM (OpenStreetMap Routing)
   const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${uLng},${uLat};${dLng},${dLat}?overview=full&geometries=geojson`;
 
+  const mapRef = _miniMapInstance;
+  let timer = null;
   try {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 6000); // 6s timeout
+    timer = setTimeout(() => ctrl.abort(), 6000); // 6s timeout
     const res = await fetch(osrmUrl, { signal: ctrl.signal });
-    clearTimeout(timer);
 
+    if (!_miniMapInstance || _miniMapInstance !== mapRef) return;
     if (!res.ok) throw new Error('OSRM HTTP ' + res.status);
     const data = await res.json();
+    if (!_miniMapInstance || _miniMapInstance !== mapRef) return;
 
     if (data.code === 'Ok' && Array.isArray(data.routes) && data.routes.length > 0) {
       const ruta = data.routes[0];
@@ -479,6 +522,7 @@ async function trazarRutaSugeridaMiniMapa_() {
     }
     throw new Error('Respuesta OSRM sin rutas');
   } catch (err) {
+    if (!_miniMapInstance || _miniMapInstance !== mapRef) return;
     console.warn('Fallback a línea directa:', err);
     if (_miniMapRoutePolyline) {
       try { _miniMapInstance.removeLayer(_miniMapRoutePolyline); } catch (_) {}
@@ -491,6 +535,8 @@ async function trazarRutaSugeridaMiniMapa_() {
     _miniMapLastRouteData = { distKm: distDirectaKm.toFixed(1), minTotales: minDirAprox, isFallback: true };
     _actualizarDisplayTelemetriaRuta_();
     _miniMapInstance.fitBounds(_miniMapRoutePolyline.getBounds(), { padding: [50, 50] });
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }
 window.trazarRutaSugeridaMiniMapa_ = trazarRutaSugeridaMiniMapa_;
@@ -522,6 +568,7 @@ function _actualizarDisplayTelemetriaRuta_() {
 }
 
 function _limpiarRutaYUbicacionMiniMapa_() {
+  _cancelarTimersMiniMapa_();
   if (_miniMapUserMarker && _miniMapInstance) {
     try { _miniMapInstance.removeLayer(_miniMapUserMarker); } catch (_) {}
   }
@@ -531,6 +578,7 @@ function _limpiarRutaYUbicacionMiniMapa_() {
   if (_miniMapRoutePolyline && _miniMapInstance) {
     try { _miniMapInstance.removeLayer(_miniMapRoutePolyline); } catch (_) {}
   }
+  if (!_miniMapInstance) _miniMapTileLayer = null;
   _miniMapDestMarker = null;
   _miniMapUserMarker = null;
   _miniMapUserAccuracyCircle = null;

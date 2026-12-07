@@ -368,7 +368,7 @@
           (n.extra ? '  <div class="mt-1 text-[10.5px] text-orange-700 font-medium truncate">' + escNotif_(n.extra) + '</div>' : ''),
           '  <!-- Footer interactivo -->',
           '  <div class="mt-2 flex items-center justify-between pt-1 border-t border-slate-100/80">',
-          '    <span class="text-[10px] font-medium text-slate-400">' + (n.estado_ticket ? 'Estado: ' + escNotif_(n.estado_ticket) : '') + '</span>',
+          '    <span class="text-[10px] font-medium text-slate-400">' + (n.estado_ticket ? 'Estado: ' + escNotif_((typeof formatearEstadoLegible_ === 'function' ? formatearEstadoLegible_(n.estado_ticket) : '') || n.estado_ticket) : '') + '</span>',
           '    <span class="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:text-blue-800">',
           '      <span>Gestionar Orden</span>',
           '      <span class="material-symbols-outlined text-[13px]">arrow_forward</span>',
@@ -379,15 +379,35 @@
       }).join('');
     }
 
+    var _notifCargando_ = false;
+    var _notifUltimoRefreshTs_ = 0;
+
     async function refrescarNotificacionesInApp_(mostrarIndicador) {
+      if (_notifCargando_) return;
+      var estaOfflineNow = (typeof navigator !== 'undefined' && navigator.onLine === false) ||
+        (typeof estaOffline_ === 'function' && estaOffline_());
+      if (estaOfflineNow) {
+        if (mostrarIndicador) {
+          renderizarListaNotificaciones_();
+          if (typeof mostrarToast_ === 'function') {
+            mostrarToast_('Sin conexión. Mostrando alertas en caché.', 'info');
+          }
+        }
+        return;
+      }
+      if (typeof window.api !== 'function') return;
+
+      _notifCargando_ = true;
+      var actualizoOk = false;
       try {
-        if (typeof window.api !== 'function') return;
         if (mostrarIndicador) {
           var cont = document.getElementById('listaCentroNotificaciones');
           if (cont) cont.innerHTML = '<div class="p-8 text-center text-slate-400 text-xs">Sincronizando alertas...</div>';
         }
         var res = await window.api('obtenerNotificacionesInApp');
         if (res && Array.isArray(res.notificaciones)) {
+          actualizoOk = true;
+          _notifUltimoRefreshTs_ = Date.now();
           if (typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.setDomain === 'function') {
             TeleOpsStore.setDomain('notificaciones', res, true);
           }
@@ -418,6 +438,11 @@
         }
       } catch (e) {
         console.warn('No se pudieron cargar las notificaciones in-app:', e);
+      } finally {
+        _notifCargando_ = false;
+        if (!actualizoOk && mostrarIndicador) {
+          renderizarListaNotificaciones_();
+        }
       }
     }
 
@@ -435,7 +460,9 @@
         if (bd) bd.classList.remove('hidden');
         actualizarBannerPermisoPush_();
         renderizarListaNotificaciones_();
-        refrescarNotificacionesInApp_(false);
+        if ((Date.now() - _notifUltimoRefreshTs_) > 3000) {
+          refrescarNotificacionesInApp_(false);
+        }
       } else {
         cerrarCentroNotificaciones_();
       }
@@ -464,8 +491,16 @@
     }
 
     function marcarTodasNotificacionesLeidas_() {
+      if (!Array.isArray(_notifsCache_) || _notifsCache_.length === 0) return;
       var leidas = obtenerSetLeidas_();
-      _notifsCache_.forEach(function (n) { leidas.add(n.id); });
+      var agregadas = 0;
+      _notifsCache_.forEach(function (n) {
+        if (n && n.id && !leidas.has(n.id)) {
+          leidas.add(n.id);
+          agregadas++;
+        }
+      });
+      if (agregadas === 0) return;
       guardarSetLeidas_(leidas);
       renderizarListaNotificaciones_();
       if (typeof mostrarToast_ === 'function') {
@@ -479,6 +514,7 @@
       }
       if (!notifId) return;
       var leidas = obtenerSetLeidas_();
+      if (leidas.has(notifId)) return;
       leidas.add(notifId);
       guardarSetLeidas_(leidas);
       renderizarListaNotificaciones_();
@@ -497,13 +533,15 @@
       }
     }
 
-    if (!_notifPollInterval_) {
+    if (!window.__teleopsNotifPollInterval_) {
       _notifPollInterval_ = setInterval(function () {
         if (document.visibilityState !== 'visible') return;
-        if (typeof estaOffline_ === 'function' && estaOffline_()) return;
+        if ((typeof navigator !== 'undefined' && navigator.onLine === false) ||
+            (typeof estaOffline_ === 'function' && estaOffline_())) return;
         if (typeof estado === 'undefined' || !estado.sesion || !estado.sesion.usuario) return;
         refrescarNotificacionesInApp_(false);
       }, 60000);
+      window.__teleopsNotifPollInterval_ = _notifPollInterval_;
     }
 
     window.refrescarNotificacionesInApp_ = refrescarNotificacionesInApp_;

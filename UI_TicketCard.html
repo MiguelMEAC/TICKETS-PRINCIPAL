@@ -233,7 +233,7 @@
     // Estado Badge
     let badgeEstadoHtml = (typeof obtenerBadgeEstadoTicket_ === 'function')
       ? obtenerBadgeEstadoTicket_(t.estado || t.Estado)
-      : `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700">${esc(t.estado || 'Creado')}</span>`;
+      : `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700">${esc((typeof formatearEstadoLegible_ === 'function' ? formatearEstadoLegible_(t.estado || t.Estado) : '') || t.estado || 'Creado')}</span>`;
     if (t._pendienteSincronizacion) {
       badgeEstadoHtml += `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300 animate-pulse" title="Atendido localmente. Pendiente de sincronizar al volver en línea"><span class="material-symbols-outlined text-[12px]">cloud_sync</span><span>Pendiente Sinc</span></span>`;
     }

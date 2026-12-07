@@ -257,7 +257,7 @@
         <div class="p-4 space-y-3 bg-slate-50/50 max-h-[70vh] overflow-y-auto">
           <div class="bg-rose-50 border border-rose-200 rounded-xl px-3 py-2 text-[11px] text-rose-900 flex items-center gap-2">
             <span class="material-symbols-outlined text-[16px] text-rose-600 shrink-0">info</span>
-            <span>El ticket pasará a <strong>PENDIENTE_REPROGRAMACION</strong> y notificará In-App al instante.</span>
+            <span>El ticket pasará a <strong>Pendiente de Reprogramación</strong> y notificará In-App al instante.</span>
           </div>
 
           <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs">
@@ -1317,7 +1317,8 @@
       }
 
       if (typeof mostrarToast_ === 'function') {
-        mostrarToast_('Falta de material reportada. El ticket pasó a PENDIENTE_REPROGRAMACION.', 'success');
+        const estadoLegibleToast_ = (typeof formatearEstadoLegible_ === 'function' ? formatearEstadoLegible_('PENDIENTE_REPROGRAMACION') : '') || 'Pendiente de Reprogramación';
+        mostrarToast_('Falta de material reportada. El ticket pasó a ' + estadoLegibleToast_ + '.', 'success');
       }
 
       // Refrescar datos y centro de notificaciones

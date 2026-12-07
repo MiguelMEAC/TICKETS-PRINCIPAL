@@ -1713,6 +1713,11 @@ window.vistaAdminSeccion = vistaAdminSeccion;
    * Mutación optimista unificada para baja lógica y reactivación de registros admin.
    */
   async function mutarEstadoEntidadAdminO1_(entidad, id, nuevoActivo, fnNombre, args) {
+    const lockSet = (window.__adminMutandoIds_ = window.__adminMutandoIds_ || new Set());
+    const lockKey = String(entidad || '') + ':' + String(id || '');
+    if (lockSet.has(lockKey)) return;
+    lockSet.add(lockKey);
+
     const cfg = ADMIN_CONFIG[entidad] || {};
     const pk = cfg.clave || 'id';
     const prevRegistros = Array.isArray(adminState.registros) ? adminState.registros.slice() : null;
@@ -1747,6 +1752,8 @@ window.vistaAdminSeccion = vistaAdminSeccion;
         renderizarTablaAdmin();
       }
       Swal.fire('Error', error.message, 'error');
+    } finally {
+      lockSet.delete(lockKey);
     }
   }
 
@@ -1754,6 +1761,9 @@ window.vistaAdminSeccion = vistaAdminSeccion;
    * Desactiva lógicamente un registro de entidad (baja lógica reversible con auditoría).
    */
   async function bajaAdmin(entidad, id) {
+    const lockSet = (window.__adminMutandoIds_ = window.__adminMutandoIds_ || new Set());
+    const lockKey = String(entidad || '') + ':' + String(id || '');
+    if (lockSet.has(lockKey)) return;
     if (!await confirmar('¿Desactivar registro?', 'La baja es lógica: se conserva la trazabilidad y podrá reactivarse editando el registro.', { icono: 'delete', peligro: true, confirmButtonText: 'Sí, Desactivar' })) return;
     await mutarEstadoEntidadAdminO1_(entidad, id, 'NO', 'desactivarEntidadAdmin', [entidad, id, 'Baja desde módulo ADMIN']);
   }
@@ -1762,6 +1772,9 @@ window.vistaAdminSeccion = vistaAdminSeccion;
    * Reactiva un registro de entidad previamente desactivado.
    */
   async function activarAdmin(entidad, id) {
+    const lockSet = (window.__adminMutandoIds_ = window.__adminMutandoIds_ || new Set());
+    const lockKey = String(entidad || '') + ':' + String(id || '');
+    if (lockSet.has(lockKey)) return;
     if (!await confirmar('¿Activar registro?', 'El registro volverá a estar disponible operativamente.', { icono: 'check_circle', confirmButtonText: 'Sí, Activar' })) return;
     await mutarEstadoEntidadAdminO1_(entidad, id, 'SI', 'guardarEntidadAdmin', [entidad, { [ADMIN_CONFIG[entidad].clave]: id, activo: 'SI', motivo: 'Reactivación' }]);
   }

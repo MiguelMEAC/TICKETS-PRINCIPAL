@@ -645,10 +645,20 @@ function obtenerTecnicosParaFlota() {
 
 function obtenerDatosInicialesFlota(omitirTecnicos) {
   permitir_(ROLES_FLOTA_);
+  const ver = precargarMetaCacheFlota_();
+  const hoyStr = ahoraColombia_('yyyy-MM-dd');
+  const flagOmitir = omitirTecnicos ? '1' : '0';
+  const initCacheKey = 'flota_init_' + ver + '_' + hoyStr + '_' + flagOmitir;
+  const cachedInit = cacheGetJsonFlota_(initCacheKey);
+  if (cachedInit && Array.isArray(cachedInit.vehiculos)) {
+    return cachedInit;
+  }
+
   const payload = { vehiculos: listarVehiculosFlota() };
   if (!omitirTecnicos) {
     payload.tecnicos = obtenerTecnicosParaFlota();
   }
+  cachePutJsonFlota_(initCacheKey, payload, 180);
   return payload;
 }
 

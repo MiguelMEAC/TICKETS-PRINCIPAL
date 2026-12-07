@@ -129,12 +129,12 @@ En entornos Windows PowerShell, ejecute siempre los comandos usando `npx.cmd` pa
 # 1. Empujar cambios a Google Apps Script
 npx.cmd @google/clasp push --force
 
-# 2. Desplegar nueva versión a producción
-npx.cmd @google/clasp deploy --description "Release V5.0 - Ultra Fluid & Secure"
+# 2. Actualizar la única implementación oficial de producción
+clasp.cmd deploy -i AKfycby_X4bT2HQ1S3m6lN8Bu98tHiU7kMUgQd6Vr5i3nBBEvHX-bLPd5I7ubFpFq604Abl_BA -d "Release v195 - TeleOps Production"
 
-# 3. Validación en navegador (Chrome DevTools Protocol - Puerto 9222)
-# Verificar CERO errores de consola con list_console_messages antes de dar por cerrada cualquier tarea.
+# 3. Validación CLI (suites frontend, backend, seguridad y benchmark)
+# Ejecutar ronda1_front.mjs, ronda1_back.mjs, ronda_auditoria_v190.mjs y bench_stress_despues.mjs (0 errores).
 ```
 
 ---
-*Documentación técnica consolidada · TeleOps Command Interface · OCA TICS (`v106 / @106` · Suite `46/46 PASS`).*
+*Documentación técnica consolidada · TeleOps Command Interface · OCA TICS (`v195 / @195` · Wave 19 Completada).*

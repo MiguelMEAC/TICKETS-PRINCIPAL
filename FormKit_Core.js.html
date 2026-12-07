@@ -184,6 +184,9 @@
         valores[nombre] = (c.tipo === 'multiselect')
           ? Array.from(el.selectedOptions || []).map(o => o.value)
           : el.value;
+        if (typeof Swal !== 'undefined' && typeof Swal.resetValidationMessage === 'function') {
+          Swal.resetValidationMessage();
+        }
         render();
         if (typeof c.onChange === 'function') {
           try { c.onChange(ctx, valores[nombre]); } catch (e) { console.error('FormKit onChange:', e); }

@@ -773,13 +773,40 @@
       </aside>
     `;
 
-    if (typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.queryTickets === 'function') {
-      const memAud = TeleOpsStore.queryTickets(t => String(t.estado || '').trim().toUpperCase() === 'AUDITAR');
+    const construirAsigsAuditoria_ = (ticketsLista) => {
+      const swrProgAud = (typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.getDomain === 'function')
+        ? TeleOpsStore.getDomain('programacion')
+        : null;
+      const baseAsigs = (swrProgAud && swrProgAud.asignaciones && typeof swrProgAud.asignaciones === 'object')
+        ? swrProgAud.asignaciones
+        : {};
+      const mapa = {};
+      (Array.isArray(ticketsLista) ? ticketsLista : []).forEach(t => {
+        if (!t || !t.ticket_id) return;
+        const prev = baseAsigs[t.ticket_id] || {};
+        mapa[t.ticket_id] = {
+          ...prev,
+          tecnico_asignado: t.tecnico_asignado || prev.tecnico_asignado || '',
+          fecha_programada: t.fecha_programada || prev.fecha_programada || '',
+          hora_programada: t.hora_programada || prev.hora_programada || '',
+          estado_visita: t.estado_visita || prev.estado_visita || '',
+          ultima_observacion_visita: t.ultima_observacion_visita || prev.ultima_observacion_visita || ''
+        };
+      });
+      return mapa;
+    };
+
+    if (typeof TeleOpsStore !== 'undefined') {
+      const swrAudDom = typeof TeleOpsStore.getDomain === 'function' ? TeleOpsStore.getDomain('auditoria') : null;
+      const memAud = (Array.isArray(swrAudDom) && swrAudDom.length > 0)
+        ? swrAudDom
+        : (typeof TeleOpsStore.queryTickets === 'function'
+            ? TeleOpsStore.queryTickets(t => String(t.estado || '').trim().toUpperCase() === 'AUDITAR')
+            : []);
       if (memAud.length > 0) {
         auditoriaTicketsCache_ = memAud;
         window.auditoriaTicketsCache_ = auditoriaTicketsCache_;
-        const swrProgAud = typeof TeleOpsStore.getDomain === 'function' ? TeleOpsStore.getDomain('programacion') : null;
-        if (swrProgAud && swrProgAud.asignaciones) window.auditoriaAsignacionesCache_ = swrProgAud.asignaciones;
+        window.auditoriaAsignacionesCache_ = construirAsigsAuditoria_(memAud);
         const bCont = $('#audContador'), bTxt = $('#audContadorTexto');
         if (bCont && bTxt) { bCont.style.display = 'inline-flex'; bTxt.textContent = memAud.length; }
         if (typeof renderizarWorkspaceAuditoria_ === 'function') renderizarWorkspaceAuditoria_();
@@ -787,14 +814,18 @@
     }
 
     try {
-      const res = await Promise.all([
-        api('listarTicketsPaginado', { estado: 'Auditar', pagina: 1, limite: 100 }),
-        api('listarProgramacion').catch(() => null)
-      ]);
-      const rr = res[0] || {};
+      const rr = (await api('listarTicketsPaginado', { estado: 'Auditar', pagina: 1, limite: 100 })) || {};
       auditoriaTicketsCache_ = rr.tickets || [];
       window.auditoriaTicketsCache_ = auditoriaTicketsCache_;
-      window.auditoriaAsignacionesCache_ = (res[1] && res[1].asignaciones) || {};
+      window.auditoriaAsignacionesCache_ = construirAsigsAuditoria_(auditoriaTicketsCache_);
+      if (typeof TeleOpsStore !== 'undefined') {
+        if (typeof TeleOpsStore.upsertTickets === 'function') {
+          TeleOpsStore.upsertTickets(auditoriaTicketsCache_);
+        }
+        if (typeof TeleOpsStore.setDomain === 'function') {
+          TeleOpsStore.setDomain('auditoria', auditoriaTicketsCache_, true);
+        }
+      }
 
       const selZona = $('#audFiltroZona');
       if (selZona) {
@@ -1549,7 +1580,7 @@ window.renderizarWorkspaceAuditoria_ = renderizarWorkspaceAuditoria_;
     renderizarWorkspaceAuditoria_();
     if (typeof mostrarToast_ === 'function') {
       mostrarToast_(res.value.tipoRechazo === 'DOCUMENTAL'
-        ? `Ticket ${ticketId} devuelto a REVISOR_SOPORTE · Sincronizando...`
+        ? `Ticket ${ticketId} devuelto a En Revisión Soporte · Sincronizando...`
         : `Ticket ${ticketId} enviado a Reprogramación · Sincronizando...`);
     }
 

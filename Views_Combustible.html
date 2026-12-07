@@ -2056,8 +2056,29 @@ async function enviarKmInicialFlota_(e) {
       km_inicial: document.getElementById('inputKmIni_km').value,
       observaciones: document.getElementById('inputKmIni_obs').value
     };
+    const vehList = (typeof window.flotaState !== 'undefined' && Array.isArray(window.flotaState.vehiculos)) ? window.flotaState.vehiculos : [];
+    const vehRef = vehList.find(v => v && String(v.vehiculo_id) === String(payload.vehiculo_id)) || null;
+    const vehSnap = vehRef ? Object.assign({}, vehRef) : null;
+    const teniaOptimisticKm = vehSnap ? Object.prototype.hasOwnProperty.call(vehSnap, '_optimisticKm') : false;
     const res = (typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.optimisticMutate === 'function')
-      ? await TeleOpsStore.optimisticMutate({ fn: 'registrarKmInicialFlota', args: [payload], domain: 'combustible', domainListField: 'vehiculos', domainPk: 'vehiculo_id', domainId: payload.vehiculo_id, patch: { _optimisticKm: Number(payload.km_inicial) } })
+      ? await TeleOpsStore.optimisticMutate({
+          fn: 'registrarKmInicialFlota',
+          args: [payload],
+          domain: 'combustible',
+          domainListField: 'vehiculos',
+          domainPk: 'vehiculo_id',
+          domainId: payload.vehiculo_id,
+          patch: { _optimisticKm: Number(payload.km_inicial) },
+          onRollback: () => {
+            if (vehRef) {
+              Object.keys(vehRef).forEach(k => { if (!(k in (vehSnap || {}))) delete vehRef[k]; });
+              Object.assign(vehRef, vehSnap || {});
+              if (!teniaOptimisticKm) delete vehRef._optimisticKm;
+            }
+            if (typeof renderizarKpisFlota_ === 'function') renderizarKpisFlota_();
+            if (typeof renderizarTarjetasVehiculos_ === 'function') renderizarTarjetasVehiculos_();
+          }
+        })
       : await window.api('registrarKmInicialFlota', payload);
     cerrarModalesFlota_();
     if (window.Swal) Swal.fire({ icon: 'success', title: 'Salida Registrada', text: res.mensaje, timer: 1800, showConfirmButton: false });
@@ -2086,8 +2107,29 @@ async function enviarKmFinalFlota_(e) {
       km_final: document.getElementById('inputKmFin_km').value,
       observaciones: document.getElementById('inputKmFin_obs').value
     };
+    const vehList = (typeof window.flotaState !== 'undefined' && Array.isArray(window.flotaState.vehiculos)) ? window.flotaState.vehiculos : [];
+    const vehRef = vehList.find(v => v && String(v.vehiculo_id) === String(payload.vehiculo_id)) || null;
+    const vehSnap = vehRef ? Object.assign({}, vehRef) : null;
+    const teniaOptimisticKm = vehSnap ? Object.prototype.hasOwnProperty.call(vehSnap, '_optimisticKm') : false;
     const res = (typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.optimisticMutate === 'function')
-      ? await TeleOpsStore.optimisticMutate({ fn: 'registrarKmFinalFlota', args: [payload], domain: 'combustible', domainListField: 'vehiculos', domainPk: 'vehiculo_id', domainId: payload.vehiculo_id, patch: { kilometraje_actual: Number(payload.km_final) } })
+      ? await TeleOpsStore.optimisticMutate({
+          fn: 'registrarKmFinalFlota',
+          args: [payload],
+          domain: 'combustible',
+          domainListField: 'vehiculos',
+          domainPk: 'vehiculo_id',
+          domainId: payload.vehiculo_id,
+          patch: { kilometraje_actual: Number(payload.km_final) },
+          onRollback: () => {
+            if (vehRef) {
+              Object.keys(vehRef).forEach(k => { if (!(k in (vehSnap || {}))) delete vehRef[k]; });
+              Object.assign(vehRef, vehSnap || {});
+              if (!teniaOptimisticKm) delete vehRef._optimisticKm;
+            }
+            if (typeof renderizarKpisFlota_ === 'function') renderizarKpisFlota_();
+            if (typeof renderizarTarjetasVehiculos_ === 'function') renderizarTarjetasVehiculos_();
+          }
+        })
       : await window.api('registrarKmFinalFlota', payload);
     cerrarModalesFlota_();
     if (window.Swal) Swal.fire({ icon: 'success', title: 'Jornada Cerrada', text: res.mensaje, timer: 2000, showConfirmButton: false });

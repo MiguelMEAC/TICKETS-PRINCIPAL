@@ -856,15 +856,22 @@ function calcularAcumuladoPuntosReporte_(filtros) {
   });
 
   const ledgerRows = tableCachedO1_('Liquidacion_Puntos', 600) || [];
+  const mesObjetivo = (desdeStr && hastaStr && desdeStr.slice(0, 7) === hastaStr.slice(0, 7)) ? desdeStr.slice(0, 7) : '';
   for (let i = 0; i < ledgerRows.length; i++) {
     const row = ledgerRows[i];
     if (!row || !row.ticket_id) continue;
+    if (mesObjetivo && row.mes && String(row.mes).trim().slice(0, 7) !== mesObjetivo) continue;
     const pto = parsearNumeroReporte_(row.puntos);
     if (pto <= 0) continue;
 
     if (desdeStr || hastaStr) {
-      const fNorm = normalizarFechaHoraBogota_(row.fecha_cierre);
-      const fDia = fNorm.slice(0, 10);
+      let fDia = '';
+      if (typeof row.fecha_cierre === 'string' && /^\d{4}-\d{2}-\d{2}/.test(row.fecha_cierre)) {
+        fDia = row.fecha_cierre.slice(0, 10);
+      } else {
+        const fNorm = normalizarFechaHoraBogota_(row.fecha_cierre);
+        fDia = fNorm.slice(0, 10);
+      }
       if (!fDia || fDia.length < 10) continue;
       if (desdeStr && fDia < desdeStr) continue;
       if (hastaStr && fDia > hastaStr) continue;
@@ -987,18 +994,23 @@ function detalleLiquidacionTecnico(tecnicoId, filtros) {
   const tecNomEfectivo = tecNomNorm || (tecCatRow ? normalizarNombreTecReporte_(tecCatRow.nombre || '') : '');
 
   const ledgerRows = tableCachedO1_('Liquidacion_Puntos', 600) || [];
+  const mesObjetivo = (desdeStr && hastaStr && desdeStr.slice(0, 7) === hastaStr.slice(0, 7)) ? desdeStr.slice(0, 7) : '';
   const items = [];
   let nombreDesdeItem = '';
 
   for (let i = 0; i < ledgerRows.length; i++) {
     const row = ledgerRows[i];
     if (!row || !row.ticket_id) continue;
+    if (mesObjetivo && row.mes && String(row.mes).trim().slice(0, 7) !== mesObjetivo) continue;
     const pto = parsearNumeroReporte_(row.puntos);
     if (pto <= 0) continue;
 
     if (!coincideTecnicoReporte_(row.tecnico_id, row.tecnico_nombre, tecIdEfectivo, tecNomEfectivo, tecCedEfectiva)) continue;
 
-    const fechaStr = normalizarFechaHoraBogota_(row.fecha_cierre) || String(row.fecha_cierre || '').trim();
+    const rawFecha = row.fecha_cierre;
+    const fechaStr = (typeof rawFecha === 'string' && /^\d{4}-\d{2}-\d{2}/.test(rawFecha))
+      ? rawFecha.trim()
+      : (normalizarFechaHoraBogota_(rawFecha) || String(rawFecha || '').trim());
     if (desdeStr || hastaStr) {
       const fDia = fechaStr.slice(0, 10);
       if (!fDia || fDia.length < 10) continue;

@@ -428,6 +428,14 @@
       return String(valor ?? '').replace(/[&<>"']/g, x => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[x]));
     };
   }
+  function formatearEstadoLegible_(est) {
+    const raw = String(est || '').trim();
+    const k = raw.toUpperCase();
+    const mapa = { PENDIENTE_REPROGRAMACION: 'Pendiente de Reprogramación', REVISOR_SOPORTE: 'En Revisión Soporte', DEBUILT_PENDIENTE: 'Pendiente Debuilt', EN_ESPERA: 'En Espera', POSPONER: 'Pospuesto' };
+    return mapa[k] || raw;
+  }
+  window.formatearEstadoLegible_ = formatearEstadoLegible_;
+
   if (typeof window.sanearTelefonoUnico_ !== 'function') {
     window.sanearTelefonoUnico_ = function (v) {
       if (v == null) return '';
@@ -1908,7 +1916,10 @@
       const targetId = String(idValue || '').trim();
       const idx = arr.findIndex(item => item && String(item[pkField] || '').trim() === targetId);
       if (idx >= 0) {
-        arr[idx] = Object.assign({}, arr[idx], patchObj, { _optimistic: true });
+        const prevItemRef = arr[idx];
+        const prevItemSnap = Object.assign({}, arr[idx]);
+        Object.assign(prevItemRef, patchObj, { _optimistic: true });
+        entry._optimisticItemRollback = { prevItemRef, prevItemSnap };
         entry.ts = Date.now();
         return true;
       }
@@ -1947,6 +1958,7 @@
       const prevDomSnapshot = (domName && this.domains.has(domName))
         ? JSON.parse(JSON.stringify(this.domains.get(domName).data))
         : null;
+      let domItemRollback = null;
       if (patch && (idStr || domName)) {
         TeleOpsPerf.measure('store.optimistic', () => {
           if (idStr) {
@@ -1955,6 +1967,11 @@
           }
           if (domName && domainPk && domainId !== undefined) {
             this.patchDomainItem(domName, domainListField, domainPk, domainId, patch);
+            const domEntry = this.domains.get(domName);
+            if (domEntry && domEntry._optimisticItemRollback) {
+              domItemRollback = domEntry._optimisticItemRollback;
+              delete domEntry._optimisticItemRollback;
+            }
           }
           if (typeof onOptimistic === 'function') {
             onOptimistic(idStr ? this.ticketsMap.get(idStr) : this.getDomain(domName));
@@ -1974,6 +1991,12 @@
           this.ticketsMap.set(idStr, prevSnapshot);
         }
         if (domName && prevDomSnapshot !== null) {
+          if (domItemRollback && domItemRollback.prevItemRef) {
+            const ref = domItemRollback.prevItemRef;
+            const snap = domItemRollback.prevItemSnap || {};
+            Object.keys(ref).forEach(k => { if (!(k in snap)) delete ref[k]; });
+            Object.assign(ref, snap);
+          }
           this.domains.set(domName, { data: prevDomSnapshot, ts: Date.now() });
         }
         this.persistToLocal();
@@ -1990,7 +2013,7 @@
     obtenerResumenNodosFrecuencias: 60, obtenerFrecuenciasPorNodo: 30,
     obtenerOpcionesSelect: 300, obtenerIndiceEntidadAdmin: 300, obtenerNotificacionesInApp: 45,
     reportePuntosTecnicos: 300, detalleLiquidacionTecnico: 300,
-    obtenerDatosInicialesFlota: 20, obtenerJornadaPorFechaFlota: 30,
+    obtenerDatosInicialesFlota: 120, obtenerJornadaPorFechaFlota: 30,
     obtenerHistorialVehiculoFlota: 30, obtenerResumenFlotaCombustible: 30
   };
 
@@ -2075,6 +2098,10 @@
                   if (invalidarLista.includes('listarProgramacion') && typeof TeleOpsStore.invalidateDomain === 'function') {
                     TeleOpsStore.invalidateDomain('programacion');
                     TeleOpsStore.invalidateDomain('notificaciones');
+                    storeTocado = true;
+                  }
+                  if ((invalidarLista.includes('listarTicketsPaginado') || invalidarLista.includes('listarProgramacion')) && typeof TeleOpsStore.invalidateDomain === 'function') {
+                    TeleOpsStore.invalidateDomain('auditoria');
                     storeTocado = true;
                   }
                   if (invalidarLista.includes('listarDespachosBodega') && typeof TeleOpsStore.invalidateDomain === 'function') {
@@ -2501,6 +2528,7 @@
           if (typeof window.refrescarNotificacionesInApp_ === 'function') {
             setTimeout(() => { window.refrescarNotificacionesInApp_(false); }, 1200);
           }
+          programarPrecargaSilenciosaPorRol_();
 
           // Revalidación silenciosa contra servidor sin bloquear la interfaz
           api('obtenerArranque', tieneCatLocal).then(async (arranqueFresco) => {
@@ -2578,10 +2606,76 @@
         if (typeof window.refrescarNotificacionesInApp_ === 'function') {
           setTimeout(() => { window.refrescarNotificacionesInApp_(false); }, 1200);
         }
+        programarPrecargaSilenciosaPorRol_();
       }
     } catch (error) {
       $('#viewContainer').innerHTML = `<div class="card p-6 bg-surface-container-lowest rounded-xl shadow-sm"><h2 class="font-headline-sm text-error">Acceso no disponible</h2><p class="text-body-md text-on-surface-variant mt-2">${escapeHtml(error.message)}</p></div>`;
     } finally { carga(false); }
+  }
+
+  let _precargaSilenciosaProgramada_ = false;
+  function programarPrecargaSilenciosaPorRol_() {
+    if (_precargaSilenciosaProgramada_) return;
+    _precargaSilenciosaProgramada_ = true;
+    setTimeout(async () => {
+      try {
+        if ((typeof navigator !== 'undefined' && navigator.onLine === false) ||
+            (typeof estaOffline_ === 'function' && estaOffline_())) return;
+        if (!estado || !estado.sesion || !estado.sesion.usuario) return;
+        const p = estado.sesion.permisos || {};
+        const rol = String(estado.sesion.usuario.rol || estado.sesion.rol || '').toUpperCase().trim();
+        if (!rol || rol === 'TECNICO' || rol === 'BODEGA') return;
+
+        const tareas = [];
+        if (!!p.auditar || !!p.admin || ['JEFE_SOPORTE', 'JEFE_NOC', 'PROGRAMACION'].includes(rol)) {
+          const audMem = (typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.getDomain === 'function')
+            ? TeleOpsStore.getDomain('auditoria') : null;
+          if (!Array.isArray(audMem) || !audMem.length) {
+            tareas.push(() => api('listarTicketsPaginado', { estado: 'Auditar', pagina: 1, limite: 100 }).then(r => {
+              if (r && Array.isArray(r.tickets) && typeof TeleOpsStore !== 'undefined') {
+                if (typeof TeleOpsStore.upsertTickets === 'function') TeleOpsStore.upsertTickets(r.tickets);
+                if (typeof TeleOpsStore.setDomain === 'function') TeleOpsStore.setDomain('auditoria', r.tickets, true);
+              }
+            }).catch(() => { }));
+          }
+        }
+        if (!!p.flota || !!p.admin || ['ADMIN', 'SOPORTE', 'JEFE_SOPORTE', 'PROGRAMACION'].includes(rol)) {
+          const flotaMem = (typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.getDomain === 'function')
+            ? TeleOpsStore.getDomain('combustible') : null;
+          if (!flotaMem) {
+            tareas.push(() => api('obtenerDatosInicialesFlota', true).then(r => {
+              if (r && typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.setDomain === 'function') {
+                TeleOpsStore.setDomain('combustible', r, true);
+              }
+            }).catch(() => { }));
+          }
+        }
+        if (!!p.admin || ['ADMIN', 'JEFE_SOPORTE', 'JEFE_NOC', 'PROGRAMACION'].includes(rol)) {
+          const hoy = new Date();
+          const pad = (n) => String(n).padStart(2, '0');
+          const y = hoy.getFullYear();
+          const m = hoy.getMonth();
+          const desde = `${y}-${pad(m + 1)}-01`;
+          const hasta = `${y}-${pad(m + 1)}-${pad(new Date(y, m + 1, 0).getDate())}`;
+          const swrKeyRep = `reportes_${desde}_${hasta}`;
+          const repMem = (typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.getDomain === 'function')
+            ? TeleOpsStore.getDomain(swrKeyRep) : null;
+          if (!Array.isArray(repMem) || !repMem.length) {
+            tareas.push(() => api('reportePuntosTecnicos', { desde, hasta }).then(r => {
+              if (Array.isArray(r) && typeof TeleOpsStore !== 'undefined' && typeof TeleOpsStore.setDomain === 'function') {
+                TeleOpsStore.setDomain(swrKeyRep, r, true);
+              }
+            }).catch(() => { }));
+          }
+        }
+
+        for (let i = 0; i < tareas.length; i++) {
+          if ((typeof navigator !== 'undefined' && navigator.onLine === false) ||
+              (typeof estaOffline_ === 'function' && estaOffline_())) break;
+          await tareas[i]();
+        }
+      } catch (_) { }
+    }, 3500);
   }
 
   function actualizarContadoresSidebar_(r) {

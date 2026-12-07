@@ -1171,7 +1171,7 @@ function renderizarSmartHubModalHtml_(p) {
       '          <div class="grid grid-cols-2 gap-2 text-[11px]">',
       '            <div class="bg-white p-2 rounded-lg border border-slate-200/70">',
       '              <span class="text-[10px] text-slate-400 uppercase font-bold block">Estado Orden</span>',
-      '              <span class="font-semibold text-slate-800">' + escapeHtml(t.estado || 'Abierto') + '</span>',
+      '              <span class="font-semibold text-slate-800">' + escapeHtml(typeof formatearEstadoLegible_ === 'function' ? formatearEstadoLegible_(t.estado) : t.estado) + '</span>',
       '            </div>',
       '            <div class="bg-white p-2 rounded-lg border border-slate-200/70">',
       '              <span class="text-[10px] text-slate-400 uppercase font-bold block">Liquidación Baremo</span>',
