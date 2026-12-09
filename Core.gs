@@ -681,15 +681,20 @@ function rows_(n) {
     _memRowsCache_[n] = [];
     return [];
   }
-  const v = sh.getRange(1, 1, lr, lc).getValues();
-  if (v.length >= 1) {
-    _memHeadersCache_[n] = v[0];
-  }
-  if (v.length < 2) {
+  const hdrRow = sh.getRange(1, 1, 1, lc).getValues()[0] || [];
+  let lcReal = hdrRow.length;
+  while (lcReal > 0 && !String(hdrRow[lcReal - 1] || '').trim()) lcReal--;
+  if (lcReal < 1) {
     _memRowsCache_[n] = [];
     return [];
   }
-  const headersRaw = v[0];
+  const headersRaw = hdrRow.slice(0, lcReal);
+  _memHeadersCache_[n] = headersRaw;
+  if (lr < 2) {
+    _memRowsCache_[n] = [];
+    return [];
+  }
+  const v = [headersRaw].concat(sh.getRange(2, 1, lr - 1, lcReal).getValues());
   const colsMeta = headersRaw.map(h => {
     const rawH = String(h || '').trim();
     const normH = rawH.toLowerCase();
@@ -1153,5 +1158,145 @@ function reiniciarHistorialTicketsCeroApi(confirmacion) {
     };
   });
 }
+
+/**
+ * Diagnóstico de salud estructural de todas las hojas de la BD (solo ADMIN).
+ * Reporta dimensiones reales vs máximas, filtros nativos activos, fórmulas y columnas faltantes frente a HEADERS.
+ */
+function diagnosticarSaludBD_() {
+  permitir_(['ADMIN']);
+  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  const hojas = ss.getSheets() || [];
+  const reporte = [];
+
+  for (let i = 0; i < hojas.length; i++) {
+    const sh = hojas[i];
+    const nombre = sh.getName();
+    const lastRow = sh.getLastRow();
+    const maxRows = typeof sh.getMaxRows === 'function' ? sh.getMaxRows() : lastRow;
+    const lastCol = sh.getLastColumn();
+    const maxCols = typeof sh.getMaxColumns === 'function' ? sh.getMaxColumns() : lastCol;
+    const tieneFiltro = typeof sh.getFilter === 'function' ? (sh.getFilter() !== null) : false;
+
+    let formulas = 0;
+    if (lastRow >= 2 && lastCol >= 1 && typeof sh.getRange === 'function') {
+      try {
+        const rng = sh.getRange(2, 1, lastRow - 1, lastCol);
+        if (rng && typeof rng.getFormulas === 'function') {
+          const fMat = rng.getFormulas();
+          for (let r = 0; r < fMat.length; r++) {
+            const fila = fMat[r];
+            for (let c = 0; c < fila.length; c++) {
+              if (fila[c]) formulas++;
+            }
+          }
+        }
+      } catch (_) {}
+    }
+
+    let columnasFaltantes = [];
+    const esperadas = HEADERS[nombre];
+    if (Array.isArray(esperadas) && esperadas.length > 0) {
+      let actuales = [];
+      if (lastRow >= 1 && lastCol >= 1) {
+        actuales = (sh.getRange(1, 1, 1, lastCol).getValues()[0] || [])
+          .map(h => String(h || '').trim().toLowerCase());
+      }
+      const setActuales = new Set(actuales);
+      columnasFaltantes = esperadas.filter(col => {
+        const cLow = String(col || '').trim().toLowerCase();
+        return cLow && !setActuales.has(cLow);
+      });
+    }
+
+    reporte.push({
+      hoja: nombre,
+      lastRow,
+      maxRows,
+      filasVaciasSobrantes: Math.max(0, maxRows - lastRow),
+      lastCol,
+      maxCols,
+      tieneFiltro,
+      formulas,
+      columnasFaltantes
+    });
+  }
+
+  return {
+    ok: true,
+    fecha: new Date().toISOString(),
+    totalHojas: reporte.length,
+    hojas: reporte
+  };
+}
+
+/**
+ * Compacta filas vacías sobrantes (+50 de margen sobre lastRow) y remueve filtros nativos
+ * en hojas transaccionales bajo candado atómico conLock_() (solo ADMIN).
+ */
+function compactarHojasBD_() {
+  const u = permitir_(['ADMIN']);
+  const HOJAS_TRANSACCIONALES_ = new Set([
+    'Tickets', 'Asignaciones', 'Registro_Cambios', 'Notificaciones_Log',
+    'Liquidacion_Puntos', 'Control_Kilometraje', 'Control_Combustible',
+    'Sesiones_Activas', 'Frecuencias_Nodos'
+  ]);
+  const MARGEN_FILAS_ = 50;
+
+  return conLock_(() => {
+    const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    const hojas = ss.getSheets() || [];
+    let filasEliminadas = 0;
+    let filtrosEliminados = 0;
+    const detalle = [];
+
+    for (let i = 0; i < hojas.length; i++) {
+      const sh = hojas[i];
+      const nombre = sh.getName();
+      let filtroRemovido = false;
+      if (HOJAS_TRANSACCIONALES_.has(nombre) && typeof sh.getFilter === 'function') {
+        const flt = sh.getFilter();
+        if (flt && typeof flt.remove === 'function') {
+          flt.remove();
+          filtroRemovido = true;
+          filtrosEliminados++;
+        }
+      }
+
+      const lastRow = sh.getLastRow();
+      const maxRows = typeof sh.getMaxRows === 'function' ? sh.getMaxRows() : lastRow;
+      const objetivoMax = Math.max(lastRow + MARGEN_FILAS_, MARGEN_FILAS_ + 2);
+      let eliminadasHoja = 0;
+      if (maxRows > objetivoMax && typeof sh.deleteRows === 'function') {
+        const sobrantes = maxRows - objetivoMax;
+        sh.deleteRows(objetivoMax + 1, sobrantes);
+        eliminadasHoja = sobrantes;
+        filasEliminadas += sobrantes;
+      }
+
+      if (filtroRemovido || eliminadasHoja > 0) {
+        detalle.push({ hoja: nombre, filasEliminadas: eliminadasHoja, filtroRemovido });
+      }
+    }
+
+    SpreadsheetApp.flush();
+    limpiarMemRowsCache_(null, true, false);
+    try {
+      if (typeof audit_ === 'function') {
+        audit_(u, 'Sistema', 'COMPACTAR_BD', 'MANTENIMIENTO', 'filas_eliminadas', '0', String(filasEliminadas), 'filtros=' + filtrosEliminados);
+      }
+    } catch (_) {}
+
+    return {
+      ok: true,
+      fecha: new Date().toISOString(),
+      hojasRevisadas: hojas.length,
+      filasEliminadas,
+      filtrosEliminados,
+      detalle
+    };
+  }, 30000);
+}
+
 
 

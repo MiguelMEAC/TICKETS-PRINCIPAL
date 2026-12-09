@@ -2966,6 +2966,7 @@ function ejecutarArchivadoTrimestral_interno_(opts, u) {
   limpiarMemRowsCache_('Tickets', false, true);
   limpiarMemRowsCache_('Asignaciones', false, true);
   limpiarMemRowsCache_('Registro_Cambios', false, true);
+  limpiarMemRowsCache_('Notificaciones_Log', false, true);
 
   const tickets = rows_('Tickets') || [];
   const ticketsCandidatos = [];
@@ -2985,29 +2986,61 @@ function ejecutarArchivadoTrimestral_interno_(opts, u) {
     }
   });
 
+  // Buscar hijas en Asignaciones y Registro_Cambios (Tickets archivados + logs de Flota > diasLimite)
+  const asigs = rows_('Asignaciones') || [];
+  const asigsCandidatas = idsCandidatos.size > 0
+    ? asigs.filter(a => idsCandidatos.has(String(a.ticket_id || '').trim()))
+    : [];
+
+  const ENTIDADES_FLOTA_LOG_ = ['CONTROL_KILOMETRAJE', 'CONTROL_COMBUSTIBLE'];
+  const cambios = rows_('Registro_Cambios') || [];
+  let cambiosFlotaCount = 0;
+  const cambiosCandidatos = [];
+  cambios.forEach(c => {
+    const entU = String(c.entidad || '').trim().toUpperCase();
+    if (entU === 'TICKETS' && idsCandidatos.has(String(c.entidad_id || '').trim())) {
+      cambiosCandidatos.push(c);
+      return;
+    }
+    if (ENTIDADES_FLOTA_LOG_.includes(entU)) {
+      const tsLog = parsearFechaTsSafe_(c.fecha);
+      if (tsLog && ((hoyMs - tsLog) / msPorDia) >= diasLimite) {
+        cambiosCandidatos.push(c);
+        cambiosFlotaCount++;
+      }
+    }
+  });
+
+  // Purga de Notificaciones_Log > 60 días
+  const diasLimiteNotif = 60;
+  const notifsLog = rows_('Notificaciones_Log') || [];
+  const notifsPurgar = notifsLog.filter(n => {
+    const tsNotif = parsearFechaTsSafe_(n.fecha_registro);
+    return !!(tsNotif && ((hoyMs - tsNotif) / msPorDia) >= diasLimiteNotif);
+  });
+
   if (soloSimular) {
     return serializarParaCliente_({
       ok: true,
       simulacion: true,
       diasLimite,
       ticketsCandidatos: ticketsCandidatos.length,
+      cambiosFlotaCandidatos: cambiosFlotaCount,
+      notifsLogPurgar: notifsPurgar.length,
       ejemplos: ticketsCandidatos.slice(0, 5).map(t => ({ id: t.ticket_id, estado: t.estado, f: t.fecha_actualizacion }))
     });
   }
 
-  if (ticketsCandidatos.length === 0) {
-    return { ok: true, ticketsArchivados: 0, asignacionesArchivadas: 0, cambiosArchivados: 0 };
+  if (ticketsCandidatos.length === 0 && cambiosCandidatos.length === 0 && notifsPurgar.length === 0) {
+    return {
+      ok: true,
+      ticketsArchivados: 0,
+      asignacionesArchivadas: 0,
+      cambiosArchivados: 0,
+      cambiosFlotaArchivados: 0,
+      notifsLogPurgadas: 0
+    };
   }
-
-  // Buscar hijas en Asignaciones y Registro_Cambios (filtrado estricto por entidad='TICKETS')
-  const asigs = rows_('Asignaciones') || [];
-  const asigsCandidatas = asigs.filter(a => idsCandidatos.has(String(a.ticket_id || '').trim()));
-
-  const cambios = rows_('Registro_Cambios') || [];
-  const cambiosCandidatos = cambios.filter(c =>
-    String(c.entidad || '').trim().toUpperCase() === 'TICKETS' &&
-    idsCandidatos.has(String(c.entidad_id || '').trim())
-  );
 
   // 1. Escribir en lotes a las hojas históricas (alineado a encabezados reales y deduplicado por PK)
   const volcarLote_ = (shDestino, nombreHoja, items, pkCol) => {
@@ -3151,6 +3184,8 @@ function ejecutarArchivadoTrimestral_interno_(opts, u) {
   if (shAsig && asigsCandidatas.length) eliminarFilasDesc_(shAsig, asigsCandidatas);
   const shCambios = ss.getSheetByName('Registro_Cambios');
   if (shCambios && cambiosCandidatos.length) eliminarFilasDesc_(shCambios, cambiosCandidatos);
+  const shNotifLog = ss.getSheetByName('Notificaciones_Log');
+  if (shNotifLog && notifsPurgar.length) eliminarFilasDesc_(shNotifLog, notifsPurgar);
 
   // 3. Registrar auditoría en Notificaciones_Log
   try {
@@ -3161,7 +3196,7 @@ function ejecutarArchivadoTrimestral_interno_(opts, u) {
       ticket_id: 'LOTE_' + ticketsCandidatos.length,
       destinatarios: u.email,
       estado: 'COMPLETADO',
-      detalle: `Archivados: ${ticketsCandidatos.length} tickets, ${asigsCandidatas.length} asignaciones, ${cambiosCandidatos.length} cambios (> ${diasLimite} días).`,
+      detalle: `Archivados: ${ticketsCandidatos.length} tickets, ${asigsCandidatas.length} asignaciones, ${cambiosCandidatos.length} cambios (flota=${cambiosFlotaCount}, > ${diasLimite}d); purgados ${notifsPurgar.length} logs de notificaciones (> ${diasLimiteNotif}d).`,
       fecha_registro: new Date()
     });
   } catch (_) {}
@@ -3170,6 +3205,7 @@ function ejecutarArchivadoTrimestral_interno_(opts, u) {
   limpiarMemRowsCache_('Tickets', false, true);
   limpiarMemRowsCache_('Asignaciones', false, true);
   limpiarMemRowsCache_('Registro_Cambios', false, true);
+  limpiarMemRowsCache_('Notificaciones_Log', false, true);
   limpiarMemRowsCache_('Tickets_Historico', false, true);
   limpiarMemRowsCache_('Asignaciones_Historico', false, true);
   limpiarMemRowsCache_('Registro_Cambios_Historico', false, true);
@@ -3181,7 +3217,9 @@ function ejecutarArchivadoTrimestral_interno_(opts, u) {
     ok: true,
     ticketsArchivados: ticketsCandidatos.length,
     asignacionesArchivadas: asigsCandidatas.length,
-    cambiosArchivados: cambiosCandidatos.length
+    cambiosArchivados: cambiosCandidatos.length,
+    cambiosFlotaArchivados: cambiosFlotaCount,
+    notifsLogPurgadas: notifsPurgar.length
   };
 }
 

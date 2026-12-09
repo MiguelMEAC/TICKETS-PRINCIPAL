@@ -358,3 +358,12 @@ npx.cmd @google/clasp push --force
 - **[x] Tarea 2 (`FormKit_Core.js.html`, `Views_Admin.html`):** Limpieza inmediata de mensajes de validación SweetAlert (`Swal.resetValidationMessage()`) en `alCambiar`, y bloqueo in-flight por registro (`window.__adminMutandoIds_`) en `bajaAdmin`, `activarAdmin` y `mutarEstadoEntidadAdminO1_` para evitar mutaciones duplicadas por doble clic.
 - **[x] Tarea 3 (`README.md`, `docs/PENDIENTES.md`, `PLAN.md`):** Documentación operativa sincronizada con `@195`, Wave 19 marcada como completada, permisos completos de `PROGRAMACION` en Auditoría y optimizaciones `@191`–`@195` registradas.
 - **Validación:** `ronda1_front.mjs` (7/7, `missingCssCount: 0`, `dupConstLet: []`), `ronda1_back.mjs` (16/16), `ronda_auditoria_v190.mjs` (6/6).
+
+
+---
+
+## Iteración 6: Optimización de BD y Retención de Logs (`@196`) — Completada
+- **[x] Tarea 1 (`Tickets_Service.gs`):** `ejecutarArchivadoTrimestral_interno_` archiva además logs de Flota (`Control_Kilometraje`, `Control_Combustible`) mayores a `diasLimite` (90d) hacia `Registro_Cambios_Historico` y purga filas de `Notificaciones_Log` mayores a 60 días por bloques contiguos.
+- **[x] Tarea 2 (`Core.gs`):** Añadidas utilidades `diagnosticarSaludBD_()` (dimensiones, filtros nativos, fórmulas y columnas faltantes vs `HEADERS`) y `compactarHojasBD_()` (bajo `conLock_`, margen +50 filas después de `lastRow` y remoción de filtros en hojas transaccionales), ambas protegidas por `permitir_(['ADMIN'])`.
+- **[x] Tarea 3 (`Core.gs`):** Blindado `rows_(n)` recortando columnas fantasma con encabezados vacíos al final de la fila 1 antes de leer el rango de datos (`sh.getRange(2, 1, lr - 1, lcReal)`), manteniendo 0 llamadas `getDataRange(`.
+- **Validación:** `ronda1_back.mjs` (16/16), `ronda_auditoria_v190.mjs` (6/6), `test_estados_back.mjs` (8/8).
