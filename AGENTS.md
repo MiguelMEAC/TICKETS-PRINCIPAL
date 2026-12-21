@@ -18,6 +18,7 @@
 
 4. **LECTURA Y EJECUCIÓN QUIRÚRGICA (CERO ARQUEOLOGÍA DE GIT):**
    - **PROHIBIDA LA ARQUEOLOGÍA DE GIT:** Prohibido ejecutar `git log`, `git diff` de versiones antiguas (ej. v107..v129), `git show` o inspeccionar `CHANGELOG.md` para buscar causas o soluciones. Trabaja exclusivamente sobre el código actual del working tree.
+   - **Grafo Local Primero (`docs/CODEBASE_GRAPH.json`):** Antes de buscar en archivos grandes, consultar el grafo con `.\tools\buscar_grafo.ps1 <termino> [-Tipo all|fn|rpc|sheet|store]` (nunca leer `docs/CODEBASE_GRAPH.json` entero). Tras cambios estructurales (nuevas funciones, RPCs, hojas o dominios SWR), regenerar con `.\tools\generar_grafo.ps1`.
    - Uso de `Select-String` y lecturas acotadas (`read_file <= 60` líneas). Prohibido leer archivos enteros innecesariamente.
    - Flujo directo y obligatorio de 5 pasos: **Localizar → Leer solo la función afectada → Editar → `node --check` → `clasp push` / `deploy`**.
    - Resolver cambios de forma atómica y directa sin invocar subagentes innecesarios.
